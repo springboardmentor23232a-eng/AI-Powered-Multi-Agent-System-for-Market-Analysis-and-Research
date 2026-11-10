@@ -44,8 +44,11 @@ class ClaimBuilder:
             self.evidence_ids.append(cid)
         return cid
 
-    def fact(self, text: str, content_hash: str, quote: str, url: str | None = None, key: str | None = None) -> str:
-        return self._add(ClaimType.FACT, text, FactEvidence(content_hash=content_hash, source_url=url, quote=quote), key)
+    def fact(self, text: str, content_hash: str, quote: str, url: str | None = None, key: str | None = None,
+             supportable: bool = True, source_document_id=None) -> str:
+        return self._add(ClaimType.FACT, text,
+                         FactEvidence(content_hash=content_hash, source_document_id=source_document_id,
+                                      source_url=url, quote=quote), key, supportable=supportable)
 
     def calc(self, text: str, function: str, inputs: dict, key: str | None = None):
         """Run the tool; record a claim only if it yields a value. Returns the value (or None)."""

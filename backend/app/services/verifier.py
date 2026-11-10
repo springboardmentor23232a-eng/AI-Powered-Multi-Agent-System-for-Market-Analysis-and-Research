@@ -23,18 +23,25 @@ def _close(a, b, rel=1e-9, abs_=1e-12) -> bool:
 
 
 def verify_claims(db: Session, task_id, claims: list[ClaimDraft]) -> list[VerifiedClaim]:
-    excerpts: dict[str, list[str]] = {}
-    for d in db.scalars(select(SourceDocument).where(SourceDocument.task_id == task_id)):
-        excerpts.setdefault(d.content_hash, []).append(d.content_excerpt or "")
     by_id = {c.claim_id: c for c in claims}
     verdict: dict[str, tuple[bool, str | None]] = {}
 
     for c in claims:
         if c.type == ClaimType.FACT:
-            docs = excerpts.get(c.evidence.content_hash)
-            if not docs:
-                verdict[c.claim_id] = (False, "No source document with this content hash")
-            elif not any(c.evidence.quote in text for text in docs):
+            source_document_id = c.evidence.source_document_id
+            if source_document_id is None:
+                verdict[c.claim_id] = (False, "No source document reference")
+                continue
+            document = db.scalar(select(SourceDocument).where(
+                SourceDocument.source_id == source_document_id,
+                SourceDocument.task_id == task_id))
+            if document is None:
+                verdict[c.claim_id] = (False, "No source document with this ID for this task")
+            elif document.content_hash != c.evidence.content_hash:
+                verdict[c.claim_id] = (False, "Source document content hash differs from the claim")
+            elif document.source_url != c.evidence.source_url:
+                verdict[c.claim_id] = (False, "Source document URL differs from the claim")
+            elif c.evidence.quote not in (document.content_excerpt or ""):
                 verdict[c.claim_id] = (False, "Quote not found in the source document")
             else:
                 verdict[c.claim_id] = (True, None)

@@ -1,5 +1,6 @@
 from enum import Enum
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -13,6 +14,7 @@ class ClaimType(str, Enum):
 class FactEvidence(BaseModel):
     kind: Literal["source"] = "source"
     content_hash: str
+    source_document_id: UUID | None = None
     source_url: str | None = None
     quote: str = Field(description="Exact text from the source supporting the claim")
 

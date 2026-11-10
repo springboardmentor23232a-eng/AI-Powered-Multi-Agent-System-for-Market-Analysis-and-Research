@@ -1,6 +1,7 @@
 """Report Generation Agent. Deterministic assembly: only verified claims are printed, and every line is
 tagged FACT / CALC / AI so a reader can tell data, computation and interpretation apart."""
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 from app.schemas.agents import AgentResult, AgentStatus
 from app.schemas.claims import ClaimType, VerifiedClaim
@@ -9,6 +10,13 @@ TAG = {ClaimType.FACT: "FACT", ClaimType.CALCULATED: "CALC", ClaimType.INTERPRET
 PCT_FUNCS = {"growth_rate", "cagr", "margin", "roe", "historical_volatility", "max_drawdown", "total_return"}
 SECTIONS = [("fundamental", "Fundamental Analysis"), ("technical", "Technical Analysis"),
             ("news", "News and Sentiment"), ("risk", "Risk Assessment")]
+OVERVIEW_FIELDS = (
+    ("company_name", "Company name"),
+    ("sector", "Sector"),
+    ("industry", "Industry"),
+    ("market_cap", "Market capitalisation"),
+    ("currency", "Currency"),
+)
 
 
 def format_calc(function: str, result) -> str:
@@ -30,7 +38,29 @@ def _line(c: VerifiedClaim) -> str:
     text = c.text
     if c.type == ClaimType.CALCULATED:
         text = f"{c.text}: **{format_calc(c.evidence.function, c.evidence.result)}**"
+    elif c.type == ClaimType.FACT and c.text.startswith("Market capitalisation: "):
+        raw_value = c.text.removeprefix("Market capitalisation: ")
+        try:
+            value = Decimal(raw_value)
+        except InvalidOperation:
+            pass
+        else:
+            if value.is_finite():
+                text = f"Market capitalisation: {_format_indian_number(value)}"
     return f"- {text} `[{TAG[c.type]} · {c.claim_id}]`"
+
+
+def _format_indian_number(value: Decimal) -> str:
+    sign = "-" if value < 0 else ""
+    integer, _, fraction = format(abs(value), "f").partition(".")
+    if len(integer) > 3:
+        groups = [integer[-3:]]
+        integer = integer[:-3]
+        while integer:
+            groups.append(integer[-2:])
+            integer = integer[:-2]
+        integer = ",".join(reversed(groups))
+    return f"{sign}{integer}{'.' + fraction if fraction else ''}"
 
 
 def build_report(*, ticker: str, market: str, period: str, as_of, generated_at: datetime,
@@ -59,6 +89,24 @@ def build_report(*, ticker: str, market: str, period: str, as_of, generated_at: 
           "Legend: `FACT` = sourced data · `CALC` = reproducible computation · `AI` = interpretation built on verified claims.",
           "", "## Summary", "", summary, ""]
 
+    fundamental = results.get("fundamental")
+    overview_ids = (fundamental.data.get("company_overview_claim_ids", {}) if fundamental else {})
+    unavailable = set(fundamental.data.get("company_overview_unavailable", [])) if fundamental else set()
+    verified_by_id = {c.claim_id: c for c in verified}
+    md += ["## Company Overview", ""]
+    for key, label in OVERVIEW_FIELDS:
+        claim_id = overview_ids.get(key)
+        claim = verified_by_id.get(claim_id)
+        if claim:
+            md.append(_line(claim))
+        else:
+            reason = "unavailable"
+            if claim_id and key not in unavailable:
+                reason = "unavailable (source claim could not be verified)"
+                limitations.append(f"[fundamental] {label} claim failed verification and was excluded")
+            md.append(f"- {label}: {reason}")
+    md.append("")
+
     for name, heading in SECTIONS:
         r = results.get(name)
         md += [f"## {heading}", ""]
@@ -66,7 +114,8 @@ def build_report(*, ticker: str, market: str, period: str, as_of, generated_at: 
             reason = (r.error or "; ".join(r.limitations)) if r else "not run"
             md += [f"> **Unavailable.** {reason}", ""]
             continue
-        mine = [c for c in verified if c.agent == name]
+        excluded = set(overview_ids.values()) if name == "fundamental" else set()
+        mine = [c for c in verified if c.agent == name and c.claim_id not in excluded]
         for ctype in (ClaimType.FACT, ClaimType.CALCULATED, ClaimType.INTERPRETATION):
             md += [_line(c) for c in mine if c.type == ctype]
         if name == "news":

@@ -30,7 +30,8 @@ class TechnicalAgent:
         b, ind = ClaimBuilder(self.name), {}
 
         b.fact(f"Latest close was {last['close']:,.2f} on {last['date']}", prices.source.content_hash,
-               md.last_close_line(last["date"], last["close"]), url=prices.url, key="price_fact")
+               md.last_close_line(last["date"], last["close"]), url=prices.url, key="price_fact",
+               source_document_id=prices.source.source_document_id)
         v = {"values": closes}
         ind["ema20"] = b.calc("20-day exponential moving average", "ema", {**v, "window": 20}, "ema20")
         ind["sma50"] = b.calc("50-day simple moving average", "sma", {**v, "window": 50}, "sma50")

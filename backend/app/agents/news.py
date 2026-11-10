@@ -78,12 +78,17 @@ class NewsAgent:
         b, items = ClaimBuilder(self.name), []
         for a, label in zip(kept, labels):
             h = article_hash(a.title, a.url, a.published_at)
+            source_document_id = None
             if ctx.task_id is not None:
-                ctx.db.add(SourceDocument(task_id=ctx.task_id, source_type="news", title=a.title, source_url=a.url,
-                                          published_at=a.published_at, retrieved_at=now, content_hash=h,
-                                          content_excerpt=f"{a.title} {a.snippet}".strip()))
+                source_document = SourceDocument(
+                    task_id=ctx.task_id, source_type="news", title=a.title, source_url=a.url,
+                    published_at=a.published_at, retrieved_at=now, content_hash=h,
+                    content_excerpt=f"{a.title} {a.snippet}".strip())
+                ctx.db.add(source_document)
+                ctx.db.flush()
+                source_document_id = source_document.source_id
             date = a.published_at.date().isoformat() if a.published_at else "undated"
-            b.fact(f"{date}: {a.title}", h, a.title, url=a.url)
+            b.fact(f"{date}: {a.title}", h, a.title, url=a.url, source_document_id=source_document_id)
             items.append(NewsItem(title=a.title, url=a.url, published_at=a.published_at, sentiment=label,
                                   event_type=event_type(a.title), content_hash=h))
         if ctx.task_id is not None:

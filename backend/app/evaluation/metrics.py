@@ -13,8 +13,9 @@ from app.evaluation.reference import reference_value
 from app.models import AgentResult, Claim, ClaimType, ResearchReport, ResearchTask, SourceDocument, TaskStatus
 
 TOL = 1e-6
-REQUIRED_SECTIONS = ["## Summary", "## Fundamental Analysis", "## Technical Analysis", "## News and Sentiment",
-                     "## Risk Assessment", "## Conflicting Findings", "## Data Limitations and Uncertainty", "## Sources"]
+REQUIRED_SECTIONS = ["## Summary", "## Company Overview", "## Fundamental Analysis", "## Technical Analysis",
+                     "## News and Sentiment", "## Risk Assessment", "## Conflicting Findings",
+                     "## Data Limitations and Uncertainty", "## Sources"]
 
 
 def _pct(a, b) -> float:

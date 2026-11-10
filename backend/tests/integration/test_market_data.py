@@ -4,8 +4,10 @@ import pytest
 from sqlalchemy import select
 
 from app.models import ResearchTask, SourceDocument, User
+from app.schemas.claims import ClaimDraft, ClaimType, FactEvidence
 from app.services import market_data as md
 from app.services.market_data import ProviderError
+from app.services.verifier import verify_claims
 from tests.fakes import FakeProvider
 
 NOW = datetime(2026, 11, 2, 12, tzinfo=timezone.utc)
@@ -65,6 +67,41 @@ def test_source_document_logged_for_task(db):
     assert fin_doc.source_url == "https://finance.yahoo.com/quote/TCS.NS/financials"
 
 
+@pytest.mark.parametrize("old_url", [None, "https://legacy.example/financials"])
+def test_existing_financials_document_syncs_excerpt_and_url_and_fact_verifies(db, old_url):
+    user = User(email="profile-excerpt@x.com", password_hash="x")
+    db.add(user); db.commit()
+    task = ResearchTask(user_id=user.user_id, ticker="TCS")
+    db.add(task); db.commit()
+    provider = FakeProvider()
+    payload = provider.get_financials("TCS.NS")
+    source_hash = md.content_hash(payload)
+    old_doc = SourceDocument(
+        task_id=task.task_id, source_type="financials", title="TCS.NS financials",
+        source_url=old_url, content_hash=source_hash, content_excerpt="FY2025 revenue=100.0")
+    db.add(old_doc); db.commit()
+    source_id = old_doc.source_id
+
+    result = md.get_financials(db, provider, "TCS", task_id=task.task_id, now=NOW)
+
+    db.refresh(old_doc)
+    assert old_doc.source_id == source_id
+    assert old_doc.task_id == task.task_id
+    assert old_doc.content_hash == source_hash
+    assert old_doc.source_url == result.url
+    assert "profile.longName=\"Test Co\"" in old_doc.content_excerpt
+    quote = md.profile_line("longName", payload["profile"]["longName"])
+    fact = ClaimDraft(
+        claim_id="fundamental-overview-name", agent="fundamental", type=ClaimType.FACT,
+        text="Company name: Test Co",
+        evidence=FactEvidence(content_hash=result.source.content_hash,
+                              source_document_id=result.source.source_document_id,
+                              source_url=result.url, quote=quote),
+    )
+    verified = verify_claims(db, task.task_id, [fact])[0]
+    assert verified.verified and verified.verification_note is None
+
+
 def test_financials_report_missing_fields(db):
     res = md.get_financials(db, FakeProvider(), "TCS", now=NOW)
     assert "missing_total_debt" in {i.code for i in res.issues}
@@ -91,4 +128,3 @@ def test_unfinished_daily_bar_dropped_before_1600_ist(db):
     assert res_after.rows[-1]["date"] == "2026-11-02"
     issues_after = {i.code for i in res_after.validation.issues}
     assert "unfinished_daily_bar" not in issues_after
-

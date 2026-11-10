@@ -1,8 +1,10 @@
 import hashlib
 import json
+import math
 import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Callable, Protocol
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -114,9 +116,23 @@ def fact_line(year: int, field: str, value: float) -> str:
     return f"FY{year} {field}={value!r}"
 
 
-def financials_excerpt(annual: list[dict]) -> str:
+PROFILE_FIELDS = ("longName", "sector", "industry", "marketCap", "currency")
+
+
+def profile_line(field: str, value) -> str:
+    """Canonical text line for one provider-supplied company profile field."""
+    if isinstance(value, float) and not math.isfinite(value):
+        value = None
+    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return f"profile.{field}={encoded}"
+
+
+def financials_excerpt(annual: list[dict], profile: dict | None = None) -> str:
     fields = ("revenue", "operating_income", "net_income", "total_debt", "total_equity")
-    return "\n".join(fact_line(y["year"], f, y[f]) for y in annual for f in fields if y.get(f) is not None)
+    profile = profile or {}
+    lines = [profile_line(field, profile.get(field)) for field in PROFILE_FIELDS]
+    lines.extend(fact_line(y["year"], f, y[f]) for y in annual for f in fields if y.get(f) is not None)
+    return "\n".join(lines)
 
 
 def last_close_line(date_str: str, close: float) -> str:
@@ -128,6 +144,7 @@ class Source(BaseModel):
     retrieved_at: datetime
     content_hash: str
     from_cache: bool
+    source_document_id: UUID | None = None
     stale_cache: bool = False
 
 
@@ -174,17 +191,26 @@ def canonical_url(symbol: str, kind: str = "quote") -> str:
     return base
 
 
-def _log_source(db: Session, task_id, source_type: str, title: str, src: Source, excerpt: str, url: str | None = None):
+def _log_source(db: Session, task_id, source_type: str, title: str, src: Source, excerpt: str,
+                url: str | None = None):
     if task_id is None:
-        return
-    exists = db.scalar(select(SourceDocument.source_id).where(
+        return None
+    exists = db.scalar(select(SourceDocument).where(
         SourceDocument.task_id == task_id, SourceDocument.content_hash == src.content_hash,
         SourceDocument.source_type == source_type))
     if exists:
-        return
-    db.add(SourceDocument(task_id=task_id, source_type=source_type, title=title, source_url=url,
-                          retrieved_at=src.retrieved_at, content_hash=src.content_hash, content_excerpt=excerpt))
+        if exists.content_excerpt != excerpt or exists.source_url != url:
+            exists.content_excerpt, exists.source_url = excerpt, url
+            db.commit()
+        return exists.source_id
+    document = SourceDocument(task_id=task_id, source_type=source_type, title=title, source_url=url,
+                              retrieved_at=src.retrieved_at, content_hash=src.content_hash,
+                              content_excerpt=excerpt)
+    db.add(document)
+    db.flush()
+    source_document_id = document.source_id
     db.commit()
+    return source_document_id
 
 
 class PriceResult(BaseModel):
@@ -254,9 +280,10 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
     rows = clean.assign(date=clean["date"].dt.strftime("%Y-%m-%d")).to_dict("records")
     url = canonical_url(symbol, "quote")
     if rows:
-        _log_source(db, task_id, "price", f"{symbol} OHLCV {period} via {src.provider}", src,
-                    f"rows={len(rows)} range={rows[0]['date']}..{rows[-1]['date']} "
-                    + last_close_line(rows[-1]["date"], rows[-1]["close"]), url=url)
+        src.source_document_id = _log_source(
+            db, task_id, "price", f"{symbol} OHLCV {period} via {src.provider}", src,
+            f"rows={len(rows)} range={rows[0]['date']}..{rows[-1]['date']} "
+            + last_close_line(rows[-1]["date"], rows[-1]["close"]), url=url)
     return PriceResult(ticker=normalize_ticker(ticker), market=market.upper(), symbol=symbol, period=period,
                        as_of=as_of, rows=rows, validation=report, source=src, url=url)
 
@@ -271,7 +298,8 @@ def get_financials(db: Session, provider: MarketDataProvider, ticker: str, marke
         issues.append(Issue(code="provider_unavailable", severity="warning",
                             message="Live fetch failed; serving cached snapshot"))
     url = canonical_url(symbol, "financials")
-    _log_source(db, task_id, "financials", f"{symbol} financial statements via {src.provider}", src,
-                financials_excerpt(payload.get("annual", [])), url=url)
+    src.source_document_id = _log_source(
+        db, task_id, "financials", f"{symbol} financial statements via {src.provider}", src,
+        financials_excerpt(payload.get("annual", []), payload.get("profile")), url=url)
     return FinancialsResult(ticker=normalize_ticker(ticker), market=market.upper(), symbol=symbol,
                             data=payload, issues=issues, source=src, url=url)

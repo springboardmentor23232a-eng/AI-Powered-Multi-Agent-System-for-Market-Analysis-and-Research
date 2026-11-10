@@ -37,17 +37,43 @@ def snapshot(factory, task_id):
 
 def test_end_to_end_completed(file_session_factory):
     tid = new_task(file_session_factory)
-    execute_task(tid, deps(file_session_factory))
+    financials = {
+        **FIN,
+        "profile": {
+            "longName": "Fixture Company Ltd",
+            "sector": "Fixture Sector",
+            "industry": "Fixture Industry",
+            "marketCap": 1234567890123,
+            "currency": "INR",
+            "sharesOutstanding": 5.0,
+        },
+    }
+    execute_task(tid, deps(file_session_factory,
+                           market=FakeProvider(df=make_ohlcv(400), financials=financials)))
     task, agents, claims, report = snapshot(file_session_factory, tid)
     assert task.status == TaskStatus.completed and task.latency_ms is not None
     assert set(agents) == {"fundamental", "technical", "news", "risk"}
     assert all(a.status.value == "success" for a in agents.values())
     assert claims and all(c.verified for c in claims)            # every emitted claim verifies
     assert report and "Evidence score" in report.report_content and "TCS" in report.report_content
+    content = report.report_content
+    assert content.index("## Summary") < content.index("## Company Overview")
+    assert content.index("## Company Overview") < content.index("## Fundamental Analysis")
+    assert "Market capitalisation: 12,34,56,78,90,123" in content
+    assert "Currency: INR" in content
     for ref in ("fundamental-1", "technical-1"):
         assert ref in report.report_content
     with file_session_factory() as db:   # source docs are deduplicated per task
         docs = list(db.scalars(select(SourceDocument).where(SourceDocument.task_id == tid)))
+        profile_doc = next(d for d in docs if d.source_type == "financials")
+        overview_claims = [c for c in claims if c.agent_name == "fundamental" and
+                           c.text.split(":", 1)[0] in {
+                               "Company name", "Sector", "Industry", "Market capitalisation", "Currency"}]
+        assert len(overview_claims) == 5
+        assert all(c.claim_type.value == "FACT" and c.verified for c in overview_claims)
+        assert all(c.evidence["source_document_id"] == str(profile_doc.source_id) for c in overview_claims)
+        assert all(c.evidence["content_hash"] == profile_doc.content_hash for c in overview_claims)
+        assert all(c.evidence["quote"] in profile_doc.content_excerpt for c in overview_claims)
     assert len({(d.source_type, d.content_hash) for d in docs}) == len(docs)
 
 
@@ -85,6 +111,9 @@ def test_market_data_outage_gives_partial_report_from_news_only(file_session_fac
     assert {n: a.status.value for n, a in agents.items()} == {
         "fundamental": "unavailable", "technical": "unavailable", "news": "success", "risk": "unavailable"}
     assert report and all(c.agent_name == "news" for c in claims)
+    overview = report.report_content.split("## Company Overview", 1)[1].split("## Fundamental Analysis", 1)[0]
+    assert all(f"{label}: unavailable" in overview for label in (
+        "Company name", "Sector", "Industry", "Market capitalisation", "Currency"))
 
 
 def test_total_outage_fails_task_without_report(file_session_factory):

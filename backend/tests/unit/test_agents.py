@@ -61,7 +61,9 @@ def test_fundamental_values_and_claims(db):
 
 def test_fundamental_unavailable_without_statements(db):
     r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials={"profile": {"longName": "x"}, "annual": []})))
-    assert r.status == AgentStatus.unavailable and not r.claims
+    assert r.status == AgentStatus.unavailable
+    assert [c.text for c in r.claims] == ["Company name: x"]
+    assert "No annual financial statements available" in r.limitations
 
 
 def test_fundamental_reports_missing_data_instead_of_inventing(db):
@@ -69,6 +71,93 @@ def test_fundamental_reports_missing_data_instead_of_inventing(db):
     r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin)))
     assert r.data["metrics"]["debt_to_equity"] is None and r.data["metrics"]["pe"] is None
     assert any("P/E" in l for l in r.limitations)
+
+
+def test_fundamental_company_overview_claims_are_exact_and_verified(db):
+    profile = {
+        "longName": "Fixture Company Ltd",
+        "sector": "Fixture Sector",
+        "industry": "Fixture Industry",
+        "marketCap": 1234567890123,
+        "currency": "INR",
+    }
+    fin = {"profile": profile, "annual": FIN["annual"]}
+    user = User(email="profile@x.com", password_hash="x")
+    db.add(user); db.commit()
+    task = ResearchTask(user_id=user.user_id, ticker="TCS")
+    db.add(task); db.commit()
+
+    r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(300), financials=fin),
+                                        task_id=task.task_id))
+
+    assert r.status == AgentStatus.success
+    expected = {
+        "Company name": "Fixture Company Ltd",
+        "Sector": "Fixture Sector",
+        "Industry": "Fixture Industry",
+        "Market capitalisation": "1234567890123",
+        "Currency": "INR",
+    }
+    overview = [c for c in r.claims if c.claim_id in r.data["company_overview_claim_ids"].values()]
+    assert {c.text.split(":", 1)[0]: c.text.split(":", 1)[1].strip() for c in overview} == expected
+    assert all(c.type == ClaimType.FACT for c in overview)
+    financials_doc = db.scalar(select(SourceDocument).where(
+        SourceDocument.task_id == task.task_id, SourceDocument.source_type == "financials"))
+    assert financials_doc is not None
+    assert all(c.evidence.source_document_id == financials_doc.source_id for c in overview)
+    assert all(c.evidence.content_hash == financials_doc.content_hash for c in overview)
+    assert all(c.evidence.quote in financials_doc.content_excerpt for c in overview)
+    verified = verify_claims(db, task.task_id, r.claims)
+    assert all(c.verified for c in verified if c.claim_id in r.data["company_overview_claim_ids"].values())
+    summary_claim = next(c for c in r.claims if c.type == ClaimType.INTERPRETATION)
+    assert not (set(summary_claim.evidence.supports) & set(r.data["company_overview_claim_ids"].values()))
+    assert "profile.marketCap=1234567890123" in financials_doc.content_excerpt
+    assert "profile.currency=\"INR\"" in financials_doc.content_excerpt
+
+
+def test_fundamental_company_overview_missing_profile_fields_are_unavailable(db):
+    from app.services.report import build_report
+
+    fin = {"profile": {"longName": "Fixture Company Ltd", "marketCap": 5000000},
+           "annual": FIN["annual"]}
+    user = User(email="partial-profile@x.com", password_hash="x")
+    db.add(user); db.commit()
+    task = ResearchTask(user_id=user.user_id, ticker="TCS")
+    db.add(task); db.commit()
+    r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin), task_id=task.task_id))
+
+    assert "company_name" in r.data["company_overview_claim_ids"]
+    assert "market_cap" in r.data["company_overview_claim_ids"]
+    assert not {"sector", "industry", "currency"} & r.data["company_overview_claim_ids"].keys()
+    for label in ("Sector", "Industry", "Currency"):
+        assert any(f"{label} unavailable" in limitation for limitation in r.limitations)
+    assert not any("unavailable" in c.text.lower() for c in r.claims)
+    verified = verify_claims(db, task.task_id, r.claims)
+    assert all(c.verified for c in verified if c.type == ClaimType.FACT)
+    report = build_report(
+        ticker="TCS", market="NSE", period="2y", as_of=None, generated_at=NOW,
+        results={"fundamental": r}, claims=verified, contradictions=[], sources=[],
+    )["content"]
+    overview = report.split("## Company Overview", 1)[1].split("## Fundamental Analysis", 1)[0]
+    assert "## Company Overview" in report
+    assert "Company name: Fixture Company Ltd" in overview
+    assert "Market capitalisation: 50,00,000" in overview
+    assert "Sector: unavailable" in overview
+    assert "Industry: unavailable" in overview
+    assert "Currency: unavailable" in overview
+
+
+def test_fundamental_profile_survives_missing_annual_statements(db):
+    fin = {"profile": {"longName": "Fixture Company Ltd", "currency": "INR"}, "annual": []}
+    r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin)))
+
+    assert r.status == AgentStatus.unavailable
+    assert r.data["company_overview_claim_ids"].keys() == {"company_name", "currency"}
+    assert {c.text for c in r.claims} == {
+        "Company name: Fixture Company Ltd",
+        "Currency: INR",
+    }
+    assert "No annual financial statements available" in r.limitations
 
 
 def test_technical_bullish_trend(db):

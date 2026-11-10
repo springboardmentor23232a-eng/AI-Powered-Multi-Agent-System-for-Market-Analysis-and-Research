@@ -1,3 +1,5 @@
+import math
+
 from app.agents.base import AgentContext, ClaimBuilder, num, pct
 from app.schemas.agents import AgentResult, AgentStatus, FundamentalOutput, Signal
 from app.services import market_data as md
@@ -5,6 +7,13 @@ from app.services.market_data import ProviderError
 
 LABELS = {"revenue_growth": "revenue growth", "net_margin": "net margin", "operating_margin": "operating margin",
           "debt_to_equity": "debt to equity", "roe": "ROE", "pe": "P/E", "pb": "P/B"}
+OVERVIEW_FIELDS = (
+    ("company_name", "longName", "Company name"),
+    ("sector", "sector", "Sector"),
+    ("industry", "industry", "Industry"),
+    ("market_cap", "marketCap", "Market capitalisation"),
+    ("currency", "currency", "Currency"),
+)
 
 
 def score_fundamentals(m: dict) -> Signal:
@@ -31,18 +40,36 @@ class FundamentalAgent:
         fin = md.get_financials(ctx.db, ctx.market, ctx.ticker, ctx.market_code, task_id=ctx.task_id, now=ctx.now)
         limitations = [i.message for i in fin.issues]
         annual = sorted(fin.data.get("annual") or [], key=lambda y: -y["year"])
+        profile = fin.data.get("profile") or {}
+        b, m = ClaimBuilder(self.name), {}
+        overview_claim_ids = {}
+        overview_unavailable = []
+        for key, provider_field, label in OVERVIEW_FIELDS:
+            value = profile.get(provider_field)
+            if isinstance(value, float) and not math.isfinite(value):
+                value = None
+            if value is None or (isinstance(value, str) and not value.strip()):
+                overview_unavailable.append(key)
+                limitations.append(f"{label} unavailable: not provided by the company profile")
+                continue
+            quote = md.profile_line(provider_field, value)
+            overview_claim_ids[key] = b.fact(
+                f"{label}: {value}", fin.source.content_hash, quote, url=fin.url, key=f"overview_{key}",
+                supportable=False, source_document_id=fin.source.source_document_id)
         if not annual:
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
-                               limitations=limitations or ["No financial statements available"])
+                               data={"company_overview_claim_ids": overview_claim_ids,
+                                     "company_overview_unavailable": overview_unavailable},
+                               claims=b.claims,
+                               limitations=limitations + ["No annual financial statements available"])
         cur, prev = annual[0], (annual[1] if len(annual) > 1 else {})
         fy, py = cur["year"], prev.get("year")
-        b, m = ClaimBuilder(self.name), {}
         h = fin.source.content_hash
 
         for field, label in (("revenue", "revenue"), ("net_income", "net income")):
             if cur.get(field) is not None:
                 b.fact(f"FY{fy} {label} was {cur[field]:,.0f}", h, md.fact_line(fy, field, cur[field]),
-                       url=fin.url, key=f"{field}_fact")
+                       url=fin.url, key=f"{field}_fact", source_document_id=fin.source.source_document_id)
 
         m["revenue_growth"] = b.calc(f"Revenue growth FY{py} to FY{fy}", "growth_rate",
                                      {"current": cur.get("revenue"), "previous": prev.get("revenue")}, "revenue_growth")
@@ -66,7 +93,8 @@ class FundamentalAgent:
                 last = prices.rows[-1]
                 price = last["close"]
                 b.fact(f"Latest close was {price:,.2f} on {last['date']}", prices.source.content_hash,
-                       md.last_close_line(last["date"], price), url=prices.url, key="price_fact")
+                       md.last_close_line(last["date"], price), url=prices.url, key="price_fact",
+                       source_document_id=prices.source.source_document_id)
         except ProviderError:
             pass
         if price is None:
@@ -96,5 +124,7 @@ class FundamentalAgent:
             trend={f: [y[f] for y in reversed(annual) if y.get(f) is not None] for f in ("revenue", "net_income")},
             signal=signal, summary=summary)
         return AgentResult(agent=self.name, status=AgentStatus.success,
-                           data={**out.model_dump(mode="json"), "claim_ids": b.index}, claims=b.claims,
+                           data={**out.model_dump(mode="json"), "claim_ids": b.index,
+                                 "company_overview_claim_ids": overview_claim_ids,
+                                 "company_overview_unavailable": overview_unavailable}, claims=b.claims,
                            limitations=limitations)

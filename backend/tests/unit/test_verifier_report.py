@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
-from app.models import ResearchTask, SourceDocument, User
+from app.models import ResearchReport, ResearchTask, SourceDocument, User
 from app.schemas.agents import AgentResult, AgentStatus
 from app.schemas.claims import CalcEvidence, ClaimDraft, ClaimType, FactEvidence, InterpretationEvidence
+from app.evaluation.metrics import REQUIRED_SECTIONS, report_completeness
 from app.services.report import build_report, evidence_score
 from app.services.verifier import verify_claims
 
@@ -10,20 +12,25 @@ from app.services.verifier import verify_claims
 def make_task(db):
     u = User(email="u@x.com", password_hash="x"); db.add(u); db.commit()
     t = ResearchTask(user_id=u.user_id, ticker="TCS"); db.add(t); db.commit()
-    db.add(SourceDocument(task_id=t.task_id, source_type="news", title="t", content_hash="h1",
-                          content_excerpt="TCS profit rises sharply"))
+    source = SourceDocument(task_id=t.task_id, source_type="news", title="t", content_hash="h1",
+                            source_url="https://news.test/t", content_excerpt="TCS profit rises sharply")
+    db.add(source)
     db.commit()
+    t.test_source_document_id = source.source_id
     return t
 
 
-def claims():
+def claims(source_document_id):
     return [
         ClaimDraft(claim_id="a-1", agent="a", type=ClaimType.FACT, text="good fact",
-                   evidence=FactEvidence(content_hash="h1", quote="profit rises")),
+                   evidence=FactEvidence(content_hash="h1", source_document_id=source_document_id,
+                                         source_url="https://news.test/t", quote="profit rises")),
         ClaimDraft(claim_id="a-2", agent="a", type=ClaimType.FACT, text="bad quote",
-                   evidence=FactEvidence(content_hash="h1", quote="profit collapses")),
+                   evidence=FactEvidence(content_hash="h1", source_document_id=source_document_id,
+                                         source_url="https://news.test/t", quote="profit collapses")),
         ClaimDraft(claim_id="a-3", agent="a", type=ClaimType.FACT, text="no source",
-                   evidence=FactEvidence(content_hash="zzz", quote="x")),
+                   evidence=FactEvidence(content_hash="zzz", source_document_id=source_document_id,
+                                         source_url="https://news.test/t", quote="x")),
         ClaimDraft(claim_id="a-4", agent="a", type=ClaimType.CALCULATED, text="margin",
                    evidence=CalcEvidence(function="margin", inputs={"numerator": 20, "revenue": 100}, result=0.2)),
         ClaimDraft(claim_id="a-5", agent="a", type=ClaimType.CALCULATED, text="tampered",
@@ -43,10 +50,10 @@ def claims():
 
 def test_verifier_blocks_unsupported_claims(db):
     t = make_task(db)
-    out = {c.claim_id: c for c in verify_claims(db, t.task_id, claims())}
+    out = {c.claim_id: c for c in verify_claims(db, t.task_id, claims(t.test_source_document_id))}
     assert [k for k, v in out.items() if v.verified] == ["a-1", "a-4", "a-7"]
     assert "Quote not found" in out["a-2"].verification_note
-    assert "No source document" in out["a-3"].verification_note
+    assert "content hash differs" in out["a-3"].verification_note
     assert "differs" in out["a-5"].verification_note
     assert "Tool re-run failed" in out["a-6"].verification_note
     assert "Unsupported by" in out["a-8"].verification_note
@@ -54,7 +61,7 @@ def test_verifier_blocks_unsupported_claims(db):
 
 def test_report_contains_only_verified_claims_and_marks_unavailable(db):
     t = make_task(db)
-    vc = verify_claims(db, t.task_id, claims())
+    vc = verify_claims(db, t.task_id, claims(t.test_source_document_id))
     results = {
         "fundamental": AgentResult(agent="fundamental", status=AgentStatus.success, data={"signal": "bullish"}),
         "news": AgentResult(agent="news", status=AgentStatus.unavailable, error="news down",
@@ -73,3 +80,102 @@ def test_report_contains_only_verified_claims_and_marks_unavailable(db):
     assert "7 claim(s) failed verification" in rep["limitations"]
     assert rep["score"] == evidence_score(vc) and rep["score"]["verified"] == 3
     assert "not investment advice" in text
+
+
+def test_company_overview_is_immediately_after_summary(db):
+    t = make_task(db)
+    overview = ClaimDraft(
+        claim_id="fundamental-overview-name", agent="fundamental", type=ClaimType.FACT,
+        text="Company name: Fixture Company Ltd",
+        evidence=FactEvidence(content_hash="h1", source_document_id=t.test_source_document_id,
+                              source_url="https://news.test/t", quote="TCS profit rises sharply"),
+    )
+    verified = verify_claims(db, t.task_id, [overview])
+    results = {
+        "fundamental": AgentResult(agent="fundamental", status=AgentStatus.success,
+                                   data={"company_overview_claim_ids": {"company_name": overview.claim_id}}),
+    }
+
+    report = build_report(ticker="TCS", market="NSE", period="2y", as_of=None,
+                          generated_at=datetime(2026, 11, 2, tzinfo=timezone.utc), results=results,
+                          claims=verified, contradictions=[], sources=[], company_name="Tata Consultancy Services")
+
+    content = report["content"]
+    assert content.index("## Summary") < content.index("## Company Overview")
+    assert content.index("## Company Overview") < content.index("## Fundamental Analysis")
+    assert "Company name: Fixture Company Ltd" in content
+
+
+def test_verifier_requires_valid_source_document_reference(db):
+    task = make_task(db)
+    source_id = task.test_source_document_id
+
+    def claim(source_document_id, content_hash="h1", source_url="https://news.test/t"):
+        return ClaimDraft(
+            claim_id="fact", agent="test", type=ClaimType.FACT, text="verified source fact",
+            evidence=FactEvidence(content_hash=content_hash, source_document_id=source_document_id,
+                                  source_url=source_url, quote="profit rises"),
+        )
+
+    assert verify_claims(db, task.task_id, [claim(source_id)])[0].verified
+    missing_ref = verify_claims(db, task.task_id, [claim(None)])[0]
+    assert not missing_ref.verified and "No source document reference" in missing_ref.verification_note
+    nonexistent_ref = verify_claims(db, task.task_id, [claim(uuid4())])[0]
+    assert not nonexistent_ref.verified and "No source document with this ID" in nonexistent_ref.verification_note
+
+    other_user = User(email="cross-task@x.com", password_hash="x")
+    db.add(other_user); db.commit()
+    other_task = ResearchTask(user_id=other_user.user_id, ticker="INFY")
+    db.add(other_task); db.commit()
+    cross_task = verify_claims(db, other_task.task_id, [claim(source_id)])[0]
+    assert not cross_task.verified and "No source document with this ID" in cross_task.verification_note
+
+    wrong_hash = verify_claims(db, task.task_id, [claim(source_id, content_hash="wrong")])[0]
+    assert not wrong_hash.verified and "content hash differs" in wrong_hash.verification_note
+    wrong_url = verify_claims(db, task.task_id, [claim(source_id, source_url="https://wrong.test")])[0]
+    assert not wrong_url.verified and "URL differs" in wrong_url.verification_note
+
+
+def test_market_cap_claim_stays_raw_while_report_groups_digits(db):
+    task = make_task(db)
+    raw = "1234567890123"
+    claim = ClaimDraft(
+        claim_id="fundamental-market-cap", agent="fundamental", type=ClaimType.FACT,
+        text=f"Market capitalisation: {raw}",
+        evidence=FactEvidence(content_hash="h1", source_document_id=task.test_source_document_id,
+                              source_url="https://news.test/t", quote="profit rises"),
+    )
+    verified = verify_claims(db, task.task_id, [claim])
+    assert verified[0].verified
+    assert verified[0].text == f"Market capitalisation: {raw}"
+
+    report = build_report(ticker="TCS", market="NSE", period="2y", as_of=None,
+                          generated_at=datetime(2026, 11, 2, tzinfo=timezone.utc),
+                          results={"fundamental": AgentResult(
+                              agent="fundamental", status=AgentStatus.success,
+                              data={"company_overview_claim_ids": {"market_cap": claim.claim_id}})},
+                          claims=verified, contradictions=[], sources=[])
+
+    assert "Market capitalisation: 12,34,56,78,90,123" in report["content"]
+    assert f"Market capitalisation: {raw} `" not in report["content"]
+
+
+def test_report_completeness_marks_legacy_report_incomplete(db):
+    user = User(email="complete@x.com", password_hash="x")
+    db.add(user); db.commit()
+    legacy_task = ResearchTask(user_id=user.user_id, ticker="OLD")
+    current_task = ResearchTask(user_id=user.user_id, ticker="NEW")
+    db.add_all([legacy_task, current_task]); db.commit()
+    old_content = "\n".join(section for section in REQUIRED_SECTIONS if section != "## Company Overview")
+    new_content = "\n".join(REQUIRED_SECTIONS)
+    db.add_all([
+        ResearchReport(task_id=legacy_task.task_id, report_content=old_content, summary="", limitations=""),
+        ResearchReport(task_id=current_task.task_id, report_content=new_content, summary="", limitations=""),
+    ])
+    db.commit()
+
+    result = report_completeness(db, [legacy_task.task_id, current_task.task_id])
+
+    assert "## Company Overview" in result["required_sections"]
+    assert result["reports"] == 2
+    assert result["complete_percent"] == 50.0
