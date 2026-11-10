@@ -16,6 +16,7 @@ from app.schemas.agents import AgentResult, AgentStatus
 from app.schemas.claims import ClaimType
 from app.services.llm import TemplateLLM, numbers_grounded
 from app.services.market_data import ProviderError
+from app.services.verifier import verify_claims
 from app.tools import run_tool
 from tests.fakes import FIN, FakeNews, FakeProvider, article, make_ohlcv
 
@@ -83,6 +84,8 @@ def test_technical_bullish_trend(db):
 
 
 def test_technical_ema20_and_historical_returns(db):
+    from app.evaluation.reference import ref_ema, ref_total_return
+
     r = TechnicalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(300))))
     assert r.status == AgentStatus.success
     ind = r.data["indicators"]
@@ -106,11 +109,22 @@ def test_technical_ema20_and_historical_returns(db):
     assert "return_3m" in claim_ids
     assert "return_6m" in claim_ids
     assert "return_1y" in claim_ids
+    calculated = {c.claim_id: c for c in r.claims if c.type == ClaimType.CALCULATED}
+    ema_claim = calculated[claim_ids["ema20"]]
+    ema_values = ema_claim.evidence.inputs["values"]
+    assert ind["ema20"] == pytest.approx(ref_ema(ema_values, 20))
+    for sessions, key in ((21, "return_1m"), (63, "return_3m"), (126, "return_6m"), (252, "return_1y")):
+        claim = calculated[claim_ids[key]]
+        values = claim.evidence.inputs["values"]
+        assert len(values) == sessions + 1
+        assert claim.evidence.result == pytest.approx(ref_total_return(values))
+    verified = verify_claims(db, None, r.claims)
+    assert all(c.verified for c in verified if c.type == ClaimType.CALCULATED)
     assert_reproducible(r)
 
 
 def test_technical_returns_missing_on_insufficient_history(db):
-    # 120 sessions: return_1m (21) and return_3m (63) exist, but return_6m (126) and return_1y (252) cannot
+    # 120 sessions cover 21/63-session returns, but not the 126/252-session windows.
     r = TechnicalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(120))))
     assert r.status == AgentStatus.success
     ind = r.data["indicators"]

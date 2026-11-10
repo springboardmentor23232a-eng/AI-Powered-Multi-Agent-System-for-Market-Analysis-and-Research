@@ -41,17 +41,21 @@ class TechnicalAgent:
             (mac["macd"], mac["signal"], mac["histogram"]) if mac else (None, None, None))
         ind["volatility"] = b.calc("Annualised historical volatility", "historical_volatility", v, "volatility")
 
-        for bars, key, label in [
+        for sessions, key, label in [
             (21, "return_1m", "1-month total return"),
             (63, "return_3m", "3-month total return"),
             (126, "return_6m", "6-month total return"),
             (252, "return_1y", "1-year total return"),
         ]:
-            if len(closes) >= bars:
-                ind[key] = b.calc(label, "total_return", {"values": closes[-bars:]}, key)
+            observations = sessions + 1
+            if len(closes) >= observations:
+                ind[key] = b.calc(label, "total_return", {"values": closes[-observations:]}, key)
             else:
                 ind[key] = None
-                limitations.append(f"{label} not computed: insufficient price history ({len(closes)} < {bars} sessions)")
+                limitations.append(
+                    f"{label} not computed: insufficient price history "
+                    f"({len(closes)} < {observations} observations for {sessions} sessions)"
+                )
 
         close, e20, s50, s200, hist = closes[-1], ind["ema20"], ind["sma50"], ind["sma200"], ind["macd_histogram"]
         conditions, score = [], 0
