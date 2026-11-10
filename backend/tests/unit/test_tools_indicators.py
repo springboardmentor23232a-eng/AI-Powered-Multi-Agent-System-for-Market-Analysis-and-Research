@@ -35,6 +35,14 @@ def test_ema_hand_values():
     assert ema([5.0] * 10, 4).dropna().eq(5.0).all()
 
 
+def test_ema20_matches_reference():
+    from app.evaluation.reference import ref_ema
+    rng = np.random.default_rng(123)
+    p = list(100 * np.exp(np.cumsum(rng.normal(0, 0.01, 100))))
+    val = ema(p, 20).dropna().iloc[-1]
+    assert float(val) == pytest.approx(ref_ema(p, 20), abs=1e-12)
+
+
 def test_rsi_hand_values():
     out = rsi([10, 11, 10, 12, 13], period=3)
     assert out.iloc[3] == pytest.approx(75.0, abs=1e-9)           # RS = (1)/(1/3) = 3

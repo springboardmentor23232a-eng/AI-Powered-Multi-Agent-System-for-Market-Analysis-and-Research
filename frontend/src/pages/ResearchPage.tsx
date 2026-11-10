@@ -9,7 +9,7 @@ import type {
 import { ClaimTag, EvidenceBadge, SignalPill, StatusPill } from "../components/Badges";
 import { TechnicalCharts } from "../components/Charts";
 import { ContradictionMatrix } from "../components/ContradictionMatrix";
-import { ClaimsTable, FundamentalsPanel, NewsPanel, RiskPanel } from "../components/Panels";
+import { ClaimsTable, FundamentalsPanel, NewsPanel, RiskPanel, TechnicalPanel } from "../components/Panels";
 import { isTerminal } from "../lib/format";
 import type { MatrixAgent } from "../lib/matrix";
 
@@ -131,7 +131,12 @@ export default function ResearchPage() {
               </article>
             </div>
           )}
-          {tab === "Charts" && (loaded.technical && ok(loaded.technical) ? <TechnicalCharts chart={loaded.technical.data.chart} /> : <Unavailable agent={loaded.technical} name="Technical analysis" />)}
+          {tab === "Charts" && (loaded.technical && ok(loaded.technical) ? (
+            <div className="space-y-6">
+              <TechnicalPanel data={loaded.technical.data} limitations={loaded.technical.limitations} />
+              <TechnicalCharts chart={loaded.technical.data.chart} />
+            </div>
+          ) : <Unavailable agent={loaded.technical} name="Technical analysis" />)}
           {tab === "Fundamentals" && (loaded.fundamental && ok(loaded.fundamental) ? <FundamentalsPanel data={loaded.fundamental.data} limitations={loaded.fundamental.limitations} /> : <Unavailable agent={loaded.fundamental} name="Fundamental analysis" />)}
           {tab === "News" && (loaded.news && ok(loaded.news) ? <NewsPanel data={loaded.news.data} limitations={loaded.news.limitations} /> : <Unavailable agent={loaded.news} name="News analysis" />)}
           {tab === "Risk" && (loaded.risk && ok(loaded.risk) ? <RiskPanel data={loaded.risk.data} limitations={loaded.risk.limitations} /> : <Unavailable agent={loaded.risk} name="Risk analysis" />)}

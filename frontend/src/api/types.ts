@@ -33,6 +33,7 @@ export interface FundamentalData {
 export interface ChartSeries {
   dates: string[];
   close: number[];
+  ema20?: (number | null)[];
   sma50: (number | null)[];
   sma200: (number | null)[];
   rsi14: (number | null)[];

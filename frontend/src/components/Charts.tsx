@@ -12,6 +12,7 @@ export function TechnicalCharts({ chart }: { chart: ChartSeries }) {
         <Block title="Price and moving averages">
           <PlotlyChart height={320} data={[
             { x, y: chart.close, type: "scatter", mode: "lines", name: "Close", line: { color: "#0f172a", width: 1.5 } },
+            ...(chart.ema20 ? [{ x, y: chart.ema20, type: "scatter" as const, mode: "lines" as const, name: "EMA 20", line: { color: "#10b981", width: 1.2 } }] : []),
             { x, y: chart.sma50, type: "scatter", mode: "lines", name: "SMA 50", line: { color: "#2563eb", width: 1 } },
             { x, y: chart.sma200, type: "scatter", mode: "lines", name: "SMA 200", line: { color: "#dc2626", width: 1 } },
           ]} />

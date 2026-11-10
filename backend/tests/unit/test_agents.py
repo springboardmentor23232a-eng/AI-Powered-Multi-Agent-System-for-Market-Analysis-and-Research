@@ -82,6 +82,46 @@ def test_technical_bullish_trend(db):
     assert fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS"
 
 
+def test_technical_ema20_and_historical_returns(db):
+    r = TechnicalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(300))))
+    assert r.status == AgentStatus.success
+    ind = r.data["indicators"]
+    assert ind["ema20"] is not None
+    assert ind["return_1m"] is not None
+    assert ind["return_3m"] is not None
+    assert ind["return_6m"] is not None
+    assert ind["return_1y"] is not None
+    # Verify condition
+    assert any("20-day EMA" in c for c in r.data["conditions"])
+    # Verify chart series
+    chart = r.data["chart"]
+    assert "ema20" in chart
+    assert len(chart["ema20"]) == len(chart["close"])
+    assert chart["ema20"][0] is None  # warmup period is None
+    assert chart["ema20"][-1] is not None
+    # Verify calculated claims exist and are reproducible
+    claim_ids = r.data["claim_ids"]
+    assert "ema20" in claim_ids
+    assert "return_1m" in claim_ids
+    assert "return_3m" in claim_ids
+    assert "return_6m" in claim_ids
+    assert "return_1y" in claim_ids
+    assert_reproducible(r)
+
+
+def test_technical_returns_missing_on_insufficient_history(db):
+    # 120 sessions: return_1m (21) and return_3m (63) exist, but return_6m (126) and return_1y (252) cannot
+    r = TechnicalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(120))))
+    assert r.status == AgentStatus.success
+    ind = r.data["indicators"]
+    assert ind["return_1m"] is not None
+    assert ind["return_3m"] is not None
+    assert ind["return_6m"] is None
+    assert ind["return_1y"] is None
+    assert any("6-month total return not computed" in l for l in r.limitations)
+    assert any("1-year total return not computed" in l for l in r.limitations)
+
+
 def test_technical_bearish_trend(db):
     df = make_ohlcv(300)
     df[["open", "high", "low", "close"]] = df[["open", "high", "low", "close"]].iloc[::-1].to_numpy()
