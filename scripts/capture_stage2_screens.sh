@@ -15,8 +15,9 @@ PYTHONPATH=backend DATABASE_URL="postgresql+psycopg2://chandu@/veritas_test?host
 DATABASE_URL="postgresql+psycopg2://chandu@/veritas_test?host=/tmp&port=5433" PYTHONPATH=backend .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 &
 BACKEND_PID=$!
 
-# Start frontend preview
+# Build frontend targeting port 8001
 cd frontend
+VITE_API_URL=http://127.0.0.1:8001 npm run build
 npx vite preview --host 127.0.0.1 --port 5173 &
 FRONTEND_PID=$!
 cd "$DIR"
@@ -40,6 +41,6 @@ for i in {1..30}; do
 done
 
 # Run Electron screenshotter
-env -u ELECTRON_RUN_AS_NODE /usr/lib/electron39/electron --no-sandbox --ozone-platform=headless --disable-gpu /tmp/capture_stage2.js
+env -u ELECTRON_RUN_AS_NODE /usr/lib/electron39/electron --no-sandbox --ozone-platform=headless --disable-gpu /tmp/capture_all_panels.js
 
 echo "All done!"

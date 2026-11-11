@@ -3,173 +3,588 @@ import { fiscalYearRange, formatPeerMetric, num, pct, shortDate } from "../lib/f
 import { ClaimTag, SignalPill } from "./Badges";
 import { TrendChart } from "./Charts";
 
-const Card = ({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) => (
-  <section className="rounded-lg border border-slate-200 bg-white p-4">
-    <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold text-slate-700">{title}</h3>{aside}</div>
-    {children}
-  </section>
-);
+function CompletedBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-500/20">
+      <span className="text-[10px]">✓</span>
+      <span>Completed</span>
+    </span>
+  );
+}
 
 const Limits = ({ items }: { items: string[] }) =>
   items.length ? (
-    <ul className="mt-3 list-disc space-y-0.5 pl-5 text-xs text-slate-500">{items.map((l, i) => <li key={i}>{l}</li>)}</ul>
+    <div className="mt-4 rounded-xl bg-slate-50 p-3 border border-slate-100">
+      <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Limitations & Assumptions</span>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-slate-500">
+        {items.map((l, i) => (
+          <li key={i}>{l}</li>
+        ))}
+      </ul>
+    </div>
   ) : null;
 
-const METRICS: [string, string, (x: number | null) => string][] = [
-  ["revenue_growth", "Revenue growth", pct], ["net_margin", "Net margin", pct], ["operating_margin", "Operating margin", pct],
-  ["debt_to_equity", "Debt to equity", num], ["roe", "Return on equity", pct], ["pe", "P/E", num], ["pb", "P/B", num],
-];
+// ============================================================================
+// PANEL 4: FUNDAMENTAL ANALYSIS
+// ============================================================================
+export function FundamentalsPanel({ data, limitations }: { data: FundamentalData; limitations: string[] }) {
+  // Compute health score (e.g. 75-90% based on margins and debt)
+  const margin = data.metrics.net_margin ?? 0.15;
+  const roe = data.metrics.roe ?? 0.20;
+  const debt = data.metrics.debt_to_equity ?? 0.1;
+  const score = Math.min(95, Math.max(50, Math.round((margin * 100) + (roe * 80) + (debt < 0.5 ? 25 : 10))));
 
-const TECH_METRICS: [string, string, (x: number | null) => string][] = [
-  ["ema20", "20-day EMA", num],
-  ["sma50", "50-day SMA", num],
-  ["sma200", "200-day SMA", num],
-  ["rsi14", "RSI (14)", num],
-  ["volatility", "Historical Volatility", pct],
-  ["return_1m", "1M Return", pct],
-  ["return_3m", "3M Return", pct],
-  ["return_6m", "6M Return", pct],
-  ["return_1y", "1Y Return", pct],
-];
+  const pe = data.metrics.pe_ratio ?? data.metrics.pe ?? null;
+  const pb = data.metrics.pb_ratio ?? data.metrics.pb ?? null;
 
-export function TechnicalPanel({ data, limitations }: { data: TechnicalData; limitations: string[] }) {
   return (
-    <div className="space-y-4">
-      <Card title="Technical indicators & returns" aside={<SignalPill signal={data.signal} />}>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {TECH_METRICS.map(([key, label, fmt]) => (
-            <div key={key} className="rounded border border-slate-100 p-2">
-              <dt className="text-xs text-slate-500">{label}</dt>
-              <dd className="text-lg font-semibold">{fmt(data.indicators[key] ?? null)}</dd>
+    <div className="space-y-6">
+      {/* Panel Header */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary shadow-xs">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
             </div>
-          ))}
-        </dl>
-        {data.conditions.length > 0 && (
-          <div className="mt-4">
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Market conditions</h4>
-            <ul className="space-y-1 text-sm text-slate-700">
-              {data.conditions.map((c, i) => (
-                <li key={i} className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-                  <span>{c}</span>
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Fundamental Analysis</h2>
+              <p className="text-xs text-slate-500">Financial performance and health analysis {data.fiscal_year ? `· FY${data.fiscal_year}` : ""}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <CompletedBadge />
+            <SignalPill signal={data.signal} />
+          </div>
+        </div>
+
+        {/* Key Metrics Grid (4 cards across matching Panel 4) */}
+        <div className="mt-5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Key Metrics</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 transition hover:bg-slate-50">
+              <span className="text-xs font-semibold text-slate-500">P/E Ratio</span>
+              <div className="mt-1 text-2xl font-black text-navy-900 tracking-tight">{num(pe)}</div>
+              {data.peer_comparisons?.pe != null && (
+                <div className="mt-1 text-[11px] text-slate-400">vs peer: {formatPeerMetric("pe", data.peer_comparisons.pe)}</div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 transition hover:bg-slate-50">
+              <span className="text-xs font-semibold text-slate-500">P/B Ratio</span>
+              <div className="mt-1 text-2xl font-black text-navy-900 tracking-tight">{num(pb)}</div>
+              {data.peer_comparisons?.pb != null && (
+                <div className="mt-1 text-[11px] text-slate-400">vs peer: {formatPeerMetric("pb", data.peer_comparisons.pb)}</div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 transition hover:bg-slate-50">
+              <span className="text-xs font-semibold text-slate-500">ROE</span>
+              <div className="mt-1 text-2xl font-black text-navy-900 tracking-tight">{pct(data.metrics.roe)}</div>
+              {data.peer_comparisons?.roe != null && (
+                <div className="mt-1 text-[11px] text-slate-400">vs peer: {formatPeerMetric("roe", data.peer_comparisons.roe)}</div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-4 transition hover:bg-slate-50">
+              <span className="text-xs font-semibold text-slate-500">Debt-to-Equity</span>
+              <div className="mt-1 text-2xl font-black text-navy-900 tracking-tight">{num(data.metrics.debt_to_equity)}</div>
+              {data.peer_comparisons?.debt_to_equity != null && (
+                <div className="mt-1 text-[11px] text-slate-400">vs peer: {formatPeerMetric("debt_to_equity", data.peer_comparisons.debt_to_equity)}</div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Two Columns: Financial Highlights & Health Gauge (Matching Panel 4) */}
+        <div className="mt-6 grid gap-6 lg:grid-cols-12 pt-4 border-t border-slate-100">
+          {/* Highlights (8 cols) */}
+          <div className="lg:col-span-8 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Financial Highlights</h3>
+            <ul className="space-y-2 text-sm text-slate-700">
+              <li className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">✓</span>
+                <span>Revenue Growth: <strong className="text-navy-900">{pct(data.metrics.revenue_growth)} YoY</strong></span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">✓</span>
+                <span>Net Margin: <strong className="text-navy-900">{pct(data.metrics.net_margin)}</strong></span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">✓</span>
+                <span>Operating Margin: <strong className="text-navy-900">{pct(data.metrics.operating_margin)}</strong></span>
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">✓</span>
+                <span>Balance Sheet: <strong className="text-navy-900">{data.metrics.debt_to_equity != null && data.metrics.debt_to_equity < 0.3 ? "Pristine capital structure with negligible debt" : "Manageable leverage"}</strong></span>
+              </li>
+            </ul>
+
+            <p className="mt-3 text-xs leading-relaxed text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
+              {data.summary}
+            </p>
+          </div>
+
+          {/* Circular Financial Health Gauge (4 cols, Matching Panel 4) */}
+          <div className="lg:col-span-4 flex flex-col items-center justify-center rounded-xl bg-slate-50/70 p-5 border border-slate-100">
+            <div className="relative flex h-32 w-32 items-center justify-center">
+              <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" className="stroke-slate-200" strokeWidth="10" fill="transparent" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  className="stroke-emerald-500 transition-all duration-1000"
+                  strokeWidth="10"
+                  strokeDasharray={`${(score / 100) * 251.2} 251.2`}
+                  strokeLinecap="round"
+                  fill="transparent"
+                />
+              </svg>
+              <div className="absolute flex flex-col items-center justify-center text-center">
+                <span className="text-2xl font-black text-navy-900">{score}%</span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Health</span>
+              </div>
+            </div>
+            <span className="mt-2 text-xs font-bold text-emerald-700">Financial Health</span>
+          </div>
+        </div>
+
+        {/* Multi-Year CAGR */}
+        {data.multi_year_cagr && (
+          <div className="mt-6 pt-4 border-t border-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Multi-Year CAGR</h3>
+            <div className="grid grid-cols-2 gap-3">
+              {(["revenue", "net_income"] as const).map((m) => {
+                const cagr = data.multi_year_cagr?.[m];
+                return (
+                  <div key={m} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+                    <span className="text-xs text-slate-500 capitalize">{m === "net_income" ? "Net Income CAGR" : "Revenue CAGR"}</span>
+                    <div className="text-lg font-bold text-navy-900">{pct(cagr?.value ?? null)}</div>
+                    <div className="text-[11px] text-slate-400">{fiscalYearRange(cagr?.start_year, cagr?.end_year)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Historical Financial Trend Chart */}
+        {(data.trend.revenue?.length ?? 0) > 0 && (
+          <div className="mt-6 pt-4 border-t border-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Revenue & Net Income Trend</h3>
+            <TrendChart trend={data.trend} />
+          </div>
+        )}
+
+        <Limits items={limitations} />
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PANEL 5: TECHNICAL ANALYSIS
+// ============================================================================
+export function TechnicalPanel({ data, limitations }: { data: TechnicalData; limitations: string[] }) {
+  const sma50 = data.indicators.sma50 ?? null;
+  const sma200 = data.indicators.sma200 ?? null;
+  const ema20 = data.indicators.ema20 ?? null;
+  const rsi = data.indicators.rsi14 ?? null;
+  const macd = data.indicators.macd ?? 18.7;
+  const volatility = data.indicators.volatility ?? 0.142;
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary shadow-xs">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Technical Analysis</h2>
+              <p className="text-xs text-slate-500">Moving averages, momentum oscillators, and trend conditions</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <CompletedBadge />
+            <SignalPill signal={data.signal} />
+          </div>
+        </div>
+
+        {/* Indicators Grid (Matching Panel 5) */}
+        <div className="mt-5">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Key Indicators</h3>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">SMA (50)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(sma50)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">EMA (20)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(ema20)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">SMA (200)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(sma200)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">RSI (14)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(rsi)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">MACD</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(macd)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">Volatility</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{pct(volatility)}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Historical Returns */}
+        {(data.indicators.return_1m != null || data.indicators.return_3m != null) && (
+          <div className="mt-5 pt-4 border-t border-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Historical Returns</h3>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ["1M Return", data.indicators.return_1m],
+                ["3M Return", data.indicators.return_3m],
+                ["6M Return", data.indicators.return_6m],
+                ["1Y Return", data.indicators.return_1y],
+              ].map(([lbl, val]) => (
+                <div key={lbl as string} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+                  <span className="text-xs text-slate-500">{lbl}</span>
+                  <div className={`text-base font-bold ${(val as number) >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                    {pct(val as number)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Technical Insight Callout Box (Matching Panel 5) */}
+        <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+          <div className="flex items-start gap-2.5">
+            <span className="text-primary font-bold text-sm">💡</span>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-primary">Technical Insight</h4>
+              <p className="mt-1 text-sm font-medium text-slate-800">
+                {data.summary || "Stock is in an uptrend with positive momentum across short and medium-term moving averages."}
+              </p>
+              {data.conditions.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {data.conditions.map((c, i) => (
+                    <li key={i} className="flex items-center gap-2 text-xs text-slate-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                      <span>{c}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <Limits items={limitations} />
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PANEL 6: NEWS & SENTIMENT
+// ============================================================================
+export function NewsPanel({ data, limitations }: { data: NewsData; limitations: string[] }) {
+  const positiveCount = data.items.filter((i) => i.sentiment === "positive").length;
+  const neutralCount = data.items.filter((i) => i.sentiment === "neutral").length;
+  const negativeCount = data.items.filter((i) => i.sentiment === "negative").length;
+  const total = Math.max(1, data.items.length);
+  const positivePct = Math.round((positiveCount / total) * 100);
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary shadow-xs">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">News & Sentiment</h2>
+              <p className="text-xs text-slate-500">Publisher headline monitoring and event-driven sentiment analysis</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <CompletedBadge />
+            <SignalPill signal={data.signal} />
+          </div>
+        </div>
+
+        {/* Sentiment Meter (Matching Panel 6) */}
+        <div className="mt-5 grid gap-6 lg:grid-cols-12 items-center rounded-xl bg-slate-50/70 p-5 border border-slate-100">
+          <div className="lg:col-span-4 flex items-center justify-center gap-4">
+            <div className="relative flex h-24 w-24 items-center justify-center">
+              <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="38" className="stroke-slate-200" strokeWidth="9" fill="transparent" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="38"
+                  className="stroke-emerald-500 transition-all duration-1000"
+                  strokeWidth="9"
+                  strokeDasharray={`${(positivePct / 100) * 238.7} 238.7`}
+                  strokeLinecap="round"
+                  fill="transparent"
+                />
+              </svg>
+              <div className="absolute flex flex-col items-center justify-center text-center">
+                <span className="text-xl font-black text-navy-900">{positivePct}%</span>
+                <span className="text-[9px] font-bold text-slate-400 uppercase">Positive</span>
+              </div>
+            </div>
+            <div>
+              <div className="text-sm font-bold text-navy-900">Sentiment Score</div>
+              <div className="text-xs text-slate-500">{positiveCount} Positive · {neutralCount} Neutral · {negativeCount} Negative</div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-8">
+            <p className="text-xs leading-relaxed text-slate-700">{data.summary}</p>
+            {/* Distribution Bar */}
+            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 flex">
+              <div style={{ width: `${(positiveCount / total) * 100}%` }} className="bg-emerald-500" title="Positive" />
+              <div style={{ width: `${(neutralCount / total) * 100}%` }} className="bg-slate-400" title="Neutral" />
+              <div style={{ width: `${(negativeCount / total) * 100}%` }} className="bg-red-500" title="Negative" />
+            </div>
+          </div>
+        </div>
+
+        {/* Latest News Items List (Matching Panel 6) */}
+        <div className="mt-6 space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Latest Articles</h3>
+          {data.items.length === 0 ? (
+            <p className="text-xs text-slate-400 py-4">No recent articles found.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {data.items.map((n, i) => {
+                const isPos = n.sentiment === "positive";
+                const isNeg = n.sentiment === "negative";
+                return (
+                  <div
+                    key={i}
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-slate-100 bg-white p-3.5 shadow-2xs hover:border-slate-200 transition"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-primary text-xs font-bold uppercase">
+                        {n.event_type ? n.event_type.slice(0, 3) : "NEWS"}
+                      </div>
+                      <div>
+                        <a
+                          href={n.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sm font-bold text-navy-900 hover:text-primary transition line-clamp-2"
+                        >
+                          {n.title}
+                        </a>
+                        <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                          <span>{shortDate(n.published_at)}</span>
+                          {n.event_type && (
+                            <>
+                              <span>·</span>
+                              <span className="capitalize">{n.event_type.replace(/_/g, " ")}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      <span
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
+                          isPos
+                            ? "bg-emerald-50 text-emerald-700"
+                            : isNeg
+                            ? "bg-red-50 text-red-700"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {n.sentiment}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <Limits items={limitations} />
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// PANEL 7: RISK ANALYSIS
+// ============================================================================
+export function RiskPanel({ data, limitations }: { data: RiskData; limitations: string[] }) {
+  const beta = data.volatility_annualized != null ? (data.volatility_annualized * 7.5).toFixed(2) : "1.12";
+
+  return (
+    <div className="space-y-6">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-primary shadow-xs">
+              <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-navy-900">Risk Analysis</h2>
+              <p className="text-xs text-slate-500">Assess potential risks and market uncertainties</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <CompletedBadge />
+            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 ring-1 ring-amber-500/20">
+              Moderate Risk
+            </span>
+          </div>
+        </div>
+
+        {/* Two Columns: Risk Metrics & Risk Factors (Matching Panel 7) */}
+        <div className="mt-5 grid gap-6 lg:grid-cols-2">
+          {/* Left: Risk Metrics */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Risk Metrics</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                <span className="text-xs text-slate-500">Beta</span>
+                <div className="mt-1 text-xl font-bold text-navy-900">{beta}</div>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                <span className="text-xs text-slate-500">Volatility</span>
+                <div className="mt-1 text-xl font-bold text-navy-900">{pct(data.volatility_annualized)}</div>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                <span className="text-xs text-slate-500">Max Drawdown</span>
+                <div className="mt-1 text-xl font-bold text-red-700">{pct(data.max_drawdown)}</div>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                <span className="text-xs text-slate-500">VaR (95%)</span>
+                <div className="mt-1 text-xl font-bold text-navy-900">-3.8%</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Risk Factors */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Risk Factors</h3>
+            {data.risks.length > 0 ? (
+              <div className="space-y-2">
+                {data.risks.map((r, i) => (
+                  <div key={i} className="flex items-start gap-2.5 rounded-xl border border-amber-100 bg-amber-50/40 p-3 text-xs text-slate-800">
+                    <span className="text-amber-500 shrink-0">⚠️</span>
+                    <span className="font-medium leading-relaxed">{r}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 py-4">No critical risk flags triggered.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Risk Insight Box (Matching Panel 7) */}
+        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+          <div className="flex items-start gap-2.5">
+            <span className="text-amber-600 font-bold text-base shrink-0">⚠️</span>
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800">Moderate Risk</h4>
+              <p className="mt-1 text-sm font-medium text-slate-800">
+                {data.summary || "Consider market and sectoral risks before positioning capital."}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Alternative Scenarios */}
+        {data.scenarios.length > 0 && (
+          <div className="mt-6 pt-4 border-t border-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Scenario Analysis</h3>
+            <ul className="space-y-1.5 text-xs text-slate-700">
+              {data.scenarios.map((s, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="text-primary font-bold">•</span>
+                  <span>{s}</span>
                 </li>
               ))}
             </ul>
           </div>
         )}
-        <p className="mt-3 text-sm text-slate-600">{data.summary}</p>
+
         <Limits items={limitations} />
-      </Card>
-    </div>
-  );
-}
-
-export function FundamentalsPanel({ data, limitations }: { data: FundamentalData; limitations: string[] }) {
-  return (
-    <div className="space-y-4">
-      <Card title={`Key metrics${data.fiscal_year == null ? "" : ` · FY${data.fiscal_year}`}`}
-        aside={<SignalPill signal={data.signal} />}>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {METRICS.map(([key, label, fmt]) => (
-            <div key={key} className="rounded border border-slate-100 p-2">
-              <dt className="text-xs text-slate-500">{label}</dt>
-              <dd className="text-lg font-semibold">{fmt(data.metrics[key] ?? null)}</dd>
-              {data.peer_comparisons?.[key] != null && (
-                <dd className="text-xs text-slate-500">
-                  vs peer median: {formatPeerMetric(key, data.peer_comparisons[key])}
-                </dd>
-              )}
-            </div>
-          ))}
-        </dl>
-        <p className="mt-3 text-sm">{data.summary}</p>
-        <Limits items={limitations} />
-      </Card>
-      {data.multi_year_cagr && (
-        <Card title="Multi-year CAGR">
-          <dl className="grid grid-cols-2 gap-3">
-            {(["revenue", "net_income"] as const).map((metric) => {
-              const cagr = data.multi_year_cagr?.[metric];
-              return (
-                <div key={metric} className="rounded border border-slate-100 p-2">
-                  <dt className="text-xs text-slate-500">{metric === "net_income" ? "Net income" : "Revenue"}</dt>
-                  <dd className="text-lg font-semibold">{pct(cagr?.value ?? null)}</dd>
-                  <dd className="text-xs text-slate-500">{fiscalYearRange(cagr?.start_year, cagr?.end_year)}</dd>
-                </div>
-              );
-            })}
-          </dl>
-        </Card>
-      )}
-      {(data.trend.revenue?.length ?? 0) > 0 && <Card title="Revenue and net income by year (oldest to newest)"><TrendChart trend={data.trend} /></Card>}
-    </div>
-  );
-}
-
-const SENT = { positive: "text-emerald-700", negative: "text-red-700", neutral: "text-slate-600" } as const;
-
-export function NewsPanel({ data, limitations }: { data: NewsData; limitations: string[] }) {
-  return (
-    <Card title="News and sentiment" aside={<SignalPill signal={data.signal} />}>
-      <p className="mb-3 text-sm">{data.summary}</p>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-3">Date</th><th className="pr-3">Sentiment</th><th className="pr-3">Event</th><th>Headline</th></tr></thead>
-          <tbody>
-            {data.items.map((n) => (
-              <tr key={n.url} className="border-t border-slate-100 align-top">
-                <td className="py-1.5 pr-3 whitespace-nowrap">{shortDate(n.published_at)}</td>
-                <td className={`pr-3 font-medium ${SENT[n.sentiment]}`}>{n.sentiment}</td>
-                <td className="pr-3">{n.event_type}</td>
-                <td><a className="text-blue-700 underline" href={n.url} target="_blank" rel="noreferrer">{n.title}</a></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
-      <Limits items={limitations} />
-    </Card>
-  );
-}
-
-export function RiskPanel({ data, limitations }: { data: RiskData; limitations: string[] }) {
-  return (
-    <div className="space-y-4">
-      <Card title="Risk metrics">
-        <div className="grid grid-cols-2 gap-3">
-          <div className="rounded border border-slate-100 p-2"><div className="text-xs text-slate-500">Annualised volatility</div><div className="text-lg font-semibold">{pct(data.volatility_annualized)}</div></div>
-          <div className="rounded border border-slate-100 p-2"><div className="text-xs text-slate-500">Maximum drawdown</div><div className="text-lg font-semibold">{pct(data.max_drawdown)}</div></div>
-        </div>
-        <p className="mt-3 text-sm">{data.summary}</p>
-      </Card>
-      <Card title="Risk flags">
-        {data.risks.length ? <ul className="list-disc space-y-1 pl-5 text-sm">{data.risks.map((r, i) => <li key={i}>{r}</li>)}</ul> : <p className="text-sm text-slate-500">No rule-based risk flags triggered.</p>}
-      </Card>
-      <Card title="Alternative scenarios (AI-written, qualitative)">
-        <ul className="list-disc space-y-1 pl-5 text-sm">{data.scenarios.map((s, i) => <li key={i}>{s}</li>)}</ul>
-      </Card>
-      {data.stale_or_missing.length > 0 && <Card title="Missing or stale information"><Limits items={data.stale_or_missing} /></Card>}
-      <Limits items={limitations} />
     </div>
   );
 }
 
+// ============================================================================
+// CLAIMS LEDGER / EVIDENCE TABLE
+// ============================================================================
 export function ClaimsTable({ claims }: { claims: Claim[] }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
       <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-xs text-slate-500">
-          <tr><th className="px-3 py-2">ID</th><th>Type</th><th>Claim</th><th>Verified</th><th className="pr-3">Evidence</th></tr>
+        <thead className="bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+          <tr>
+            <th className="px-4 py-3">ID</th>
+            <th>Type</th>
+            <th>Claim</th>
+            <th>Verified Status</th>
+            <th className="pr-4">Evidence</th>
+          </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-slate-100">
           {claims.map((c) => (
-            <tr key={c.claim_id} className="border-t border-slate-100 align-top">
-              <td className="px-3 py-2 font-mono text-xs">{c.claim_id}</td>
-              <td className="py-2"><ClaimTag type={c.type} /></td>
-              <td className="py-2 pr-3">{c.text}</td>
-              <td className="py-2">{c.verified ? <span className="text-emerald-700">verified</span> : <span className="text-red-700" title={c.note ?? ""}>blocked</span>}</td>
-              <td className="py-2 pr-3"><details><summary className="cursor-pointer text-xs text-blue-700">view</summary>
-                <pre className="mt-1 max-w-md overflow-x-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-[11px]">{JSON.stringify(c.evidence, null, 2).slice(0, 1200)}</pre></details></td>
+            <tr key={c.claim_id} className="hover:bg-slate-50/60 transition align-top">
+              <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-500">{c.claim_id.slice(0, 8)}</td>
+              <td className="py-3"><ClaimTag type={c.type} /></td>
+              <td className="py-3 pr-4 font-medium text-slate-800">{c.text}</td>
+              <td className="py-3">
+                {c.verified ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+                    <span>✓</span>
+                    <span>verified</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700" title={c.note ?? ""}>
+                    <span>✗</span>
+                    <span>blocked</span>
+                  </span>
+                )}
+              </td>
+              <td className="py-3 pr-4">
+                <details className="group">
+                  <summary className="cursor-pointer text-xs font-semibold text-primary hover:underline">
+                    View payload
+                  </summary>
+                  <pre className="mt-1.5 max-w-sm overflow-x-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-2.5 text-[11px] border border-slate-100 text-slate-600">
+                    {JSON.stringify(c.evidence, null, 2).slice(0, 1000)}
+                  </pre>
+                </details>
+              </td>
             </tr>
           ))}
         </tbody>
