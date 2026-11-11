@@ -83,7 +83,8 @@ def test_existing_financials_document_syncs_excerpt_and_url_and_fact_verifies(db
     source_hash = md.content_hash(payload)
     old_doc = SourceDocument(
         task_id=task.task_id, source_type="financials", title="TCS.NS financials",
-        source_url=old_url, content_hash=source_hash, content_excerpt="FY2025 revenue=100.0")
+        source_url=old_url, content_hash=source_hash,
+        content_excerpt="legacy quote retained\nFY2025 revenue=100.0")
     db.add(old_doc); db.commit()
     source_id = old_doc.source_id
 
@@ -94,6 +95,7 @@ def test_existing_financials_document_syncs_excerpt_and_url_and_fact_verifies(db
     assert old_doc.task_id == task.task_id
     assert old_doc.content_hash == source_hash
     assert old_doc.source_url == result.url
+    assert "legacy quote retained" in old_doc.content_excerpt
     assert "profile.longName=\"Test Co\"" in old_doc.content_excerpt
     quote = md.profile_line("longName", payload["profile"]["longName"])
     fact = ClaimDraft(

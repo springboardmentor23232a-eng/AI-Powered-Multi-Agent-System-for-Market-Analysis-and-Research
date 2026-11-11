@@ -209,8 +209,11 @@ def _log_source(db: Session, task_id, source_type: str, title: str, src: Source,
         SourceDocument.task_id == task_id, SourceDocument.content_hash == src.content_hash,
         SourceDocument.source_type == source_type))
     if exists:
-        if exists.content_excerpt != excerpt or exists.source_url != url:
-            exists.content_excerpt, exists.source_url = excerpt, url
+        existing_lines = (exists.content_excerpt or "").splitlines()
+        merged_lines = list(dict.fromkeys([*existing_lines, *excerpt.splitlines()]))
+        merged_excerpt = "\n".join(merged_lines)
+        if exists.content_excerpt != merged_excerpt or exists.source_url != url:
+            exists.content_excerpt, exists.source_url = merged_excerpt, url
             db.commit()
         return exists.source_id
     document = SourceDocument(task_id=task_id, source_type=source_type, title=title, source_url=url,
