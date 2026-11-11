@@ -94,7 +94,7 @@ In plain words: **The earlier screenshot numbers came from hand-crafted fixture 
 ### Screenshot Inventory (Synthetic Demo Data)
 All screenshots in `docs/ui/screenshots/` represent **synthetic demo data**:
 * `stage-1-login-1440x900.png` / `390x844.png` — *Synthetic demo data* (Single card login/register tab toggle)
-* `stage-2-dashboard-1440x900.png` / `390x844.png` — *Synthetic demo data* (Dashboard with index snapshots & watchlist)
+* `stage-2-dashboard-1440x900.png` / `390x844.png` — *Synthetic demo data* (Dashboard with stock search, research history, and watchlist)
 * `stage-3-stock-overview-1440x900.png` / `390x844.png` — *Synthetic demo data* (TCS stock overview, metrics & profile)
 * `stage-3-agent-workspace-1440x900.png` / `390x844.png` — *Synthetic demo data* (Live 7-step Agent Workspace driven by migration 0005 progress)
 * `stage-3-fundamental-analysis-1440x900.png` — *Synthetic demo data* (Backend criteria checklist, peer comparison, CAGR)

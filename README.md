@@ -50,5 +50,8 @@ yes / partial / no) and `evaluation.db`. Metrics: calculation agreement with ind
 citation coverage and correctness, completion rate, latency, cost per report, report completeness,
 five failure drills, and replay calibration of the technical signal.
 
+## Scope decision
+Veritas intentionally focuses on a fixed universe of **20 liquid Indian equities listed on the National Stock Exchange (NSE)** (e.g., `RELIANCE`, `TCS`, `HDFCBANK`, `INFY`). This choice guarantees that corporate filings, market holidays, Indian market trading sessions (closing at 15:30 IST, finalized at 16:00 IST), and currency formatting (₹ Lakh/Crore) are modeled consistently without international exchange fragmentation. Symbols from US exchanges (such as `AAPL`, `TSLA`, or `MSFT`) or unsupported markets are rejected with a clear 404/422 explanation directing the user to the 20 supported NSE tickers. Benchmark index tiles were removed because the research pipeline exclusively queries company equity data.
+
 ## Status
 Backend, dashboard, evaluation harness and production deployment config complete. Verified on PostgreSQL 16 (migrations, concurrent workflows). Next: live-API verification, the real 20-ticker evaluation run, a first deploy.

@@ -168,6 +168,9 @@ export default function HomePage() {
             </span>
           )}
         </div>
+        <p className="mt-1 text-[11px] text-slate-400">
+          Supported universe: 20 liquid NSE equities (e.g. INFY, TCS, RELIANCE). US equities (AAPL, TSLA) are out of scope.
+        </p>
 
         {/* Autocomplete Dropdown */}
         {hits.length > 0 && (
@@ -212,6 +215,19 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
+        )}
+
+        {/* Out-of-scope or empty results message */}
+        {query.trim().length > 0 && hits.length === 0 && !searching && (
+          <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs text-slate-600">
+            <p className="font-semibold text-navy-900">
+              No matching company found in the research universe.
+            </p>
+            <p className="mt-1 leading-relaxed">
+              Veritas supports a fixed universe of <strong>20 liquid NSE companies</strong> (e.g., TCS, INFY, RELIANCE, HDFCBANK).
+              US equities (such as AAPL, TSLA, or MSFT) and other exchanges are not in scope.
+            </p>
+          </div>
         )}
 
         {/* Replay Option */}

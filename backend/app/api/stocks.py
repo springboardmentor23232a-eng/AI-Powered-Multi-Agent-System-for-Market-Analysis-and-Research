@@ -38,7 +38,10 @@ def get_provider():
 def _check(ticker: str) -> str:
     t = market_data.normalize_ticker(ticker)
     if t not in UNIVERSE:
-        raise HTTPException(404, f"{t} is not in the supported NSE research universe")
+        raise HTTPException(
+            404,
+            f"'{ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
+        )
     return t
 
 

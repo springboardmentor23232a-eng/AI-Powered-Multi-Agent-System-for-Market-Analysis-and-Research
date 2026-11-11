@@ -63,7 +63,10 @@ def create_research(body: ResearchRequest, background: BackgroundTasks, db: Sess
                     news=Depends(get_news_provider), llm=Depends(get_llm), factory=Depends(get_session_factory)):
     ticker = market_data.normalize_ticker(body.ticker)
     if ticker not in UNIVERSE:
-        raise HTTPException(404, f"{ticker} is not in the supported NSE research universe")
+        raise HTTPException(
+            404,
+            f"'{body.ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
+        )
     if body.market.upper() != "NSE":
         raise HTTPException(422, "Only the NSE market is supported")
     if body.as_of_date_in_future():

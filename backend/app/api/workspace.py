@@ -9,6 +9,7 @@ from app.api.deps import current_user
 from app.core.database import get_db
 from app.data.universe import UNIVERSE
 from app.models import MarketSnapshot, SavedStock, User
+from app.schemas.research import ALLOWED_PERIODS
 from app.services.market_data import extract_last_completed_price, normalize_ticker, provider_symbol
 
 router = APIRouter(tags=["workspace"])
@@ -58,7 +59,10 @@ def get_watchlist(db: Session = Depends(get_db), user: User = Depends(current_us
 def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db), user: User = Depends(current_user)):
     t = normalize_ticker(body.ticker)
     if t not in UNIVERSE:
-        raise HTTPException(404, f"{t} is not in the supported NSE research universe")
+        raise HTTPException(
+            404,
+            f"'{body.ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
+        )
     if db.scalar(select(SavedStock).where(SavedStock.user_id == user.user_id, SavedStock.ticker == t)):
         raise HTTPException(409, "Already in watchlist")
     db.add(SavedStock(user_id=user.user_id, ticker=t))
@@ -86,8 +90,8 @@ def put_preferences(body: Preferences, db: Session = Depends(get_db), user: User
     market = body.market.upper()
     if market != "NSE":
         raise HTTPException(422, f"Market '{market}' is not supported. Only the NSE (National Stock Exchange) is currently enabled.")
-    if body.analysis_period not in ("1mo", "3mo", "6mo", "1y", "2y", "5y"):
-        raise HTTPException(422, f"Analysis period '{body.analysis_period}' is not supported")
+    if body.analysis_period not in ALLOWED_PERIODS:
+        raise HTTPException(422, f"Analysis period '{body.analysis_period}' is not supported. Supported periods: {', '.join(ALLOWED_PERIODS)}")
     user.preferences = {"market": market, "analysis_period": body.analysis_period}
     db.add(user)
     db.commit()

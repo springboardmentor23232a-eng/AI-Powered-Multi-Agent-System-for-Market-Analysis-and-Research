@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -22,16 +22,27 @@ class LoginRequest(BaseModel):
     password: str
 
 
+ALLOWED_PERIODS = ("1mo", "3mo", "6mo", "1y", "2y", "5y")
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    csrf_token: str | None = None
 
 
 class ResearchRequest(BaseModel):
     ticker: str = Field(min_length=1, max_length=32)
     market: str = "NSE"
-    period: str | None = Field(default=None, pattern=r"^\d+(d|mo|y)$")
+    period: str | None = None
     as_of: date | None = None  # replay mode
+
+    @field_validator("period")
+    @classmethod
+    def validate_period(cls, v: str | None) -> str | None:
+        if v is not None and v not in ALLOWED_PERIODS:
+            raise ValueError(f"Analysis period '{v}' is not supported. Supported periods: {', '.join(ALLOWED_PERIODS)}")
+        return v
 
     def as_of_date_in_future(self) -> bool:
         return self.as_of is not None and self.as_of >= date.today()
