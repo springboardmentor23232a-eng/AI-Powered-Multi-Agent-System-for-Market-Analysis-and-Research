@@ -30,14 +30,14 @@ const { chromium } = loadPlaywright();
 const REPO_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const BACKEND_PORT = 8001;
 const FRONTEND_PORT = 5173;
-const CADDY_PORT = 8080;
+const PROXY_PORT = 8080;
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-// 1. Caddy Simulator Reverse Proxy (matches deploy/Caddyfile handle_path /api/* and handle /*)
-function startCaddySimulator() {
+// 1. HTTP Same-Origin Proxy Simulator (emulates single-origin routing without TLS: /api/* -> backend, /* -> frontend)
+function startProxySimulator() {
   const server = http.createServer((req, res) => {
     let targetPort = FRONTEND_PORT;
     let targetPath = req.url;
@@ -65,15 +65,15 @@ function startCaddySimulator() {
 
     proxyReq.on("error", (err) => {
       res.writeHead(502, { "Content-Type": "text/plain" });
-      res.end(`Caddy Proxy Error: ${err.message}`);
+      res.end(`Proxy Simulator Error: ${err.message}`);
     });
 
     req.pipe(proxyReq, { end: true });
   });
 
   return new Promise((resolve) => {
-    server.listen(CADDY_PORT, "127.0.0.1", () => {
-      console.log(`[Caddy Simulator] Running on http://127.0.0.1:${CADDY_PORT}`);
+    server.listen(PROXY_PORT, "127.0.0.1", () => {
+      console.log(`[HTTP Same-Origin Proxy Simulator] Running on http://127.0.0.1:${PROXY_PORT}`);
       resolve(server);
     });
   });
@@ -259,8 +259,8 @@ async function main() {
       }
     );
 
-    // 3. Start Caddy Simulator
-    caddyServer = await startCaddySimulator();
+    // 3. Start HTTP Same-Origin Proxy Simulator
+    caddyServer = await startProxySimulator();
 
     // 4. Wait for servers
     console.log("Waiting for backend & frontend services to be healthy...");
@@ -277,11 +277,11 @@ async function main() {
     });
     console.log(`Browser launched! Version: ${browser.version()}`);
 
-    // Run Scenario 1: Dev Setup (http://127.0.0.1:5173 cross-origin to http://127.0.0.1:8000 with CORS)
+    // Run Scenario 1: Dev Setup (http://127.0.0.1:5173 cross-origin to http://127.0.0.1:8001 with CORS)
     await runScenario(browser, `http://127.0.0.1:${FRONTEND_PORT}`, "Dev Setup (Port 5173 with CORS)");
 
-    // Run Scenario 2: Behind Caddy Same-Origin (http://127.0.0.1:8080 routing /api/* to backend)
-    await runScenario(browser, `http://127.0.0.1:${CADDY_PORT}`, "Caddy Simulator Same-Origin (Port 8080)");
+    // Run Scenario 2: HTTP Same-Origin Proxy Simulator (http://127.0.0.1:8080 routing /api/* to backend without TLS)
+    await runScenario(browser, `http://127.0.0.1:${PROXY_PORT}`, "HTTP Same-Origin Proxy Simulator (Port 8080, unencrypted dev proxy)");
 
     console.log("================================================================");
     console.log("ALL PLAYWRIGHT SCENARIOS PASSED WITH ZERO FAILURES!");

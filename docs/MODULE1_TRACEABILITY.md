@@ -24,7 +24,7 @@
 | **5** | Store user details in PostgreSQL Users table | `backend/app/models/entities.py`<br>`backend/alembic/versions/0004_user_full_name.py` | `test_module1_flow.py::test_full_module1_registration_to_history_flow` | **PASS** |
 | **6** | Display successful registration message | `frontend/src/pages/LoginPage.tsx` | Component renders `"Registration successful. Please sign in."` banner without auto-login | **PASS** |
 | **7** | User enters email address and password | `frontend/src/pages/LoginPage.tsx` | Form inputs with client validation (`type="email"`, `minLength={8}`) | **PASS** |
-| **8** | React sends credentials to FastAPI over HTTPS | `frontend/src/api/client.ts`<br>`docker-compose.prod.yml` | **PENDING**: Local development uses HTTP (`http://localhost:8000`); Caddy terminates HTTPS in production deployment | **PENDING** |
+| **8** | React sends credentials to FastAPI over HTTPS | `frontend/src/api/client.ts`<br>`docker-compose.prod.yml` | **PENDING**: Local development uses HTTP (`http://localhost:8001`) and an unencrypted HTTP same-origin proxy simulator (`http://localhost:8080`); Caddy terminates TLS/HTTPS only in production deployment | **PENDING** |
 | **9** | FastAPI checks email exists in Users table | `backend/app/api/auth.py` | `test_auth.py::test_bad_credentials_and_missing_token` | **PASS** |
 | **10** | Backend verifies entered password against hash | `backend/app/core/security.py` | `test_module1_flow.py::test_full_module1_registration_to_history_flow` | **PASS** |
 | **11** | Create authentication token on valid credentials | `backend/app/core/security.py` | `test_module1_flow.py::test_full_module1_registration_to_history_flow` | **PASS** |

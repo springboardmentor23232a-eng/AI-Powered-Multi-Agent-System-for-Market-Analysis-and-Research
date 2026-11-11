@@ -91,7 +91,7 @@ Module 1 (*User Authentication and Research Workspace*) implements a complete au
    - Unauthorized attempts or expired sessions redirect smoothly to `/session-expired`.
 
 7. **Automated Verification:**
-   - **End-to-End Playwright Suite:** Run `npm run test:e2e` inside `frontend/` to execute the automated Playwright test suite against headless Chromium. It verifies registration, login, cookie flags, zero localStorage tokens, session persistence across refresh, CSRF rejection, and cookie clearing upon logout in both local dev (port 5173 to port 8001 with CORS) and Caddy reverse-proxy (port 8080) setups.
+   - **End-to-End Playwright Suite:** Run `npm run test:e2e` inside `frontend/` to execute the automated Playwright test suite against headless Chromium. It verifies registration, login, cookie flags, zero localStorage tokens, session persistence across refresh, CSRF rejection, and cookie clearing upon logout across both local dev cross-origin (port 5173 to port 8001 with CORS & credentials) and an HTTP same-origin reverse-proxy simulator (port 8080, routing `/api/*` to backend without TLS; not real Caddy/HTTPS). Real Caddy with automated HTTPS is verified upon server deployment.
    - **Traceability Verification:** Run `pytest backend/tests/unit/test_traceability_citations.py` to parse `docs/MODULE1_TRACEABILITY.md` and verify that every cited source file and pytest test function exists.
 
 ## Status
