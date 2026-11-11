@@ -1143,14 +1143,56 @@ def test_fundamental_criteria_and_score_consistency():
             assert c["label"] == label
             assert c["value"] == value
 
-            if delta == 1:
-                assert c["status"] == "met", f"{key} contributed +1 but status was {c['status']}"
-            elif delta == 0:
-                assert c["status"] in ("not_met", "n/a"), f"{key} contributed 0 but status was {c['status']}"
-            elif delta == -1:
-                assert c["status"] == "not_met", f"{key} contributed -1 but status was {c['status']}"
+            if key == "net_margin_positive":
+                # Net margin non-negative never adds a point (+0), but is met if nm >= 0
+                if delta == 0:
+                    assert c["status"] == ("met" if value is not None else "n/a")
+                elif delta == -1:
+                    assert c["status"] == "not_met"
+            else:
+                if delta == 1:
+                    assert c["status"] == "met", f"{key} contributed +1 but status was {c['status']}"
+                elif delta == 0:
+                    assert c["status"] in ("not_met", "n/a"), f"{key} contributed 0 but status was {c['status']}"
+                elif delta == -1:
+                    assert c["status"] == "not_met", f"{key} contributed -1 but status was {c['status']}"
 
         # Expected signal calculation from total score
         expected_from_score = Signal.bullish if total_score >= 2 else Signal.bearish if total_score <= -2 else Signal.neutral
         assert signal == expected_from_score
+
+
+def test_fundamental_score_exact_baseline_parity():
+    """Verify that score_fundamentals reproduces the original baseline calculation with zero drift."""
+    from app.agents.fundamental import score_fundamentals, Signal
+
+    def original_baseline(m: dict, sector: str | None = None) -> Signal:
+        score = 0
+        g, nm, nmp, de, roe = (m.get(k) for k in ("revenue_growth", "net_margin", "net_margin_prev", "debt_to_equity", "roe"))
+        if g is not None:
+            score += 1 if g > 0.05 else -1 if g < 0 else 0
+        if nm is not None and nmp is not None:
+            score += 1 if nm > nmp else -1 if nm < nmp else 0
+        if nm is not None and nm < 0:
+            score -= 1
+        financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
+        if de is not None and not financial_services:
+            score += 1 if de < 0.5 else -1 if de > 1.5 else 0
+        if roe is not None:
+            score += 1 if roe > 0.15 else -1 if roe < 0.08 else 0
+        return Signal.bullish if score >= 2 else Signal.bearish if score <= -2 else Signal.neutral
+
+    test_dicts = [
+        {"revenue_growth": 0.10, "net_margin": 0.15, "net_margin_prev": 0.12, "debt_to_equity": 0.3, "roe": 0.18},
+        {"revenue_growth": 0.02, "net_margin": 0.15, "net_margin_prev": 0.12, "debt_to_equity": 0.3, "roe": 0.18},
+        {"revenue_growth": -0.05, "net_margin": -0.02, "net_margin_prev": 0.05, "debt_to_equity": 2.0, "roe": 0.05},
+        {"revenue_growth": 0.08, "net_margin": -0.01, "net_margin_prev": -0.05, "debt_to_equity": 0.4, "roe": 0.16},
+        {"revenue_growth": 0.08, "net_margin": 0.05, "net_margin_prev": 0.08, "debt_to_equity": 0.4, "roe": 0.16},
+        {"revenue_growth": None, "net_margin": 0.05, "net_margin_prev": None, "debt_to_equity": None, "roe": None},
+        {"revenue_growth": 0.05, "net_margin": 0.0, "net_margin_prev": 0.0, "debt_to_equity": 0.5, "roe": 0.15},
+    ]
+
+    for d in test_dicts:
+        for s in ("Technology", "Financial Services", None):
+            assert score_fundamentals(d, s) == original_baseline(d, s)
 

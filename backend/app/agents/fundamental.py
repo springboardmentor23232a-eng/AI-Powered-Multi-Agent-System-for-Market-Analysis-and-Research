@@ -40,10 +40,11 @@ def _eval_net_margin_improved(m: dict, sector: str | None) -> tuple[int, str, fl
 def _eval_net_margin_positive(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:
     nm = m.get("net_margin")
     if nm is None:
-        return 0, "n/a", None, "Net margin positive (> 0%)"
-    delta = 1 if nm > 0 else -1 if nm < 0 else 0
-    status = "met" if delta == 1 else "not_met"
-    return delta, status, nm, "Net margin positive (> 0%)"
+        return 0, "n/a", None, "Net margin non-negative (≥ 0%)"
+    if nm < 0:
+        return -1, "not_met", nm, "Net margin non-negative (≥ 0%)"
+    # Net margin never adds a point for being non-negative; it only subtracts 1 if negative.
+    return 0, "met", nm, "Net margin non-negative (≥ 0%)"
 
 
 def _eval_debt_to_equity(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:

@@ -100,7 +100,8 @@ export default function App() {
       <AuthProvider>
         <SyntheticDemoBanner />
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/login" element={<LoginPage initialMode="login" />} />
+          <Route path="/register" element={<LoginPage initialMode="register" />} />
           <Route path="/session-expired" element={<SessionExpiredPage />} />
           <Route element={<Protected />}>
             <Route path="/" element={<HomePage />} />

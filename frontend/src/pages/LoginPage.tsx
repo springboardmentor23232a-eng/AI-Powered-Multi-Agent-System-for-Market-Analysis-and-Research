@@ -11,15 +11,16 @@ function authError(error: unknown): string {
   return error instanceof ApiError ? error.message : "Could not reach the server. Please try again.";
 }
 
-export default function LoginPage() {
+export default function LoginPage({ initialMode }: { initialMode?: "login" | "register" } = {}) {
   const { authenticated, signIn } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const isRegisterRoute = location.pathname === "/register" || initialMode === "register";
   const returnTo = getReturnPath(location.state && typeof location.state === "object" && "from" in location.state
     ? location.state.from
     : null);
 
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register">(isRegisterRoute ? "register" : "login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -34,6 +35,7 @@ export default function LoginPage() {
     setError(null);
     setPassword("");
     setConfirmPassword("");
+    navigate(next === "register" ? "/register" : "/login", { replace: true, state: location.state });
   }
 
   async function submitLogin(event: FormEvent) {
