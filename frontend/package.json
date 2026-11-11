@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "node ../scripts/test_playwright_m1.mjs"
   },
   "dependencies": {
     "plotly.js-basic-dist-min": "^4.2.0",
