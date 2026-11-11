@@ -54,9 +54,9 @@ def test_fundamental_values_and_claims(db):
     assert r.data["signal"] == "bullish"
     # Fix #3: FACT claims have canonical Yahoo source URLs
     rev_fact = next(c for c in r.claims if c.type == ClaimType.FACT and "revenue" in c.text.lower())
-    assert rev_fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS/financials"
+    assert rev_fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS/financials/"
     price_fact = next(c for c in r.claims if c.type == ClaimType.FACT and "close" in c.text.lower())
-    assert price_fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS"
+    assert price_fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS/history/"
 
 
 def test_fundamental_unavailable_without_statements(db):
@@ -169,7 +169,7 @@ def test_technical_bullish_trend(db):
     assert len(chart["dates"]) == len(chart["close"]) == len(chart["sma50"]) and chart["sma50"][0] is None
     # Fix #3: FACT claim has canonical Yahoo source URL
     fact = next(c for c in r.claims if c.type == ClaimType.FACT)
-    assert fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS"
+    assert fact.evidence.source_url == "https://finance.yahoo.com/quote/TCS.NS/history/"
 
 
 def test_technical_ema20_and_historical_returns(db):
@@ -284,6 +284,7 @@ def test_news_filters_non_article_pages(db):
     titles = [item["title"] for item in r.data["items"]]
     assert len(titles) == 1
     assert titles[0] == real_article.title
+    assert "8 items excluded as non-article pages" in r.limitations
     
     # FACT claims must only be generated for the real article
     fact_texts = [c.text for c in r.claims if c.type == ClaimType.FACT]
@@ -293,7 +294,45 @@ def test_news_filters_non_article_pages(db):
     # When ONLY non-articles are returned, agent reports unavailable
     r_empty = NewsAgent().run(ctx_for(db, news=FakeNews(non_articles)))
     assert r_empty.status == AgentStatus.unavailable
+    assert "8 items excluded as non-article pages" in r_empty.limitations
 
+
+def test_india_infoline_titan_article_is_kept():
+    from app.agents.news import is_non_article_page
+
+    title = "Titan Share Price Today: Company announces quarterly results"
+    assert not is_non_article_page(title, "India Infoline")
+    baseline_title = (
+        "Titan Share Price Today: Stock Falls 4% Despite 25% Q2 Revenue Growth; "
+        "Nomura Retains Buy - India Infoline"
+    )
+    assert not is_non_article_page(baseline_title)
+    human_checked_univest_title = "Hindustan Unilever Share Price Falls 2.65%: Price Action - Univest"
+    assert not is_non_article_page(human_checked_univest_title)
+
+
+def test_roundup_remains_listed_but_does_not_affect_sentiment(db):
+    roundup = article("Stocks in news: ITC, Marico, SBI, Yatra Online and Sun Pharma", 1)
+    news_article = article("TCS Q2 profit rises as results beat estimates", 1)
+
+    class SentimentSpy(TemplateLLM):
+        classified_titles = None
+
+        def classify_sentiment(self, titles):
+            self.classified_titles = titles
+            return ["negative"] * len(titles)
+
+    ctx = ctx_for(db, news=FakeNews([roundup, news_article]))
+    spy = SentimentSpy()
+    ctx.llm = spy
+    result = NewsAgent().run(ctx)
+
+    items = {item["title"]: item for item in result.data["items"]}
+    assert items[roundup.title]["event_type"] == "roundup"
+    assert items[roundup.title]["sentiment"] == "neutral"
+    assert items[news_article.title]["sentiment"] == "negative"
+    assert spy.classified_titles == [news_article.title]
+    assert result.data["signal"] == "bearish"
 
 
 def test_news_conflicting_reports_flagged(db):
@@ -313,6 +352,8 @@ def test_news_failure_and_empty_and_replay(db):
 def test_event_types():
     assert event_type("Infosys to acquire firm") == "acquisition"
     assert event_type("SEBI penalty on bank") == "regulatory"
+    assert event_type("Stocks in news: ITC, Marico, SBI") == "roundup"
+    assert event_type("Samvat picks: Maruti and 8 Other Stocks") == "roundup"
     assert event_type("Random headline") == "other"
 
 

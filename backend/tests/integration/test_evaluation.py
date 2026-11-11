@@ -11,7 +11,7 @@ from app.evaluation import metrics as M
 from app.evaluation.reference import reference_value
 from app.evaluation.replay import forward_return, score_calls, wilson_interval
 from app.evaluation.run import render_report, run_evaluation
-from app.models import Claim, ClaimType
+from app.models import Claim, ClaimType, SourceDocument
 from app.tools import run_tool
 
 
@@ -46,6 +46,8 @@ def test_synthetic_run_passes_all_gates(evaluation):
     assert res["calculation_accuracy"]["agreement_percent"] == 100.0 and res["calculation_accuracy"]["claims_checked"] > 0
     assert res["calculation_accuracy"]["unreferenced"] == 0 and res["calculation_accuracy"]["max_abs_error"] < 1e-9
     assert res["citations"]["citation_coverage_percent"] == 100.0 and res["citations"]["blocked_claims"] == 0
+    assert res["citations"]["source_url_coverage_percent"] == 100.0
+    assert res["citations"]["source_documents_with_url"] == res["citations"]["source_documents"]
     assert res["completion_latency"]["task_completion_rate_percent"] == 100.0
     assert res["completeness"]["complete_percent"] == 100.0
     assert all(d["passed"] for d in res["drills"]) and len(res["drills"]) == 5
@@ -53,6 +55,22 @@ def test_synthetic_run_passes_all_gates(evaluation):
     for name in ("evaluation_report.md", "results.json", "citation_audit_sample.csv", "evaluation.db"):
         assert (out / name).exists()
     assert "SYNTHETIC DATA" in (out / "evaluation_report.md").read_text()
+    assert "| Source-link coverage | 100.0% " in (out / "evaluation_report.md").read_text()
+
+
+def test_source_url_coverage_reports_missing_links(evaluation):
+    res, _ = evaluation
+    engine = create_engine(f"sqlite:///{res['db_path']}")
+    with sessionmaker(bind=engine)() as db:
+        source = db.scalars(select(SourceDocument)).first()
+        assert source is not None and source.source_url
+        source.source_url = None
+        db.flush()
+        citations = M.citation_metrics(db, res["task_ids"])
+        db.rollback()
+
+    assert citations["source_documents_with_url"] == citations["source_documents"] - 1
+    assert citations["source_url_coverage_percent"] < 100
 
 
 def test_replay_scores_only_observable_windows(evaluation):

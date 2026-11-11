@@ -82,6 +82,33 @@ def test_report_contains_only_verified_claims_and_marks_unavailable(db):
     assert "not investment advice" in text
 
 
+def test_report_sources_show_links_as_of_dates_and_ist_retrieval_times(db):
+    task = make_task(db)
+    price_source = SourceDocument(
+        task_id=task.task_id,
+        source_type="price",
+        title="TCS.NS OHLCV",
+        source_url="https://finance.yahoo.com/quote/TCS.NS/history/",
+        retrieved_at=datetime(2026, 11, 2, 8, 20, tzinfo=timezone.utc),
+        content_hash="price-hash",
+        content_excerpt="last_close=2026-11-02:249.5",
+    )
+    db.add(price_source)
+    db.commit()
+
+    report = build_report(
+        ticker="TCS", market="NSE", period="2y", as_of=None,
+        generated_at=datetime(2026, 11, 2, tzinfo=timezone.utc), results={}, claims=[],
+        contradictions=[], sources=[price_source],
+    )["content"]
+
+    assert "Price data as of last completed session (2026-11-02)" in report
+    assert "Price data retrieved at 2026-11-02 13:50 IST." in report
+    assert "[TCS.NS OHLCV](https://finance.yahoo.com/quote/TCS.NS/history/)" in report
+    assert ("| price | [TCS.NS OHLCV](https://finance.yahoo.com/quote/TCS.NS/history/) | "
+            "2026-11-02 | 2026-11-02 13:50 IST |") in report
+
+
 def test_company_overview_is_immediately_after_summary(db):
     t = make_task(db)
     overview = ClaimDraft(

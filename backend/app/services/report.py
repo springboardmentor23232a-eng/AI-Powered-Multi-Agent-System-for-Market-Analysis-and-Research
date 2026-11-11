@@ -1,7 +1,9 @@
 """Report Generation Agent. Deterministic assembly: only verified claims are printed, and every line is
 tagged FACT / CALC / AI so a reader can tell data, computation and interpretation apart."""
-from datetime import datetime
+import re
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+from zoneinfo import ZoneInfo
 
 from app.schemas.agents import AgentResult, AgentStatus
 from app.schemas.claims import ClaimType, VerifiedClaim
@@ -17,6 +19,7 @@ OVERVIEW_FIELDS = (
     ("market_cap", "Market capitalisation"),
     ("currency", "Currency"),
 )
+IST = ZoneInfo("Asia/Kolkata")
 
 
 def format_calc(function: str, result) -> str:
@@ -63,6 +66,24 @@ def _format_indian_number(value: Decimal) -> str:
     return f"{sign}{integer}{'.' + fraction if fraction else ''}"
 
 
+def _source_as_of(source) -> str:
+    if source.source_type == "price":
+        matches = re.findall(r"last_close=(\d{4}-\d{2}-\d{2}):", source.content_excerpt or "")
+        if matches:
+            return matches[-1]
+    if source.published_at:
+        return source.published_at.strftime("%Y-%m-%d")
+    fiscal_years = re.findall(r"\bFY(\d{4})\b", source.content_excerpt or "")
+    return f"FY{max(fiscal_years)}" if fiscal_years else "-"
+
+
+def _retrieved_ist(source) -> str:
+    retrieved_at = source.retrieved_at
+    if retrieved_at.tzinfo is None:
+        retrieved_at = retrieved_at.replace(tzinfo=timezone.utc)
+    return retrieved_at.astimezone(IST).strftime("%Y-%m-%d %H:%M IST")
+
+
 def build_report(*, ticker: str, market: str, period: str, as_of, generated_at: datetime,
                  results: dict[str, AgentResult], claims: list[VerifiedClaim], contradictions: list,
                  sources: list, company_name: str | None = None) -> dict:
@@ -88,6 +109,13 @@ def build_report(*, ticker: str, market: str, period: str, as_of, generated_at: 
           f"**Evidence score: {score['verified']}/{score['total']} claims verified ({score['percent']}%)**", "",
           "Legend: `FACT` = sourced data · `CALC` = reproducible computation · `AI` = interpretation built on verified claims.",
           "", "## Summary", "", summary, ""]
+    price_source = next((source for source in sources if source.source_type == "price"), None)
+    if price_source:
+        session_date = _source_as_of(price_source)
+        if session_date != "-":
+            md[2] += f" · Price data as of last completed session ({session_date})"
+            md.insert(3, f"Price data retrieved at {_retrieved_ist(price_source)}.")
+            md.insert(4, "")
 
     fundamental = results.get("fundamental")
     overview_ids = (fundamental.data.get("company_overview_claim_ids", {}) if fundamental else {})
@@ -131,11 +159,11 @@ def build_report(*, ticker: str, market: str, period: str, as_of, generated_at: 
     md += [f"- **{c.severity.upper()}**: {c.description}" for c in contradictions] or ["No contradictions detected."]
     md += ["", "## Data Limitations and Uncertainty", ""]
     md += [f"- {l}" for l in limitations] or ["None recorded."]
-    md += ["", "## Sources", "", "| Type | Title | Published | Retrieved | Hash |", "|---|---|---|---|---|"]
+    md += ["", "## Sources", "", "| Type | Source | As of | Retrieved (IST) | Hash |", "|---|---|---|---|---|"]
     for s in sources:
         title_s = f"[{s.title}]({s.source_url})" if s.source_url else s.title
-        pub = s.published_at.strftime("%Y-%m-%d") if s.published_at else "-"
-        md.append(f"| {s.source_type} | {title_s} | {pub} | {s.retrieved_at:%Y-%m-%d %H:%M} | `{s.content_hash[:10]}` |")
+        md.append(f"| {s.source_type} | {title_s} | {_source_as_of(s)} | "
+                  f"{_retrieved_ist(s)} | `{s.content_hash[:10]}` |")
     md += ["", "---", "_This report is generated from public data for research purposes. It is not investment advice. "
            "Technical indicators describe historical conditions and are not predictions._", ""]
     return {"content": "\n".join(md), "summary": summary, "limitations": "\n".join(limitations), "score": score}

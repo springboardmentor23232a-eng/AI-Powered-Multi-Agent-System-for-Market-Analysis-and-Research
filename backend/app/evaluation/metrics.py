@@ -61,17 +61,21 @@ def calculation_accuracy(db: Session, task_ids) -> dict:
 def citation_metrics(db: Session, task_ids) -> dict:
     claims = db.scalars(select(Claim).where(Claim.task_id.in_(task_ids))).all()
     docs = defaultdict(list)
-    for d in db.scalars(select(SourceDocument).where(SourceDocument.task_id.in_(task_ids))):
+    source_documents = db.scalars(select(SourceDocument).where(SourceDocument.task_id.in_(task_ids))).all()
+    for d in source_documents:
         docs[(d.task_id, d.content_hash)].append(d.content_excerpt or "")
     facts = [c for c in claims if c.claim_type == ClaimType.fact]
     with_source = [c for c in facts if (c.task_id, c.evidence["content_hash"]) in docs]
     quote_ok = [c for c in with_source if any(c.evidence["quote"] in t for t in docs[(c.task_id, c.evidence["content_hash"])])]
     verified = sum(c.verified for c in claims)
+    documents_with_url = sum(bool(d.source_url and d.source_url.strip()) for d in source_documents)
     by_type = {t.value: {"verified": sum(c.verified for c in claims if c.claim_type == t),
                          "total": sum(1 for c in claims if c.claim_type == t)} for t in ClaimType}
     return {"claims_total": len(claims), "claims_verified": verified, "verified_percent": _pct(verified, len(claims)),
             "fact_claims": len(facts), "citation_coverage_percent": _pct(len(with_source), len(facts)),
             "citation_correctness_automated_percent": _pct(len(quote_ok), len(with_source)),
+            "source_documents": len(source_documents), "source_documents_with_url": documents_with_url,
+            "source_url_coverage_percent": _pct(documents_with_url, len(source_documents)),
             "blocked_claims": len(claims) - verified, "by_type": by_type}
 
 

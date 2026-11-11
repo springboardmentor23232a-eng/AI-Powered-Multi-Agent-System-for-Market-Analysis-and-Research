@@ -144,6 +144,8 @@ def render_report(r: dict) -> str:
           f"| Calculation accuracy (vs independent reference, tol {ca['tolerance']:g}) | {ca['agreement_percent']}% of {ca['claims_checked']} | 100% | {_mark(ca['agreement_percent'] == 100 and ca['claims_checked'] > 0)} |",
           f"| Citation coverage (FACT claims with a stored source) | {ci['citation_coverage_percent']}% of {ci['fact_claims']} | ≥95% | {_mark(ci['citation_coverage_percent'] >= 95)} |",
           f"| Citation correctness, automated (quote found in source) | {ci['citation_correctness_automated_percent']}% | ≥95% | {_mark(ci['citation_correctness_automated_percent'] >= 95)} |",
+          f"| Source-link coverage | {ci['source_url_coverage_percent']}% "
+          f"({ci['source_documents_with_url']}/{ci['source_documents']} documents) | report only | n/a |",
           f"| Citation correctness, manual audit | see `citation_audit_sample.csv` ({r['audit_rows']} rows) | label then score | pending |",
           f"| Claims verified by the Verifier | {ci['verified_percent']}% ({ci['claims_verified']}/{ci['claims_total']}) | 100% | {_mark(ci['verified_percent'] == 100)} |",
           f"| Task completion rate (all four agents) | {cl['task_completion_rate_percent']}% | report only | n/a |",

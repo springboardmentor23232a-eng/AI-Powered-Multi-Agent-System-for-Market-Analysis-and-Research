@@ -2,7 +2,7 @@ import hashlib
 import json
 import math
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Callable, Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -149,10 +149,20 @@ class Source(BaseModel):
 
 
 def _cached(db: Session, provider, symbol: str, kind: str, period: str,
-            fetch: Callable[[], dict], now: datetime, ttl: timedelta) -> tuple[dict, Source]:
+            fetch: Callable[[], dict], now: datetime, ttl: timedelta,
+            expire_preclose_prices: bool = False) -> tuple[dict, Source]:
     snap = db.scalar(select(MarketSnapshot).where(
         MarketSnapshot.symbol == symbol, MarketSnapshot.kind == kind, MarketSnapshot.period == period))
-    if snap and now - _aware(snap.retrieved_at) < ttl:
+    preclose_snapshot_expired = False
+    if snap and kind == "prices" and expire_preclose_prices:
+        retrieved_at = _aware(snap.retrieved_at)
+        retrieved_ist = retrieved_at.astimezone(IST)
+        close_at = datetime.combine(retrieved_ist.date(), time(16, 0), tzinfo=IST)
+        preclose_snapshot_expired = (
+            retrieved_ist.time() < time(16, 0)
+            and _aware(now).astimezone(IST) >= close_at
+        )
+    if snap and now - _aware(snap.retrieved_at) < ttl and not preclose_snapshot_expired:
         return snap.payload, Source(provider=snap.provider, retrieved_at=_aware(snap.retrieved_at),
                                     content_hash=snap.content_hash, from_cache=True)
     try:
@@ -185,10 +195,10 @@ def canonical_url(symbol: str, kind: str = "quote") -> str:
     """Canonical Yahoo Finance URL for quotes, financials, or profile."""
     base = f"https://finance.yahoo.com/quote/{symbol}"
     if kind == "financials":
-        return f"{base}/financials"
+        return f"{base}/financials/"
     if kind == "profile":
-        return f"{base}/profile"
-    return base
+        return f"{base}/"
+    return f"{base}/history/"
 
 
 def _log_source(db: Session, task_id, source_type: str, title: str, src: Source, excerpt: str,
@@ -249,7 +259,8 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
         df = df.astype(object).where(df.notna(), None)  # NaN is not valid JSON (Postgres rejects it)
         return {"rows": df.to_dict("records")}
 
-    payload, src = _cached(db, provider, symbol, "prices", fetch_period, fetch, now, ttl)
+    payload, src = _cached(db, provider, symbol, "prices", fetch_period, fetch, now, ttl,
+                           expire_preclose_prices=as_of is None)
     df = pd.DataFrame(payload["rows"])
     ref = as_of or now.date()
     if as_of:  # replay: drop everything after as_of, then trim to requested lookback
@@ -259,17 +270,18 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
             df = df[pd.to_datetime(df["date"]) >= pd.Timestamp(as_of) - pd.Timedelta(days=days)]
     clean, report = validate_ohlcv(df, reference_date=ref)
 
-    # Fix #2: drop unfinished price bars fetched before 16:00 IST on trading days
+    # A same-day Yahoo bar retrieved before the close is still in progress.
     if as_of is None and not clean.empty:
-        now_ist = now.astimezone(IST)
+        retrieved_ist = src.retrieved_at.astimezone(IST)
         latest_bar_date = pd.to_datetime(clean["date"].iloc[-1]).date()
-        if latest_bar_date == now_ist.date() and now_ist.weekday() < 5 and (now_ist.hour < 16):
+        if (latest_bar_date == retrieved_ist.date()
+                and retrieved_ist.time() < time(16, 0)):
             clean = clean.iloc[:-1].copy()
             report.issues.append(Issue(
-                code="unfinished_daily_bar",
+                code="unfinished_session_dropped",
                 severity="warning",
                 message=(
-                    f"Prices fetched before 16:00 IST ({now_ist.strftime('%H:%M')} IST); "
+                    f"Prices retrieved before 16:00 IST ({retrieved_ist.strftime('%H:%M')} IST); "
                     f"dropped unfinished intraday bar for {latest_bar_date}"
                 )
             ))

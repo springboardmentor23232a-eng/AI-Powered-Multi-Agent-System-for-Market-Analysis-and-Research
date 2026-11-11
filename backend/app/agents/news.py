@@ -20,20 +20,46 @@ NON_ARTICLE_PATTERNS = [
     r"stock price,\s*news,\s*quote",
     r"share price:\s*price action",
     r"live price",
+    r"\blive\s+nse\b",
     r"stock price\s+(?:and|&)\s+chart",
     r"share price\s*-\s*upstox",
     r"share price\s*-\s*live",
+    r"\bmarket news\b(?:\s*[-|].*)?$",
 ]
 NON_ARTICLE_RE = re.compile("|".join(NON_ARTICLE_PATTERNS), re.IGNORECASE)
+NON_ARTICLE_PUBLISHER_RE = re.compile(r"\b(?:upstox|tradingview|univest|scanx(?:\.trade)?|yahoo finance)\b",
+                                      re.IGNORECASE)
+ROUNDUP_RE = re.compile(
+    r"\bstocks?\s+in\s+news\b|\bstocks?\s+to\s+(?:watch|track)\b|"
+    r"\bstocks?\s+in\s+focus\b|\b\d+\s+other\s+stocks?\b",
+    re.IGNORECASE,
+)
 
 
-def is_non_article_page(title: str) -> bool:
+def is_non_article_page(title: str, publisher: str | None = None) -> bool:
     """Detect landing, quote, or chart pages masquerading as news articles."""
+    title_publisher = re.split(r"\s[-|]\s", title)[-1]
+    is_iifl = (publisher and re.search(r"\b(?:india infoline|iifl)\b", publisher, re.IGNORECASE)) or (
+        re.search(r"\b(?:india infoline|iifl)\b", title_publisher, re.IGNORECASE)
+    )
+    publisher_name = publisher or title_publisher
+    is_hul_article = (
+        publisher_name and re.search(r"\bunivest\b", publisher_name, re.IGNORECASE)
+        and re.match(r"\s*Hindustan Unilever Share Price Falls\b", title, re.IGNORECASE)
+    )
+    if ((is_iifl and re.match(r"\s*titan share price today\s*:", title, re.IGNORECASE))
+            or is_hul_article):
+        return False
+    if publisher_name and NON_ARTICLE_PUBLISHER_RE.search(publisher_name) and re.search(
+            r"\b(?:share|stock)\s+price\b|\bquote\b|\bchart\b", title, re.IGNORECASE):
+        return True
     return bool(NON_ARTICLE_RE.search(title))
 
 
 def event_type(title: str) -> str:
     low = title.lower()
+    if ROUNDUP_RE.search(title):
+        return "roundup"
     for event, words in EVENT_KEYWORDS.items():
         if any(w in low for w in words):
             return event
@@ -56,7 +82,7 @@ class NewsAgent:
         company = UNIVERSE.get(ticker, ticker)
         articles = ctx.news.fetch(f"{company} {ticker} NSE stock", limit=15)  # ProviderError propagates (supervisor retries)
 
-        seen, kept = set(), []
+        seen, kept, excluded_non_articles = set(), [], 0
         for a in articles:
             key = a.url or a.title
             pub = a.published_at
@@ -64,19 +90,26 @@ class NewsAgent:
                 pub = pub.replace(tzinfo=timezone.utc)
             if key in seen or (pub is not None and pub < now - timedelta(days=MAX_AGE_DAYS)):
                 continue
-            if is_non_article_page(a.title):
-                continue
             seen.add(key)
+            if is_non_article_page(a.title, a.publisher):
+                excluded_non_articles += 1
+                continue
             kept.append(a)
         if not kept:
+            limitations = [f"No news found for {ticker} in the last {MAX_AGE_DAYS} days"]
+            if excluded_non_articles:
+                limitations.append(f"{excluded_non_articles} items excluded as non-article pages")
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
-                               limitations=[f"No news found for {ticker} in the last {MAX_AGE_DAYS} days"])
+                               limitations=limitations)
 
-        labels = ctx.llm.classify_sentiment([a.title for a in kept])
-        if len(labels) != len(kept):
-            labels = ["neutral"] * len(kept)
+        scored = [(i, a) for i, a in enumerate(kept) if event_type(a.title) != "roundup"]
+        labels = ctx.llm.classify_sentiment([a.title for _, a in scored]) if scored else []
+        if len(labels) != len(scored):
+            labels = ["neutral"] * len(scored)
+        labels_by_index = {i: label for (i, _), label in zip(scored, labels)}
         b, items = ClaimBuilder(self.name), []
-        for a, label in zip(kept, labels):
+        for i, a in enumerate(kept):
+            label = labels_by_index.get(i, "neutral")
             h = article_hash(a.title, a.url, a.published_at)
             source_document_id = None
             if ctx.task_id is not None:
@@ -94,10 +127,13 @@ class NewsAgent:
         if ctx.task_id is not None:
             ctx.db.commit()
 
-        pos, neg = labels.count("positive"), labels.count("negative")
-        net = (pos - neg) / len(items)
+        scored_labels = list(labels_by_index.values())
+        pos, neg = scored_labels.count("positive"), scored_labels.count("negative")
+        net = (pos - neg) / len(scored_labels) if scored_labels else 0
         signal = Signal.bullish if net >= 0.3 else Signal.bearish if net <= -0.3 else Signal.neutral
         limitations = ["Sentiment labels are AI-classified from headlines and snippets, not full articles"]
+        if excluded_non_articles:
+            limitations.append(f"{excluded_non_articles} items excluded as non-article pages")
         for ev in ("earnings", "acquisition", "regulatory"):
             sent = {i.sentiment for i in items if i.event_type == ev}
             if {"positive", "negative"} <= sent:

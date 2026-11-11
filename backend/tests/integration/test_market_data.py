@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import select
@@ -11,6 +12,10 @@ from app.services.verifier import verify_claims
 from tests.fakes import FakeProvider
 
 NOW = datetime(2026, 11, 2, 12, tzinfo=timezone.utc)
+
+
+def ist_datetime(year, month, day, hour, minute=0):
+    return datetime(year, month, day, hour, minute, tzinfo=ZoneInfo("Asia/Kolkata")).astimezone(timezone.utc)
 
 
 def test_ticker_normalization():
@@ -63,8 +68,8 @@ def test_source_document_logged_for_task(db):
     assert all(len(d.content_hash) == 64 for d in docs)
     price_doc = next(d for d in docs if d.source_type == "price")
     fin_doc = next(d for d in docs if d.source_type == "financials")
-    assert price_doc.source_url == "https://finance.yahoo.com/quote/TCS.NS"
-    assert fin_doc.source_url == "https://finance.yahoo.com/quote/TCS.NS/financials"
+    assert price_doc.source_url == "https://finance.yahoo.com/quote/TCS.NS/history/"
+    assert fin_doc.source_url == "https://finance.yahoo.com/quote/TCS.NS/financials/"
 
 
 @pytest.mark.parametrize("old_url", [None, "https://legacy.example/financials"])
@@ -107,24 +112,76 @@ def test_financials_report_missing_fields(db):
     assert "missing_total_debt" in {i.code for i in res.issues}
 
 
-def test_unfinished_daily_bar_dropped_before_1600_ist(db):
+def test_same_day_bar_retrieved_before_close_is_dropped(db):
     from tests.fakes import make_ohlcv
-    # 2026-11-02 is a Monday (trading day)
-    # 08:00 UTC = 13:30 IST (before 16:00 IST cutoff)
-    before_cutoff = datetime(2026, 11, 2, 8, 0, tzinfo=timezone.utc)
-    # 11:00 UTC = 16:30 IST (after 16:00 IST cutoff)
-    after_cutoff = datetime(2026, 11, 2, 11, 0, tzinfo=timezone.utc)
-
+    before_close = ist_datetime(2026, 11, 2, 13, 50)
     df_with_today = make_ohlcv(n=120, end="2026-11-02")
 
-    # 1. Before 16:00 IST: latest bar (2026-11-02) is intraday and must be dropped
-    res_before = md.get_prices(db, FakeProvider(df=df_with_today.copy()), "TCS_INTRADAY", now=before_cutoff)
-    assert res_before.rows[-1]["date"] == "2026-10-30"  # Previous trading day (Friday)
-    issues_before = {i.code for i in res_before.validation.issues}
-    assert "unfinished_daily_bar" in issues_before
+    res = md.get_prices(db, FakeProvider(df=df_with_today), "TCS_INTRADAY", now=before_close)
 
-    # 2. After 16:00 IST: settled close bar (2026-11-02) is preserved
-    res_after = md.get_prices(db, FakeProvider(df=df_with_today.copy()), "INFY_SETTLED", now=after_cutoff)
-    assert res_after.rows[-1]["date"] == "2026-11-02"
-    issues_after = {i.code for i in res_after.validation.issues}
-    assert "unfinished_daily_bar" not in issues_after
+    assert res.rows[-1]["date"] == "2026-10-30"
+    assert "unfinished_session_dropped" in {i.code for i in res.validation.issues}
+    assert "unfinished_daily_bar" not in {i.code for i in res.validation.issues}
+
+
+def test_same_day_bar_retrieved_after_close_is_kept(db):
+    from tests.fakes import make_ohlcv
+    after_close = ist_datetime(2026, 11, 2, 17, 0)
+    df_with_today = make_ohlcv(n=120, end="2026-11-02")
+
+    res = md.get_prices(db, FakeProvider(df=df_with_today), "TCS_SETTLED", now=after_close)
+
+    assert res.rows[-1]["date"] == "2026-11-02"
+    assert "unfinished_session_dropped" not in {i.code for i in res.validation.issues}
+
+
+def test_weekday_morning_snapshot_with_yesterdays_bar_is_kept(db):
+    from tests.fakes import make_ohlcv
+    retrieval = ist_datetime(2026, 11, 3, 8, 0)
+    yesterday = make_ohlcv(n=120, end="2026-11-02")
+
+    res = md.get_prices(db, FakeProvider(df=yesterday), "TCS_MORNING", now=retrieval)
+
+    assert res.rows[-1]["date"] == "2026-11-02"
+    assert "unfinished_session_dropped" not in {i.code for i in res.validation.issues}
+
+
+@pytest.mark.parametrize("retrieval", [
+    ist_datetime(2026, 11, 7, 8, 0),
+    ist_datetime(2026, 11, 3, 8, 0),
+])
+def test_nontrading_day_snapshot_keeps_previous_available_bar(db, retrieval):
+    from tests.fakes import make_ohlcv
+    previous_session = make_ohlcv(n=120, end="2026-11-02")
+
+    res = md.get_prices(db, FakeProvider(df=previous_session), f"TCS_{retrieval:%Y%m%d}", now=retrieval)
+
+    assert res.rows[-1]["date"] == "2026-11-02"
+    assert "unfinished_session_dropped" not in {i.code for i in res.validation.issues}
+
+
+def test_preclose_snapshot_is_refetched_after_close_on_next_day(db):
+    from tests.fakes import make_ohlcv
+    provider = FakeProvider(df=make_ohlcv(n=120, end="2026-11-02"))
+    before_close = ist_datetime(2026, 11, 2, 13, 50)
+    next_morning = ist_datetime(2026, 11, 3, 8, 0)
+
+    first = md.get_prices(db, provider, "TCS_REFRESH", now=before_close)
+    second = md.get_prices(db, provider, "TCS_REFRESH", now=next_morning)
+
+    assert first.rows[-1]["date"] == "2026-10-30"
+    assert second.rows[-1]["date"] == "2026-11-02"
+    assert provider.calls == 2
+    assert not second.source.from_cache
+
+
+def test_replay_does_not_apply_live_unfinished_bar_filter(db):
+    from tests.fakes import make_ohlcv
+    retrieval = ist_datetime(2026, 11, 2, 13, 50)
+    same_day = make_ohlcv(n=120, end="2026-11-02")
+
+    res = md.get_prices(db, FakeProvider(df=same_day), "TCS_REPLAY",
+                        as_of=date(2026, 11, 2), now=retrieval)
+
+    assert res.rows[-1]["date"] == "2026-11-02"
+    assert "unfinished_session_dropped" not in {i.code for i in res.validation.issues}
