@@ -85,23 +85,49 @@ def create_research(body: ResearchRequest, background: BackgroundTasks, db: Sess
     )
 
 
+def calculate_progress_percent(task: ResearchTask) -> float:
+    if task.status in (TaskStatus.completed, TaskStatus.partial):
+        return 100.0
+    if task.status == TaskStatus.failed and not task.progress:
+        return 0.0
+    if not task.progress:
+        return 0.0 if task.status == TaskStatus.queued else 10.0
+    total = len(task.progress)
+    if total == 0:
+        return 0.0
+    done = sum(1 for s in task.progress if s.get("status") in ("completed", "success", "failed", "unavailable"))
+    pct = round(100.0 * done / total, 1)
+    if task.status in (TaskStatus.completed, TaskStatus.partial):
+        return 100.0
+    return min(pct, 99.0) if task.status == TaskStatus.running else pct
+
+
 @router.get("", response_model=list[ResearchTaskOut])
 def history(limit: int = Query(50, le=200), db: Session = Depends(get_db), user: User = Depends(current_user)):
     tasks = db.scalars(select(ResearchTask).where(ResearchTask.user_id == user.user_id)
                       .order_by(ResearchTask.created_at.desc()).limit(limit)).all()
-    return [
-        ResearchTaskOut(
-            task_id=t.task_id,
-            ticker=t.ticker,
-            company_name=UNIVERSE.get(t.ticker),
-            market=t.market,
-            requested_period=t.requested_period,
-            status=t.status.value if hasattr(t.status, "value") else str(t.status),
-            created_at=t.created_at,
-            completed_at=t.completed_at,
+    out = []
+    for t in tasks:
+        ev_pct = None
+        if t.status in (TaskStatus.completed, TaskStatus.partial):
+            total = db.scalar(select(func.count()).select_from(Claim).where(Claim.task_id == t.task_id)) or 0
+            ok = db.scalar(select(func.count()).select_from(Claim).where(Claim.task_id == t.task_id, Claim.verified.is_(True))) or 0
+            ev_pct = round(100.0 * ok / total, 1) if total else 0.0
+        out.append(
+            ResearchTaskOut(
+                task_id=t.task_id,
+                ticker=t.ticker,
+                company_name=UNIVERSE.get(t.ticker),
+                market=t.market,
+                requested_period=t.requested_period,
+                status=t.status.value if hasattr(t.status, "value") else str(t.status),
+                created_at=t.created_at,
+                completed_at=t.completed_at,
+                evidence_percent=ev_pct,
+                progress_percent=calculate_progress_percent(t),
+            )
         )
-        for t in tasks
-    ]
+    return out
 
 
 @router.get("/{task_id}")
@@ -118,6 +144,8 @@ def detail(task_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depen
         "agents": [{"agent": a.agent_name, "status": a.status.value, "attempts": a.attempts,
                     "latency_ms": a.latency_ms, "error": a.error_message} for a in agents],
         "evidence": {"total": total, "verified": ok, "percent": round(100 * ok / total, 1) if total else 0.0},
+        "progress": task.progress or [],
+        "progress_percent": calculate_progress_percent(task),
     }
 
 

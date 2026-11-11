@@ -46,5 +46,7 @@ class ResearchTaskOut(BaseModel):
     status: str
     created_at: datetime
     completed_at: datetime | None = None
+    evidence_percent: float | None = None
+    progress_percent: float | None = None
 
     model_config = {"from_attributes": True}

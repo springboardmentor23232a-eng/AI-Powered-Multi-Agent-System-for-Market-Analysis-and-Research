@@ -139,6 +139,44 @@ def last_close_line(date_str: str, close: float) -> str:
     return f"last_close={date_str}:{close!r}"
 
 
+def extract_last_completed_price(snap: MarketSnapshot | None) -> dict:
+    """Extract last completed close, previous close, change, change percentage, and as-of date from cached snapshot."""
+    if not snap or not snap.payload or "rows" not in snap.payload:
+        return {"last_close": None, "prev_close": None, "change": None, "change_pct": None, "as_of": None}
+    rows = snap.payload.get("rows", [])
+    if not rows:
+        return {"last_close": None, "prev_close": None, "change": None, "change_pct": None, "as_of": None}
+
+    # A same-day bar retrieved before 16:00 IST is unfinished
+    retrieved_at = _aware(snap.retrieved_at)
+    retrieved_ist = retrieved_at.astimezone(IST)
+    if (len(rows) > 0 and rows[-1].get("date") == str(retrieved_ist.date())
+            and retrieved_ist.time() < time(16, 0)):
+        rows = rows[:-1]
+
+    if not rows:
+        return {"last_close": None, "prev_close": None, "change": None, "change_pct": None, "as_of": None}
+
+    last_row = rows[-1]
+    last_close = float(last_row["close"]) if last_row.get("close") is not None else None
+    as_of = str(last_row.get("date")) if last_row.get("date") else None
+    prev_close = None
+    change = None
+    change_pct = None
+    if len(rows) >= 2 and rows[-2].get("close") is not None and last_close is not None:
+        prev_close = float(rows[-2]["close"])
+        change = round(last_close - prev_close, 2)
+        change_pct = round((change / prev_close) * 100, 2) if prev_close != 0 else 0.0
+
+    return {
+        "last_close": last_close,
+        "prev_close": prev_close,
+        "change": change,
+        "change_pct": change_pct,
+        "as_of": as_of,
+    }
+
+
 class Source(BaseModel):
     provider: str
     retrieved_at: datetime

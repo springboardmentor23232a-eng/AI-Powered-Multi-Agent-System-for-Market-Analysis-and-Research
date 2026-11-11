@@ -2,6 +2,15 @@ export type Signal = "bullish" | "bearish" | "neutral";
 export type TaskStatus = "queued" | "running" | "completed" | "partial" | "failed";
 export type AgentName = "fundamental" | "technical" | "news" | "risk";
 
+export interface TaskProgressStep {
+  step: string;
+  status: "pending" | "running" | "completed" | "success" | "failed" | "unavailable";
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number;
+  attempts: number;
+}
+
 export interface TaskSummary {
   task_id: string;
   ticker: string;
@@ -11,6 +20,8 @@ export interface TaskSummary {
   status: TaskStatus;
   created_at: string;
   completed_at: string | null;
+  evidence_percent?: number | null;
+  progress_percent?: number | null;
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -21,6 +32,8 @@ export interface TaskDetail extends TaskSummary {
   error: string | null;
   agents: { agent: AgentName; status: string; attempts: number; latency_ms: number | null; error: string | null }[];
   evidence: { total: number; verified: number; percent: number };
+  progress?: TaskProgressStep[];
+  progress_percent?: number;
 }
 
 export interface FundamentalData {
@@ -115,6 +128,33 @@ export interface SearchHit {
 export interface WatchItem {
   ticker: string;
   name: string | null;
+  added_at?: string;
+  last_close?: number | null;
+  change?: number | null;
+  change_pct?: number | null;
+  as_of?: string | null;
+}
+
+export interface StockOverview {
+  ticker: string;
+  name: string;
+  sector: string | null;
+  industry: string | null;
+  last_close: number | null;
+  prev_close: number | null;
+  change: number | null;
+  change_pct: number | null;
+  as_of: string | null;
+  retrieval_time: string | null;
+}
+
+export interface MarketIndex {
+  symbol: string;
+  label: string;
+  last_close: number;
+  change: number | null;
+  change_pct: number | null;
+  as_of: string | null;
 }
 
 export interface Preferences {

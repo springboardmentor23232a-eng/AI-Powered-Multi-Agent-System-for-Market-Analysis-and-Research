@@ -60,6 +60,7 @@ class ResearchTask(Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     tokens_used: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    progress: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     agent_results: Mapped[list["AgentResult"]] = relationship(back_populates="task", cascade="all, delete-orphan")
 
 

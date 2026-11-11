@@ -1,5 +1,5 @@
 import type {
-  AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, TaskDetail, TaskSummary, UserProfile, WatchItem,
+  AgentName, AgentOutput, Claim, Contradiction, MarketIndex, Preferences, SearchHit, StockOverview, TaskDetail, TaskSummary, UserProfile, WatchItem,
 } from "./types";
 
 const BASE: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -72,6 +72,12 @@ export const api = {
   unwatch: (ticker: string) => request<void>(`/watchlist/${ticker}`, { method: "DELETE" }),
   preferences: () => request<Preferences>("/preferences"),
   setPreferences: (p: Preferences) => request<Preferences>("/preferences", { method: "PUT", body: JSON.stringify(p) }),
+  overview: (ticker: string) => request<StockOverview>(`/stocks/${encodeURIComponent(ticker)}/overview`),
+  indices: () => request<MarketIndex[]>("/stocks/indices"),
+  prices: (ticker: string, period = "2y") =>
+    request<{ symbol: string; rows: { date: string; open: number; high: number; low: number; close: number; volume: number }[] }>(
+      `/stocks/${encodeURIComponent(ticker)}/prices?period=${period}`
+    ),
 };
 
 export async function downloadReport(id: string, ticker: string): Promise<void> {

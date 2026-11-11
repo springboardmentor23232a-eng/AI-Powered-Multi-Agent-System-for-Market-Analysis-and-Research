@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import current_user
 from app.core.database import get_db
 from app.data.universe import UNIVERSE
-from app.models import SavedStock, User
-from app.services.market_data import normalize_ticker
+from app.models import MarketSnapshot, SavedStock, User
+from app.services.market_data import extract_last_completed_price, normalize_ticker, provider_symbol
 
 router = APIRouter(tags=["workspace"])
 
@@ -26,7 +26,32 @@ class Preferences(BaseModel):
 @router.get("/watchlist")
 def get_watchlist(db: Session = Depends(get_db), user: User = Depends(current_user)):
     rows = db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id).order_by(SavedStock.created_at)).all()
-    return [{"ticker": r.ticker, "name": UNIVERSE.get(r.ticker), "added_at": r.created_at} for r in rows]
+    symbols = [provider_symbol(r.ticker, "NSE") for r in rows]
+    snapshots = {}
+    if symbols:
+        for s in db.scalars(
+            select(MarketSnapshot).where(
+                MarketSnapshot.symbol.in_(symbols),
+                MarketSnapshot.kind == "prices",
+            ).order_by(MarketSnapshot.retrieved_at.desc())
+        ).all():
+            if s.symbol not in snapshots:
+                snapshots[s.symbol] = s
+
+    result = []
+    for r in rows:
+        symbol = provider_symbol(r.ticker, "NSE")
+        calc = extract_last_completed_price(snapshots.get(symbol))
+        result.append({
+            "ticker": r.ticker,
+            "name": UNIVERSE.get(r.ticker),
+            "added_at": r.created_at,
+            "last_close": calc["last_close"],
+            "change": calc["change"],
+            "change_pct": calc["change_pct"],
+            "as_of": calc["as_of"],
+        })
+    return result
 
 
 @router.post("/watchlist", status_code=201)

@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, downloadReport } from "../api/client";
 import type {
-  AgentName, AgentOutput, Claim, Contradiction, FundamentalData, NewsData, RiskData, TaskDetail, TechnicalData,
+  AgentOutput, Claim, Contradiction, FundamentalData, NewsData, RiskData, TaskDetail, TechnicalData,
 } from "../api/types";
 import { ClaimTag, EvidenceBadge, SignalPill, StatusPill } from "../components/Badges";
 import { TechnicalCharts } from "../components/Charts";
@@ -43,7 +43,7 @@ export default function ResearchPage() {
         const d = await api.detail(id);
         if (stop) return;
         setDetail(d);
-        if (!isTerminal(d.status)) timer = setTimeout(tick, 2000);
+        if (!isTerminal(d.status)) timer = setTimeout(tick, 1500);
       } catch {
         if (!stop) setError("Could not load this research task");
       }
@@ -92,15 +92,83 @@ export default function ResearchPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2" aria-label="Agent status">
-        {["fundamental", "technical", "news", "risk"].map((name) => {
-          const a = detail.agents.find((x) => x.agent === (name as AgentName));
-          return <span key={name} className="flex items-center gap-1 text-xs capitalize text-slate-600">{name} {a ? <StatusPill status={a.status} /> : running ? <StatusPill status="running" /> : null}{a && a.attempts > 1 && <span className="text-slate-400">({a.attempts} attempts)</span>}</span>;
-        })}
+      {/* Pipeline Progress Stepper */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-navy-900">Research Pipeline Progress</h3>
+            <p className="text-xs text-slate-500">Autonomous supervisor coordinating specialized agent nodes.</p>
+          </div>
+          <div className="text-right">
+            <span className="text-lg font-extrabold text-navy-900">
+              {Math.round(detail.progress_percent ?? (running ? 35 : 100))}%
+            </span>
+            <span className="ml-1 text-xs text-slate-400">completed</span>
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            className="h-full bg-primary transition-all duration-500 rounded-full"
+            style={{ width: `${Math.max(5, detail.progress_percent ?? (running ? 35 : 100))}%` }}
+          />
+        </div>
+
+        {/* Steps Grid */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7 pt-1">
+          {(detail.progress && detail.progress.length > 0 ? detail.progress : [
+            { step: "plan", status: "completed", duration_ms: 0 },
+            { step: "fundamental", status: running ? "running" : "completed", duration_ms: 0 },
+            { step: "technical", status: running ? "running" : "completed", duration_ms: 0 },
+            { step: "news", status: running ? "running" : (detail.as_of ? "unavailable" : "completed"), duration_ms: 0 },
+            { step: "risk", status: running ? "pending" : "completed", duration_ms: 0 },
+            { step: "verify", status: running ? "pending" : "completed", duration_ms: 0 },
+            { step: "report", status: running ? "pending" : "completed", duration_ms: 0 },
+          ]).map((s) => {
+            const isRunning = s.status === "running";
+            const isDone = s.status === "completed" || s.status === "success";
+            const isFailed = s.status === "failed";
+            const isUnavailable = s.status === "unavailable";
+            return (
+              <div
+                key={s.step}
+                className={`rounded-xl border p-2 text-xs transition ${
+                  isDone
+                    ? "border-emerald-200 bg-emerald-50/50 text-emerald-950"
+                    : isRunning
+                    ? "border-primary/40 bg-blue-50/60 text-primary animate-pulse"
+                    : isFailed
+                    ? "border-red-200 bg-red-50 text-red-900"
+                    : isUnavailable
+                    ? "border-slate-200 bg-slate-50/50 text-slate-400"
+                    : "border-slate-200 bg-white text-slate-500"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[11px] truncate uppercase tracking-wider">
+                    {s.step}
+                  </span>
+                  {isDone && <span className="text-emerald-600 font-bold">✓</span>}
+                  {isRunning && <span className="text-primary font-bold">●</span>}
+                </div>
+                <div className="mt-0.5 text-[10px] capitalize">
+                  {s.status}
+                  {s.duration_ms ? ` (${s.duration_ms}ms)` : ""}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {running && <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">Agents are working. This page updates automatically.</p>}
-      {detail.status === "failed" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">{detail.error ?? "Research failed."}</p>}
+      {running && (
+        <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-medium text-blue-800">
+          <span className="size-2 rounded-full bg-blue-600 animate-ping" />
+          <span>Agents are working on {detail.ticker}. This page automatically updates in real time.</span>
+        </div>
+      )}
+      {detail.status === "failed" && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{detail.error ?? "Research failed."}</p>}
 
       {loaded && (
         <>

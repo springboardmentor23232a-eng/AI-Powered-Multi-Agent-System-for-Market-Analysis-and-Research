@@ -35,3 +35,47 @@ def test_provider_outage_returns_502(client):
         assert client.get("/stocks/INFY/prices", headers=auth(client)).status_code == 502
     finally:
         app.dependency_overrides.pop(get_provider, None)
+
+
+def test_overview_endpoint_and_indices_and_watchlist(client):
+    h = auth(client)
+    # 404 for ticker not in universe
+    assert client.get("/stocks/INVALID/overview", headers=h).status_code == 404
+    # 404 when no cached snapshot exists
+    assert client.get("/stocks/TCS/overview", headers=h).status_code == 404
+
+    # Seed cached snapshots for TCS via get_prices and get_financials
+    app.dependency_overrides[get_provider] = lambda: FakeProvider()
+    try:
+        r_prices = client.get("/stocks/TCS/prices?period=1y", headers=h)
+        assert r_prices.status_code == 200
+        r_fin = client.get("/stocks/TCS/financials", headers=h)
+        assert r_fin.status_code == 200
+    finally:
+        app.dependency_overrides.pop(get_provider, None)
+
+    # Now overview must return cached data without provider
+    r_ov = client.get("/stocks/TCS/overview", headers=h)
+    assert r_ov.status_code == 200
+    ov = r_ov.json()
+    assert ov["ticker"] == "TCS"
+    assert ov["name"] == "Tata Consultancy Services"
+    assert ov["last_close"] is not None
+    assert ov["prev_close"] is not None
+    assert ov["as_of"] is not None
+
+    # Watchlist enriched endpoint
+    client.post("/watchlist", json={"ticker": "TCS"}, headers=h)
+    client.post("/watchlist", json={"ticker": "INFY"}, headers=h)
+    wl = client.get("/watchlist", headers=h).json()
+    assert len(wl) == 2
+    tcs_item = next(w for w in wl if w["ticker"] == "TCS")
+    infy_item = next(w for w in wl if w["ticker"] == "INFY")
+    assert tcs_item["last_close"] is not None
+    assert tcs_item["as_of"] is not None
+    assert infy_item["last_close"] is None  # INFY is not cached yet, returns null
+
+    # Indices endpoint returns list
+    ind = client.get("/stocks/indices", headers=h)
+    assert ind.status_code == 200
+    assert isinstance(ind.json(), list)

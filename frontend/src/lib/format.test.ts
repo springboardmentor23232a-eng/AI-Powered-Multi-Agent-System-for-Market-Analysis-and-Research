@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { fiscalYearRange, formatPeerMetric, isTerminal, num, pct, shortDate } from "./format";
+import { currency, fiscalYearRange, formatChange, formatPeerMetric, isTerminal, num, pct, shortDate } from "./format";
 
 describe("format helpers", () => {
+  it("formats currency and changes correctly", () => {
+    expect(currency(3842.5)).toBe("₹3,842.50");
+    expect(currency(null)).toBe("—");
+    expect(formatChange(45.2, 1.19)).toBe("+₹45.20 (+1.19%)");
+    expect(formatChange(-12.5, -0.32)).toBe("₹12.50 (-0.32%)");
+    expect(formatChange(null, null)).toBe("—");
+  });
   it("formats percentages and handles missing values", () => {
     expect(pct(0.1234)).toBe("12.3%");
     expect(pct(null)).toBe("n/a");

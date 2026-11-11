@@ -12,4 +12,14 @@ export const fiscalYearRange = (startYear: number | null | undefined, endYear: n
 
 export const shortDate = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10) : "undated");
 
+export const currency = (x: number | null | undefined): string =>
+  x == null ? "—" : `₹${x.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const formatChange = (change: number | null | undefined, pct: number | null | undefined): string => {
+  if (change == null) return "—";
+  const sign = change > 0 ? "+" : "";
+  const pctStr = pct != null ? ` (${sign}${pct.toFixed(2)}%)` : "";
+  return `${sign}₹${Math.abs(change).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${pctStr}`;
+};
+
 export const isTerminal = (status: string): boolean => !["queued", "running"].includes(status);

@@ -30,6 +30,10 @@ def test_full_research_flow(api):
     assert d["status"] == "completed" and d["ticker"] == "TCS" and d["period"] == "2y"
     assert {a["agent"] for a in d["agents"]} == {"fundamental", "technical", "news", "risk"}
     assert d["evidence"]["percent"] == 100.0 and d["latency_ms"] is not None
+    assert "progress" in d and len(d["progress"]) == 7
+    assert d["progress_percent"] == 100.0
+    assert [s["step"] for s in d["progress"]] == ["plan", "fundamental", "technical", "news", "risk", "verify", "report"]
+    assert all(s["status"] in ("completed", "success") for s in d["progress"])
 
     rep = api.get(f"/research/{tid}/report", headers=h).json()
     assert "Evidence score" in rep["content"] and rep["summary"]
@@ -87,3 +91,34 @@ def test_watchlist_and_preferences(api):
     assert len(hist) > 0 and hist[0]["company_name"] == "Tata Consultancy Services"
     assert hist[0]["requested_period"] == "1y"
     assert api.put("/preferences", json={"market": "NYSE"}, headers=h).status_code == 422
+
+
+def test_stale_task_recovery(file_session_factory):
+    from datetime import datetime, timedelta, timezone
+    from app.models import ResearchTask, TaskStatus, User
+    from app.services.research import initial_progress, recover_stale_tasks
+
+    with file_session_factory() as db:
+        u = User(email="stale@example.com", password_hash="hash")
+        db.add(u)
+        db.commit()
+        stale_time = datetime.now(timezone.utc) - timedelta(minutes=20)
+        t = ResearchTask(
+            user_id=u.user_id,
+            ticker="TCS",
+            status=TaskStatus.running,
+            progress=initial_progress(),
+            created_at=stale_time,
+        )
+        db.add(t)
+        db.commit()
+        tid = t.task_id
+
+        # Recover tasks older than 10 mins (600s)
+        recovered = recover_stale_tasks(db, max_age_seconds=600)
+        assert recovered == 1
+
+        updated = db.get(ResearchTask, tid)
+        assert updated.status == TaskStatus.failed
+        assert "stale task recovery" in (updated.error_message or "")
+        assert all(s["status"] == "failed" for s in updated.progress)

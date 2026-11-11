@@ -2,9 +2,13 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
 import Icon from "./components/Icon";
+import HistoryPage from "./pages/HistoryPage";
 import HomePage from "./pages/HomePage";
 import LoginPage from "./pages/LoginPage";
+import PreferencesPage from "./pages/PreferencesPage";
 import ResearchPage from "./pages/ResearchPage";
+import StockResearchPage from "./pages/StockResearchPage";
+import WatchlistPage from "./pages/WatchlistPage";
 
 function Protected() {
   const { authenticated, sessionExpired } = useAuth();
@@ -48,15 +52,6 @@ function SessionExpiredPage() {
   );
 }
 
-function StagePlaceholder({ title }: { title: string }) {
-  return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-8 shadow-card">
-      <h1 className="text-2xl font-semibold text-navy-900">{title}</h1>
-      <p className="mt-2 text-sm text-slate-600">This view is being added in a later UI stage.</p>
-    </section>
-  );
-}
-
 function Brand() {
   return (
     <Link to="/" className="inline-flex items-center gap-3 text-white">
@@ -80,10 +75,10 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/research" element={<HomePage />} />
             <Route path="/research/:id" element={<ResearchPage />} />
-            <Route path="/stocks/:ticker" element={<StagePlaceholder title="Stock research" />} />
-            <Route path="/watchlist" element={<StagePlaceholder title="Watchlist" />} />
-            <Route path="/history" element={<StagePlaceholder title="Research history" />} />
-            <Route path="/preferences" element={<StagePlaceholder title="Preferences" />} />
+            <Route path="/stocks/:ticker" element={<StockResearchPage />} />
+            <Route path="/watchlist" element={<WatchlistPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/preferences" element={<PreferencesPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
