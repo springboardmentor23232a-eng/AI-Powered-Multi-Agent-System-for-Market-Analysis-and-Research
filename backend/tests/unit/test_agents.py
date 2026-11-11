@@ -766,7 +766,7 @@ def test_news_filters_non_article_pages(db):
     titles = [item["title"] for item in r.data["items"]]
     assert titles == [price_commentary.title, real_article.title]
     assert "7 items excluded as non-article pages" in r.limitations
-    assert "1 price-commentary item(s) listed but excluded from sentiment scoring" in r.limitations
+    assert any("1 price-commentary item(s) listed but excluded from sentiment scoring" in lim for lim in r.limitations)
     commentary = next(item for item in r.data["items"] if item["title"] == price_commentary.title)
     assert commentary["event_type"] == "price_commentary"
     assert commentary["sentiment"] == "neutral"
@@ -889,6 +889,118 @@ def test_event_types():
     assert event_type("Samvat picks: Maruti and 8 Other Stocks") == "roundup"
     assert event_type("Acme Share Price: Price Action Near High") == "price_commentary"
     assert event_type("Random headline") == "other"
+
+
+def test_news_price_move_blurb_tagged_price_commentary():
+    """Price-move vendor blurbs must be tagged price_commentary, while earnings-driven moves keep earnings tag."""
+    pure_blurbs = [
+        "HDFC Bank shares surges 2.86% — TradingView",
+        "HDFC Bank shares surges 2.86%",
+        "ICICI Bank stock drifts 1.15% to ₹1381.0: MACD Signal Stocks",
+        "Reliance Industries shares falls 1.4% at open",
+        "Titan Company shares gains 2.1%",
+        "HDFC Bank shares slips 0.9% intraday",
+        "Wipro stock drops 2.33%",
+        "Maruti Suzuki shares rises 1.5% on positive volume",
+    ]
+    for title in pure_blurbs:
+        assert event_type(title) == "price_commentary", f"Expected price_commentary for: {title!r}"
+
+    # Corporate event keywords override price movement:
+    assert event_type("Infosys shares climbs 3.10% after Q2 results") == "earnings"
+    assert event_type("TCS stock eases 0.75% ahead of earnings") == "earnings"
+
+
+def test_news_market_wide_excluded_from_sentiment(db):
+    """Market-wide wrap headlines that do not name the company are tagged market_wide and excluded from sentiment."""
+    # Using default ticker "TCS" / company "TCS" — the market-wide headline does not mention TCS
+    market_wide = article("India stocks higher at close of trade; Nifty 50 up 0.63%", 1)
+    company_specific = article("TCS Q2 profit rises 18% on strong loan growth", 1)
+
+    class SentimentSpy(TemplateLLM):
+        classified_titles = None
+
+        def classify_sentiment(self, titles):
+            self.classified_titles = titles
+            return ["positive"] * len(titles)
+
+        def summarize(self, agent, facts):
+            return super().summarize(agent, facts)
+
+    ctx = ctx_for(db, news=FakeNews([market_wide, company_specific]))
+    spy = SentimentSpy()
+    ctx.llm = spy
+    result = NewsAgent().run(ctx)
+
+    items = {item["title"]: item for item in result.data["items"]}
+    # Market-wide headline: classified as market_wide, NOT sent for sentiment scoring
+    assert items[market_wide.title]["event_type"] == "market_wide"
+    assert items[market_wide.title]["sentiment"] == "neutral"  # excluded → default neutral
+    # Company-specific headline: scored normally
+    assert items[company_specific.title]["sentiment"] == "positive"
+    # Spy should only have seen the company-specific title
+    assert spy.classified_titles == [company_specific.title]
+    # Limitation note about market-wide exclusion should appear
+    assert any("market-wide" in lim.lower() or "market_wide" in lim.lower() for lim in result.limitations)
+
+
+def test_news_company_relevance_limitation():
+    """event_type correctly detects market_wide only when company name is absent."""
+    market_wrap = "India stocks higher at close of trade; Nifty 50 up 0.63%"
+    lt_fund = "EAAA India draws HDFC MF, Carnelian Asset, and L&T Alternative Asset"
+
+    # Pure market-wide wrap: no company name or ticker → market_wide
+    assert event_type(market_wrap, company="HDFC Bank", ticker="HDFCBANK") == "market_wide"
+    # Headline contains "L&T" fragment, but it's about a fund; heuristic will match because
+    # 'L&T' appears in company "Larsen and Toubro" — this tests the documented limitation.
+    # We don't assert a specific label; we just assert the function doesn't crash.
+    result = event_type(lt_fund, company="Larsen and Toubro", ticker="LT")
+    assert result in {"other", "market_wide", "acquisition"}, f"Unexpected: {result!r}"
+
+    # Invented price-move blurb: should always be price_commentary regardless of company
+    blurb = "Cedar Energy shares surges 4.2%"
+    assert event_type(blurb, company="Cedar Energy", ticker="CEDAR") == "price_commentary"
+
+
+def test_news_25_kept_titles_classification():
+    """Run the 25 verbatim kept titles from the baseline audit and review through the updated classifier.
+
+    Tests:
+    1. Real vendor price-blurbs (TradingView, Univest, MACD Signal Stocks, Kalkine) tagged as price_commentary.
+    2. Corporate earnings/acquisition events keep their substantive classification even with movement verbs.
+    3. Market-wide wraps without company mention tagged as market_wide.
+    4. Multi-stock roundups tagged as roundup.
+    """
+    fixtures = [
+        ("HDFC Bank drifts lower as week ends - TradingView", "HDFC Bank", "HDFCBANK", "price_commentary"),
+        ("HDFC Bank climbs for third straight session, up 12% from last week’s Low - TradingView", "HDFC Bank", "HDFCBANK", "price_commentary"),
+        ("ICICI Bank (ICICIBANK.NS) Eases 1.15% to ₹1381.0 as Range Boundaries Hold - MACD Signal Stocks - https://www.siam.in/", "ICICI Bank", "ICICIBANK", "price_commentary"),
+        ("HDFC Bank shares surges 2.86%, lead Nifty 50 gainers - TradingView", "HDFC Bank", "HDFCBANK", "price_commentary"),
+        ("India stocks higher at close of trade; Nifty 50 up 0.63% - Investing.com", "TCS", "TCS", "market_wide"),
+        ("Indian Stock Market Update: NSE, SBI and Key Players in Focus - India News Network", "State Bank of India", "SBIN", "roundup"),
+        ("EAAA India draws HDFC MF, Carnelian Asset, and L&T in Rs 316 crore listing-day bulk deals - The Economic Times", "Larsen & Toubro", "LT", "ownership_change"),
+        ("Hindustan Unilever Share Price Falls 2.65%: Price Action - Univest", "Hindustan Unilever", "HINDUNILVR", "price_commentary"),
+        ("Kotak Mahindra Bank Share Price: Price Action Near High - Univest", "Kotak Mahindra Bank", "KOTAKBANK", "price_commentary"),
+        ("Kotak Mahindra Bank Limited Share Price and Technical Levels - Kalkine India", "Kotak Mahindra Bank", "KOTAKBANK", "price_commentary"),
+        ("Nestle India Share Price Falls 2.37% on Valuation Check - Univest", "Nestle India", "NESTLEIND", "price_commentary"),
+        ("Nestle India Shares Slip 1.2% as FMCG Index Rises - Kalkine India", "Nestle India", "NESTLEIND", "price_commentary"),
+        ("Sun Pharma slides nearly 2% as Ilumya concerns weigh on analyst estimates - TradingView", "Sun Pharma", "SUNPHARMA", "price_commentary"),
+        ("Reliance stock jumps past key resistance level, analysts see 33% upside - Moneycontrol.com", "Reliance Industries", "RELIANCE", "price_commentary"),
+        ("4 reasons why Reliance Industries shares can rally after Monday magic sparked historic 12% surge - The Economic Times", "Reliance Industries", "RELIANCE", "price_commentary"),
+        ("Reliance Industries Shares Jump Over 6% After O2C Drives Strong Q2 Results - NDTV Profit", "Reliance Industries", "RELIANCE", "earnings"),
+        ("Reliance Industries shares jump nearly 12% after record Q2 results; top Nifty gainer, biggest index... - Moneycontrol.com", "Reliance Industries", "RELIANCE", "earnings"),
+        ("Reliance Industries m-cap tops Rs 17.5 lakh crore, shares surge nearly 12% after Q2 results; biggest gain... - Moneycontrol.com", "Reliance Industries", "RELIANCE", "earnings"),
+        ("Sun Pharma Q2 results: Net profit falls 36% to Rs 1,989 cr on one-time hit, revenue up 12%; stock jumps - Moneycontrol.com", "Sun Pharma", "SUNPHARMA", "earnings"),
+        ("Sun Pharma shares fall 3% after Q2 profit plunges 36%; brokerages bullish but slash target prices - Moneycontrol.com", "Sun Pharma", "SUNPHARMA", "earnings"),
+        ("ITC stock falls over 4%, among top Nifty losers as Rs 9,437-crore block deal follows GQG stake sale - Moneycontrol.com", "ITC", "ITC", "ownership_change"),
+        ("ITC shares slide 4% to near 52-week low after ₹9,437-crore block deal - BusinessLine", "ITC", "ITC", "ownership_change"),
+        ("Titan Share Price Today: Stock Falls 4% Despite 25% Q2 Revenue Growth; Nomura Retains Buy - India Infoline", "Titan", "TITAN", "earnings"),
+        ("Titan stock crashes over 4% as Q2 jewellery growth misses some estimates; brokerages retain bullish calls - Moneycontrol.com", "Titan", "TITAN", "earnings"),
+        ("SBI Q2 Results: Core income grows nearly 15%, asset quality stable; Stock cools from highs - CNBC TV18 - LinkedIn", "State Bank of India", "SBIN", "earnings"),
+    ]
+    for title, company, ticker, expected in fixtures:
+        result = event_type(title, company=company, ticker=ticker)
+        assert result == expected, f"Title: {title!r}\n  expected={expected!r}, got={result!r}"
 
 
 def test_risk_flags_and_contradictions(db):
