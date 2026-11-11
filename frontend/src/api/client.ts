@@ -2,20 +2,24 @@ import type {
   AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, StockOverview, TaskDetail, TaskSummary, UserProfile, WatchItem,
 } from "./types";
 
-const BASE: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-const KEY = "veritas_token";
+function getBaseUrl(): string {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL;
+  if (typeof window !== "undefined") {
+    if (window.location.port === "8080" || window.location.port === "80" || window.location.port === "443" || window.location.port === "") {
+      return "/api";
+    }
+    return `${window.location.protocol}//${window.location.hostname}:8001`;
+  }
+  return "http://localhost:8000";
+}
+
+const BASE: string = getBaseUrl();
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
 }
-
-export const tokenStore = {
-  get: (): string | null => globalThis.localStorage?.getItem(KEY) ?? null,
-  set: (t: string) => globalThis.localStorage?.setItem(KEY, t),
-  clear: () => globalThis.localStorage?.removeItem(KEY),
-};
 
 let onUnauthorized: (() => void) | null = null;
 export const setUnauthorizedHandler = (fn: (() => void) | null) => {
@@ -31,8 +35,6 @@ function getCsrfToken(): string | null {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const token = tokenStore.get();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
   const method = (init.method || "GET").toUpperCase();
   if (["POST", "PUT", "DELETE", "PATCH"].includes(method)) {
     const csrf = getCsrfToken();
@@ -40,7 +42,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       headers.set("X-CSRF-Token", csrf);
     }
   }
-  const res = await fetch(`${BASE}${path}`, { credentials: "same-origin", ...init, headers });
+  const res = await fetch(`${BASE}${path}`, { credentials: init.credentials ?? "include", ...init, headers });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -49,8 +51,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {
       /* keep statusText */
     }
-    if (res.status === 401 && token) {
-      tokenStore.clear();
+    if (res.status === 401 && !path.startsWith("/auth/")) {
       onUnauthorized?.();
     }
     throw new ApiError(res.status, detail);
@@ -62,14 +63,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = <T,>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  register: (email: string, password: string, full_name?: string, confirm_password?: string) =>
-    post<{ access_token: string }>("/auth/register", {
+  register: async (email: string, password: string, full_name?: string, confirm_password?: string): Promise<void> => {
+    await post("/auth/register", {
       email,
       password,
       ...(full_name ? { full_name } : {}),
       ...(confirm_password ? { confirm_password } : {}),
-    }),
-  login: (email: string, password: string) => post<{ access_token: string }>("/auth/login", { email, password }),
+    });
+  },
+  login: async (email: string, password: string): Promise<UserProfile> => {
+    await post("/auth/login", { email, password });
+    return api.me();
+  },
   logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<UserProfile>("/auth/me"),
   search: (q: string) => request<{ results: SearchHit[] }>(`/stocks/search?q=${encodeURIComponent(q)}`),
@@ -95,9 +100,8 @@ export const api = {
 };
 
 export async function downloadReport(id: string, ticker: string): Promise<void> {
-  const token = tokenStore.get();
   const res = await fetch(`${BASE}/research/${id}/report?format=md`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    credentials: "include",
   });
   if (!res.ok) throw new ApiError(res.status, "Report download failed");
   const url = URL.createObjectURL(await res.blob());

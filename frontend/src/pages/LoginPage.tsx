@@ -12,7 +12,7 @@ function authError(error: unknown): string {
 }
 
 export default function LoginPage({ initialMode }: { initialMode?: "login" | "register" } = {}) {
-  const { authenticated, signIn } = useAuth();
+  const { authenticated, loading, signIn } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const isRegisterRoute = location.pathname === "/register" || initialMode === "register";
@@ -29,6 +29,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<"login" | "register" | null>(null);
 
+  if (loading) return null;
   if (authenticated) return <Navigate to={returnTo} replace />;
 
   function switchMode(next: "login" | "register") {

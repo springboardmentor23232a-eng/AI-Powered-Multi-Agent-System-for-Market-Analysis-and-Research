@@ -1,4 +1,4 @@
-import hmac
+import secrets
 import uuid
 
 from fastapi import Depends, HTTPException, Request, status
@@ -36,7 +36,7 @@ def current_user(
     if from_cookie and request.method in ("POST", "PUT", "DELETE", "PATCH"):
         cookie_csrf = request.cookies.get("csrf_token")
         header_csrf = request.headers.get("X-CSRF-Token") or request.headers.get("x-csrf-token")
-        if not cookie_csrf or not header_csrf or not hmac.compare_digest(cookie_csrf, header_csrf):
+        if not cookie_csrf or not header_csrf or not secrets.compare_digest(cookie_csrf, header_csrf):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "CSRF token missing or invalid")
 
     # 4. Verify JWT signature & expiration

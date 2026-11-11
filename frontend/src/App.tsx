@@ -13,8 +13,15 @@ import StockResearchPage from "./pages/StockResearchPage";
 import WatchlistPage from "./pages/WatchlistPage";
 
 function Protected() {
-  const { authenticated, sessionExpired } = useAuth();
+  const { authenticated, loading, sessionExpired } = useAuth();
   const location = useLocation();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-slate-400">
+        <span className="text-sm font-medium animate-pulse">Loading Veritas session...</span>
+      </div>
+    );
+  }
   return authenticated
     ? <Layout />
     : <Navigate to={sessionExpired ? "/session-expired" : "/login"} replace state={{ from: location }} />;

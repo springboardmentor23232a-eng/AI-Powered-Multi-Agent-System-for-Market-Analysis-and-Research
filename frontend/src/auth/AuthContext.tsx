@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { api, ApiError, setUnauthorizedHandler, tokenStore } from "../api/client";
+import { api, ApiError, setUnauthorizedHandler } from "../api/client";
 import type { UserProfile } from "../api/types";
 
 interface AuthState {
   authenticated: boolean;
+  loading: boolean;
   sessionExpired: boolean;
   profile: UserProfile | null;
   profileError: string | null;
@@ -17,17 +18,40 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [token, setToken] = useState<string | null>(() => tokenStore.get());
-  const [sessionExpired, setSessionExpired] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    api.me()
+      .then((user) => {
+        if (active) {
+          setProfile(user);
+          setProfileError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setProfile(null);
+          if (!(error instanceof ApiError && error.status === 401)) {
+            setProfileError("Profile information is temporarily unavailable");
+          }
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     setUnauthorizedHandler(() => {
-      tokenStore.clear();
-      setToken(null);
-      setSessionExpired(true);
       setProfile(null);
+      setSessionExpired(true);
       if (location.pathname !== "/session-expired") {
         navigate("/session-expired", { replace: true, state: { from: location } });
       }
@@ -35,50 +59,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [location, navigate]);
 
-  useEffect(() => {
-    if (!token) {
-      setProfile(null);
-      setProfileError(null);
-      return;
-    }
-    let active = true;
-    api.me().then((user) => {
-      if (active) {
-        setProfile(user);
-        setProfileError(null);
-      }
-    }).catch((error: unknown) => {
-      if (active && !(error instanceof ApiError && error.status === 401)) {
-        setProfileError("Profile information is temporarily unavailable");
-      }
-    });
-    return () => { active = false; };
-  }, [token]);
-
   const signIn = useCallback(async (email: string, password: string, mode: "login" | "register", fullName?: string, confirmPassword?: string) => {
-    const { access_token } = mode === "login"
-      ? await api.login(email, password)
-      : await api.register(email, password, fullName, confirmPassword);
-    tokenStore.set(access_token);
-    setSessionExpired(false);
-    setProfile({ user_id: "", email, full_name: fullName?.trim() || null, preferences: null });
-    setProfileError(null);
-    setToken(access_token);
+    if (mode === "login") {
+      const user = await api.login(email, password);
+      setSessionExpired(false);
+      setProfile(user);
+      setProfileError(null);
+    } else {
+      await api.register(email, password, fullName, confirmPassword);
+    }
   }, []);
 
   const signOut = useCallback(() => {
     api.logout().catch(() => {});
-    tokenStore.clear();
-    setToken(null);
-    setSessionExpired(false);
     setProfile(null);
+    setSessionExpired(false);
     setProfileError(null);
   }, []);
 
   const value = useMemo(
-    () => ({ authenticated: token !== null, sessionExpired, profile, profileError, signIn, signOut }),
-    [token, sessionExpired, profile, profileError, signIn, signOut],
+    () => ({
+      authenticated: profile !== null,
+      loading,
+      sessionExpired,
+      profile,
+      profileError,
+      signIn,
+      signOut,
+    }),
+    [profile, loading, sessionExpired, profileError, signIn, signOut],
   );
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

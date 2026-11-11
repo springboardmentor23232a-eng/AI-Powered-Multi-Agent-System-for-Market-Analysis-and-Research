@@ -30,6 +30,7 @@ app = FastAPI(title="Veritas Equity Research API", version="0.1.0", lifespan=lif
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
