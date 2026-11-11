@@ -53,5 +53,46 @@ five failure drills, and replay calibration of the technical signal.
 ## Scope decision
 Veritas intentionally focuses on a fixed universe of **20 liquid Indian equities listed on the National Stock Exchange (NSE)** (e.g., `RELIANCE`, `TCS`, `HDFCBANK`, `INFY`). This choice guarantees that corporate filings, market holidays, Indian market trading sessions (closing at 15:30 IST, finalized at 16:00 IST), and currency formatting (₹ Lakh/Crore) are modeled consistently without international exchange fragmentation. Symbols from US exchanges (such as `AAPL`, `TSLA`, or `MSFT`) or unsupported markets are rejected with a clear 404/422 explanation directing the user to the 20 supported NSE tickers. Benchmark index tiles were removed because the research pipeline exclusively queries company equity data.
 
+## Module 1 demo walkthrough
+
+Module 1 (*User Authentication and Research Workspace*) implements a complete authentication and personalized equity research workspace aligning with Steps 1–53 of the Student Implementation Guide:
+
+1. **User Registration (`/register`):**
+   - Clean registration form requiring Full Name, Email Address, Password (min 8 chars), and Confirm Password.
+   - Client-side validation checks field lengths, email format, and password matching before dispatching `POST /auth/register`.
+   - FastAPI backend checks duplicate email (returning 409 Conflict), hashes the password using Argon2id (never storing plaintext passwords), and inserts the user into PostgreSQL `users` table.
+   - Displays a success confirmation banner ("Registration successful. Please sign in.") and switches cleanly to the login tab without auto-logging in.
+
+2. **User Login & Token Hardening (`/login`):**
+   - User inputs registered email and password.
+   - On valid credentials, FastAPI generates a signed JWT and returns it exclusively via modern **HTTP-only cookie storage (`access_token`)** configured with `SameSite=Lax` and environment-aware `Secure` flags.
+   - A companion double-submit CSRF cookie (`csrf_token`) is issued with `SameSite=Lax` for state-changing requests (`POST`, `PUT`, `DELETE`, `PATCH`).
+   - **Zero Web Storage Exposure:** Neither `localStorage` nor `sessionStorage` contains JWT auth tokens. The client library attaches the cookie automatically with `credentials: "include"` (or `"same-origin"` under reverse proxies like Caddy) and attaches `X-CSRF-Token` headers.
+   - Any mutating request originating without the `X-CSRF-Token` header is rejected with HTTP 403 Forbidden.
+
+3. **Personalized Research Workspace (`/` and `/history`):**
+   - User research history displays tasks in a real-time table showing Company, Ticker, Exchange (NSE), Analysis Period, Creation Date, and Status badges (`Pending`, `Processing`, `Completed`, `Partial`, `Failed`).
+   - Clicking any task opens the comprehensive multi-agent research dossier (`/research/:id`).
+   - Query isolation ensures analysts can only retrieve and access their own research tasks.
+
+4. **Stock Search & Watchlist (`/` and `/watchlist`):**
+   - Debounced search bar over the validated 20 liquid NSE companies universe with clear scope guidance.
+   - Tickers outside the 20 NSE large-cap universe (e.g., `AAPL`, `TSLA`) return HTTP 404 with helpful universe instructions.
+   - "Add to Watchlist" persists tickers to PostgreSQL `saved_stocks` with unique constraints preventing duplicate additions (HTTP 409 Conflict).
+   - Sidebar displays live watchlist items with current prices and one-click removal (`DELETE /watchlist/:ticker`).
+
+5. **User Preferences (`/preferences`):**
+   - Allows users to configure default exchange (`NSE` supported; `BSE`, `NASDAQ`, `NYSE` rejected with explicit rationale) and analysis periods (`1mo`, `3mo`, `6mo`, `1y`, `2y`, `5y`).
+   - Preferences are stored in PostgreSQL JSON column (`users.preferences`) and automatically loaded on login.
+
+6. **Logout & Session Expiration:**
+   - "Logout" triggers `POST /auth/logout`, deleting both `access_token` and `csrf_token` cookies with `Max-Age=0`.
+   - Page refresh immediately resets the UI back to `/login`.
+   - Unauthorized attempts or expired sessions redirect smoothly to `/session-expired`.
+
+7. **Automated Verification:**
+   - **End-to-End Playwright Suite:** Run `npm run test:e2e` inside `frontend/` to execute the automated Playwright test suite against headless Chromium. It verifies registration, login, cookie flags, zero localStorage tokens, session persistence across refresh, CSRF rejection, and cookie clearing upon logout in both local dev (port 5173 to port 8001 with CORS) and Caddy reverse-proxy (port 8080) setups.
+   - **Traceability Verification:** Run `pytest backend/tests/unit/test_traceability_citations.py` to parse `docs/MODULE1_TRACEABILITY.md` and verify that every cited source file and pytest test function exists.
+
 ## Status
 Backend, dashboard, evaluation harness and production deployment config complete. Verified on PostgreSQL 16 (migrations, concurrent workflows). Next: live-API verification, the real 20-ticker evaluation run, a first deploy.

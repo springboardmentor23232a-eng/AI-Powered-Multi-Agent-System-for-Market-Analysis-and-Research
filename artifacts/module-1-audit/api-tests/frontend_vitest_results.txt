@@ -1,7 +1,7 @@
 npm notice run veritas-equity-research-frontend@0.1.0 test
 npm notice run vitest run --run
 
- RUN  v5.1.0 /home/chandu/Projects/Work/infosys-springboard/frontend
+ RUN  v5.1.0 <REPO_ROOT>/frontend
 
  ✓ src/lib/format.test.ts (2 tests) 3ms
  ✓ src/lib/matrix.test.ts (3 tests) 5ms

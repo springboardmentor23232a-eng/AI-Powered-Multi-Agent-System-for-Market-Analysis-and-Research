@@ -31,7 +31,7 @@
 | **12** | Access dashboard or produce clear error message | `frontend/src/pages/LoginPage.tsx`<br>`frontend/src/auth/AuthContext.tsx` | Invalid credentials display alert; successful login routes to `/` | **PASS** |
 | **13** | JWT contains user ID and expiry; no sensitive data | `backend/app/core/security.py` | `test_auth.py::test_jwt_payload_cleanliness` | **PASS** |
 | **14** | Send token to React frontend | `backend/app/schemas/research.py` | `TokenResponse` returns `access_token` and `csrf_token` | **PASS** |
-| **15** | Store and transmit token securely | `backend/app/api/auth.py`<br>`backend/app/api/deps.py` | **PENDING**: Option A implemented (`HttpOnly`, `SameSite=Lax` cookie + `X-CSRF-Token` header). Production `Secure` flag verified in `test_token_storage.py::test_auth_cookie_flags_secure_only_in_production`; TLS certificate termination pending deployment | **PENDING** |
+| **15** | Store and transmit token securely | `backend/app/api/auth.py`<br>`backend/app/api/deps.py` | `test_token_storage.py::test_auth_cookie_flags_development`<br>`test_token_storage.py::test_auth_cookie_flags_secure_only_in_production`<br>`test_token_storage.py::test_csrf_rejection_and_success_on_cookie_authentication` | **IMPLEMENTED & TESTED** (Secure flag verified only after HTTPS deployment) |
 | **16** | Protected requests send Authorization header / cookie | `frontend/src/api/client.ts`<br>`backend/app/api/deps.py` | `test_token_storage.py::test_bearer_fallback_works_without_cookies_or_csrf` | **PASS** |
 | **17** | FastAPI verifies token signature and expiry | `backend/app/api/deps.py` | `test_module1_flow.py::test_full_module1_registration_to_history_flow` | **PASS** |
 | **18** | Missing, invalid, or expired token denies access | `backend/app/api/deps.py` | `test_module1_flow.py::test_full_module1_registration_to_history_flow` | **PASS** |
@@ -75,6 +75,6 @@
 
 ## Automated Citation Verification
 
-An automated verification test in [`backend/tests/unit/test_traceability_citations.py`](file:///home/chandu/Projects/Work/infosys-springboard/backend/tests/unit/test_traceability_citations.py) parses this file on every test run, confirming that:
+An automated verification test in [`backend/tests/unit/test_traceability_citations.py`](backend/tests/unit/test_traceability_citations.py) parses this file on every test run, confirming that:
 1. Every cited source file and module path exists on disk.
 2. Every cited pytest test identifier (e.g. `test_module1_flow.py::test_full_module1_registration_to_history_flow`) exists in the collected test suite.

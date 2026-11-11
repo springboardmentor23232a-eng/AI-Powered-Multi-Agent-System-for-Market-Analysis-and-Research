@@ -50,3 +50,4 @@ def test_traceability_cited_tests_exist():
             missing_tests.append(f"{test_id} (function {test_func} not in {test_file_path.name})")
 
     assert not missing_tests, f"The following cited tests in MODULE1_TRACEABILITY.md do not exist: {missing_tests}"
+

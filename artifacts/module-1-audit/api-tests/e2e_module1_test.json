@@ -25,7 +25,7 @@
   "registration_valid_with_full_name": {
     "status": 201,
     "json": {
-      "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMDU4OWZiMi1mMDRjLTRlOTUtYWVjMS0yNmQ5ODAyMjA5YWQiLCJleHAiOjE3OTQzMjEzMjl9.g84xEG-1qr73V0Rfvm_-thzADrC_TnVtRNXAjQzkQpI",
+      "access_token": "[REDACTED_DEMO_JWT]",
       "token_type": "bearer"
     }
   },
