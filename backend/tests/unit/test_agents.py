@@ -207,6 +207,10 @@ def test_technical_ema20_and_historical_returns(db):
         values = claim.evidence.inputs["values"]
         assert len(values) == sessions + 1
         assert claim.evidence.result == pytest.approx(ref_total_return(values))
+    one_month_values = calculated[claim_ids["return_1m"]].evidence.inputs["values"]
+    assert one_month_values[0] == pytest.approx(239.0)
+    assert one_month_values[-1] == pytest.approx(249.5)
+    assert ind["return_1m"] == pytest.approx(249.5 / 239.0 - 1)
     verified = verify_claims(db, None, r.claims)
     assert all(c.verified for c in verified if c.type == ClaimType.CALCULATED)
     assert_reproducible(r)
