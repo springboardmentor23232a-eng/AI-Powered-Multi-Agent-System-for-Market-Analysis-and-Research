@@ -121,3 +121,10 @@ export interface Preferences {
   market: string;
   analysis_period: string;
 }
+
+export interface UserProfile {
+  user_id: string;
+  email: string;
+  full_name: string | null;
+  preferences: Record<string, unknown> | null;
+}

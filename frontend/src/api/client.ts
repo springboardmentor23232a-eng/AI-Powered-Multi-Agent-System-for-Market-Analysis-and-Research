@@ -1,5 +1,5 @@
 import type {
-  AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, TaskDetail, TaskSummary, WatchItem,
+  AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, TaskDetail, TaskSummary, UserProfile, WatchItem,
 } from "./types";
 
 const BASE: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -57,6 +57,7 @@ export const api = {
       ...(confirm_password ? { confirm_password } : {}),
     }),
   login: (email: string, password: string) => post<{ access_token: string }>("/auth/login", { email, password }),
+  me: () => request<UserProfile>("/auth/me"),
   search: (q: string) => request<{ results: SearchHit[] }>(`/stocks/search?q=${encodeURIComponent(q)}`),
   startResearch: (ticker: string, asOf?: string) =>
     post<TaskSummary>("/research", { ticker, ...(asOf ? { as_of: asOf } : {}) }),

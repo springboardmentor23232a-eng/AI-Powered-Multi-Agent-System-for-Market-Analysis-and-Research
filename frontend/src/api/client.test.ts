@@ -29,6 +29,14 @@ describe("api client", () => {
     expect(headers.get("Authorization")).toBe("Bearer abc");
   });
 
+  it("loads the signed-in user's profile", async () => {
+    const profile = { user_id: "u1", email: "analyst@example.com", full_name: "Analyst One", preferences: {} };
+    const fetchMock = vi.fn().mockResolvedValue(json(profile));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(api.me()).resolves.toEqual(profile);
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/auth/me");
+  });
+
   it("throws ApiError with the server detail", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ detail: "Not in universe" }, 404)));
     await expect(api.startResearch("ZZZ")).rejects.toMatchObject({ status: 404, message: "Not in universe" });
