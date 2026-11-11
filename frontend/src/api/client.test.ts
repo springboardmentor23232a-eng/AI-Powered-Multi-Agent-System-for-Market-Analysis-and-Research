@@ -46,6 +46,17 @@ describe("api client", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/auth/me");
   });
 
+  it("handles google login request", async () => {
+    const profile = { user_id: "g1", email: "google@example.com", full_name: "Google User", preferences: {} };
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes("/auth/google")) return Promise.resolve(json({ access_token: "tok" }, 200));
+      if (url.includes("/auth/me")) return Promise.resolve(json(profile));
+      return Promise.resolve(json({}));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(api.googleLogin("test_token")).resolves.toEqual(profile);
+  });
+
   it("throws ApiError with the server detail", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ detail: "Not in universe" }, 404)));
     await expect(api.startResearch("ZZZ")).rejects.toMatchObject({ status: 404, message: "Not in universe" });

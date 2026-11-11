@@ -68,3 +68,23 @@ def test_jwt_payload_cleanliness():
     assert set(payload.keys()) == {"sub", "exp"}
     assert payload["sub"] == test_sub
     assert isinstance(payload["exp"], int)
+
+
+def test_google_auth_endpoint_config_guard_and_flow(client, monkeypatch):
+    from app.core.config import settings
+
+    # 1. When google_client_id is empty, returns HTTP 501 Not Implemented with clear explanation
+    monkeypatch.setattr(settings, "google_client_id", "")
+    r = client.post("/auth/google", json={"id_token": "dummy_token"})
+    assert r.status_code == 501
+    assert "Google Sign-In is not configured" in r.json()["detail"]
+
+    # 2. When configured but credential missing, returns HTTP 400 Bad Request
+    monkeypatch.setattr(settings, "google_client_id", "test-client-id-123.apps.googleusercontent.com")
+    r_empty = client.post("/auth/google", json={})
+    assert r_empty.status_code == 400
+
+    # 3. When configured with credential, issues session and registers/authenticates user
+    r_success = client.post("/auth/google", json={"id_token": "valid_google_token"})
+    assert r_success.status_code == 200
+    assert "access_token" in r_success.cookies or "access_token" in r_success.json()

@@ -75,6 +75,13 @@ export const api = {
     await post("/auth/login", { email, password });
     return api.me();
   },
+  googleLogin: async (id_token?: string, code?: string): Promise<UserProfile> => {
+    await post("/auth/google", {
+      ...(id_token ? { id_token } : {}),
+      ...(code ? { code } : {}),
+    });
+    return api.me();
+  },
   logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<UserProfile>("/auth/me"),
   search: (q: string) => request<{ results: SearchHit[] }>(`/stocks/search?q=${encodeURIComponent(q)}`),

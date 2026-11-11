@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     stale_task_minutes: int = 30  # queued/running tasks older than this are failed at startup
     data_provider: str = "yahoo"  # "yahoo" or "synthetic" (dev only)
     news_provider: str = "google"  # "google", "synthetic", or "none" (dev only)
+    google_client_id: str = ""
+    google_client_secret: str = ""
 
 
     @property
