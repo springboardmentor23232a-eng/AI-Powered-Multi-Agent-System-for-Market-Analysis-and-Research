@@ -49,7 +49,7 @@ class NewsItem(BaseModel):
     url: str
     published_at: datetime | None
     sentiment: str  # positive | negative | neutral
-    event_type: str | None = None  # earnings | acquisition | regulatory | other
+    event_type: str | None = None  # includes roundup and price_commentary
     content_hash: str
 
 

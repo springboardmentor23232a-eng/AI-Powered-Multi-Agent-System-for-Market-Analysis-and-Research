@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.agents.base import AgentContext
 from app.agents.contradictions import detect_contradictions
 from app.agents.fundamental import FundamentalAgent
-from app.agents.news import NewsAgent, event_type
+from app.agents.news import NewsAgent, event_type, is_non_article_page
 from app.agents.risk import RiskAgent
 from app.agents.technical import TechnicalAgent
 from app.models import ResearchTask, SourceDocument, User
@@ -21,6 +21,39 @@ from app.tools import run_tool
 from tests.fakes import FIN, FakeNews, FakeProvider, article, make_ohlcv
 
 NOW = datetime(2026, 11, 2, 12, tzinfo=timezone.utc)
+
+AUDITED_NEWS_TITLES = (
+    "SBI Q2 Results: Core income grows nearly 15%, asset quality stable; Stock cools from highs - CNBC TV18 - LinkedIn",
+    "ITC stock falls over 4%, among top Nifty losers as Rs 9,437-crore block deal follows GQG stake sale - Moneycontrol.com",
+    "Stocks in news: ITC, Marico, SBI, Yatra Online, NSE, Container Corp and Sun Pharma - The Economic Times",
+    "Titan Company (TITAN) Share Price Today (NSE), Market News - TechGraph",
+    "Kotak Mahindra Bank Limited (KOTAKBANK.NS) stock price, news, quote and history - Yahoo Finance UK",
+    "Kotak Mahindra Bank Share Price: Price Action Near High - Univest",
+    "Nestlé India (NESTLEIND) Share Price Today (NSE), Market News - TechGraph",
+    "Samvat 2083: L&T, Maruti Suzuki And 8 Other Stocks Among HDFC Securities Picks For Muhurat Trading - Outlook Money",
+    "Stocks in news: NSE, BSE, SBI, Happiest Minds, MCX, IEX and Minda Corp - The Economic Times",
+    "Analysts Have Made A Financial Statement On Tata Consultancy Services Limited's (NSE:TCS) Second-Quarter Report - Simply Wall St",
+    "CCI clears Kotak Bank's acquisition of Deutsche Bank India retail business - Business Standard",
+    "Samvat 2083: L&T, Maruti Suzuki And 8 Other Stocks Among HDFC Securities Picks For Muhurat Trading - Outlook Money",
+    "Reliance Industries shares jump nearly 12% after record Q2 results; top Nifty gainer, biggest index... - Moneycontrol.com",
+    "Sun Pharmaceutical Industries Limited (NSE:SUNPHARMA) Second-Quarter Results Just Came Out: Here's What Analysts Are Forecasting For This Year - Simply Wall St",
+    "Maruti Suzuki Share Price - Upstox",
+    "AXISBANK Share Price Today - Axis Bank on NSE/BSE - scanx.trade",
+    "Stocks to watch, Nov 3: Lupin, ITC, Marico, NBCC, SBI, NSE, VMS TMT, Samvardhana Motherson, PTC India - Upstox",
+    "Kotak Mahindra Bank Limited Share Price and Technical Levels - Kalkine India",
+    "Reliance Industries m-cap tops Rs 17.5 lakh crore, shares surge nearly 12% after Q2 results; biggest gain... - Moneycontrol.com",
+    "Infosys Share Price - Live NSE: INFY Stock Price & Chart - Upstox",
+    "Q2 results, Nov 3: SBI, NSE, Bajaj Finserv, Solar Industries, Lupin, MCX, Graphite India, Gujarat Fluorochemicals, GSK, others to post earnings - Upstox",
+    "India stocks higher at close of trade; Nifty 50 up 0.63% - Investing.com",
+    "One Day Left Until Asian Paints Limited (NSE:ASIANPAINT) Trades Ex-Dividend - Simply Wall St",
+    "Reliance Industries shares: Another record! RIL biggest on MTF book with 60% jump; dethrones HDFC Bank | Buy or sell? - Livemint",
+    "Hindustan Unilever Share Price Falls 2.65%: Price Action - Univest",
+    "Titan Share Price Today: Stock Falls 4% Despite 25% Q2 Revenue Growth; Nomura Retains Buy - India Infoline",
+    "Top stocks to watch today: SBI, NSE, ITC, Sun Pharma, IDBI Bank shares in focus on Tuesday, 3 Nov | Full list - Livemint",
+    "Asian Paints (NSEI:ASIANPAINT) Stock Forecast & Analyst Predictions - Simply Wall St",
+    "Stocks in news: ITC, Marico, SBI, Yatra Online, NSE, Container Corp and Sun Pharma - The Economic Times",
+    "HDFC Bank Stock Price and Chart — NSE:HDFCBANK - TradingView",
+)
 
 
 def ctx_for(db, market=None, news=None, **kw):
@@ -602,56 +635,105 @@ def test_news_filters_non_article_pages(db):
         article("AXISBANK Share Price Today - Axis Bank on NSE/BSE - scanx.trade", 1),
         article("Infosys Share Price - Live NSE: INFY Stock Price & Chart - Upstox", 1),
         article("HDFC Bank Stock Price and Chart — NSE:HDFCBANK - TradingView", 1),
-        article("Kotak Mahindra Bank Share Price: Price Action Near High - Univest", 1),
         article("Kotak Mahindra Bank Limited (KOTAKBANK.NS) stock price, news, quote and history - Yahoo Finance UK", 1),
     ]
+    price_commentary = article("Kotak Mahindra Bank Share Price: Price Action Near High - Univest", 1)
     real_article = article("TCS Q2 Results: Net profit rises 5% to Rs 11,909 crore - Economic Times", 1)
     
     # When mix of real articles and non-articles are fetched:
-    r = NewsAgent().run(ctx_for(db, news=FakeNews(non_articles + [real_article]), task_id=task.task_id))
+    r = NewsAgent().run(ctx_for(db, news=FakeNews(non_articles + [price_commentary, real_article]),
+                                task_id=task.task_id))
     assert r.status == AgentStatus.success
     titles = [item["title"] for item in r.data["items"]]
-    assert len(titles) == 1
-    assert titles[0] == real_article.title
-    assert "8 items excluded as non-article pages" in r.limitations
+    assert titles == [price_commentary.title, real_article.title]
+    assert "7 items excluded as non-article pages" in r.limitations
+    assert "1 price-commentary item(s) listed but excluded from sentiment scoring" in r.limitations
+    commentary = next(item for item in r.data["items"] if item["title"] == price_commentary.title)
+    assert commentary["event_type"] == "price_commentary"
+    assert commentary["sentiment"] == "neutral"
     
-    # FACT claims must only be generated for the real article
+    # Kept price commentary remains a cited item alongside the news article.
     fact_texts = [c.text for c in r.claims if c.type == ClaimType.FACT]
-    assert len(fact_texts) == 1
-    assert real_article.title in fact_texts[0]
+    assert len(fact_texts) == 2
+    assert all(any(title in fact for fact in fact_texts)
+               for title in (price_commentary.title, real_article.title))
     
     # When ONLY non-articles are returned, agent reports unavailable
     r_empty = NewsAgent().run(ctx_for(db, news=FakeNews(non_articles)))
     assert r_empty.status == AgentStatus.unavailable
-    assert "8 items excluded as non-article pages" in r_empty.limitations
+    assert "7 items excluded as non-article pages" in r_empty.limitations
 
 
-def test_india_infoline_titan_article_is_kept():
-    from app.agents.news import is_non_article_page
+def test_audited_news_title_forms_are_covered():
+    excluded = {
+        AUDITED_NEWS_TITLES[index]
+        for index in (3, 4, 6, 14, 15, 19, 29)
+    }
+    roundups = {
+        AUDITED_NEWS_TITLES[index]
+        for index in (2, 7, 8, 11, 16, 20, 26, 28)
+    }
+    commentary = {
+        AUDITED_NEWS_TITLES[index]
+        for index in (5, 24)
+    }
 
-    title = "Titan Share Price Today: Company announces quarterly results"
-    assert not is_non_article_page(title, "India Infoline")
-    baseline_title = (
+    assert len(AUDITED_NEWS_TITLES) == 30
+    assert all(is_non_article_page(title) == (title in excluded) for title in AUDITED_NEWS_TITLES)
+    assert all(event_type(title) == "roundup" for title in roundups)
+    assert all(event_type(title) == "price_commentary" for title in commentary)
+    assert not is_non_article_page(AUDITED_NEWS_TITLES[25])
+
+
+def test_price_news_article_forms_are_kept():
+    titles = (
+        "Titan Share Price Today: Company announces quarterly results",
         "Titan Share Price Today: Stock Falls 4% Despite 25% Q2 Revenue Growth; "
-        "Nomura Retains Buy - India Infoline"
+        "Nomura Retains Buy - India Infoline",
+        "Willow Tech Share Price - Surges 6% after earnings forecast is raised",
     )
-    assert not is_non_article_page(baseline_title)
-    human_checked_univest_title = "Hindustan Unilever Share Price Falls 2.65%: Price Action - Univest"
-    assert not is_non_article_page(human_checked_univest_title)
+
+    assert all(not is_non_article_page(title) for title in titles)
+    assert event_type(titles[0]) == "earnings"
+
+
+def test_news_title_rules_generalize_to_held_out_forms():
+    invented_titles = {
+        "price_page": "Northstar Widgets Share Price — live NSE quote, chart and history",
+        "price_commentary": "Cedar Energy Share Price Rises 3.2%: Price Action Near a 52-Week High",
+        "price_news_article": "Bluewater Bank Share Price Today: Shares gain after quarterly earnings beat estimates",
+        "price_news_dash_article": "Willow Tech Share Price - Surges 6% after earnings forecast is raised",
+        "roundup": "Morning market watch: 5 companies to watch before the opening bell",
+    }
+
+    assert is_non_article_page(invented_titles["price_page"])
+    assert event_type(invented_titles["price_commentary"]) == "price_commentary"
+    assert not is_non_article_page(invented_titles["price_commentary"])
+    assert not is_non_article_page(invented_titles["price_news_article"])
+    assert event_type(invented_titles["price_news_article"]) == "earnings"
+    assert not is_non_article_page(invented_titles["price_news_dash_article"])
+    assert event_type(invented_titles["price_news_dash_article"]) == "earnings"
+    assert event_type(invented_titles["roundup"]) == "roundup"
 
 
 def test_roundup_remains_listed_but_does_not_affect_sentiment(db):
     roundup = article("Stocks in news: ITC, Marico, SBI, Yatra Online and Sun Pharma", 1)
+    commentary = article("Hindustan Unilever Share Price Falls 2.65%: Price Action - Univest", 1)
     news_article = article("TCS Q2 profit rises as results beat estimates", 1)
 
     class SentimentSpy(TemplateLLM):
         classified_titles = None
+        summary_facts = None
 
         def classify_sentiment(self, titles):
             self.classified_titles = titles
             return ["negative"] * len(titles)
 
-    ctx = ctx_for(db, news=FakeNews([roundup, news_article]))
+        def summarize(self, agent, facts):
+            self.summary_facts = facts
+            return super().summarize(agent, facts)
+
+    ctx = ctx_for(db, news=FakeNews([roundup, commentary, news_article]))
     spy = SentimentSpy()
     ctx.llm = spy
     result = NewsAgent().run(ctx)
@@ -659,8 +741,11 @@ def test_roundup_remains_listed_but_does_not_affect_sentiment(db):
     items = {item["title"]: item for item in result.data["items"]}
     assert items[roundup.title]["event_type"] == "roundup"
     assert items[roundup.title]["sentiment"] == "neutral"
+    assert items[commentary.title]["event_type"] == "price_commentary"
+    assert items[commentary.title]["sentiment"] == "neutral"
     assert items[news_article.title]["sentiment"] == "negative"
     assert spy.classified_titles == [news_article.title]
+    assert spy.summary_facts["neutral"] == "0"
     assert result.data["signal"] == "bearish"
 
 
@@ -683,6 +768,7 @@ def test_event_types():
     assert event_type("SEBI penalty on bank") == "regulatory"
     assert event_type("Stocks in news: ITC, Marico, SBI") == "roundup"
     assert event_type("Samvat picks: Maruti and 8 Other Stocks") == "roundup"
+    assert event_type("Acme Share Price: Price Action Near High") == "price_commentary"
     assert event_type("Random headline") == "other"
 
 

@@ -16,43 +16,34 @@ EVENT_KEYWORDS = {
 }
 
 NON_ARTICLE_PATTERNS = [
-    r"share price today",
-    r"stock price,\s*news,\s*quote",
-    r"share price:\s*price action",
-    r"live price",
+    r"\b(?:share|stock)\s+price\s+today\b(?!\s*:)",
+    r"\b(?:share|stock)\s+price\s*,\s*news\s*,\s*quote\b",
+    r"\b(?:share|stock)\s+price\s+(?:and|&)\s+chart\b",
+    r"\b(?:share|stock)\s+price\s*[-–—]\s*[^:]+$",
     r"\blive\s+nse\b",
-    r"stock price\s+(?:and|&)\s+chart",
-    r"share price\s*-\s*upstox",
-    r"share price\s*-\s*live",
-    r"\bmarket news\b(?:\s*[-|].*)?$",
 ]
 NON_ARTICLE_RE = re.compile("|".join(NON_ARTICLE_PATTERNS), re.IGNORECASE)
-NON_ARTICLE_PUBLISHER_RE = re.compile(r"\b(?:upstox|tradingview|univest|scanx(?:\.trade)?|yahoo finance)\b",
-                                      re.IGNORECASE)
+PRICE_COMMENTARY_RE = re.compile(
+    r"\b(?:share|stock)\s+price\b.*\bprice\s+action\b",
+    re.IGNORECASE,
+)
+PRICE_NEWS_ACTION_RE = re.compile(
+    r"\b(?:rises?|falls?|gains?|drops?|jumps?|surges?|climbs?|slips?|declines?|"
+    r"beats?|misses?|announces?|reports?|results?|profit|revenue|orders?)\b",
+    re.IGNORECASE,
+)
 ROUNDUP_RE = re.compile(
-    r"\bstocks?\s+in\s+news\b|\bstocks?\s+to\s+(?:watch|track)\b|"
-    r"\bstocks?\s+in\s+focus\b|\b\d+\s+other\s+stocks?\b",
+    r"\bstocks?\s+in\s+news\b|\b(?:stocks?|shares?|companies)\s+to\s+(?:watch|track)\b|"
+    r"\bstocks?\s+in\s+focus\b|\b\d+\s+other\s+stocks?\b|"
+    r"\b(?:results|earnings)\b[^:]{0,30}:\s*[^.]{0,180}\bothers?\b",
     re.IGNORECASE,
 )
 
 
-def is_non_article_page(title: str, publisher: str | None = None) -> bool:
-    """Detect landing, quote, or chart pages masquerading as news articles."""
-    title_publisher = re.split(r"\s[-|]\s", title)[-1]
-    is_iifl = (publisher and re.search(r"\b(?:india infoline|iifl)\b", publisher, re.IGNORECASE)) or (
-        re.search(r"\b(?:india infoline|iifl)\b", title_publisher, re.IGNORECASE)
-    )
-    publisher_name = publisher or title_publisher
-    is_hul_article = (
-        publisher_name and re.search(r"\bunivest\b", publisher_name, re.IGNORECASE)
-        and re.match(r"\s*Hindustan Unilever Share Price Falls\b", title, re.IGNORECASE)
-    )
-    if ((is_iifl and re.match(r"\s*titan share price today\s*:", title, re.IGNORECASE))
-            or is_hul_article):
+def is_non_article_page(title: str) -> bool:
+    """Detect price-page title forms without excluding price-movement reporting."""
+    if PRICE_COMMENTARY_RE.search(title) or PRICE_NEWS_ACTION_RE.search(title):
         return False
-    if publisher_name and NON_ARTICLE_PUBLISHER_RE.search(publisher_name) and re.search(
-            r"\b(?:share|stock)\s+price\b|\bquote\b|\bchart\b", title, re.IGNORECASE):
-        return True
     return bool(NON_ARTICLE_RE.search(title))
 
 
@@ -60,6 +51,8 @@ def event_type(title: str) -> str:
     low = title.lower()
     if ROUNDUP_RE.search(title):
         return "roundup"
+    if PRICE_COMMENTARY_RE.search(title):
+        return "price_commentary"
     for event, words in EVENT_KEYWORDS.items():
         if any(w in low for w in words):
             return event
@@ -91,7 +84,7 @@ class NewsAgent:
             if key in seen or (pub is not None and pub < now - timedelta(days=MAX_AGE_DAYS)):
                 continue
             seen.add(key)
-            if is_non_article_page(a.title, a.publisher):
+            if is_non_article_page(a.title):
                 excluded_non_articles += 1
                 continue
             kept.append(a)
@@ -102,7 +95,8 @@ class NewsAgent:
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
                                limitations=limitations)
 
-        scored = [(i, a) for i, a in enumerate(kept) if event_type(a.title) != "roundup"]
+        sentiment_excluded = {"roundup", "price_commentary"}
+        scored = [(i, a) for i, a in enumerate(kept) if event_type(a.title) not in sentiment_excluded]
         labels = ctx.llm.classify_sentiment([a.title for _, a in scored]) if scored else []
         if len(labels) != len(scored):
             labels = ["neutral"] * len(scored)
@@ -134,12 +128,18 @@ class NewsAgent:
         limitations = ["Sentiment labels are AI-classified from headlines and snippets, not full articles"]
         if excluded_non_articles:
             limitations.append(f"{excluded_non_articles} items excluded as non-article pages")
+        price_commentary_count = sum(item.event_type == "price_commentary" for item in items)
+        if price_commentary_count:
+            limitations.append(
+                f"{price_commentary_count} price-commentary item(s) listed but excluded from sentiment scoring"
+            )
         for ev in ("earnings", "acquisition", "regulatory"):
             sent = {i.sentiment for i in items if i.event_type == ev}
             if {"positive", "negative"} <= sent:
                 limitations.append(f"Conflicting reports on {ev} events: both positive and negative coverage")
         summary = ctx.llm.summarize(self.name, {"headlines reviewed": str(len(items)), "positive": str(pos),
-                                                "negative": str(neg), "neutral": str(len(items) - pos - neg)})
+                                                "negative": str(neg),
+                                                "neutral": str(len(scored_labels) - pos - neg)})
         b.interpret(summary, key="summary")
         out = NewsOutput(items=items, signal=signal, summary=summary)
         return AgentResult(agent=self.name, status=AgentStatus.success, data=out.model_dump(mode="json"),
