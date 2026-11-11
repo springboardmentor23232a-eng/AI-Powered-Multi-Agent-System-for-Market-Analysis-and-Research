@@ -62,10 +62,9 @@ describe("api client", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ ticker: "TCS", as_of: "2026-07-01" });
   });
 
-  it("calls overview, indices, and prices endpoints correctly", async () => {
+  it("calls overview and prices endpoints correctly", async () => {
     const fetchMock = vi.fn().mockImplementation((url: string) => {
       if (url.includes("/overview")) return Promise.resolve(json({ ticker: "TCS", name: "Tata Consultancy Services" }));
-      if (url.includes("/indices")) return Promise.resolve(json([{ symbol: "^NSEI", label: "NIFTY 50", last_close: 24000 }]));
       if (url.includes("/prices")) return Promise.resolve(json({ symbol: "TCS.NS", rows: [] }));
       return Promise.resolve(json({}));
     });
@@ -75,12 +74,8 @@ describe("api client", () => {
     expect(ov.ticker).toBe("TCS");
     expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:8000/stocks/TCS/overview");
 
-    const ind = await api.indices();
-    expect(ind).toHaveLength(1);
-    expect(fetchMock.mock.calls[1][0]).toBe("http://localhost:8000/stocks/indices");
-
     const pr = await api.prices("TCS", "1y");
     expect(pr.symbol).toBe("TCS.NS");
-    expect(fetchMock.mock.calls[2][0]).toBe("http://localhost:8000/stocks/TCS/prices?period=1y");
+    expect(fetchMock.mock.calls[1][0]).toBe("http://localhost:8000/stocks/TCS/prices?period=1y");
   });
 });

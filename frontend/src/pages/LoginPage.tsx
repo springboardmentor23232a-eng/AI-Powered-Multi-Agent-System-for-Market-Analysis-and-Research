@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { ApiError } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { getReturnPath } from "../auth/navigation";
 
@@ -26,6 +26,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<"login" | "register" | null>(null);
 
   if (authenticated) return <Navigate to={returnTo} replace />;
@@ -33,6 +34,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   function switchMode(next: "login" | "register") {
     setMode(next);
     setError(null);
+    setSuccess(null);
     setPassword("");
     setConfirmPassword("");
     navigate(next === "register" ? "/register" : "/login", { replace: true, state: location.state });
@@ -41,6 +43,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   async function submitLogin(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setSuccess(null);
     setBusy("login");
     try {
       await signIn(email.trim(), password, "login");
@@ -55,14 +58,19 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   async function submitRegister(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    setSuccess(null);
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
     setBusy("register");
     try {
-      await signIn(email.trim(), password, "register", fullName.trim(), confirmPassword);
-      navigate(returnTo, { replace: true });
+      await api.register(email.trim(), password, fullName.trim(), confirmPassword);
+      setSuccess("Registration successful. Please sign in.");
+      setMode("login");
+      setPassword("");
+      setConfirmPassword("");
+      navigate("/login", { replace: true, state: location.state });
     } catch (err) {
       setError(authError(err));
     } finally {
@@ -126,6 +134,11 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
 
             {mode === "login" ? (
               <form onSubmit={submitLogin} className="space-y-4">
+                {success && (
+                  <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
+                    {success}
+                  </div>
+                )}
                 <div>
                   <h2 className="text-2xl font-semibold text-navy-900">Welcome back</h2>
                   <p className="mt-1 text-sm text-slate-600">Sign in to your research workspace.</p>

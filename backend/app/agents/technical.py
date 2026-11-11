@@ -53,10 +53,7 @@ class TechnicalAgent:
                 ind[key] = b.calc(label, "total_return", {"values": closes[-observations:]}, key)
             else:
                 ind[key] = None
-                limitations.append(
-                    f"{label} not computed: insufficient price history "
-                    f"({len(closes)} < {observations} observations for {sessions} sessions)"
-                )
+                limitations.append(f"{label} not computed: unavailable: insufficient history")
 
         close, e20, s50, s200, hist = closes[-1], ind["ema20"], ind["sma50"], ind["sma200"], ind["macd_histogram"]
         conditions, score = [], 0
@@ -80,7 +77,7 @@ class TechnicalAgent:
                               else "RSI between 30 and 70 (no extreme)")
         for name, label in (("ema20", "20-day EMA"), ("sma50", "50-day SMA"), ("sma200", "200-day SMA"), ("rsi14", "RSI"), ("macd", "MACD")):
             if ind.get(name) is None and not (name == "macd" and mac):
-                limitations.append(f"{label} not computed: insufficient price history")
+                limitations.append(f"{label} not computed: unavailable: insufficient history")
         limitations.append("Indicators describe historical conditions and are not predictions")
 
         signal = Signal.bullish if score >= 2 else Signal.bearish if score <= -2 else Signal.neutral

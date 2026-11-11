@@ -1,4 +1,5 @@
 import type { Claim, Signal, TaskStatus } from "../api/types";
+import { formatTaskStatus } from "../lib/format";
 
 const STATUS: Record<string, string> = {
   queued: "bg-slate-100 text-slate-700",
@@ -11,7 +12,13 @@ const STATUS: Record<string, string> = {
 };
 
 export function StatusPill({ status }: { status: TaskStatus | string }) {
-  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[status] ?? STATUS.queued}`}>{status}</span>;
+  const label = formatTaskStatus(status);
+  const key = typeof status === "string" ? status.toLowerCase() : status;
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS[key] ?? STATUS.queued}`}>
+      {label}
+    </span>
+  );
 }
 
 const SIGNAL: Record<Signal, string> = {

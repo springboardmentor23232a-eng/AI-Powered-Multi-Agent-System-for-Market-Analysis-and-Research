@@ -4,7 +4,7 @@ import pandas as pd
 from pydantic import BaseModel
 
 REQUIRED = ["date", "open", "high", "low", "close", "volume"]
-MIN_ROWS = 30
+MIN_ROWS = 15
 
 
 class Issue(BaseModel):

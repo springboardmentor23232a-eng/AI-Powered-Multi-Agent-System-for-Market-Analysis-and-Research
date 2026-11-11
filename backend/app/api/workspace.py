@@ -19,7 +19,7 @@ class WatchlistAdd(BaseModel):
 
 
 class Preferences(BaseModel):
-    market: str = Field(default="NSE", pattern=r"^(NSE|BSE)$")
+    market: str = Field(default="NSE")
     analysis_period: str = Field(default="2y", pattern=r"^\d+(d|mo|y)$")
 
 
@@ -84,8 +84,10 @@ def get_preferences(user: User = Depends(current_user)):
 @router.put("/preferences")
 def put_preferences(body: Preferences, db: Session = Depends(get_db), user: User = Depends(current_user)):
     market = body.market.upper()
-    if market not in ("NSE", "BSE"):
-        raise HTTPException(422, "Only the NSE and BSE markets are supported")
+    if market != "NSE":
+        raise HTTPException(422, f"Market '{market}' is not supported. Only the NSE (National Stock Exchange) is currently enabled.")
+    if body.analysis_period not in ("1mo", "3mo", "6mo", "1y", "2y", "5y"):
+        raise HTTPException(422, f"Analysis period '{body.analysis_period}' is not supported")
     user.preferences = {"market": market, "analysis_period": body.analysis_period}
     db.add(user)
     db.commit()

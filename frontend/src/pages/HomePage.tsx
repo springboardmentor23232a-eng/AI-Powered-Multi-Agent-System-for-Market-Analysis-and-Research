@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { MarketIndex, SearchHit, TaskSummary, WatchItem } from "../api/types";
+import type { SearchHit, TaskSummary, WatchItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import Icon from "../components/Icon";
-import { shortDate } from "../lib/format";
+import { formatTaskStatus, shortDate } from "../lib/format";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -19,19 +19,16 @@ export default function HomePage() {
 
   const [history, setHistory] = useState<TaskSummary[]>([]);
   const [watch, setWatch] = useState<WatchItem[]>([]);
-  const [indices, setIndices] = useState<MarketIndex[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [h, w, ind] = await Promise.allSettled([
+      const [h, w] = await Promise.allSettled([
         api.history(),
         api.watchlist(),
-        api.indices(),
       ]);
       if (h.status === "fulfilled") setHistory(h.value);
       if (w.status === "fulfilled") setWatch(w.value);
-      if (ind.status === "fulfilled") setIndices(ind.value);
     } catch {
       setError("Could not load your workspace data");
     }
@@ -150,47 +147,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. Benchmark Market Tiles (3 cards across, matching Panel 2) */}
-      {indices.length > 0 && (
-        <section className="grid gap-4 sm:grid-cols-3">
-          {indices.map((idx) => {
-            const isUp = (idx.change ?? 0) >= 0;
-            return (
-              <div
-                key={idx.symbol}
-                className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md hover:border-slate-300"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    {idx.label}
-                  </span>
-                  <span className="text-[10px] text-slate-400">NSE / BSE</span>
-                </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <span className="text-xl font-extrabold text-navy-900 tracking-tight">
-                    {idx.last_close != null
-                      ? idx.last_close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                      : "—"}
-                  </span>
-                  {idx.change != null && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold ${
-                        isUp ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
-                      }`}
-                    >
-                      <span>{isUp ? "▲" : "▼"}</span>
-                      <span>{isUp ? "+" : ""}{idx.change != null ? idx.change.toFixed(2) : ""}</span>
-                      <span>({isUp ? "+" : ""}{idx.change_pct != null ? `${idx.change_pct.toFixed(2)}%` : ""})</span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      )}
-
-      {/* 3. Company Search Card */}
+      {/* 2. Company Search Card */}
       <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div className="relative">
           <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -322,7 +279,7 @@ export default function HomePage() {
                         {t.company_name ? `${t.company_name} (${t.ticker})` : t.ticker}
                       </Link>
                       <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                        <span className="capitalize">{t.status}</span>
+                        <span className="font-medium text-slate-600">{formatTaskStatus(t.status)}</span>
                         <span>·</span>
                         <span>{formatTimeAgo(t.created_at)}</span>
                       </div>

@@ -28,15 +28,6 @@ class StockOverview(BaseModel):
     retrieval_time: str | None = None
 
 
-class MarketIndexSummary(BaseModel):
-    symbol: str
-    label: str
-    last_close: float
-    change: float | None = None
-    change_pct: float | None = None
-    as_of: str | None = None
-
-
 def get_provider():
     if settings.data_provider.lower() == "synthetic":
         from app.evaluation.synthetic import SyntheticMarket
@@ -54,36 +45,6 @@ def _check(ticker: str) -> str:
 @router.get("/search")
 def search(q: str = Query(min_length=1), _: User = Depends(current_user)):
     return {"results": search_universe(q)}
-
-
-@router.get("/indices", response_model=list[MarketIndexSummary])
-def market_indices(db: Session = Depends(get_db), _: User = Depends(current_user)):
-    """Return cached snapshot data for benchmark indices (NIFTY 50, SENSEX, BANK NIFTY). Never triggers live fetch."""
-    INDEX_MAP = {
-        "^NSEI": "NIFTY 50",
-        "^BSESN": "SENSEX",
-        "^NSEBANK": "BANK NIFTY",
-    }
-    results = []
-    for symbol, label in INDEX_MAP.items():
-        snap = db.scalar(
-            select(MarketSnapshot).where(
-                MarketSnapshot.symbol == symbol,
-                MarketSnapshot.kind == "prices",
-            ).order_by(MarketSnapshot.retrieved_at.desc()).limit(1)
-        )
-        if snap:
-            calc = extract_last_completed_price(snap)
-            if calc["last_close"] is not None:
-                results.append(MarketIndexSummary(
-                    symbol=symbol,
-                    label=label,
-                    last_close=calc["last_close"],
-                    change=calc["change"],
-                    change_pct=calc["change_pct"],
-                    as_of=calc["as_of"],
-                ))
-    return results
 
 
 @router.get("/{ticker}/overview", response_model=StockOverview)

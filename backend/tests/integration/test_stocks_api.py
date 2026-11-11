@@ -74,8 +74,3 @@ def test_overview_endpoint_and_indices_and_watchlist(client):
     assert tcs_item["last_close"] is not None
     assert tcs_item["as_of"] is not None
     assert infy_item["last_close"] is None  # INFY is not cached yet, returns null
-
-    # Indices endpoint returns list
-    ind = client.get("/stocks/indices", headers=h)
-    assert ind.status_code == 200
-    assert isinstance(ind.json(), list)

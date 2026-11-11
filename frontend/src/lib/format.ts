@@ -23,3 +23,23 @@ export const formatChange = (change: number | null | undefined, pct: number | nu
 };
 
 export const isTerminal = (status: string): boolean => !["queued", "running"].includes(status);
+
+export const formatTaskStatus = (status: string | null | undefined): string => {
+  if (!status) return "Unknown";
+  switch (status.toLowerCase()) {
+    case "queued":
+      return "Pending";
+    case "running":
+      return "Processing";
+    case "completed":
+      return "Completed";
+    case "failed":
+      return "Failed";
+    case "partial":
+      return "Partial";
+    case "success":
+      return "Completed";
+    default:
+      return status.charAt(0).toUpperCase() + status.slice(1);
+  }
+};

@@ -156,15 +156,6 @@ export interface StockOverview {
   retrieval_time: string | null;
 }
 
-export interface MarketIndex {
-  symbol: string;
-  label: string;
-  last_close: number;
-  change: number | null;
-  change_pct: number | null;
-  as_of: string | null;
-}
-
 export interface Preferences {
   market: string;
   analysis_period: string;

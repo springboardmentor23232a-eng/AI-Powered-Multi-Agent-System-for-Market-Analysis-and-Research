@@ -3,16 +3,25 @@ import { api, ApiError } from "../api/client";
 import type { Preferences } from "../api/types";
 import Icon from "../components/Icon";
 
+const MARKET_OPTIONS = [
+  { value: "NSE", label: "NSE — National Stock Exchange of India", disabled: false },
+  { value: "BSE", label: "BSE — BSE Ltd., India (Disabled)", disabled: true },
+  { value: "NASDAQ", label: "NASDAQ — US Stock Exchange (Disabled)", disabled: true },
+  { value: "NYSE", label: "NYSE — New York Stock Exchange (Disabled)", disabled: true },
+];
+
 const PERIOD_OPTIONS = [
+  { value: "1mo", label: "1 Month (1mo) — Short-term tactical" },
+  { value: "3mo", label: "3 Months (3mo) — Quarterly cycle" },
   { value: "6mo", label: "6 Months (6mo) — Medium-term trend" },
   { value: "1y", label: "1 Year (1y) — Annual cycle" },
-  { value: "2y", label: "2 Years (2y) — Multi-year baseline (Recommended)" },
   { value: "5y", label: "5 Years (5y) — Long-term macro cycle" },
 ];
 
 export default function PreferencesPage() {
-  const [, setPrefs] = useState<Preferences>({ market: "NSE", analysis_period: "2y" });
-  const [selectedPeriod, setSelectedPeriod] = useState("2y");
+  const [, setPrefs] = useState<Preferences>({ market: "NSE", analysis_period: "1y" });
+  const [selectedMarket, setSelectedMarket] = useState("NSE");
+  const [selectedPeriod, setSelectedPeriod] = useState("1y");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +31,8 @@ export default function PreferencesPage() {
     api.preferences()
       .then((data) => {
         setPrefs(data);
-        setSelectedPeriod(data.analysis_period || "2y");
+        setSelectedMarket(data.market || "NSE");
+        setSelectedPeriod(data.analysis_period || "1y");
       })
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : "Failed to load preferences");
@@ -36,7 +46,7 @@ export default function PreferencesPage() {
       setSaving(true);
       setError(null);
       const updated = await api.setPreferences({
-        market: "NSE",
+        market: selectedMarket,
         analysis_period: selectedPeriod,
       });
       setPrefs(updated);
@@ -87,24 +97,29 @@ export default function PreferencesPage() {
                   Target exchange for stock discovery, historical quotes, and company filings.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                <Icon name="lock" size={12} />
-                <span>Locked</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-primary">
+                <span>NSE Active</span>
               </span>
             </div>
 
-            <div className="mt-4">
-              <div className="relative">
-                <input
-                  type="text"
-                  value="NSE (National Stock Exchange of India)"
-                  disabled
-                  readOnly
-                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-600"
-                />
-              </div>
-              <p className="mt-2 text-xs text-slate-400">
-                Market is locked to the National Stock Exchange (NSE) for this research deployment.
+            <div className="mt-4 space-y-3">
+              <label htmlFor="market-select" className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Exchange
+              </label>
+              <select
+                id="market-select"
+                value={selectedMarket}
+                onChange={(e) => setSelectedMarket(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              >
+                {MARKET_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-slate-400">
+                Only the National Stock Exchange (NSE) is currently enabled for live analysis. Other exchanges (BSE, NASDAQ, NYSE) are shown per specification and rejected by the server if requested.
               </p>
             </div>
           </div>
