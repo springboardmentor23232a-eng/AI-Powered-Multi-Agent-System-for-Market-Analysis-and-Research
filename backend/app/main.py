@@ -68,8 +68,15 @@ def root():
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok"}
+def health(detail: bool = False):
+    if not detail:
+        return {"status": "ok"}
+    synthetic = settings.data_provider.lower() == "synthetic"
+    return {
+        "status": "ok",
+        "provider": settings.data_provider,
+        "synthetic": synthetic,
+    }
 
 
 @app.get("/ready")

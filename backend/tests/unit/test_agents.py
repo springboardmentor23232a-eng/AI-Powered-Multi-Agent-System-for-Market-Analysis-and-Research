@@ -1048,29 +1048,109 @@ def test_evaluate_fundamental_criteria():
         "net_margin": 0.15,
         "net_margin_prev": 0.12,
         "debt_to_equity": 0.25,
-        "operating_margin": 0.18,
         "roe": 0.22,
     }
     # Non-financial company
     crit = evaluate_fundamental_criteria(m, sector="Technology")
-    assert len(crit) == 6
+    assert len(crit) == 5
     by_key = {c["key"]: c for c in crit}
     assert by_key["revenue_growth"]["status"] == "met"
     assert by_key["net_margin_improved"]["status"] == "met"
     assert by_key["net_margin_positive"]["status"] == "met"
     assert by_key["debt_to_equity"]["status"] == "met"
-    assert by_key["operating_margin"]["status"] == "met"
     assert by_key["roe"]["status"] == "met"
+    assert "operating_margin" not in by_key
 
     # Financial services company (banks/NBFCs)
     bank_crit = evaluate_fundamental_criteria(m, sector="Financial Services")
+    assert len(bank_crit) == 5
     bank_by_key = {c["key"]: c for c in bank_crit}
     assert bank_by_key["debt_to_equity"]["status"] == "n/a"
     assert bank_by_key["debt_to_equity"]["value"] is None
     assert "N/A" in bank_by_key["debt_to_equity"]["label"]
-    assert bank_by_key["operating_margin"]["status"] == "n/a"
-    assert bank_by_key["operating_margin"]["value"] is None
-    assert "N/A" in bank_by_key["operating_margin"]["label"]
     assert bank_by_key["revenue_growth"]["status"] == "met"
     assert bank_by_key["roe"]["status"] == "met"
+    assert "operating_margin" not in bank_by_key
+
+
+def test_fundamental_criteria_and_score_consistency():
+    from app.agents.fundamental import FUNDAMENTAL_RULES, Signal
+
+    test_cases = [
+        # All strong
+        ({
+            "revenue_growth": 0.10,
+            "net_margin": 0.18,
+            "net_margin_prev": 0.12,
+            "debt_to_equity": 0.20,
+            "roe": 0.25,
+        }, "Technology", Signal.bullish),
+        # Moderate growth (between 0% and 5% -> not_met, score 0)
+        ({
+            "revenue_growth": 0.03,
+            "net_margin": 0.18,
+            "net_margin_prev": 0.12,
+            "debt_to_equity": 0.20,
+            "roe": 0.25,
+        }, "Technology", Signal.bullish),
+        # Ambiguous boundary: debt_to_equity exactly 0.5 -> not_met (requires < 0.5), score delta 0
+        ({
+            "revenue_growth": 0.06,
+            "net_margin": 0.15,
+            "net_margin_prev": 0.10,
+            "debt_to_equity": 0.50,
+            "roe": 0.16,
+        }, "Technology", Signal.bullish),
+        # Severe underperformance
+        ({
+            "revenue_growth": -0.05,
+            "net_margin": -0.04,
+            "net_margin_prev": 0.02,
+            "debt_to_equity": 2.10,
+            "roe": 0.04,
+        }, "Technology", Signal.bearish),
+        # Financial services with high debt (ignored)
+        ({
+            "revenue_growth": 0.08,
+            "net_margin": 0.12,
+            "net_margin_prev": 0.10,
+            "debt_to_equity": 8.5,
+            "roe": 0.18,
+        }, "Financial Services", Signal.bullish),
+        # Missing values (n/a)
+        ({
+            "revenue_growth": None,
+            "net_margin": None,
+            "net_margin_prev": None,
+            "debt_to_equity": None,
+            "roe": None,
+        }, "Technology", Signal.neutral),
+    ]
+
+    for metrics, sector, expected_signal in test_cases:
+        criteria = evaluate_fundamental_criteria(metrics, sector)
+        signal = score_fundamentals(metrics, sector)
+        assert signal == expected_signal
+
+        # Verify criterion is 'met' iff its rule contributes exactly +1
+        crit_map = {c["key"]: c for c in criteria}
+        total_score = 0
+        for key, eval_fn in FUNDAMENTAL_RULES:
+            delta, status, value, label = eval_fn(metrics, sector)
+            total_score += delta
+            c = crit_map[key]
+            assert c["status"] == status
+            assert c["label"] == label
+            assert c["value"] == value
+
+            if delta == 1:
+                assert c["status"] == "met", f"{key} contributed +1 but status was {c['status']}"
+            elif delta == 0:
+                assert c["status"] in ("not_met", "n/a"), f"{key} contributed 0 but status was {c['status']}"
+            elif delta == -1:
+                assert c["status"] == "not_met", f"{key} contributed -1 but status was {c['status']}"
+
+        # Expected signal calculation from total score
+        expected_from_score = Signal.bullish if total_score >= 2 else Signal.bearish if total_score <= -2 else Signal.neutral
+        assert signal == expected_from_score
 

@@ -19,75 +19,89 @@ OVERVIEW_FIELDS = (
 logger = logging.getLogger(__name__)
 
 
+def _eval_revenue_growth(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:
+    g = m.get("revenue_growth")
+    if g is None:
+        return 0, "n/a", None, "Revenue growth > 5% YoY"
+    delta = 1 if g > 0.05 else -1 if g < 0 else 0
+    status = "met" if delta == 1 else "not_met"
+    return delta, status, g, "Revenue growth > 5% YoY"
+
+
+def _eval_net_margin_improved(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:
+    nm, nmp = m.get("net_margin"), m.get("net_margin_prev")
+    if nm is None or nmp is None:
+        return 0, "n/a", None, "Net margin improved YoY"
+    delta = 1 if nm > nmp else -1 if nm < nmp else 0
+    status = "met" if delta == 1 else "not_met"
+    return delta, status, nm, "Net margin improved YoY"
+
+
+def _eval_net_margin_positive(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:
+    nm = m.get("net_margin")
+    if nm is None:
+        return 0, "n/a", None, "Net margin positive (> 0%)"
+    delta = 1 if nm > 0 else -1 if nm < 0 else 0
+    status = "met" if delta == 1 else "not_met"
+    return delta, status, nm, "Net margin positive (> 0%)"
+
+
+def _eval_debt_to_equity(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:
+    financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
+    if financial_services:
+        return 0, "n/a", None, "Debt-to-equity (N/A for Financial Services)"
+    de = m.get("debt_to_equity")
+    if de is None:
+        return 0, "n/a", None, "Debt-to-equity < 0.5x"
+    delta = 1 if de < 0.5 else -1 if de > 1.5 else 0
+    status = "met" if delta == 1 else "not_met"
+    return delta, status, de, "Debt-to-equity < 0.5x"
+
+
+def _eval_roe(m: dict, sector: str | None) -> tuple[int, str, float | None, str]:
+    roe = m.get("roe")
+    if roe is None:
+        return 0, "n/a", None, "Return on equity (ROE > 15%)"
+    delta = 1 if roe > 0.15 else -1 if roe < 0.08 else 0
+    status = "met" if delta == 1 else "not_met"
+    return delta, status, roe, "Return on equity (ROE > 15%)"
+
+
+FUNDAMENTAL_RULES = [
+    ("revenue_growth", _eval_revenue_growth),
+    ("net_margin_improved", _eval_net_margin_improved),
+    ("net_margin_positive", _eval_net_margin_positive),
+    ("debt_to_equity", _eval_debt_to_equity),
+    ("roe", _eval_roe),
+]
+
+
 def evaluate_fundamental_criteria(m: dict, sector: str | None = None) -> list[dict]:
     """Compute rule-based criteria evaluated during fundamental scoring.
 
-    Status is strictly 'met', 'not_met', or 'n/a'.
-    For Financial Services (banks/NBFCs), debt-to-equity and operating margin are strictly 'n/a'.
+    Status is strictly 'met' when its +1 condition holds, 'n/a' for missing data or
+    Financial Services exclusions, and 'not_met' otherwise.
+    Operating margin is excluded because it is not part of the score.
     """
-    financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
-    g = m.get("revenue_growth")
-    nm = m.get("net_margin")
-    nmp = m.get("net_margin_prev")
-    de = m.get("debt_to_equity")
-    roe = m.get("roe")
-    op = m.get("operating_margin")
-
-    return [
-        {
-            "key": "revenue_growth",
-            "label": "Revenue growth > 5% YoY",
-            "status": "met" if (g is not None and g > 0.05) else ("n/a" if g is None else "not_met"),
-            "value": g,
-        },
-        {
-            "key": "net_margin_improved",
-            "label": "Net margin improved YoY",
-            "status": "met" if (nm is not None and nmp is not None and nm > nmp) else ("n/a" if (nm is None or nmp is None) else "not_met"),
-            "value": nm,
-        },
-        {
-            "key": "net_margin_positive",
-            "label": "Net margin positive (> 0%)",
-            "status": "met" if (nm is not None and nm >= 0) else ("n/a" if nm is None else "not_met"),
-            "value": nm,
-        },
-        {
-            "key": "debt_to_equity",
-            "label": "Debt-to-equity < 0.5x" if not financial_services else "Debt-to-equity (N/A for Financial Services)",
-            "status": "n/a" if financial_services else ("met" if (de is not None and de < 0.5) else ("n/a" if de is None else "not_met")),
-            "value": None if financial_services else de,
-        },
-        {
-            "key": "operating_margin",
-            "label": "Operating margin positive" if not financial_services else "Operating margin (N/A for Financial Services)",
-            "status": "n/a" if financial_services else ("met" if (op is not None and op > 0) else ("n/a" if op is None else "not_met")),
-            "value": None if financial_services else op,
-        },
-        {
-            "key": "roe",
-            "label": "Return on equity (ROE > 15%)",
-            "status": "met" if (roe is not None and roe > 0.15) else ("n/a" if roe is None else "not_met"),
-            "value": roe,
-        },
-    ]
+    out = []
+    for key, eval_fn in FUNDAMENTAL_RULES:
+        _, status, value, label = eval_fn(m, sector)
+        out.append({
+            "key": key,
+            "label": label,
+            "status": status,
+            "value": value,
+        })
+    return out
 
 
 def score_fundamentals(m: dict, sector: str | None = None) -> Signal:
-    """Rule-based signal from tool-computed metrics."""
-    score = 0
-    g, nm, nmp, de, roe = (m.get(k) for k in ("revenue_growth", "net_margin", "net_margin_prev", "debt_to_equity", "roe"))
-    if g is not None:
-        score += 1 if g > 0.05 else -1 if g < 0 else 0
-    if nm is not None and nmp is not None:
-        score += 1 if nm > nmp else -1 if nm < nmp else 0
-    if nm is not None and nm < 0:
-        score -= 1
-    financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
-    if de is not None and not financial_services:
-        score += 1 if de < 0.5 else -1 if de > 1.5 else 0
-    if roe is not None:
-        score += 1 if roe > 0.15 else -1 if roe < 0.08 else 0
+    """Rule-based signal derived directly from the shared fundamental rule table.
+
+    A score of +1 is awarded if and only if the criterion's condition holds ('met').
+    A score of -1 is given for severe underperformance, and 0 for neutral or n/a.
+    """
+    score = sum(eval_fn(m, sector)[0] for _, eval_fn in FUNDAMENTAL_RULES)
     return Signal.bullish if score >= 2 else Signal.bearish if score <= -2 else Signal.neutral
 
 

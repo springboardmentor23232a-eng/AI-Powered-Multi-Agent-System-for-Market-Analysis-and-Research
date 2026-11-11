@@ -27,9 +27,12 @@ cd frontend && npm ci && npm test && npm run dev
 - `backend/app/api` auth, stocks, research, watchlist and preferences
 - `frontend/src` dashboard: search, status, charts, contradiction matrix, claims drill-down, history, watchlist
 
-## Live verification scripts
-- `scripts/phase1_live_verification.py` runs the real yfinance and Google News providers end-to-end for a fixed set of tickers and prints evidence coverage (uses live network; not collected by pytest, which runs only `backend/tests`).
-- `scripts/phase1_field_scan.py` scans all 20 universe tickers and reports which financial fields the Fundamental agent retrieves from live yfinance.
+## Scripts
+- `scripts/phase1_live_verification.py`: runs live yfinance and Google News providers end-to-end for sample tickers and prints evidence coverage (live network verification).
+- `scripts/phase1_field_scan.py`: diagnostic helper scanning financial field completeness across all 20 universe tickers.
+- `scripts/seed_demo_real_pipeline.py`: executes the complete LangGraph multi-agent pipeline (`plan` -> `fundamental` -> `technical` -> `news` -> `risk` -> `verify` -> `report`) using offline `DATA_PROVIDER=synthetic` to populate the dev database with verified claims. Strictly refused in production configuration.
+- `scripts/capture_stage2_screens.sh`: starts backend and preview server, seeds demo pipeline data, and captures all desktop (1440x900) and mobile (390x844) UI screenshots in headless Electron.
+- `scripts/export_api_docs.py`: exports the FastAPI OpenAPI specification to `docs/openapi.json` and generates `docs/postman_collection.json`.
 
 ## Deploy
 See `docs/DEPLOYMENT.md`: `docker-compose.prod.yml` runs Caddy (automatic HTTPS), the React app, the API and PostgreSQL

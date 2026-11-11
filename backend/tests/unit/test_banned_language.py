@@ -95,3 +95,25 @@ def test_no_banned_language_in_backend_report_templates():
 
     assert not violations, "Banned language found in backend report services:\n" + "\n".join(violations)
 
+
+def test_no_banned_language_in_readme_and_docs():
+    violations = []
+    doc_paths = [ROOT_DIR / "README.md", *ROOT_DIR.glob("docs/*.md")]
+    for path in doc_paths:
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+
+        for line_no, line in enumerate(lines, 1):
+            for pattern, desc in BANNED_PATTERNS:
+                flags = 0 if pattern.startswith(r"\b") else re.IGNORECASE
+                matches = re.finditer(pattern, line, flags)
+                for m in matches:
+                    matched_str = m.group(0)
+                    if any(re.search(exc, line, re.IGNORECASE) for exc in ALLOWED_EXCEPTIONS):
+                        continue
+                    violations.append(f"{path.relative_to(ROOT_DIR)}:{line_no}: Found {desc} ('{matched_str}') in line: '{line.strip()}'")
+
+    assert not violations, "Banned language found in README/docs:\n" + "\n".join(violations)
+

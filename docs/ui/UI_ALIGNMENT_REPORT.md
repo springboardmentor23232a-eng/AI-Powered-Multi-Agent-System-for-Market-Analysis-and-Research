@@ -112,13 +112,13 @@ All screenshots in `docs/ui/screenshots/` represent **synthetic demo data**:
 
 To prevent unapproved recommendation language, unbacked risk models, or promotional overclaims from entering the repository:
 
-* **Backend Test:** [`backend/tests/unit/test_banned_language.py`](file:///home/chandu/Projects/Work/infosys-springboard/backend/tests/unit/test_banned_language.py)
-  * Scans all frontend source files (`frontend/src/`) and backend report templates (`backend/app/services/report.py`).
+* **Backend Test:** [`backend/tests/unit/test_banned_language.py`](../../backend/tests/unit/test_banned_language.py)
+  * Scans all frontend source files (`frontend/src/`), backend report templates (`backend/app/services/report.py`), `README.md`, and all `docs/**/*.md` files.
   * Fails the test suite immediately if any of the following appear:
     * Recommendation terms: `\bBUY\b`, `\bSELL\b`, `\bHOLD\b`, `target price`, `upside potential`.
     * Unapproved models: `\bVaR\b`, `Value-at-Risk`.
     * Overclaims: `hallucination-free`, `100% reliable`, `100% auditable`, `fully verified`, `cryptographic`, `Real-Time data`, `Encrypted Data`.
-* **Frontend Test:** [`frontend/src/banned_language.test.ts`](file:///home/chandu/Projects/Work/infosys-springboard/frontend/src/banned_language.test.ts)
+* **Frontend Test:** [`frontend/src/banned_language.test.ts`](../../frontend/src/banned_language.test.ts)
 * **Status:** Passed in CI.
 
 ---

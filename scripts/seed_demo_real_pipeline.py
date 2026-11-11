@@ -3,6 +3,7 @@
 Strictly dev-only; production config refuses this script.
 Every claim in the database is verified by the real Verifier Agent.
 """
+import getpass
 import os
 import sys
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ from datetime import datetime, timezone
 # Ensure dev environment and synthetic provider
 os.environ["DATA_PROVIDER"] = "synthetic"
 os.environ["NEWS_PROVIDER"] = "synthetic"
-os.environ.setdefault("DATABASE_URL", "postgresql+psycopg2://chandu@/veritas_test?host=/tmp&port=5433")
+os.environ.setdefault("DATABASE_URL", f"postgresql+psycopg2://{getpass.getuser()}@/veritas_test?host=/tmp&port=5433")
 
 sys.path.insert(0, os.path.abspath("backend"))
 

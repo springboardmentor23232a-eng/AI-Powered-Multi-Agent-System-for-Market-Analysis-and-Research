@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { api } from "./api/client";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
 import Icon from "./components/Icon";
@@ -64,10 +66,39 @@ function Brand() {
   );
 }
 
+function SyntheticDemoBanner() {
+  const [isSynthetic, setIsSynthetic] = useState(false);
+
+  useEffect(() => {
+    api.health()
+      .then((res) => {
+        if (res.synthetic || res.provider === "synthetic") {
+          setIsSynthetic(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  if (!isSynthetic) return null;
+
+  return (
+    <div
+      role="alert"
+      className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-amber-500 px-4 py-1.5 text-center text-xs font-bold text-white shadow-sm"
+    >
+      <span aria-hidden="true">⚠️</span>
+      <span>
+        SYNTHETIC DEMO DATA: Running against offline synthetic fixtures for interface testing. Not live market prices.
+      </span>
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <SyntheticDemoBanner />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/session-expired" element={<SessionExpiredPage />} />
