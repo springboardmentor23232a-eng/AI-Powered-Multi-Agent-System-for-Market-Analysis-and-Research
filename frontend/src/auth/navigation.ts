@@ -4,6 +4,7 @@ export function getReturnPath(from: unknown): string {
   if (typeof location.pathname !== "string" ||
       !location.pathname.startsWith("/") ||
       location.pathname.startsWith("//") ||
+      location.pathname.includes(":") ||
       location.pathname === "/login" ||
       location.pathname === "/session-expired") {
     return "/";

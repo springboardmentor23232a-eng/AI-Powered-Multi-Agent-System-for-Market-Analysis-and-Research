@@ -15,4 +15,21 @@ describe("auth navigation helpers", () => {
     expect(getReturnPath({ pathname: "/session-expired" })).toBe("/");
     expect(getReturnPath(null)).toBe("/");
   });
+
+  it("rejects open-redirect attack vectors in getReturnPath", () => {
+    // protocol-relative
+    expect(getReturnPath({ pathname: "//evil.com" })).toBe("/");
+    // absolute https URL (no leading slash, would be caught by startsWith check)
+    expect(getReturnPath({ pathname: "https://evil.com" })).toBe("/");
+    // javascript: URI
+    expect(getReturnPath({ pathname: "javascript:alert(1)" })).toBe("/");
+    // path with colon (could be confused with protocol)
+    expect(getReturnPath({ pathname: "/stocks:ticker" })).toBe("/");
+    // bare hostname (no leading slash)
+    expect(getReturnPath({ pathname: "example.com" })).toBe("/");
+    // empty string
+    expect(getReturnPath({ pathname: "" })).toBe("/");
+    // /login must not be a return target (would loop)
+    expect(getReturnPath({ pathname: "/login" })).toBe("/");
+  });
 });
