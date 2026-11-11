@@ -119,7 +119,12 @@ export default function ResearchPage() {
                 </div>
                 <ContradictionMatrix signals={signals} contradictions={loaded.contradictions} />
               </div>
-              <article className="report rounded-lg border border-slate-200 bg-white p-4">
+              <div className="flex justify-end print:hidden">
+                <button onClick={() => window.print()} className="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm">
+                  Print / Save as PDF
+                </button>
+              </div>
+              <article className="report print-report rounded-lg border border-slate-200 bg-white p-4">
                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
                   code: ({ children }) => {
                     const m = /^\[(FACT|CALC|AI) · (.+)\]$/.exec(String(children));
