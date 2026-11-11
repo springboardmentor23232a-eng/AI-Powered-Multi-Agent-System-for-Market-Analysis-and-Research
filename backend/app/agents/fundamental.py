@@ -144,8 +144,35 @@ class FundamentalAgent:
                                      "peer_comparisons": {}, "peer_claim_ids": {}},
                                claims=b.claims,
                                limitations=limitations + ["No annual financial statements available"])
-        cur, prev = annual[0], (annual[1] if len(annual) > 1 else {})
-        fy, py = cur["year"], prev.get("year")
+        complete_annual = [
+            year for year in annual
+            if _peer_number(year.get("revenue")) is not None
+            and _peer_number(year.get("net_income")) is not None
+        ]
+        if not complete_annual:
+            return AgentResult(agent=self.name, status=AgentStatus.unavailable,
+                               data={"company_overview_claim_ids": overview_claim_ids,
+                                     "company_overview_unavailable": overview_unavailable, "sector": sector,
+                                     "fiscal_year": None, "peer_comparisons": {}, "peer_claim_ids": {}},
+                               claims=b.claims,
+                               limitations=limitations + [
+                                   "No annual financial statement with both revenue and net income available"])
+        cur = complete_annual[0]
+        fy, py = cur["year"], cur["year"] - 1
+        prev = next((year for year in annual if year.get("year") == py), {})
+        skipped_newer = [
+            year for year in annual
+            if year["year"] > fy
+            and (_peer_number(year.get("revenue")) is None
+                 or _peer_number(year.get("net_income")) is None)
+        ]
+        for year in skipped_newer:
+            missing = [
+                label for field, label in (("revenue", "revenue"), ("net_income", "net income"))
+                if _peer_number(year.get(field)) is None
+            ]
+            limitations.append(
+                f"Skipped incomplete FY{year['year']} statement (missing {', '.join(missing)}); using FY{fy}")
         h = fin.source.content_hash
 
         for field, label in (("revenue", "revenue"), ("net_income", "net income")):
@@ -243,8 +270,8 @@ class FundamentalAgent:
         eps_v = b.calc(f"EPS FY{fy}", "eps", {"net_income": cur.get("net_income"), "shares": shares}, "eps")
         bvps = b.calc(f"Book value per share FY{fy}", "book_value_per_share",
                       {"total_equity": cur.get("total_equity"), "shares": shares}, "bvps")
-        m["pe"] = b.calc("P/E ratio", "pe_ratio", {"price": price, "earnings_per_share": eps_v}, "pe")
-        m["pb"] = b.calc("P/B ratio", "pb_ratio", {"price": price, "book_value_ps": bvps}, "pb")
+        m["pe"] = b.calc(f"P/E FY{fy}", "pe_ratio", {"price": price, "earnings_per_share": eps_v}, "pe")
+        m["pb"] = b.calc(f"P/B FY{fy}", "pb_ratio", {"price": price, "book_value_ps": bvps}, "pb")
 
         for k, label in LABELS.items():
             if m.get(k) is None:
@@ -257,6 +284,7 @@ class FundamentalAgent:
         fmt = {k: (num(v) if k in ("debt_to_equity", "pe", "pb") else pct(v)) for k, v in m.items()
                if v is not None and k != "net_margin_prev"}
         facts = {LABELS[k]: v for k, v in fmt.items()}
+        facts["fiscal year used"] = f"FY{fy}"
         signal = score_fundamentals(m, sector)
         summary = ctx.llm.summarize(self.name, facts)
         b.interpret(summary, key="summary")
@@ -265,7 +293,7 @@ class FundamentalAgent:
             trend={f: [y[f] for y in reversed(annual) if y.get(f) is not None] for f in ("revenue", "net_income")},
             signal=signal, summary=summary)
         return AgentResult(agent=self.name, status=AgentStatus.success,
-                           data={**out.model_dump(mode="json"), "claim_ids": b.index,
+                           data={**out.model_dump(mode="json"), "fiscal_year": fy, "claim_ids": b.index,
                                  "sector": sector,
                                  "company_overview_claim_ids": overview_claim_ids,
                                  "company_overview_unavailable": overview_unavailable,

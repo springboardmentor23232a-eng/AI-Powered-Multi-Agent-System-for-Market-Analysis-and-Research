@@ -106,6 +106,48 @@ def test_fundamental_reports_missing_data_instead_of_inventing(db):
     assert any("P/E" in l for l in r.limitations)
 
 
+def test_fundamental_uses_latest_year_with_revenue_and_net_income(db):
+    fin = {
+        "profile": {"longName": "Nestle Fixture", "sector": "Consumer Defensive"},
+        "annual": [
+            {"year": 2026, "operating_income": 46_601_500_000.0},
+            {"year": 2025, "revenue": 200_775_000_000.0, "net_income": 32_075_900_000.0,
+             "operating_income": 42_677_600_000.0, "total_debt": 11_668_500_000.0,
+             "total_equity": 40_102_100_000.0},
+            {"year": 2022, "revenue": 167_895_300_000.0, "net_income": 23_905_200_000.0,
+             "operating_income": 33_453_400_000.0, "total_debt": 2_705_200_000.0,
+             "total_equity": 24_591_700_000.0},
+            {"year": 2021, "revenue": 146_649_000_000.0, "net_income": 21_184_100_000.0,
+             "operating_income": 31_728_300_000.0, "total_debt": 2_664_600_000.0,
+             "total_equity": 19_463_800_000.0},
+        ],
+    }
+
+    result = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin)))
+
+    assert result.status == AgentStatus.success
+    assert result.data["fiscal_year"] == 2025
+    assert result.data["metrics"]["net_margin"] == pytest.approx(32_075_900_000 / 200_775_000_000)
+    assert result.data["metrics"]["revenue_growth"] is None
+    assert any("Skipped incomplete FY2026 statement (missing revenue, net income); using FY2025" in limitation
+               for limitation in result.limitations)
+    claims_by_id = {claim.claim_id: claim for claim in result.claims}
+    assert claims_by_id[result.data["claim_ids"]["revenue_fact"]].text.startswith("FY2025")
+    assert claims_by_id[result.data["claim_ids"]["net_income_fact"]].text.startswith("FY2025")
+    assert all("FY2025" in claim.text for claim in result.claims
+               if claim.type == ClaimType.CALCULATED and claim.evidence.function != "peer_median")
+
+
+def test_fundamental_unavailable_when_no_year_has_both_revenue_and_net_income(db):
+    fin = {"profile": {}, "annual": [{"year": 2026, "revenue": 10.0, "operating_income": 2.0}]}
+
+    result = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin)))
+
+    assert result.status == AgentStatus.unavailable
+    assert result.data["fiscal_year"] is None
+    assert "No annual financial statement with both revenue and net income available" in result.limitations
+
+
 def test_financial_services_excludes_leverage_and_margin_from_signal_and_risk(db):
     profile = {"longName": "Example Bank", "sector": " Financial Services "}
     financials = {
