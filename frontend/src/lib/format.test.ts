@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTerminal, num, pct, shortDate } from "./format";
+import { formatPeerMetric, isTerminal, num, pct, shortDate } from "./format";
 
 describe("format helpers", () => {
   it("formats percentages and handles missing values", () => {
@@ -12,5 +12,10 @@ describe("format helpers", () => {
     expect(shortDate(null)).toBe("undated");
     expect(isTerminal("running")).toBe(false);
     expect(isTerminal("partial")).toBe(true);
+  });
+  it("formats peer metrics with the correct units", () => {
+    expect(formatPeerMetric("net_margin", 0.125)).toBe("12.5%");
+    expect(formatPeerMetric("roe", 0.2)).toBe("20.0%");
+    expect(formatPeerMetric("debt_to_equity", 0.375)).toBe("0.38");
   });
 });

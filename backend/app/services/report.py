@@ -40,7 +40,11 @@ def evidence_score(claims: list[VerifiedClaim], blocked: int | None = None) -> d
 def _line(c: VerifiedClaim) -> str:
     text = c.text
     if c.type == ClaimType.CALCULATED:
-        text = f"{c.text}: **{format_calc(c.evidence.function, c.evidence.result)}**"
+        function = c.evidence.function
+        if function == "peer_median":
+            function = {"net_margin": "margin"}.get(c.evidence.inputs.get("metric"),
+                                                    c.evidence.inputs.get("metric", function))
+        text = f"{c.text}: **{format_calc(function, c.evidence.result)}**"
     elif c.type == ClaimType.FACT and c.text.startswith("Market capitalisation: "):
         raw_value = c.text.removeprefix("Market capitalisation: ")
         try:

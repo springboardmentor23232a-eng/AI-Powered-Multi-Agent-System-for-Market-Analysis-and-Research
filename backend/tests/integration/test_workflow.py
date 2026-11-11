@@ -6,6 +6,7 @@ from sqlalchemy import select
 from app.graph.workflow import Deps, build_graph
 from app.models import (AgentResult as AgentRow, Claim, ResearchReport, ResearchTask, SourceDocument, TaskStatus, User)
 from app.services.llm import TemplateLLM
+from app.services.market_data import ProviderError
 from app.services.research import execute_task
 from tests.fakes import FIN, FakeNews, FakeProvider, article, make_ohlcv
 
@@ -48,8 +49,15 @@ def test_end_to_end_completed(file_session_factory):
             "sharesOutstanding": 5.0,
         },
     }
+
+    class CompanyOnlyProvider(FakeProvider):
+        def get_financials(self, symbol):
+            if symbol != "TCS.NS":
+                raise ProviderError(f"No fixture for {symbol}")
+            return financials
+
     execute_task(tid, deps(file_session_factory,
-                           market=FakeProvider(df=make_ohlcv(400), financials=financials)))
+                           market=CompanyOnlyProvider(df=make_ohlcv(400), financials=financials)))
     task, agents, claims, report = snapshot(file_session_factory, tid)
     assert task.status == TaskStatus.completed and task.latency_ms is not None
     assert set(agents) == {"fundamental", "technical", "news", "risk"}
@@ -75,6 +83,63 @@ def test_end_to_end_completed(file_session_factory):
         assert all(c.evidence["content_hash"] == profile_doc.content_hash for c in overview_claims)
         assert all(c.evidence["quote"] in profile_doc.content_excerpt for c in overview_claims)
     assert len({(d.source_type, d.content_hash) for d in docs}) == len(docs)
+
+
+def test_peer_claims_and_sources_persist_in_completed_workflow(file_session_factory):
+    task_id = new_task(file_session_factory)
+    financials = {
+        "TCS.NS": {
+            "profile": {"longName": "Target Co", "sector": "Technology"},
+            "annual": [
+                {"year": 2025, "revenue": 100.0, "net_income": 20.0,
+                 "total_debt": 10.0, "total_equity": 50.0},
+                {"year": 2024, "total_equity": 40.0},
+            ],
+        },
+        "INFY.NS": {
+            "profile": {"longName": "Infosys", "sector": " technology "},
+            "annual": [
+                {"year": 2025, "revenue": 200.0, "net_income": 40.0,
+                 "total_debt": 20.0, "total_equity": 100.0},
+                {"year": 2024, "total_equity": 80.0},
+            ],
+        },
+        "WIPRO.NS": {
+            "profile": {"longName": "Wipro", "sector": "Technology"},
+            "annual": [
+                {"year": 2025, "revenue": 100.0, "net_income": 10.0,
+                 "total_debt": 5.0, "total_equity": 50.0},
+                {"year": 2024, "total_equity": 40.0},
+            ],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def get_financials(self, symbol):
+            if symbol not in financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return financials[symbol]
+
+    execute_task(task_id, deps(file_session_factory, market=SectorProvider(df=make_ohlcv(400))))
+    task, _, claims, report = snapshot(file_session_factory, task_id)
+    peer_claims = [claim for claim in claims if claim.evidence.get("function") == "peer_median"]
+    assert task.status == TaskStatus.completed
+    assert len(peer_claims) == 3 and all(claim.verified for claim in peer_claims)
+    assert all("FY2025 vs peer median FY2025" in claim.text for claim in peer_claims)
+    assert report and "FY2025 vs peer median FY2025" in report.report_content
+
+    with file_session_factory() as db:
+        docs = list(db.scalars(select(SourceDocument).where(SourceDocument.task_id == task_id)))
+    peer_docs = {doc.source_type.rsplit(":", 1)[-1]: doc for doc in docs
+                 if doc.source_type.startswith("peer_financials:")}
+    assert set(peer_docs) == {"INFY", "WIPRO"}
+    assert all(doc.task_id == task_id and doc.content_excerpt for doc in peer_docs.values())
+    referenced_tickers = {
+        peer["ticker"]
+        for claim in peer_claims
+        for peer in claim.evidence["inputs"]["peers"]
+    }
+    assert referenced_tickers == set(peer_docs)
 
 
 def test_failure_drill_news_down_marks_unavailable_and_invents_nothing(file_session_factory):

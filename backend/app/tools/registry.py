@@ -15,6 +15,7 @@ TOOLS = {
     "growth_rate": f.growth_rate, "cagr": f.cagr, "margin": f.margin,
     "debt_to_equity": f.debt_to_equity, "roe": f.roe, "eps": f.eps,
     "book_value_per_share": f.book_value_per_share, "pe_ratio": f.pe_ratio, "pb_ratio": f.pb_ratio,
+    "peer_median": f.peer_median,
 }
 
 

@@ -1,5 +1,5 @@
 import type { Claim, FundamentalData, NewsData, RiskData, TechnicalData } from "../api/types";
-import { num, pct, shortDate } from "../lib/format";
+import { formatPeerMetric, num, pct, shortDate } from "../lib/format";
 import { ClaimTag, SignalPill } from "./Badges";
 import { TrendChart } from "./Charts";
 
@@ -73,6 +73,11 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
             <div key={key} className="rounded border border-slate-100 p-2">
               <dt className="text-xs text-slate-500">{label}</dt>
               <dd className="text-lg font-semibold">{fmt(data.metrics[key] ?? null)}</dd>
+              {data.peer_comparisons?.[key] != null && (
+                <dd className="text-xs text-slate-500">
+                  vs peer median: {formatPeerMetric(key, data.peer_comparisons[key])}
+                </dd>
+              )}
             </div>
           ))}
         </dl>

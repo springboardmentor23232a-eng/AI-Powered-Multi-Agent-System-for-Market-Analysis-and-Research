@@ -1,6 +1,8 @@
 import math
+import logging
 
 from app.agents.base import AgentContext, ClaimBuilder, num, pct
+from app.data.universe import SECTOR_BY_TICKER, UNIVERSE
 from app.schemas.agents import AgentResult, AgentStatus, FundamentalOutput, Signal
 from app.services import market_data as md
 from app.services.market_data import ProviderError
@@ -14,6 +16,7 @@ OVERVIEW_FIELDS = (
     ("market_cap", "marketCap", "Market capitalisation"),
     ("currency", "currency", "Currency"),
 )
+logger = logging.getLogger(__name__)
 
 
 def score_fundamentals(m: dict) -> Signal:
@@ -31,6 +34,81 @@ def score_fundamentals(m: dict) -> Signal:
     if roe is not None:
         score += 1 if roe > 0.15 else -1 if roe < 0.08 else 0
     return Signal.bullish if score >= 2 else Signal.bearish if score <= -2 else Signal.neutral
+
+
+def _peer_number(value) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def _peer_inputs(
+    ctx: AgentContext, sector: str, fiscal_year: int
+) -> tuple[list[dict], int, int, int, int, int, int]:
+    peers, unavailable, unclassified, missing_fiscal_year, duplicate_fiscal_year, malformed, failed = (
+        [], 0, 0, 0, 0, 0, 0
+    )
+    target_sector = sector.strip().casefold()
+    target_ticker = md.normalize_ticker(ctx.ticker)
+    for ticker in UNIVERSE:
+        if ticker == target_ticker:
+            continue
+        if SECTOR_BY_TICKER.get(ticker, "").strip().casefold() != target_sector:
+            continue
+        try:
+            candidate = md.get_financials(
+                ctx.db, ctx.market, ticker, ctx.market_code, now=ctx.now)
+            profile = candidate.data.get("profile")
+            peer_sector = profile.get("sector") if isinstance(profile, dict) else None
+            if not isinstance(peer_sector, str) or not peer_sector.strip():
+                unclassified += 1
+                continue
+            if peer_sector.strip().casefold() != target_sector:
+                unclassified += 1
+                continue
+
+            # Only same-sector peers are persisted as research sources.
+            candidate = md.get_financials(
+                ctx.db, ctx.market, ticker, ctx.market_code, task_id=ctx.task_id, now=ctx.now,
+                source_type=f"peer_financials:{ticker}")
+            annual = candidate.data.get("annual")
+            if not isinstance(annual, list):
+                raise ValueError("annual financial statements are not a list")
+            valid_annual = []
+            for year in annual:
+                if not isinstance(year, dict) or not isinstance(year.get("year"), int) or isinstance(year.get("year"), bool):
+                    malformed += 1
+                    continue
+                valid_annual.append(year)
+            current_years = [year for year in valid_annual if year["year"] == fiscal_year]
+            if not current_years:
+                missing_fiscal_year += 1
+                continue
+            if len(current_years) > 1:
+                duplicate_fiscal_year += 1
+                continue
+            current = current_years[0]
+            previous_years = [year for year in valid_annual if year["year"] == fiscal_year - 1]
+            previous = previous_years[0] if len(previous_years) == 1 else {}
+            equity_begin = _peer_number(previous.get("total_equity"))
+            roe_basis = "average_equity" if equity_begin is not None else "closing_equity_fallback"
+            peers.append({
+                "ticker": ticker,
+                "fiscal_year": fiscal_year,
+                "revenue": _peer_number(current.get("revenue")),
+                "net_income": _peer_number(current.get("net_income")),
+                "total_debt": _peer_number(current.get("total_debt")),
+                "total_equity": _peer_number(current.get("total_equity")),
+                "equity_begin": equity_begin,
+                "equity_begin_fiscal_year": fiscal_year - 1 if equity_begin is not None else None,
+                "roe_basis": roe_basis,
+            })
+        except ProviderError:
+            unavailable += 1
+        except Exception:
+            logger.exception("Skipping malformed financial data for peer %s", ticker)
+            failed += 1
+    return peers, unavailable, unclassified, missing_fiscal_year, duplicate_fiscal_year, malformed, failed
 
 
 class FundamentalAgent:
@@ -59,7 +137,8 @@ class FundamentalAgent:
         if not annual:
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
                                data={"company_overview_claim_ids": overview_claim_ids,
-                                     "company_overview_unavailable": overview_unavailable},
+                                     "company_overview_unavailable": overview_unavailable,
+                                     "peer_comparisons": {}, "peer_claim_ids": {}},
                                claims=b.claims,
                                limitations=limitations + ["No annual financial statements available"])
         cur, prev = annual[0], (annual[1] if len(annual) > 1 else {})
@@ -84,6 +163,64 @@ class FundamentalAgent:
         m["roe"] = b.calc(f"Return on equity FY{fy}", "roe",
                           {"net_income": cur.get("net_income"), "equity_end": cur.get("total_equity"),
                            "equity_begin": prev.get("total_equity")}, "roe")
+
+        sector = profile.get("sector")
+        peer_comparisons, peer_claim_ids = {}, {}
+        if isinstance(sector, str) and sector.strip():
+            (peer_inputs, unavailable_peers, unclassified_peers, missing_peer_fy,
+             duplicate_peer_fy, malformed_peer_records, failed_peers) = _peer_inputs(ctx, sector, fy)
+            if unavailable_peers:
+                limitations.append(
+                    f"Peer comparison incomplete: {unavailable_peers} universe ticker(s) could not be retrieved")
+            if unclassified_peers:
+                limitations.append(
+                    f"Peer comparison incomplete: sector unavailable for {unclassified_peers} universe ticker(s)")
+            if missing_peer_fy:
+                limitations.append(
+                    f"Peer comparison incomplete: {missing_peer_fy} same-sector peer(s) lack FY{fy} financial data")
+            if duplicate_peer_fy:
+                limitations.append(
+                    f"Peer comparison incomplete: excluded {duplicate_peer_fy} same-sector peer(s) with duplicate FY{fy} records")
+            if malformed_peer_records:
+                limitations.append(
+                    f"Peer comparison incomplete: ignored {malformed_peer_records} malformed annual record(s)")
+            if failed_peers:
+                limitations.append(
+                    f"Peer comparison incomplete: skipped {failed_peers} peer(s) with malformed financial data")
+            peer_metrics = ["net_margin", "roe"]
+            if sector.strip().casefold() != "financial services":
+                peer_metrics.append("debt_to_equity")
+            for metric in peer_metrics:
+                label = LABELS[metric]
+                if m.get(metric) is None:
+                    limitations.append(
+                        f"{label} peer comparison unavailable for FY{fy}: company value could not be computed")
+                    continue
+                peer_median_value = b.calc(
+                    f"{label} FY{fy} vs peer median FY{fy}", "peer_median",
+                    {"metric": metric, "fiscal_year": fy, "peers": peer_inputs}, f"peer_{metric}")
+                if peer_median_value is None:
+                    limitations.append(
+                        f"Fewer than 2 comparable peers with valid FY{fy} {label}")
+                else:
+                    peer_claim_ids[metric] = b.index[f"peer_{metric}"]
+                    peer_comparisons[metric] = peer_median_value
+                    if metric == "roe":
+                        fallback_count = sum(
+                            peer["roe_basis"] == "closing_equity_fallback"
+                            and peer.get("net_income") is not None
+                            and peer.get("total_equity") is not None
+                            and math.isfinite(peer["net_income"])
+                            and math.isfinite(peer["total_equity"])
+                            and peer["total_equity"] > 0
+                            for peer in peer_inputs
+                        )
+                        if fallback_count:
+                            limitations.append(
+                                f"FY{fy} ROE peer median uses closing-equity fallback for "
+                                f"{fallback_count} peer(s) without unambiguous preceding-year equity")
+        else:
+            limitations.append("Peer comparison unavailable: company sector was not provided")
 
         price = None
         try:
@@ -111,7 +248,6 @@ class FundamentalAgent:
                 limitations.append(f"{label} could not be computed from the available data")
         if ctx.as_of:
             limitations.append("Financial statements are not point-in-time; replay uses the latest filings available")
-        limitations.append("Peer comparison not performed")
 
         fmt = {k: (num(v) if k in ("debt_to_equity", "pe", "pb") else pct(v)) for k, v in m.items()
                if v is not None and k != "net_margin_prev"}
@@ -126,5 +262,7 @@ class FundamentalAgent:
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "claim_ids": b.index,
                                  "company_overview_claim_ids": overview_claim_ids,
-                                 "company_overview_unavailable": overview_unavailable}, claims=b.claims,
+                                 "company_overview_unavailable": overview_unavailable,
+                                 "peer_comparisons": peer_comparisons,
+                                 "peer_claim_ids": peer_claim_ids}, claims=b.claims,
                            limitations=limitations)

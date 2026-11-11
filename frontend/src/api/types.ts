@@ -25,6 +25,7 @@ export interface TaskDetail extends TaskSummary {
 
 export interface FundamentalData {
   metrics: Record<string, number | null>;
+  peer_comparisons?: Record<string, number>;
   trend: Record<string, number[]>;
   signal: Signal;
   summary: string;

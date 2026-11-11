@@ -23,6 +23,29 @@ UNIVERSE: dict[str, str] = {
     "ULTRACEMCO": "UltraTech Cement",
 }
 
+SECTOR_BY_TICKER: dict[str, str] = {
+    "RELIANCE": "Energy",
+    "TCS": "Technology",
+    "HDFCBANK": "Financial Services",
+    "INFY": "Technology",
+    "ICICIBANK": "Financial Services",
+    "HINDUNILVR": "Consumer Defensive",
+    "ITC": "Consumer Defensive",
+    "SBIN": "Financial Services",
+    "BHARTIARTL": "Communication Services",
+    "KOTAKBANK": "Financial Services",
+    "LT": "Industrials",
+    "AXISBANK": "Financial Services",
+    "ASIANPAINT": "Basic Materials",
+    "MARUTI": "Consumer Cyclical",
+    "SUNPHARMA": "Healthcare",
+    "TITAN": "Consumer Cyclical",
+    "BAJFINANCE": "Financial Services",
+    "NESTLEIND": "Consumer Defensive",
+    "WIPRO": "Technology",
+    "ULTRACEMCO": "Basic Materials",
+}
+
 
 def search_universe(query: str, limit: int = 10) -> list[dict]:
     q = query.strip().lower()

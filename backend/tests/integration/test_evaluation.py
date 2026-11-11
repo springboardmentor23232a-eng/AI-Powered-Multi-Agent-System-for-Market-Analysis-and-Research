@@ -35,6 +35,13 @@ def test_reference_agrees_with_tools_on_random_data():
              ("roe", {"net_income": 15.0, "equity_end": 80.0, "equity_begin": 70.0}), ("eps", {"net_income": 15.0, "shares": 5.0}),
              ("book_value_per_share", {"total_equity": 80.0, "shares": 5.0}),
              ("pe_ratio", {"price": 60.0, "earnings_per_share": 3.0}), ("pb_ratio", {"price": 60.0, "book_value_ps": 16.0})]
+    cases.append(("peer_median", {
+        "metric": "net_margin",
+        "fiscal_year": 2025,
+        "peers": [{"net_income": 10.0, "revenue": 100.0, "fiscal_year": 2025},
+                  {"net_income": 30.0, "revenue": 100.0, "fiscal_year": 2025},
+                  {"net_income": 50.0, "revenue": 0.0, "fiscal_year": 2025}],
+    }))
     for fn, inputs in cases:
         assert M._agree(run_tool(fn, inputs), reference_value(fn, inputs)), fn
     with pytest.raises(KeyError):

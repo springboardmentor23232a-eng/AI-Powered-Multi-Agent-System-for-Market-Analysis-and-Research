@@ -87,8 +87,14 @@ def test_fundamental_company_overview_claims_are_exact_and_verified(db):
     task = ResearchTask(user_id=user.user_id, ticker="TCS")
     db.add(task); db.commit()
 
-    r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(300), financials=fin),
-                                        task_id=task.task_id))
+    class CompanyOnlyProvider(FakeProvider):
+        def get_financials(self, symbol):
+            if symbol != "TCS.NS":
+                raise ProviderError(f"No fixture for {symbol}")
+            return fin
+
+    r = FundamentalAgent().run(ctx_for(db, market=CompanyOnlyProvider(df=make_ohlcv(300)),
+                                       task_id=task.task_id))
 
     assert r.status == AgentStatus.success
     expected = {
@@ -158,6 +164,325 @@ def test_fundamental_profile_survives_missing_annual_statements(db):
         "Currency: INR",
     }
     assert "No annual financial statements available" in r.limitations
+
+
+def test_fundamental_peer_comparisons_are_verified_and_peer_sources_are_logged(db):
+    profile = {"longName": "Target Co", "sector": "Technology"}
+    same_financials = {
+        "profile": profile,
+        "annual": [
+            {"year": 2025, "revenue": 200.0, "net_income": 40.0,
+             "total_debt": 20.0, "total_equity": 100.0},
+            {"year": 2024, "total_equity": 80.0},
+        ],
+    }
+    peer_financials = {
+        "TCS.NS": same_financials,
+        "INFY.NS": same_financials,
+        "WIPRO.NS": {
+            "profile": {"longName": "Wipro", "sector": "Technology"},
+            "annual": [
+                {"year": 2025, "revenue": 50.0, "net_income": 5.0,
+                 "total_debt": 15.0, "total_equity": 60.0},
+                {"year": 2024, "total_equity": 50.0},
+            ],
+        },
+        "HINDUNILVR.NS": {
+            "profile": {"longName": "HUL", "sector": "Consumer Defensive"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 10.0,
+                        "total_debt": 5.0, "total_equity": 100.0}],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def get_financials(self, symbol):
+            self.calls += 1
+            if symbol not in peer_financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return peer_financials[symbol]
+
+    user = User(email="peers@x.com", password_hash="x")
+    db.add(user); db.commit()
+    task = ResearchTask(user_id=user.user_id, ticker="TCS")
+    db.add(task); db.commit()
+    result = FundamentalAgent().run(ctx_for(db, market=SectorProvider(), task_id=task.task_id))
+
+    comparisons = result.data["peer_comparisons"]
+    assert comparisons["net_margin"] == pytest.approx(0.15)
+    assert comparisons["roe"] == pytest.approx((40 / 90 + 5 / 55) / 2)
+    assert comparisons["debt_to_equity"] == pytest.approx((0.2 + 0.25) / 2)
+    peer_claims = [c for c in result.claims if c.claim_id in result.data["peer_claim_ids"].values()]
+    assert {c.evidence.function for c in peer_claims} == {"peer_median"}
+    assert all("vs peer median" in c.text.lower() for c in peer_claims)
+    assert_reproducible(result)
+    verified = verify_claims(db, task.task_id, result.claims)
+    peer_claim_ids = {c.claim_id for c in peer_claims}
+    assert all(c.verified for c in verified if c.type == ClaimType.FACT or c.claim_id in peer_claim_ids)
+    from app.services.report import build_report
+    all_verified = verify_claims(db, task.task_id, result.claims)
+    report = build_report(
+        ticker="TCS", market="NSE", period="2y", as_of=None, generated_at=NOW,
+        results={"fundamental": result}, claims=all_verified, contradictions=[], sources=[],
+    )["content"]
+    assert "net margin FY2025 vs peer median FY2025: **15.00%**" in report
+    assert "ROE FY2025 vs peer median FY2025: **26.77%**" in report
+    assert "debt to equity FY2025 vs peer median FY2025: **0.23**" in report
+    docs = list(db.scalars(select(SourceDocument).where(
+        SourceDocument.task_id == task.task_id)))
+    assert {d.title.split()[0] for d in docs} >= {"INFY.NS", "WIPRO.NS"}
+    assert not any(d.title.startswith("HINDUNILVR.NS") for d in docs)
+    assert {d.source_type for d in docs if d.title.startswith(("INFY.NS", "WIPRO.NS"))} == {
+        "peer_financials:INFY", "peer_financials:WIPRO"}
+    target_doc = next(d for d in docs if d.source_type == "financials")
+    assert target_doc.source_url == "https://finance.yahoo.com/quote/TCS.NS/financials/"
+
+
+def test_peer_comparison_aligns_fiscal_year_and_uses_matching_preceding_equity(db):
+    profile = {"longName": "Target Co", "sector": " Technology "}
+    peer_financials = {
+        "TCS.NS": {
+            "profile": profile,
+            "annual": [
+                {"year": 2025, "revenue": 100.0, "net_income": 20.0,
+                 "total_debt": 10.0, "total_equity": 60.0},
+                {"year": 2024, "total_equity": 50.0},
+            ],
+        },
+        "INFY.NS": {
+            "profile": {"longName": "Infosys", "sector": "technology"},
+            "annual": [
+                {"year": 2026, "revenue": 1000.0, "net_income": 500.0,
+                 "total_debt": 500.0, "total_equity": 100.0},
+                {"year": 2025, "revenue": 200.0, "net_income": 40.0,
+                 "total_debt": 20.0, "total_equity": 100.0},
+                {"year": 2024, "total_equity": 80.0},
+            ],
+        },
+        "WIPRO.NS": {
+            "profile": {"longName": "Wipro", "sector": " TECHNOLOGY "},
+            "annual": [
+                {"year": 2025, "revenue": 50.0, "net_income": 10.0,
+                 "total_debt": 5.0, "total_equity": 50.0},
+            ],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def get_financials(self, symbol):
+            self.calls += 1
+            if symbol not in peer_financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return peer_financials[symbol]
+
+    result = FundamentalAgent().run(ctx_for(db, market=SectorProvider()))
+    comparisons = result.data["peer_comparisons"]
+
+    assert comparisons["net_margin"] == pytest.approx(0.2)
+    assert comparisons["roe"] == pytest.approx((40 / 90 + 10 / 50) / 2)
+    assert comparisons["debt_to_equity"] == pytest.approx((0.2 + 0.1) / 2)
+    claims = {c.evidence.inputs["metric"]: c for c in result.claims
+              if c.evidence.kind == "calculation" and c.evidence.function == "peer_median"}
+    assert set(claims) == {"net_margin", "roe", "debt_to_equity"}
+    assert all(c.text.endswith("FY2025 vs peer median FY2025") for c in claims.values())
+    roe_peers = claims["roe"].evidence.inputs["peers"]
+    assert [(p["fiscal_year"], p["equity_begin"], p["equity_begin_fiscal_year"])
+            for p in roe_peers] == [(2025, 80.0, 2024), (2025, None, None)]
+    assert [p["roe_basis"] for p in roe_peers] == ["average_equity", "closing_equity_fallback"]
+    fallback_limit = "FY2025 ROE peer median uses closing-equity fallback for 1 peer(s) without unambiguous preceding-year equity"
+    assert fallback_limit in result.limitations
+    from app.services.report import build_report
+    report = build_report(
+        ticker="TCS", market="NSE", period="2y", as_of=None, generated_at=NOW,
+        results={"fundamental": result}, claims=[], contradictions=[], sources=[],
+    )["content"]
+    assert fallback_limit in report
+
+
+def test_duplicate_peer_fiscal_year_records_are_excluded_deterministically(db):
+    peer_financials = {
+        "TCS.NS": {
+            "profile": {"longName": "Target Co", "sector": "Technology"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 20.0,
+                        "total_debt": 10.0, "total_equity": 50.0}],
+        },
+        "INFY.NS": {
+            "profile": {"longName": "Duplicate peer", "sector": "Technology"},
+            "annual": [
+                {"year": 2025, "revenue": 100.0, "net_income": 90.0,
+                 "total_debt": 90.0, "total_equity": 10.0},
+                {"year": "unknown", "revenue": 100.0, "net_income": 50.0,
+                 "total_debt": 50.0, "total_equity": 50.0},
+                {"year": 2025, "revenue": 100.0, "net_income": 10.0,
+                 "total_debt": 10.0, "total_equity": 90.0},
+            ],
+        },
+        "WIPRO.NS": {
+            "profile": {"longName": "Wipro", "sector": "Technology"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 30.0,
+                        "total_debt": 20.0, "total_equity": 100.0}],
+        },
+        "HINDUNILVR.NS": {
+            "profile": {"longName": "HUL", "sector": "Technology"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 40.0,
+                        "total_debt": 30.0, "total_equity": 100.0}],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def __init__(self):
+            super().__init__()
+            self.financial_calls = []
+
+        def get_financials(self, symbol):
+            self.financial_calls.append(symbol)
+            if symbol not in peer_financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return peer_financials[symbol]
+
+    provider = SectorProvider()
+    result = FundamentalAgent().run(ctx_for(db, market=provider))
+    claims = {c.evidence.inputs["metric"]: c for c in result.claims
+              if c.evidence.kind == "calculation" and c.evidence.function == "peer_median"}
+
+    assert "net_margin" not in result.data["peer_comparisons"]
+    assert all("INFY" not in repr(c.evidence.inputs["peers"]) for c in claims.values())
+    assert not claims
+    assert "HINDUNILVR.NS" not in provider.financial_calls
+    assert any("excluded 1 same-sector peer(s) with duplicate FY2025 records" in limitation
+               for limitation in result.limitations)
+    assert any("ignored 1 malformed annual record(s)" in limitation for limitation in result.limitations)
+
+
+def test_peers_without_target_fiscal_year_are_excluded_and_limited(db):
+    peer_financials = {
+        "TCS.NS": {
+            **FIN, "profile": {"longName": "Target Co", "sector": "Technology"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 20.0,
+                        "total_debt": 10.0, "total_equity": 50.0}],
+        },
+        "INFY.NS": {
+            "profile": {"longName": "Old peer", "sector": "Technology"},
+            "annual": [{"year": 2024, "revenue": 100.0, "net_income": 30.0,
+                        "total_debt": 10.0, "total_equity": 50.0}],
+        },
+        "WIPRO.NS": {
+            "profile": {"longName": "Future peer", "sector": "Technology"},
+            "annual": [{"year": 2026, "revenue": 100.0, "net_income": 50.0,
+                        "total_debt": 10.0, "total_equity": 50.0}],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def get_financials(self, symbol):
+            self.calls += 1
+            if symbol not in peer_financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return peer_financials[symbol]
+
+    result = FundamentalAgent().run(ctx_for(db, market=SectorProvider()))
+
+    assert result.data["peer_comparisons"] == {}
+    assert any("2 same-sector peer(s) lack FY2025 financial data" in limitation
+               for limitation in result.limitations)
+    assert all("Fewer than 2 comparable peers with valid FY2025" in limitation
+               for limitation in result.limitations if "Fewer than 2 comparable peers" in limitation)
+    peer_claims = [c for c in result.claims
+                   if c.evidence.kind == "calculation" and c.evidence.function == "peer_median"]
+    assert not peer_claims
+
+
+def test_malformed_peer_failure_is_logged_and_does_not_fail_fundamental_agent(db):
+    peer_financials = {
+        "TCS.NS": {
+            **FIN, "profile": {"longName": "Target Co", "sector": "Technology"},
+        },
+        "WIPRO.NS": {
+            "profile": {"longName": "Wipro", "sector": "Technology"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 20.0,
+                        "total_debt": 10.0, "total_equity": 50.0}],
+        },
+    }
+
+    class PeerFailureProvider(FakeProvider):
+        def __init__(self):
+            super().__init__()
+            self.financial_calls = []
+
+        def get_financials(self, symbol):
+            self.financial_calls.append(symbol)
+            if symbol == "INFY.NS":
+                raise ValueError("malformed provider response")
+            if symbol not in peer_financials:
+                raise AssertionError(f"unexpected financial fetch: {symbol}")
+            return peer_financials[symbol]
+
+    provider = PeerFailureProvider()
+    result = FundamentalAgent().run(ctx_for(db, market=provider))
+
+    assert result.status == AgentStatus.success
+    assert "TCS.NS" in provider.financial_calls and "WIPRO.NS" in provider.financial_calls
+    assert "HDFCBANK.NS" not in provider.financial_calls
+    assert any("skipped 1 peer(s) with malformed financial data" in item for item in result.limitations)
+    assert result.data["peer_comparisons"] == {}
+
+
+def test_peer_comparison_requires_two_same_sector_peers(db):
+    peer_financials = {
+        "TCS.NS": {
+            **FIN, "profile": {"longName": "Target Co", "sector": "Technology"},
+        },
+        "INFY.NS": {
+            "profile": {"longName": "One peer", "sector": "Technology"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 10.0,
+                        "total_debt": 5.0, "total_equity": 50.0}],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def get_financials(self, symbol):
+            self.calls += 1
+            if symbol not in peer_financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return peer_financials[symbol]
+
+    result = FundamentalAgent().run(ctx_for(db, market=SectorProvider()))
+    assert result.data["peer_comparisons"] == {}
+    peer_claim_text = [c.text.lower() for c in result.claims if c.evidence.kind == "calculation"
+                       and c.evidence.function == "peer_median"]
+    assert not peer_claim_text
+    assert any("fewer than 2 comparable peers" in limitation.lower() and "net margin" in limitation.lower()
+               for limitation in result.limitations)
+    assert not any("debt_to_equity" in key for key in result.data["peer_claim_ids"])
+
+
+def test_financial_sector_peer_comparison_omits_debt_to_equity(db):
+    peer_financials = {
+        "TCS.NS": {**FIN, "profile": {"longName": "Target Co", "sector": "Financial Services"}},
+        "HDFCBANK.NS": {
+            "profile": {"longName": "HDFC Bank", "sector": "Financial Services"},
+            "annual": [{"year": 2025, "revenue": 100.0, "net_income": 10.0,
+                        "total_debt": 500.0, "total_equity": 50.0}],
+        },
+        "ICICIBANK.NS": {
+            "profile": {"longName": "ICICI Bank", "sector": "Financial Services"},
+            "annual": [{"year": 2025, "revenue": 200.0, "net_income": 30.0,
+                        "total_debt": 600.0, "total_equity": 100.0}],
+        },
+    }
+
+    class SectorProvider(FakeProvider):
+        def get_financials(self, symbol):
+            self.calls += 1
+            if symbol not in peer_financials:
+                raise ProviderError(f"No fixture for {symbol}")
+            return peer_financials[symbol]
+
+    result = FundamentalAgent().run(ctx_for(db, market=SectorProvider()))
+    assert set(result.data["peer_comparisons"]) == {"net_margin", "roe"}
+    assert set(result.data["peer_claim_ids"]) == {"net_margin", "roe"}
+    assert not any(c.evidence.function == "peer_median" and
+                   c.evidence.inputs["metric"] == "debt_to_equity" for c in result.claims
+                   if c.evidence.kind == "calculation")
 
 
 def test_technical_bullish_trend(db):

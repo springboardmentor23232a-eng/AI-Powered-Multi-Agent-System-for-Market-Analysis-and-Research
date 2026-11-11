@@ -304,7 +304,8 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
 
 
 def get_financials(db: Session, provider: MarketDataProvider, ticker: str, market: str = "NSE",
-                   task_id=None, now: datetime | None = None, ttl: timedelta = DEFAULT_TTL) -> FinancialsResult:
+                   task_id=None, now: datetime | None = None, ttl: timedelta = DEFAULT_TTL,
+                   source_type: str = "financials") -> FinancialsResult:
     now = now or datetime.now(timezone.utc)
     symbol = provider_symbol(ticker, market)
     payload, src = _cached(db, provider, symbol, "financials", "", lambda: provider.get_financials(symbol), now, ttl)
@@ -314,7 +315,7 @@ def get_financials(db: Session, provider: MarketDataProvider, ticker: str, marke
                             message="Live fetch failed; serving cached snapshot"))
     url = canonical_url(symbol, "financials")
     src.source_document_id = _log_source(
-        db, task_id, "financials", f"{symbol} financial statements via {src.provider}", src,
+        db, task_id, source_type, f"{symbol} financial statements via {src.provider}", src,
         financials_excerpt(payload.get("annual", []), payload.get("profile")), url=url)
     return FinancialsResult(ticker=normalize_ticker(ticker), market=market.upper(), symbol=symbol,
                             data=payload, issues=issues, source=src, url=url)

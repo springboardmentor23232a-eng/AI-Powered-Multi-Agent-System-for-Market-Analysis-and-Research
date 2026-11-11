@@ -4,6 +4,8 @@ Every function returns None when the result would be undefined or misleading
 (missing input, zero/negative denominator, negative earnings for P/E). Callers must
 report such gaps as limitations rather than substitute a number.
 """
+from statistics import median
+
 from app.tools._common import valid
 
 
@@ -66,3 +68,34 @@ def pb_ratio(price: float | None, book_value_ps: float | None) -> float | None:
     if not valid(price, book_value_ps) or book_value_ps <= 0:
         return None
     return price / book_value_ps
+
+
+def peer_median(metric: str, peers: list[dict], fiscal_year: int) -> float | None:
+    """Median of a ratio derived from each peer's raw annual financial values."""
+    for peer in peers:
+        if peer.get("fiscal_year") != fiscal_year:
+            raise ValueError("Peer inputs must match the comparison fiscal year")
+
+    calculators = {
+        "net_margin": lambda p: margin(p.get("net_income"), p.get("revenue")),
+        "roe": lambda p: _peer_roe(p),
+        "debt_to_equity": lambda p: debt_to_equity(p.get("total_debt"), p.get("total_equity")),
+    }
+    if metric not in calculators:
+        raise ValueError(f"Unsupported peer metric: {metric}")
+
+    values = [value for peer in peers if (value := calculators[metric](peer)) is not None]
+    return float(median(values)) if len(values) >= 2 else None
+
+
+def _peer_roe(peer: dict) -> float | None:
+    basis = peer.get("roe_basis")
+    if basis == "average_equity":
+        if peer.get("equity_begin_fiscal_year") != peer.get("fiscal_year") - 1:
+            raise ValueError("Average-equity ROE requires preceding fiscal-year equity")
+        return roe(peer.get("net_income"), peer.get("total_equity"), peer.get("equity_begin"))
+    if basis == "closing_equity_fallback":
+        if peer.get("equity_begin") is not None or peer.get("equity_begin_fiscal_year") is not None:
+            raise ValueError("Closing-equity ROE fallback must not include preceding-year equity")
+        return roe(peer.get("net_income"), peer.get("total_equity"))
+    raise ValueError(f"Unsupported ROE basis: {basis}")

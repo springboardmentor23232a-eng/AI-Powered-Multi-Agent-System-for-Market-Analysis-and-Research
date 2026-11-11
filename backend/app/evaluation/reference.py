@@ -132,4 +132,39 @@ def reference_value(function: str, inputs: dict):
     if function == "pb_ratio":
         p, b = i["price"], i["book_value_ps"]
         return p / b if _ok(p, b) and b > 0 else None
+    if function == "peer_median":
+        metric, peers, fiscal_year = i["metric"], i["peers"], i["fiscal_year"]
+        values = []
+        for peer in peers:
+            if peer.get("fiscal_year") != fiscal_year:
+                raise ValueError("Peer inputs must match the comparison fiscal year")
+            if metric == "net_margin":
+                n, r = peer.get("net_income"), peer.get("revenue")
+                value = n / r if _ok(n, r) and r > 0 else None
+            elif metric == "roe":
+                n, e, b = peer.get("net_income"), peer.get("total_equity"), peer.get("equity_begin")
+                basis = peer.get("roe_basis")
+                if basis == "average_equity":
+                    if peer.get("equity_begin_fiscal_year") != fiscal_year - 1:
+                        raise ValueError("Average-equity ROE requires preceding fiscal-year equity")
+                    base = (e + b) / 2 if _ok(e, b) else None
+                    value = n / base if _ok(n, base) and base > 0 else None
+                elif basis == "closing_equity_fallback":
+                    if b is not None or peer.get("equity_begin_fiscal_year") is not None:
+                        raise ValueError("Closing-equity ROE fallback must not include preceding-year equity")
+                    value = n / e if _ok(n, e) and e > 0 else None
+                else:
+                    raise ValueError(f"Unsupported ROE basis: {basis}")
+            elif metric == "debt_to_equity":
+                d, e = peer.get("total_debt"), peer.get("total_equity")
+                value = d / e if _ok(d, e) and e > 0 else None
+            else:
+                raise ValueError(f"Unsupported peer metric: {metric}")
+            if value is not None:
+                values.append(value)
+        if len(values) < 2:
+            return None
+        values.sort()
+        middle = len(values) // 2
+        return values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2
     raise KeyError(function)
