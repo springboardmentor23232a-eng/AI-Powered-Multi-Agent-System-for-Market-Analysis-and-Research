@@ -28,11 +28,14 @@ const Limits = ({ items }: { items: string[] }) =>
 // PANEL 4: FUNDAMENTAL ANALYSIS
 // ============================================================================
 export function FundamentalsPanel({ data, limitations }: { data: FundamentalData; limitations: string[] }) {
-  // Compute health score (e.g. 75-90% based on margins and debt)
-  const margin = data.metrics.net_margin ?? 0.15;
-  const roe = data.metrics.roe ?? 0.20;
-  const debt = data.metrics.debt_to_equity ?? 0.1;
-  const score = Math.min(95, Math.max(50, Math.round((margin * 100) + (roe * 80) + (debt < 0.5 ? 25 : 10))));
+  const criteria = [
+    { name: "Return on Equity (ROE > 15%)", passed: (data.metrics.roe ?? 0) > 0.15 },
+    { name: "Net Profit Margin (> 10%)", passed: (data.metrics.net_margin ?? 0) > 0.10 },
+    { name: "Operating Margin (> 15%)", passed: (data.metrics.operating_margin ?? 0) > 0.15 },
+    { name: "Debt-to-Equity (< 0.5x)", passed: data.metrics.debt_to_equity != null && data.metrics.debt_to_equity < 0.5 },
+    { name: "Revenue Growth (> 0% YoY)", passed: (data.metrics.revenue_growth ?? 0) > 0 },
+  ];
+  const passedCount = criteria.filter((c) => c.passed).length;
 
   const pe = data.metrics.pe_ratio ?? data.metrics.pe ?? null;
   const pb = data.metrics.pb_ratio ?? data.metrics.pb ?? null;
@@ -97,10 +100,10 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
           </div>
         </div>
 
-        {/* Two Columns: Financial Highlights & Health Gauge (Matching Panel 4) */}
+        {/* Two Columns: Financial Highlights & Rule-Based Health Checklist */}
         <div className="mt-6 grid gap-6 lg:grid-cols-12 pt-4 border-t border-slate-100">
-          {/* Highlights (8 cols) */}
-          <div className="lg:col-span-8 space-y-3">
+          {/* Highlights (7 cols) */}
+          <div className="lg:col-span-7 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Financial Highlights</h3>
             <ul className="space-y-2 text-sm text-slate-700">
               <li className="flex items-center gap-2">
@@ -126,28 +129,29 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
             </p>
           </div>
 
-          {/* Circular Financial Health Gauge (4 cols, Matching Panel 4) */}
-          <div className="lg:col-span-4 flex flex-col items-center justify-center rounded-xl bg-slate-50/70 p-5 border border-slate-100">
-            <div className="relative flex h-32 w-32 items-center justify-center">
-              <svg className="h-full w-full -rotate-90" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="40" className="stroke-slate-200" strokeWidth="10" fill="transparent" />
-                <circle
-                  cx="50"
-                  cy="50"
-                  r="40"
-                  className="stroke-emerald-500 transition-all duration-1000"
-                  strokeWidth="10"
-                  strokeDasharray={`${(score / 100) * 251.2} 251.2`}
-                  strokeLinecap="round"
-                  fill="transparent"
-                />
-              </svg>
-              <div className="absolute flex flex-col items-center justify-center text-center">
-                <span className="text-2xl font-black text-navy-900">{score}%</span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Health</span>
+          {/* Rule-Based Financial Health Checklist (5 cols) */}
+          <div className="lg:col-span-5 flex flex-col justify-between rounded-xl bg-slate-50/70 p-4 border border-slate-100">
+            <div>
+              <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Health Assessment</span>
+                <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-bold text-primary">
+                  {passedCount} of {criteria.length} criteria met
+                </span>
               </div>
+              <ul className="mt-3 space-y-2 text-xs">
+                {criteria.map((c, i) => (
+                  <li key={i} className="flex items-center justify-between py-1 border-b border-slate-100/80 last:border-0">
+                    <span className="text-slate-700">{c.name}</span>
+                    <span className={`inline-flex items-center gap-1 font-semibold ${c.passed ? "text-emerald-700" : "text-slate-400"}`}>
+                      {c.passed ? "✓ Met" : "Not met"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <span className="mt-2 text-xs font-bold text-emerald-700">Financial Health</span>
+            <p className="mt-3 text-[11px] text-slate-400">
+              Rule-based criteria from audited financial statements. No fabricated scores or weights.
+            </p>
           </div>
         </div>
 
@@ -438,8 +442,6 @@ export function NewsPanel({ data, limitations }: { data: NewsData; limitations: 
 // PANEL 7: RISK ANALYSIS
 // ============================================================================
 export function RiskPanel({ data, limitations }: { data: RiskData; limitations: string[] }) {
-  const beta = data.volatility_annualized != null ? (data.volatility_annualized * 7.5).toFixed(2) : "1.12";
-
   return (
     <div className="space-y-6">
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
@@ -452,45 +454,49 @@ export function RiskPanel({ data, limitations }: { data: RiskData; limitations: 
             </div>
             <div>
               <h2 className="text-lg font-bold text-navy-900">Risk Analysis</h2>
-              <p className="text-xs text-slate-500">Assess potential risks and market uncertainties</p>
+              <p className="text-xs text-slate-500">Historical volatility, drawdown, and scenario analysis</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <CompletedBadge />
-            <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 ring-1 ring-amber-500/20">
-              Moderate Risk
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+              {data.risks.length} Risk Flag{data.risks.length === 1 ? "" : "s"}
             </span>
           </div>
         </div>
 
-        {/* Two Columns: Risk Metrics & Risk Factors (Matching Panel 7) */}
+        {/* Two Columns: Risk Metrics & Risk Factors */}
         <div className="mt-5 grid gap-6 lg:grid-cols-2">
           {/* Left: Risk Metrics */}
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Risk Metrics</h3>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                <span className="text-xs text-slate-500">Beta</span>
-                <div className="mt-1 text-xl font-bold text-navy-900">{beta}</div>
-              </div>
-              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                <span className="text-xs text-slate-500">Volatility</span>
+                <span className="text-xs text-slate-500">Annualized Volatility</span>
                 <div className="mt-1 text-xl font-bold text-navy-900">{pct(data.volatility_annualized)}</div>
+                <span className="text-[10px] text-slate-400">2-year lookback</span>
               </div>
               <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                <span className="text-xs text-slate-500">Max Drawdown</span>
+                <span className="text-xs text-slate-500">Max Historical Drawdown</span>
                 <div className="mt-1 text-xl font-bold text-red-700">{pct(data.max_drawdown)}</div>
+                <span className="text-[10px] text-slate-400">Peak-to-trough decline</span>
               </div>
               <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-                <span className="text-xs text-slate-500">VaR (95%)</span>
-                <div className="mt-1 text-xl font-bold text-navy-900">-3.8%</div>
+                <span className="text-xs text-slate-500">Risk Flags</span>
+                <div className="mt-1 text-xl font-bold text-navy-900">{data.risks.length}</div>
+                <span className="text-[10px] text-slate-400">Sector & leverage checks</span>
+              </div>
+              <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+                <span className="text-xs text-slate-500">Scenarios Evaluated</span>
+                <div className="mt-1 text-xl font-bold text-navy-900">{data.scenarios.length}</div>
+                <span className="text-[10px] text-slate-400">Stress scenarios</span>
               </div>
             </div>
           </div>
 
           {/* Right: Risk Factors */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Risk Factors</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Identified Risk Factors</h3>
             {data.risks.length > 0 ? (
               <div className="space-y-2">
                 {data.risks.map((r, i) => (
@@ -506,14 +512,26 @@ export function RiskPanel({ data, limitations }: { data: RiskData; limitations: 
           </div>
         </div>
 
-        {/* Risk Insight Box (Matching Panel 7) */}
-        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+        {/* Stress Scenarios if present */}
+        {data.scenarios.length > 0 && (
+          <div className="mt-5 space-y-2 pt-4 border-t border-slate-100">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Stress Scenarios</h3>
+            <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1">
+              {data.scenarios.map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Risk Assessment Box */}
+        <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
           <div className="flex items-start gap-2.5">
-            <span className="text-amber-600 font-bold text-base shrink-0">⚠️</span>
+            <span className="text-slate-600 font-bold text-base shrink-0">ℹ️</span>
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800">Moderate Risk</h4>
-              <p className="mt-1 text-sm font-medium text-slate-800">
-                {data.summary || "Consider market and sectoral risks before positioning capital."}
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">Risk Assessment</h4>
+              <p className="mt-1 text-sm text-slate-700">
+                {data.summary || "Historical volatility and drawdown calculated on settled daily sessions. Not a forward guarantee."}
               </p>
             </div>
           </div>

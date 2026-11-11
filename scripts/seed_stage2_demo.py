@@ -270,32 +270,32 @@ def seed():
         db.add(Claim(task_id=task.task_id, ref="claim-2", agent_name="technical", claim_type=ClaimType.calculated, text="EMA20 stands at ₹4,120.00 with price trading above moving average", evidence={"calc": "EMA20"}, verified=True, verification_note="Verified mathematical indicator formula"))
         db.add(Claim(task_id=task.task_id, ref="claim-3", agent_name="news", claim_type=ClaimType.fact, text="TCS signed $1.5B digital transformation deal", evidence={"source": "news"}, verified=True, verification_note="Verified from publisher article"))
         db.add(Claim(task_id=task.task_id, ref="claim-4", agent_name="fundamental", claim_type=ClaimType.calculated, text="Return on Equity reached 48.5% with zero net debt", evidence={"calc": "ROE"}, verified=True, verification_note="Audited balance sheet ratios"))
-        db.add(Claim(task_id=task.task_id, ref="claim-5", agent_name="risk", claim_type=ClaimType.calculated, text="95% Parametric Value at Risk at -1.8% daily", evidence={"calc": "VaR95"}, verified=True, verification_note="Calculated on 2y daily returns"))
+        db.add(Claim(task_id=task.task_id, ref="claim-5", agent_name="risk", claim_type=ClaimType.calculated, text="Annualized historical volatility at 16.5% over 2-year lookback", evidence={"calc": "volatility_annualized"}, verified=True, verification_note="Calculated on 2y daily returns"))
 
-        rich_report = """# Executive Research Report: Tata Consultancy Services Ltd. (TCS)
+        rich_report = """# Research Dossier: Tata Consultancy Services Ltd. (TCS)
 
-## Investment Summary
-Tata Consultancy Services Ltd. (TCS) demonstrates exceptional resilience in an evolving global IT landscape, supported by top-tier operating margins and robust multi-year client renewals. Our multi-agent consensus arrives at a **BUY** recommendation with an estimated 12-month target price of **₹4,450**, representing an upside potential of **+12.4%** from the last completed session close.
+## Executive Summary
+Tata Consultancy Services Ltd. (TCS) demonstrates stable operational fundamentals with top-tier operating margins and robust multi-year client renewals. This dossier synthesizes quantitative agent findings across fundamental financial metrics, technical price indicators, and recent market news.
 
-## Key Investment Pillars
-- **Strong Capital Return & Pristine Balance Sheet:** ROE of 48.5% `[CALC · audited_annual_ROE]` and virtually zero debt-to-equity ratio of 0.08x `[FACT · debt_to_equity]` provide unrivaled balance sheet stability through IT discretionary spending cycles.
-- **Deal Momentum & GenAI Pipeline:** Net positive market sentiment `[FACT · enterprise_deal_pipeline]` driven by large-scale enterprise transformation engagements, including a flagship $1.5B multi-year cloud contract.
-- **Technical Confirmation:** Price sustains above both the 20-day EMA (`₹4,120.00`) and the 200-day SMA (`₹3,890.50`) `[CALC · technical_moving_averages]`, confirming established structural trend support.
+## Key Observations
+- **Capital Return & Balance Sheet:** ROE of 48.5% `[CALC · audited_annual_ROE]` and low debt-to-equity ratio of 0.08x `[FACT · debt_to_equity]` indicate balance sheet resilience across discretionary IT budget cycles.
+- **Deal Flow & Enterprise Sentiment:** Market sentiment remains net positive `[FACT · enterprise_deal_pipeline]` supported by enterprise digital engagements, including a $1.5B multi-year contract.
+- **Technical Indicator Positioning:** Daily close sustains above both the 20-day EMA (`₹4,120.00`) and the 200-day SMA (`₹3,890.50`) `[CALC · technical_moving_averages]`.
 
-## Cross-Agent Consensus Matrix
+## Cross-Agent Signal Alignment
 | Agent Dimension | Signal | Key Finding | Provenance Status |
 | :--- | :--- | :--- | :--- |
 | **Fundamental** | **BULLISH** | ROCE 58.2%, Operating Margin 25.2% | Verified `[FACT · FY25_margins]` |
 | **Technical** | **BULLISH** | 14-day RSI at 58.4; SMA50 > SMA200 Golden Cross | Calculated `[CALC · momentum_rsi]` |
-| **Sentiment** | **BULLISH** | 72% Positive sentiment across 15 audited stories | Verified `[FACT · rss_sentiment]` |
-| **Risk Engine** | **MODERATE** | Beta 0.78, Parametric 95% VaR: -1.8% | Calculated `[CALC · risk_var95]` |
+| **Sentiment** | **BULLISH** | Positive sentiment across audited stories | Verified `[FACT · rss_sentiment]` |
+| **Risk Engine** | **MODERATE** | Volatility 16.5%, Max Drawdown -12.4% | Calculated `[CALC · risk_metrics]` |
 
-## Valuation & Price Target
-Our proprietary multi-factor discounted cash flow (DCF) model and peer multiple synthesis yield a base-case fair value of **₹4,450.00** per share. The stock trades at a reasonable forward P/E of 28.4x `[CALC · forward_pe]`, supported by 3-year revenue CAGR of 12.1% `[CALC · revenue_cagr]`.
+## Valuation Multiples & Growth
+The company trades at a historical P/E of 28.4x `[CALC · trailing_pe]`, supported by 3-year revenue CAGR of 12.1% `[CALC · revenue_cagr]`.
 
-## Key Downside Risks
-1. Macro headwinds in North American BFSI discretionary budgets.
-2. Cross-currency volatility between GBP, EUR, and USD impacting contract realization.
+## Identified Risk Factors
+1. Discretionary spending headwinds in North American banking and financial services clients.
+2. Cross-currency volatility between GBP, EUR, and USD impacting overseas realization.
 """
 
         # Add Report

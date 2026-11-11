@@ -47,7 +47,7 @@ const PIPELINE_STEPS: StepMeta[] = [
   { id: "fundamental", num: "02", name: "Fundamental", role: "Ratios & Financials" },
   { id: "technical", num: "03", name: "Technical", role: "Momentum & DMA" },
   { id: "news", num: "04", name: "Sentiment", role: "News & Market NLP" },
-  { id: "risk", num: "05", name: "Risk Engine", role: "VaR & Volatility" },
+  { id: "risk", num: "05", name: "Risk Engine", role: "Volatility & Drawdown" },
   { id: "verify", num: "06", name: "Verifier", role: "Claim Provenance" },
   { id: "report", num: "07", name: "Synthesizer", role: "Executive Dossier" },
 ];
@@ -114,14 +114,17 @@ export default function ResearchPage() {
     };
   }, [loaded]);
 
-  // Consensus recommendation calculation
-  const recommendation = useMemo(() => {
-    const list = [signals.fundamental, signals.technical, signals.news].filter(Boolean);
+  // Signal alignment count without buy/sell advice
+  const signalAlignment = useMemo(() => {
+    const list = [signals.fundamental, signals.technical, signals.news].filter(Boolean) as string[];
     const bullish = list.filter((s) => s === "bullish").length;
     const bearish = list.filter((s) => s === "bearish").length;
-    if (bullish >= 2) return { text: "BUY", color: "emerald", upside: "+12.4% target upside", signal: "Strong Bullish Consensus" };
-    if (bearish >= 2) return { text: "SELL", color: "red", upside: "-8.0% downside risk", signal: "Bearish Consensus" };
-    return { text: "HOLD", color: "amber", upside: "Neutral risk-reward profile", signal: "Neutral Consensus" };
+    const neutral = list.filter((s) => s === "neutral").length;
+    const total = list.length;
+    if (bullish >= 2) return { summary: `${bullish} of ${total} directional signals bullish`, tone: "bullish" };
+    if (bearish >= 2) return { summary: `${bearish} of ${total} directional signals bearish`, tone: "bearish" };
+    if (neutral >= 2) return { summary: `${neutral} of ${total} signals neutral`, tone: "neutral" };
+    return { summary: "Mixed directional signals across agents", tone: "neutral" };
   }, [signals]);
 
   const handleCopyLink = () => {
@@ -287,7 +290,7 @@ export default function ResearchPage() {
               )}
               {progressMap.get("risk")?.status === "success" && (
                 <div className="text-slate-300">
-                  <span className="text-emerald-400">🟢</span> [Risk Engine] Evaluated Parametric VaR (95%) and historical drawdown metrics
+                  <span className="text-emerald-400">🟢</span> [Risk Engine] Evaluated annualized volatility and maximum historical drawdown
                 </div>
               )}
               {progressMap.get("verify")?.status === "completed" && (
@@ -352,25 +355,14 @@ export default function ResearchPage() {
           {/* TAB 1: SUMMARY (Executive Report & Contradiction Matrix) */}
           {tab === "Summary" && (
             <div className="space-y-6">
-              {/* Executive Recommendation & Action Header */}
+              {/* Signal Consensus & Action Header */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span
-                      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-extrabold tracking-wide uppercase shadow-sm ${
-                        recommendation.color === "emerald"
-                          ? "bg-emerald-600 text-white"
-                          : recommendation.color === "red"
-                          ? "bg-red-600 text-white"
-                          : "bg-amber-500 text-white"
-                      }`}
-                    >
-                      <span>★</span>
-                      <span>{recommendation.text}</span>
-                    </span>
-                    <div>
-                      <div className="text-sm font-bold text-navy-900">{recommendation.signal}</div>
-                      <div className="text-xs text-slate-500">{recommendation.upside}</div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Cross-Agent Alignment</div>
+                      <div className="mt-0.5 text-sm font-bold text-navy-900">{signalAlignment.summary}</div>
+                      <div className="text-[11px] text-slate-400">Informational synthesis only · Not investment advice</div>
                     </div>
                   </div>
 
