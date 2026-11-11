@@ -94,3 +94,4 @@ def test_no_banned_language_in_backend_report_templates():
                     violations.append(f"{path.relative_to(ROOT_DIR)}:{line_no}: Found {desc} ('{matched_str}') in line: '{line.strip()}'")
 
     assert not violations, "Banned language found in backend report services:\n" + "\n".join(violations)
+

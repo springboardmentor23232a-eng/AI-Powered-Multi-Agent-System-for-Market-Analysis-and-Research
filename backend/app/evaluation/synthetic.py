@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 import numpy as np
 import pandas as pd
 
+from app.data.universe import SECTOR_BY_TICKER, UNIVERSE
 from app.services.market_data import _period_days
 from app.services.news import Article
 
@@ -29,6 +30,9 @@ class SyntheticMarket:
         return df if days is None else df.tail(int(days * 252 / 365) + 5).reset_index(drop=True)
 
     def get_financials(self, symbol: str) -> dict:
+        clean = symbol.replace(".NS", "").replace(".BO", "")
+        sector = SECTOR_BY_TICKER.get(clean, "Technology")
+        long_name = UNIVERSE.get(clean, symbol)
         rng = _rng(symbol + "fin")
         rev = float(rng.uniform(5e10, 5e11))
         annual = []
@@ -37,7 +41,7 @@ class SyntheticMarket:
             annual.append({"year": year, "revenue": r, "operating_income": r * rng.uniform(0.1, 0.3),
                            "net_income": r * rng.uniform(0.05, 0.2), "total_debt": r * rng.uniform(0.05, 0.6),
                            "total_equity": r * rng.uniform(0.4, 1.2)})
-        return {"profile": {"longName": symbol, "sharesOutstanding": float(rng.uniform(5e8, 5e9))}, "annual": annual}
+        return {"profile": {"longName": long_name, "sector": sector, "sharesOutstanding": float(rng.uniform(5e8, 5e9))}, "annual": annual}
 
 
 class SyntheticNews:

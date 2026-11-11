@@ -28,14 +28,9 @@ const Limits = ({ items }: { items: string[] }) =>
 // PANEL 4: FUNDAMENTAL ANALYSIS
 // ============================================================================
 export function FundamentalsPanel({ data, limitations }: { data: FundamentalData; limitations: string[] }) {
-  const criteria = [
-    { name: "Return on Equity (ROE > 15%)", passed: (data.metrics.roe ?? 0) > 0.15 },
-    { name: "Net Profit Margin (> 10%)", passed: (data.metrics.net_margin ?? 0) > 0.10 },
-    { name: "Operating Margin (> 15%)", passed: (data.metrics.operating_margin ?? 0) > 0.15 },
-    { name: "Debt-to-Equity (< 0.5x)", passed: data.metrics.debt_to_equity != null && data.metrics.debt_to_equity < 0.5 },
-    { name: "Revenue Growth (> 0% YoY)", passed: (data.metrics.revenue_growth ?? 0) > 0 },
-  ];
-  const passedCount = criteria.filter((c) => c.passed).length;
+  const criteria = data.criteria || [];
+  const applicable = criteria.filter((c) => c.status !== "n/a");
+  const passedCount = criteria.filter((c) => c.status === "met").length;
 
   const pe = data.metrics.pe_ratio ?? data.metrics.pe ?? null;
   const pb = data.metrics.pb_ratio ?? data.metrics.pb ?? null;
@@ -135,22 +130,30 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
               <div className="flex items-center justify-between border-b border-slate-200/70 pb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Health Assessment</span>
                 <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-bold text-primary">
-                  {passedCount} of {criteria.length} criteria met
+                  {passedCount} of {applicable.length} criteria met
                 </span>
               </div>
               <ul className="mt-3 space-y-2 text-xs">
                 {criteria.map((c, i) => (
-                  <li key={i} className="flex items-center justify-between py-1 border-b border-slate-100/80 last:border-0">
-                    <span className="text-slate-700">{c.name}</span>
-                    <span className={`inline-flex items-center gap-1 font-semibold ${c.passed ? "text-emerald-700" : "text-slate-400"}`}>
-                      {c.passed ? "✓ Met" : "Not met"}
+                  <li key={c.key || i} className="flex items-center justify-between py-1 border-b border-slate-100/80 last:border-0">
+                    <span className="text-slate-700">{c.label}</span>
+                    <span
+                      className={`inline-flex items-center gap-1 font-semibold ${
+                        c.status === "met"
+                          ? "text-emerald-700"
+                          : c.status === "n/a"
+                          ? "text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded text-[10px]"
+                          : "text-slate-400"
+                      }`}
+                    >
+                      {c.status === "met" ? "✓ Met" : c.status === "n/a" ? "N/A" : "Not met"}
                     </span>
                   </li>
                 ))}
               </ul>
             </div>
             <p className="mt-3 text-[11px] text-slate-400">
-              Rule-based criteria from audited financial statements. No fabricated scores or weights.
+              Rule-based criteria evaluated against financial metrics. No fabricated scores or weights.
             </p>
           </div>
         </div>

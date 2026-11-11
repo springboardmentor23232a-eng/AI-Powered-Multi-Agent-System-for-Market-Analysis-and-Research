@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     max_active_tasks_per_user: int = 3
     max_tasks_per_day: int = 30
     stale_task_minutes: int = 30  # queued/running tasks older than this are failed at startup
+    data_provider: str = "yahoo"  # "yahoo" or "synthetic" (dev only)
+    news_provider: str = "google"  # "google", "synthetic", or "none" (dev only)
 
 
     @property
@@ -40,5 +42,9 @@ def validate_production(cfg: Settings) -> None:
         problems.append("DATABASE_URL must point at PostgreSQL in production")
     if "*" in cfg.cors_origins or not cfg.cors_origins.strip():
         problems.append("CORS_ORIGINS must list explicit origins")
+    if cfg.data_provider.lower() == "synthetic":
+        problems.append("DATA_PROVIDER cannot be 'synthetic' in production")
+    if cfg.news_provider.lower() == "synthetic":
+        problems.append("NEWS_PROVIDER cannot be 'synthetic' in production")
     if problems:
         raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))

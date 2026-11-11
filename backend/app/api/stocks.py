@@ -38,6 +38,9 @@ class MarketIndexSummary(BaseModel):
 
 
 def get_provider():
+    if settings.data_provider.lower() == "synthetic":
+        from app.evaluation.synthetic import SyntheticMarket
+        return SyntheticMarket()
     return YahooProvider()
 
 

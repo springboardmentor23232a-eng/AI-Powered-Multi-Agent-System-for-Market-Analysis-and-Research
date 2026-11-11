@@ -36,8 +36,16 @@ export interface TaskDetail extends TaskSummary {
   progress_percent?: number;
 }
 
+export interface FundamentalCriterion {
+  key: string;
+  label: string;
+  status: "met" | "not_met" | "n/a";
+  value: number | null;
+}
+
 export interface FundamentalData {
   metrics: Record<string, number | null>;
+  criteria?: FundamentalCriterion[];
   fiscal_year?: number | null;
   peer_comparisons?: Record<string, number>;
   multi_year_cagr?: Record<string, {

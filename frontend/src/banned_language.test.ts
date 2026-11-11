@@ -21,3 +21,4 @@ describe("Banned Language Compliance", () => {
     expect(forbidden.length).toBeGreaterThan(0);
   });
 });
+

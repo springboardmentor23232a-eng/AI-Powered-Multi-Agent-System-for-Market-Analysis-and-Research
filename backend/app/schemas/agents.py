@@ -29,11 +29,19 @@ class Signal(str, Enum):
     neutral = "neutral"
 
 
+class FundamentalCriterion(BaseModel):
+    key: str
+    label: str
+    status: str  # "met" | "not_met" | "n/a"
+    value: float | None = None
+
+
 class FundamentalOutput(BaseModel):
     metrics: dict[str, float | None]
     trend: dict[str, list[float]] = Field(default_factory=dict)
     signal: Signal
     summary: str
+    criteria: list[FundamentalCriterion] = Field(default_factory=list)
 
 
 class TechnicalOutput(BaseModel):

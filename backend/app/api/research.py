@@ -27,6 +27,9 @@ def get_session_factory():
 
 
 def get_news_provider():
+    if settings.news_provider.lower() == "synthetic":
+        from app.evaluation.synthetic import SyntheticNews
+        return SyntheticNews()
     return build_news_provider()
 
 

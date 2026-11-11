@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.agents.base import AgentContext
 from app.agents.contradictions import detect_contradictions
-from app.agents.fundamental import FundamentalAgent, score_fundamentals
+from app.agents.fundamental import FundamentalAgent, evaluate_fundamental_criteria, score_fundamentals
 from app.agents.news import NewsAgent, event_type, is_non_article_page
 from app.agents.risk import RiskAgent
 from app.agents.technical import TechnicalAgent
@@ -1040,3 +1040,37 @@ def test_numbers_grounding_guard():
     facts = {"ROE": "18.8%", "P/E": "53.17"}
     assert numbers_grounded("ROE is 18.8% and P/E is 53.17.", facts)
     assert not numbers_grounded("ROE is 18.8% and growth will reach 25%.", facts)
+
+
+def test_evaluate_fundamental_criteria():
+    m = {
+        "revenue_growth": 0.08,
+        "net_margin": 0.15,
+        "net_margin_prev": 0.12,
+        "debt_to_equity": 0.25,
+        "operating_margin": 0.18,
+        "roe": 0.22,
+    }
+    # Non-financial company
+    crit = evaluate_fundamental_criteria(m, sector="Technology")
+    assert len(crit) == 6
+    by_key = {c["key"]: c for c in crit}
+    assert by_key["revenue_growth"]["status"] == "met"
+    assert by_key["net_margin_improved"]["status"] == "met"
+    assert by_key["net_margin_positive"]["status"] == "met"
+    assert by_key["debt_to_equity"]["status"] == "met"
+    assert by_key["operating_margin"]["status"] == "met"
+    assert by_key["roe"]["status"] == "met"
+
+    # Financial services company (banks/NBFCs)
+    bank_crit = evaluate_fundamental_criteria(m, sector="Financial Services")
+    bank_by_key = {c["key"]: c for c in bank_crit}
+    assert bank_by_key["debt_to_equity"]["status"] == "n/a"
+    assert bank_by_key["debt_to_equity"]["value"] is None
+    assert "N/A" in bank_by_key["debt_to_equity"]["label"]
+    assert bank_by_key["operating_margin"]["status"] == "n/a"
+    assert bank_by_key["operating_margin"]["value"] is None
+    assert "N/A" in bank_by_key["operating_margin"]["label"]
+    assert bank_by_key["revenue_growth"]["status"] == "met"
+    assert bank_by_key["roe"]["status"] == "met"
+

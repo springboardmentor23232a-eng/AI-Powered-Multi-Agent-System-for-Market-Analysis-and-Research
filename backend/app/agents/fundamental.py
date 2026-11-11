@@ -3,7 +3,7 @@ import logging
 
 from app.agents.base import AgentContext, ClaimBuilder, num, pct
 from app.data.universe import SECTOR_BY_TICKER, UNIVERSE
-from app.schemas.agents import AgentResult, AgentStatus, FundamentalOutput, Signal
+from app.schemas.agents import AgentResult, AgentStatus, FundamentalCriterion, FundamentalOutput, Signal
 from app.services import market_data as md
 from app.services.market_data import ProviderError
 
@@ -17,6 +17,60 @@ OVERVIEW_FIELDS = (
     ("currency", "currency", "Currency"),
 )
 logger = logging.getLogger(__name__)
+
+
+def evaluate_fundamental_criteria(m: dict, sector: str | None = None) -> list[dict]:
+    """Compute rule-based criteria evaluated during fundamental scoring.
+
+    Status is strictly 'met', 'not_met', or 'n/a'.
+    For Financial Services (banks/NBFCs), debt-to-equity and operating margin are strictly 'n/a'.
+    """
+    financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
+    g = m.get("revenue_growth")
+    nm = m.get("net_margin")
+    nmp = m.get("net_margin_prev")
+    de = m.get("debt_to_equity")
+    roe = m.get("roe")
+    op = m.get("operating_margin")
+
+    return [
+        {
+            "key": "revenue_growth",
+            "label": "Revenue growth > 5% YoY",
+            "status": "met" if (g is not None and g > 0.05) else ("n/a" if g is None else "not_met"),
+            "value": g,
+        },
+        {
+            "key": "net_margin_improved",
+            "label": "Net margin improved YoY",
+            "status": "met" if (nm is not None and nmp is not None and nm > nmp) else ("n/a" if (nm is None or nmp is None) else "not_met"),
+            "value": nm,
+        },
+        {
+            "key": "net_margin_positive",
+            "label": "Net margin positive (> 0%)",
+            "status": "met" if (nm is not None and nm >= 0) else ("n/a" if nm is None else "not_met"),
+            "value": nm,
+        },
+        {
+            "key": "debt_to_equity",
+            "label": "Debt-to-equity < 0.5x" if not financial_services else "Debt-to-equity (N/A for Financial Services)",
+            "status": "n/a" if financial_services else ("met" if (de is not None and de < 0.5) else ("n/a" if de is None else "not_met")),
+            "value": None if financial_services else de,
+        },
+        {
+            "key": "operating_margin",
+            "label": "Operating margin positive" if not financial_services else "Operating margin (N/A for Financial Services)",
+            "status": "n/a" if financial_services else ("met" if (op is not None and op > 0) else ("n/a" if op is None else "not_met")),
+            "value": None if financial_services else op,
+        },
+        {
+            "key": "roe",
+            "label": "Return on equity (ROE > 15%)",
+            "status": "met" if (roe is not None and roe > 0.15) else ("n/a" if roe is None else "not_met"),
+            "value": roe,
+        },
+    ]
 
 
 def score_fundamentals(m: dict, sector: str | None = None) -> Signal:
@@ -311,16 +365,21 @@ class FundamentalAgent:
         facts = {LABELS[k]: v for k, v in fmt.items()}
         facts["fiscal year used"] = f"FY{fy}"
         signal = score_fundamentals(m, sector)
+        criteria = evaluate_fundamental_criteria(m, sector)
         summary = ctx.llm.summarize(self.name, facts)
         b.interpret(summary, key="summary")
         out = FundamentalOutput(
             metrics={k: v for k, v in m.items()},
             trend={f: [y[f] for y in reversed(annual) if y.get(f) is not None] for f in ("revenue", "net_income")},
-            signal=signal, summary=summary)
+            signal=signal,
+            summary=summary,
+            criteria=[FundamentalCriterion(**c) for c in criteria],
+        )
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "fiscal_year": fy, "claim_ids": b.index,
                                  "multi_year_cagr": multi_year_cagr,
                                  "sector": sector,
+                                 "criteria": criteria,
                                  "company_overview_claim_ids": overview_claim_ids,
                                  "company_overview_unavailable": overview_unavailable,
                                  "peer_comparisons": peer_comparisons,

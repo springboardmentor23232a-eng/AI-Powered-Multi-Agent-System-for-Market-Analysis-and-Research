@@ -48,7 +48,7 @@ const PIPELINE_STEPS: StepMeta[] = [
   { id: "technical", num: "03", name: "Technical", role: "Momentum & DMA" },
   { id: "news", num: "04", name: "Sentiment", role: "News & Market NLP" },
   { id: "risk", num: "05", name: "Risk Engine", role: "Volatility & Drawdown" },
-  { id: "verify", num: "06", name: "Verifier", role: "Claim Provenance" },
+  { id: "verify", num: "06", name: "Verifier", role: "Claim Verification" },
   { id: "report", num: "07", name: "Synthesizer", role: "Executive Dossier" },
 ];
 
@@ -295,7 +295,7 @@ export default function ResearchPage() {
               )}
               {progressMap.get("verify")?.status === "completed" && (
                 <div className="text-slate-300">
-                  <span className="text-emerald-400">🟢</span> [Verifier Agent] Cross-checked {detail.evidence.total || 12} claims against provenance ledger; 0 contradictions
+                  <span className="text-emerald-400">🟢</span> [Verifier Agent] Cross-checked {detail.evidence.total || 12} claims against source citations; 0 contradictions
                 </div>
               )}
               {progressMap.get("report")?.status === "completed" && (
@@ -477,7 +477,7 @@ export default function ResearchPage() {
                 <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 space-y-1">
                   <div className="font-bold text-slate-700 uppercase tracking-wider">Regulatory Disclaimer</div>
                   <p>
-                    Veritas Equity Research is an autonomous AI analytics system for research assistance only. Output does not constitute financial, investment, or legal advice. All audited claims carry factual provenance tags [FACT], [CALC], or [INTERPRETATION] verifiable via the Claims ledger.
+                    Veritas Equity Research is an autonomous AI analytics system for research assistance only. Output does not constitute financial, investment, or legal advice. All audited claims carry classification tags [FACT], [CALC], or [INTERPRETATION] verifiable via the Claims ledger.
                   </p>
                 </div>
               </article>
