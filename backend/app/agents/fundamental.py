@@ -19,7 +19,7 @@ OVERVIEW_FIELDS = (
 logger = logging.getLogger(__name__)
 
 
-def score_fundamentals(m: dict) -> Signal:
+def score_fundamentals(m: dict, sector: str | None = None) -> Signal:
     """Rule-based signal from tool-computed metrics."""
     score = 0
     g, nm, nmp, de, roe = (m.get(k) for k in ("revenue_growth", "net_margin", "net_margin_prev", "debt_to_equity", "roe"))
@@ -29,7 +29,8 @@ def score_fundamentals(m: dict) -> Signal:
         score += 1 if nm > nmp else -1 if nm < nmp else 0
     if nm is not None and nm < 0:
         score -= 1
-    if de is not None:
+    financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
+    if de is not None and not financial_services:
         score += 1 if de < 0.5 else -1 if de > 1.5 else 0
     if roe is not None:
         score += 1 if roe > 0.15 else -1 if roe < 0.08 else 0
@@ -119,6 +120,8 @@ class FundamentalAgent:
         limitations = [i.message for i in fin.issues]
         annual = sorted(fin.data.get("annual") or [], key=lambda y: -y["year"])
         profile = fin.data.get("profile") or {}
+        sector = profile.get("sector") if isinstance(profile.get("sector"), str) else None
+        financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
         b, m = ClaimBuilder(self.name), {}
         overview_claim_ids = {}
         overview_unavailable = []
@@ -137,7 +140,7 @@ class FundamentalAgent:
         if not annual:
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
                                data={"company_overview_claim_ids": overview_claim_ids,
-                                     "company_overview_unavailable": overview_unavailable,
+                                     "company_overview_unavailable": overview_unavailable, "sector": sector,
                                      "peer_comparisons": {}, "peer_claim_ids": {}},
                                claims=b.claims,
                                limitations=limitations + ["No annual financial statements available"])
@@ -248,11 +251,13 @@ class FundamentalAgent:
                 limitations.append(f"{label} could not be computed from the available data")
         if ctx.as_of:
             limitations.append("Financial statements are not point-in-time; replay uses the latest filings available")
+        if financial_services:
+            limitations.append("leverage and operating margin are not comparable for banks and NBFCs")
 
         fmt = {k: (num(v) if k in ("debt_to_equity", "pe", "pb") else pct(v)) for k, v in m.items()
                if v is not None and k != "net_margin_prev"}
         facts = {LABELS[k]: v for k, v in fmt.items()}
-        signal = score_fundamentals(m)
+        signal = score_fundamentals(m, sector)
         summary = ctx.llm.summarize(self.name, facts)
         b.interpret(summary, key="summary")
         out = FundamentalOutput(
@@ -261,6 +266,7 @@ class FundamentalAgent:
             signal=signal, summary=summary)
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "claim_ids": b.index,
+                                 "sector": sector,
                                  "company_overview_claim_ids": overview_claim_ids,
                                  "company_overview_unavailable": overview_unavailable,
                                  "peer_comparisons": peer_comparisons,

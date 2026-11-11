@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.agents.base import AgentContext
 from app.agents.contradictions import detect_contradictions
-from app.agents.fundamental import FundamentalAgent
+from app.agents.fundamental import FundamentalAgent, score_fundamentals
 from app.agents.news import NewsAgent, event_type, is_non_article_page
 from app.agents.risk import RiskAgent
 from app.agents.technical import TechnicalAgent
@@ -104,6 +104,42 @@ def test_fundamental_reports_missing_data_instead_of_inventing(db):
     r = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin)))
     assert r.data["metrics"]["debt_to_equity"] is None and r.data["metrics"]["pe"] is None
     assert any("P/E" in l for l in r.limitations)
+
+
+def test_financial_services_excludes_leverage_and_margin_from_signal_and_risk(db):
+    profile = {"longName": "Example Bank", "sector": " Financial Services "}
+    financials = {
+        "profile": profile,
+        "annual": [
+            {"year": 2025, "revenue": 110.0, "operating_income": -5.0, "net_income": 11.0,
+             "total_debt": 300.0, "total_equity": 80.0},
+            {"year": 2024, "revenue": 100.0, "operating_income": 8.0, "net_income": 8.0,
+             "total_debt": 20.0, "total_equity": 80.0},
+        ],
+    }
+    provider = FakeProvider(df=make_ohlcv(300), financials=financials)
+    ctx = ctx_for(db, market=provider)
+
+    fundamental = FundamentalAgent().run(ctx)
+    risk = RiskAgent().run(ctx, {"fundamental": fundamental})
+
+    assert fundamental.data["sector"] == " Financial Services "
+    assert fundamental.data["metrics"]["debt_to_equity"] == pytest.approx(3.75)
+    assert fundamental.data["metrics"]["operating_margin"] == pytest.approx(-5 / 110)
+    assert fundamental.data["signal"] == "bullish"
+    assert fundamental.data["signal"] == score_fundamentals(
+        {**fundamental.data["metrics"], "debt_to_equity": None, "operating_margin": None},
+        "Financial Services",
+    )
+    assert "leverage and operating margin are not comparable for banks and NBFCs" in fundamental.limitations
+    assert not any("Leverage is high" in item for item in risk.data["risks"])
+    nonfinancial_fundamental = AgentResult(
+        agent="fundamental", status=AgentStatus.success,
+        data={**fundamental.data, "sector": "Technology"}, claims=fundamental.claims,
+    )
+    assert any("Leverage is high" in item for item in RiskAgent().run(
+        ctx, {"fundamental": nonfinancial_fundamental}
+    ).data["risks"])
 
 
 def test_fundamental_company_overview_claims_are_exact_and_verified(db):

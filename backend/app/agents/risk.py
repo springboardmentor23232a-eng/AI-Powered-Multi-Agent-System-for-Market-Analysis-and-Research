@@ -43,7 +43,9 @@ class RiskAgent:
             risk("A drawdown of 30% or more occurred in the period", b.index.get("max_drawdown"))
         fund = upstream.get("fundamental")
         fm = fund.data.get("metrics", {}) if fund and fund.status == AgentStatus.success else {}
-        if fm.get("debt_to_equity") is not None and fm["debt_to_equity"] > 1.5:
+        sector = fund.data.get("sector") if fund and fund.status == AgentStatus.success else None
+        financial_services = isinstance(sector, str) and sector.strip().casefold() == "financial services"
+        if not financial_services and fm.get("debt_to_equity") is not None and fm["debt_to_equity"] > 1.5:
             risk("Leverage is high (debt to equity above 1.5)", up("fundamental", "debt_to_equity"))
         if fm.get("net_margin") is not None and fm["net_margin"] < 0:
             risk("The company reported a net loss", up("fundamental", "net_margin"))
