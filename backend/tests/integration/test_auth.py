@@ -44,3 +44,27 @@ def test_registration_full_name_and_password_confirmation(client):
     assert me.status_code == 200
     assert me.json()["full_name"] == "Test Analyst"
     assert me.json()["email"] == "analyst@veritas.com"
+
+
+def test_password_hashing_argon2id():
+    """Verify that password hashing uses Argon2id with compliant parameters."""
+    from app.core.security import hash_password, verify_password
+
+    h = hash_password("SecurePassword123!")
+    assert h.startswith("$argon2id$v=19$m=65536,t=3,p=4$")
+    assert verify_password("SecurePassword123!", h) is True
+    assert verify_password("WrongPassword!", h) is False
+
+
+def test_jwt_payload_cleanliness():
+    """Verify that JWT tokens contain only sub and exp claims, with no secrets or passwords."""
+    import jwt
+    from app.core.security import create_access_token
+
+    test_sub = "123e4567-e89b-12d3-a456-426614174000"
+    token = create_access_token(test_sub)
+    payload = jwt.decode(token, options={"verify_signature": False})
+
+    assert set(payload.keys()) == {"sub", "exp"}
+    assert payload["sub"] == test_sub
+    assert isinstance(payload["exp"], int)

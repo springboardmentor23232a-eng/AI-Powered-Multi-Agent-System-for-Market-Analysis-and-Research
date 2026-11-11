@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import current_user
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.ratelimit import auth_rate_limit
 from app.core.security import create_access_token, hash_password, verify_password
@@ -10,6 +13,32 @@ from app.models import User
 from app.schemas.research import LoginRequest, RegisterRequest, TokenResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def set_auth_cookies(response: Response, token: str) -> str:
+    csrf_token = secrets.token_urlsafe(32)
+    max_age = settings.jwt_expire_minutes * 60
+    # access_token cookie: HttpOnly, SameSite=Lax, Secure only in production
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        max_age=max_age,
+        httponly=True,
+        samesite="lax",
+        secure=settings.is_production,
+        path="/",
+    )
+    # csrf_token cookie: readable by frontend JS, SameSite=Lax, Secure only in production
+    response.set_cookie(
+        key="csrf_token",
+        value=csrf_token,
+        max_age=max_age,
+        httponly=False,
+        samesite="lax",
+        secure=settings.is_production,
+        path="/",
+    )
+    return csrf_token
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED,
@@ -21,15 +50,26 @@ def register(body: RegisterRequest, db: Session = Depends(get_db)):
     user = User(email=email, password_hash=hash_password(body.password), full_name=body.full_name)
     db.add(user)
     db.commit()
-    return TokenResponse(access_token=create_access_token(str(user.user_id)))
+    token = create_access_token(str(user.user_id))
+    # Registration does not auto-login; auth cookies are set exclusively on POST /auth/login
+    return TokenResponse(access_token=token)
 
 
 @router.post("/login", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
-def login(body: LoginRequest, db: Session = Depends(get_db)):
+def login(body: LoginRequest, response: Response, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
-    return TokenResponse(access_token=create_access_token(str(user.user_id)))
+    token = create_access_token(str(user.user_id))
+    csrf = set_auth_cookies(response, token)
+    return TokenResponse(access_token=token, csrf_token=csrf)
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(key="access_token", path="/", samesite="lax")
+    response.delete_cookie(key="csrf_token", path="/", samesite="lax")
+    return {"status": "ok"}
 
 
 @router.get("/me")

@@ -89,7 +89,8 @@ def test_full_module1_registration_to_history_flow(api):
 
     # Tampered token rejected
     assert api.get("/auth/me", headers={"Authorization": "Bearer invalid.token.payload"}).status_code == 401
-    # Missing token rejected
+    # Missing token and missing cookies rejected
+    api.cookies.clear()
     assert api.get("/auth/me").status_code == 401
 
     # --- Step 25-26: Stock Search ---
@@ -184,3 +185,4 @@ def test_full_module1_registration_to_history_flow(api):
     assert api.get(f"/research/{task_id}", headers=u2_headers).status_code == 404
     # User 2 cannot delete User 1's watchlist item
     assert api.delete("/watchlist/INFY", headers=u2_headers).status_code == 404
+

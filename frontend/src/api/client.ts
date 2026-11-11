@@ -22,12 +22,25 @@ export const setUnauthorizedHandler = (fn: (() => void) | null) => {
   onUnauthorized = fn;
 };
 
+function getCsrfToken(): string | null {
+  if (typeof document === "undefined" || !document.cookie) return null;
+  const match = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const token = tokenStore.get();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(`${BASE}${path}`, { ...init, headers });
+  const method = (init.method || "GET").toUpperCase();
+  if (["POST", "PUT", "DELETE", "PATCH"].includes(method)) {
+    const csrf = getCsrfToken();
+    if (csrf && !headers.has("X-CSRF-Token")) {
+      headers.set("X-CSRF-Token", csrf);
+    }
+  }
+  const res = await fetch(`${BASE}${path}`, { credentials: "same-origin", ...init, headers });
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -57,6 +70,7 @@ export const api = {
       ...(confirm_password ? { confirm_password } : {}),
     }),
   login: (email: string, password: string) => post<{ access_token: string }>("/auth/login", { email, password }),
+  logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<UserProfile>("/auth/me"),
   search: (q: string) => request<{ results: SearchHit[] }>(`/stocks/search?q=${encodeURIComponent(q)}`),
   startResearch: (ticker: string, asOf?: string) =>
