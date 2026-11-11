@@ -112,3 +112,48 @@ def test_research_period_5y(api):
     indicators = tech["data"]["indicators"]
     assert indicators["sma50"] is not None
     assert indicators["sma200"] is not None
+
+
+def test_research_period_1mo_boundary_21_and_22_rows(file_client):
+    """Test the exact boundary between 21 rows (insufficient for 21-session return) and 22 rows."""
+    from tests.fakes import FakeProvider, FIN, article, FakeNews, make_ohlcv
+
+    h = auth_header(file_client, "boundary_test@example.com")
+    app.dependency_overrides[get_news_provider] = lambda: FakeNews([article("TCS announcement", 1)])
+    app.dependency_overrides[get_llm] = lambda: TemplateLLM()
+
+    # --- 21 rows ---
+    app.dependency_overrides[get_provider] = lambda: FakeProvider(df=make_ohlcv(21), financials=FIN)
+    r21 = file_client.post("/research", json={"ticker": "TCS", "period": "1mo"}, headers=h)
+    assert r21.status_code == 202
+    tid21 = r21.json()["task_id"]
+
+    d21 = file_client.get(f"/research/{tid21}", headers=h).json()
+    assert d21["status"] == "completed"
+
+    tech21 = file_client.get(f"/research/{tid21}/agents/technical", headers=h).json()
+    # 21 rows cannot compute 21-session return (requires 22 rows)
+    assert tech21["data"]["indicators"]["return_1m"] is None
+    assert any("1-month total return not computed: unavailable: insufficient history" in l for l in tech21["limitations"])
+    assert any("50-day SMA not computed: unavailable: insufficient history" in l for l in tech21["limitations"])
+
+    risk21 = file_client.get(f"/research/{tid21}/agents/risk", headers=h).json()
+    assert any("estimated from only 21 trading sessions" in l for l in risk21["limitations"])
+
+    # --- 22 rows ---
+    app.dependency_overrides[get_provider] = lambda: FakeProvider(df=make_ohlcv(22), financials=FIN)
+    r22 = file_client.post("/research", json={"ticker": "INFY", "period": "1mo"}, headers=h)
+    assert r22.status_code == 202
+    tid22 = r22.json()["task_id"]
+
+    d22 = file_client.get(f"/research/{tid22}", headers=h).json()
+    assert d22["status"] == "completed"
+
+    tech22 = file_client.get(f"/research/{tid22}/agents/technical", headers=h).json()
+    # 22 rows CAN compute 21-session return
+    assert tech22["data"]["indicators"]["return_1m"] is not None
+
+    risk22 = file_client.get(f"/research/{tid22}/agents/risk", headers=h).json()
+    assert any("estimated from only 22 trading sessions" in l for l in risk22["limitations"])
+
+

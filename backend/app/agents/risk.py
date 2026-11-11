@@ -66,6 +66,11 @@ class RiskAgent:
             for s in scenarios:
                 b.interpret(s, [b.index["volatility"]])
 
+        if len(closes) < 60:
+            limitations.append(
+                f"Short lookback window: annualised volatility and maximum drawdown estimated from only {len(closes)} trading sessions; short sample sizes increase statistical variance"
+            )
+
         for name in ("fundamental", "technical", "news"):
             r = upstream.get(name)
             if r is not None:
