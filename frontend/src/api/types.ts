@@ -25,7 +25,13 @@ export interface TaskDetail extends TaskSummary {
 
 export interface FundamentalData {
   metrics: Record<string, number | null>;
+  fiscal_year?: number | null;
   peer_comparisons?: Record<string, number>;
+  multi_year_cagr?: Record<string, {
+    value: number | null;
+    start_year: number | null;
+    end_year: number | null;
+  }>;
   trend: Record<string, number[]>;
   signal: Signal;
   summary: string;

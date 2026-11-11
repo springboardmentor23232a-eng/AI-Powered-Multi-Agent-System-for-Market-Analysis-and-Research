@@ -281,6 +281,31 @@ class FundamentalAgent:
         if financial_services:
             limitations.append("leverage and operating margin are not comparable for banks and NBFCs")
 
+        multi_year_cagr = {}
+        for field, label in (("revenue", "Revenue"), ("net_income", "Net income")):
+            observations = sorted(
+                (year["year"], value)
+                for year in annual
+                if (value := _peer_number(year.get(field))) is not None
+            )
+            result = {"value": None, "start_year": None, "end_year": None}
+            if len(observations) < 3:
+                limitations.append(f"{label} CAGR unavailable: fewer than 3 fiscal years with data")
+            else:
+                start_year, begin = observations[0]
+                end_year, end = observations[-1]
+                result.update(start_year=start_year, end_year=end_year)
+                result["value"] = b.calc(
+                    f"{label} CAGR FY{start_year} to FY{end_year}", "cagr",
+                    {"begin": begin, "end": end, "years": end_year - start_year},
+                    f"{field}_cagr",
+                )
+                if result["value"] is None:
+                    limitations.append(
+                        f"{label} CAGR unavailable for FY{start_year} to FY{end_year}: "
+                        "calculation inputs are not valid positive values")
+            multi_year_cagr[field] = result
+
         fmt = {k: (num(v) if k in ("debt_to_equity", "pe", "pb") else pct(v)) for k, v in m.items()
                if v is not None and k != "net_margin_prev"}
         facts = {LABELS[k]: v for k, v in fmt.items()}
@@ -294,6 +319,7 @@ class FundamentalAgent:
             signal=signal, summary=summary)
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "fiscal_year": fy, "claim_ids": b.index,
+                                 "multi_year_cagr": multi_year_cagr,
                                  "sector": sector,
                                  "company_overview_claim_ids": overview_claim_ids,
                                  "company_overview_unavailable": overview_unavailable,

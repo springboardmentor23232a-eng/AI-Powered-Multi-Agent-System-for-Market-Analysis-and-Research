@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPeerMetric, isTerminal, num, pct, shortDate } from "./format";
+import { fiscalYearRange, formatPeerMetric, isTerminal, num, pct, shortDate } from "./format";
 
 describe("format helpers", () => {
   it("formats percentages and handles missing values", () => {
@@ -17,5 +17,9 @@ describe("format helpers", () => {
     expect(formatPeerMetric("net_margin", 0.125)).toBe("12.5%");
     expect(formatPeerMetric("roe", 0.2)).toBe("20.0%");
     expect(formatPeerMetric("debt_to_equity", 0.375)).toBe("0.38");
+  });
+  it("formats fiscal-year CAGR ranges", () => {
+    expect(fiscalYearRange(2021, 2025)).toBe("FY2021 to FY2025");
+    expect(fiscalYearRange(null, null)).toBe("Unavailable");
   });
 });

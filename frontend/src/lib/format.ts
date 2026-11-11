@@ -7,6 +7,9 @@ export const num = (x: number | null | undefined, digits = 2): string =>
 export const formatPeerMetric = (metric: string, value: number): string =>
   metric === "net_margin" || metric === "roe" ? pct(value) : num(value);
 
+export const fiscalYearRange = (startYear: number | null | undefined, endYear: number | null | undefined): string =>
+  startYear == null || endYear == null ? "Unavailable" : `FY${startYear} to FY${endYear}`;
+
 export const shortDate = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10) : "undated");
 
 export const isTerminal = (status: string): boolean => !["queued", "running"].includes(status);

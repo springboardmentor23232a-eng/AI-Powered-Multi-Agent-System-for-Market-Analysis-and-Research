@@ -1,5 +1,5 @@
 import type { Claim, FundamentalData, NewsData, RiskData, TechnicalData } from "../api/types";
-import { formatPeerMetric, num, pct, shortDate } from "../lib/format";
+import { fiscalYearRange, formatPeerMetric, num, pct, shortDate } from "../lib/format";
 import { ClaimTag, SignalPill } from "./Badges";
 import { TrendChart } from "./Charts";
 
@@ -67,7 +67,8 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
 export function FundamentalsPanel({ data, limitations }: { data: FundamentalData; limitations: string[] }) {
   return (
     <div className="space-y-4">
-      <Card title="Key metrics" aside={<SignalPill signal={data.signal} />}>
+      <Card title={`Key metrics${data.fiscal_year == null ? "" : ` · FY${data.fiscal_year}`}`}
+        aside={<SignalPill signal={data.signal} />}>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {METRICS.map(([key, label, fmt]) => (
             <div key={key} className="rounded border border-slate-100 p-2">
@@ -84,6 +85,22 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
         <p className="mt-3 text-sm">{data.summary}</p>
         <Limits items={limitations} />
       </Card>
+      {data.multi_year_cagr && (
+        <Card title="Multi-year CAGR">
+          <dl className="grid grid-cols-2 gap-3">
+            {(["revenue", "net_income"] as const).map((metric) => {
+              const cagr = data.multi_year_cagr?.[metric];
+              return (
+                <div key={metric} className="rounded border border-slate-100 p-2">
+                  <dt className="text-xs text-slate-500">{metric === "net_income" ? "Net income" : "Revenue"}</dt>
+                  <dd className="text-lg font-semibold">{pct(cagr?.value ?? null)}</dd>
+                  <dd className="text-xs text-slate-500">{fiscalYearRange(cagr?.start_year, cagr?.end_year)}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        </Card>
+      )}
       {(data.trend.revenue?.length ?? 0) > 0 && <Card title="Revenue and net income by year (oldest to newest)"><TrendChart trend={data.trend} /></Card>}
     </div>
   );

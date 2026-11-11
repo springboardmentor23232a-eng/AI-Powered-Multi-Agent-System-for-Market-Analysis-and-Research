@@ -129,6 +129,8 @@ def test_fundamental_uses_latest_year_with_revenue_and_net_income(db):
     assert result.data["fiscal_year"] == 2025
     assert result.data["metrics"]["net_margin"] == pytest.approx(32_075_900_000 / 200_775_000_000)
     assert result.data["metrics"]["revenue_growth"] is None
+    assert result.data["multi_year_cagr"]["revenue"]["start_year"] == 2021
+    assert result.data["multi_year_cagr"]["revenue"]["end_year"] == 2025
     assert any("Skipped incomplete FY2026 statement (missing revenue, net income); using FY2025" in limitation
                for limitation in result.limitations)
     claims_by_id = {claim.claim_id: claim for claim in result.claims}
@@ -136,6 +138,45 @@ def test_fundamental_uses_latest_year_with_revenue_and_net_income(db):
     assert claims_by_id[result.data["claim_ids"]["net_income_fact"]].text.startswith("FY2025")
     assert all("FY2025" in claim.text for claim in result.claims
                if claim.type == ClaimType.CALCULATED and claim.evidence.function != "peer_median")
+
+
+def test_fundamental_cagr_claims_match_independent_reference(db):
+    from app.evaluation.reference import reference_value
+
+    fin = {
+        "profile": {"longName": "CAGR Fixture"},
+        "annual": [
+            {"year": 2025, "revenue": 121.0, "net_income": 24.2},
+            {"year": 2024, "revenue": 110.0, "net_income": 22.0},
+            {"year": 2023, "revenue": 100.0, "net_income": 20.0},
+        ],
+    }
+
+    result = FundamentalAgent().run(ctx_for(db, market=FakeProvider(financials=fin)))
+
+    claims = [claim for claim in result.claims
+              if claim.evidence.kind == "calculation" and claim.evidence.function == "cagr"]
+    assert len(claims) == 2
+    assert {claim.evidence.inputs["years"] for claim in claims} == {2}
+    assert all("FY2023 to FY2025" in claim.text for claim in claims)
+    assert all(claim.evidence.result == pytest.approx(0.1) for claim in claims)
+    assert all(run_tool("cagr", claim.evidence.inputs) == pytest.approx(reference_value(
+        "cagr", claim.evidence.inputs)) for claim in claims)
+    assert result.data["multi_year_cagr"] == {
+        "revenue": {"value": pytest.approx(0.1), "start_year": 2023, "end_year": 2025},
+        "net_income": {"value": pytest.approx(0.1), "start_year": 2023, "end_year": 2025},
+    }
+
+
+def test_fundamental_cagr_requires_three_years_per_metric(db):
+    result = FundamentalAgent().run(ctx_for(db))
+
+    assert result.data["multi_year_cagr"]["revenue"]["value"] is None
+    assert result.data["multi_year_cagr"]["net_income"]["value"] is None
+    assert not any(claim.evidence.kind == "calculation" and claim.evidence.function == "cagr"
+                   for claim in result.claims)
+    assert "Revenue CAGR unavailable: fewer than 3 fiscal years with data" in result.limitations
+    assert "Net income CAGR unavailable: fewer than 3 fiscal years with data" in result.limitations
 
 
 def test_fundamental_unavailable_when_no_year_has_both_revenue_and_net_income(db):
