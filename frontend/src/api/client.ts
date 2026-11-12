@@ -1,5 +1,5 @@
 import type {
-  AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, StockOverview, TaskDetail, TaskSummary, UserProfile, WatchItem,
+  AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, StockOverview, TaskDetail, TaskSummary, UserProfile, WatchItem, WatchlistSheetsResponse,
 } from "./types";
 
 function getBaseUrl(): string {
@@ -93,9 +93,31 @@ export const api = {
   claims: (id: string) => request<Claim[]>(`/research/${id}/claims`),
   contradictions: (id: string) => request<Contradiction[]>(`/research/${id}/contradictions`),
   report: (id: string) => request<{ content: string; summary: string }>(`/research/${id}/report`),
-  watchlist: () => request<WatchItem[]>("/watchlist"),
-  watch: (ticker: string) => post<WatchItem>("/watchlist", { ticker }),
-  unwatch: (ticker: string) => request<void>(`/watchlist/${ticker}`, { method: "DELETE" }),
+  watchlist: (sheet?: string) =>
+    request<WatchItem[]>(sheet ? `/watchlist?sheet=${encodeURIComponent(sheet)}` : "/watchlist"),
+  watch: (ticker: string, sheet?: string) =>
+    post<WatchItem>("/watchlist", { ticker, ...(sheet ? { sheet } : {}) }),
+  unwatch: (ticker: string, sheet?: string) =>
+    request<void>(
+      sheet
+        ? `/watchlist/${encodeURIComponent(ticker)}?sheet=${encodeURIComponent(sheet)}`
+        : `/watchlist/${encodeURIComponent(ticker)}`,
+      { method: "DELETE" }
+    ),
+  getWatchlistSheets: () => request<WatchlistSheetsResponse>("/watchlist/sheets"),
+  createWatchlistSheet: (name: string) => post<WatchlistSheetsResponse>("/watchlist/sheets", { name }),
+  deleteWatchlistSheet: (name: string) =>
+    request<WatchlistSheetsResponse>(`/watchlist/sheets/${encodeURIComponent(name)}`, { method: "DELETE" }),
+  renameWatchlistSheet: (old_name: string, new_name: string) =>
+    request<WatchlistSheetsResponse>("/watchlist/sheets/rename", {
+      method: "PUT",
+      body: JSON.stringify({ old_name, new_name }),
+    }),
+  setActiveWatchlistSheet: (name: string) =>
+    request<WatchlistSheetsResponse>("/watchlist/sheets/active", {
+      method: "PUT",
+      body: JSON.stringify({ name }),
+    }),
   preferences: () => request<Preferences>("/preferences"),
   setPreferences: (p: Preferences) => request<Preferences>("/preferences", { method: "PUT", body: JSON.stringify(p) }),
   overview: (ticker: string) => request<StockOverview>(`/stocks/${encodeURIComponent(ticker)}/overview`),

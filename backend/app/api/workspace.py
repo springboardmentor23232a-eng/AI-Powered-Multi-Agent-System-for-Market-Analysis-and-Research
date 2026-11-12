@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import current_user
 from app.core.database import get_db
@@ -17,6 +18,20 @@ router = APIRouter(tags=["workspace"])
 
 class WatchlistAdd(BaseModel):
     ticker: str = Field(min_length=1, max_length=32)
+    sheet: str | None = None
+
+
+class SheetCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class SheetRename(BaseModel):
+    old_name: str = Field(min_length=1, max_length=64)
+    new_name: str = Field(min_length=1, max_length=64)
+
+
+class SheetActive(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
 
 
 class Preferences(BaseModel):
@@ -24,11 +39,164 @@ class Preferences(BaseModel):
     analysis_period: str = Field(default="2y", pattern=r"^\d+(d|mo|y)$")
 
 
+def _get_user_watchlists(user: User, db: Session) -> tuple[dict[str, list[str]], str]:
+    prefs = dict(user.preferences or {})
+    watchlists: dict[str, list[str]] = dict(prefs.get("watchlists") or {})
+    active: str = prefs.get("active_watchlist") or "Sheet 1"
+
+    # Fetch tickers saved in DB
+    db_stocks = [r.ticker for r in db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id).order_by(SavedStock.created_at)).all()]
+
+    if not watchlists:
+        watchlists = {"Sheet 1": db_stocks}
+        prefs["watchlists"] = watchlists
+        prefs["active_watchlist"] = "Sheet 1"
+        user.preferences = prefs
+        flag_modified(user, "preferences")
+        db.add(user)
+        db.commit()
+    else:
+        all_in_sheets = {t for sheet_tickers in watchlists.values() for t in sheet_tickers}
+        orphans = [t for t in db_stocks if t not in all_in_sheets]
+        if orphans:
+            first_sheet = next(iter(watchlists.keys()), "Sheet 1")
+            watchlists.setdefault(first_sheet, []).extend(orphans)
+            prefs["watchlists"] = watchlists
+            user.preferences = prefs
+            flag_modified(user, "preferences")
+            db.add(user)
+            db.commit()
+
+        if active not in watchlists:
+            active = next(iter(watchlists.keys()), "Sheet 1")
+            prefs["active_watchlist"] = active
+            user.preferences = prefs
+            flag_modified(user, "preferences")
+            db.add(user)
+            db.commit()
+
+    return watchlists, active
+
+
+def _save_user_watchlists(user: User, db: Session, watchlists: dict[str, list[str]], active: str):
+    prefs = dict(user.preferences or {})
+    prefs["watchlists"] = watchlists
+    prefs["active_watchlist"] = active
+    user.preferences = prefs
+    flag_modified(user, "preferences")
+    db.add(user)
+
+    all_tickers = {t for sheet_tickers in watchlists.values() for t in sheet_tickers}
+    existing_rows = db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id)).all()
+    existing_map = {r.ticker: r for r in existing_rows}
+
+    for t in all_tickers:
+        if t not in existing_map:
+            db.add(SavedStock(user_id=user.user_id, ticker=t))
+
+    for t, row in existing_map.items():
+        if t not in all_tickers:
+            db.delete(row)
+
+    db.commit()
+
+
+@router.get("/watchlist/sheets")
+def get_watchlist_sheets(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    watchlists, active = _get_user_watchlists(user, db)
+    return {
+        "sheets": list(watchlists.keys()),
+        "active": active,
+        "counts": {s: len(ts) for s, ts in watchlists.items()},
+    }
+
+
+@router.post("/watchlist/sheets", status_code=201)
+def create_watchlist_sheet(body: SheetCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(422, "Sheet name cannot be empty")
+    watchlists, active = _get_user_watchlists(user, db)
+    if name in watchlists:
+        raise HTTPException(409, f"Sheet '{name}' already exists")
+    watchlists[name] = []
+    _save_user_watchlists(user, db, watchlists, name)
+    return {
+        "sheets": list(watchlists.keys()),
+        "active": name,
+        "counts": {s: len(ts) for s, ts in watchlists.items()},
+    }
+
+
+@router.delete("/watchlist/sheets/{name}")
+def delete_watchlist_sheet(name: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    watchlists, active = _get_user_watchlists(user, db)
+    if len(watchlists) <= 1:
+        raise HTTPException(400, "Cannot delete the only watchlist sheet")
+    if name not in watchlists:
+        raise HTTPException(404, f"Sheet '{name}' not found")
+    del watchlists[name]
+    new_active = active if active in watchlists else next(iter(watchlists.keys()))
+    _save_user_watchlists(user, db, watchlists, new_active)
+    return {
+        "sheets": list(watchlists.keys()),
+        "active": new_active,
+        "counts": {s: len(ts) for s, ts in watchlists.items()},
+    }
+
+
+@router.put("/watchlist/sheets/rename")
+def rename_watchlist_sheet(body: SheetRename, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    old_name = body.old_name.strip()
+    new_name = body.new_name.strip()
+    if not new_name:
+        raise HTTPException(422, "New sheet name cannot be empty")
+    watchlists, active = _get_user_watchlists(user, db)
+    if old_name not in watchlists:
+        raise HTTPException(404, f"Sheet '{old_name}' not found")
+    if new_name in watchlists and new_name != old_name:
+        raise HTTPException(409, f"Sheet '{new_name}' already exists")
+    new_watchlists = {}
+    for k, v in watchlists.items():
+        if k == old_name:
+            new_watchlists[new_name] = v
+        else:
+            new_watchlists[k] = v
+    new_active = new_name if active == old_name else active
+    _save_user_watchlists(user, db, new_watchlists, new_active)
+    return {
+        "sheets": list(new_watchlists.keys()),
+        "active": new_active,
+        "counts": {s: len(ts) for s, ts in new_watchlists.items()},
+    }
+
+
+@router.put("/watchlist/sheets/active")
+def set_active_watchlist_sheet(body: SheetActive, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    name = body.name.strip()
+    watchlists, _ = _get_user_watchlists(user, db)
+    if name not in watchlists:
+        raise HTTPException(404, f"Sheet '{name}' not found")
+    _save_user_watchlists(user, db, watchlists, name)
+    return {
+        "sheets": list(watchlists.keys()),
+        "active": name,
+        "counts": {s: len(ts) for s, ts in watchlists.items()},
+    }
+
+
 @router.get("/watchlist")
-def get_watchlist(db: Session = Depends(get_db), user: User = Depends(current_user)):
+def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    watchlists, active = _get_user_watchlists(user, db)
     preferred_market = (user.preferences or {}).get("market", "NSE")
-    rows = db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id).order_by(SavedStock.created_at)).all()
-    symbols = [provider_symbol(r.ticker, preferred_market) for r in rows]
+
+    target_sheet = sheet if sheet is not None else active
+    if target_sheet.lower() == "all":
+        tickers = list(dict.fromkeys(t for ts in watchlists.values() for t in ts))
+    else:
+        tickers = watchlists.get(target_sheet, [])
+
+    symbols = [provider_symbol(t, preferred_market) for t in tickers]
     snapshots = {}
     if symbols:
         for s in db.scalars(
@@ -41,21 +209,22 @@ def get_watchlist(db: Session = Depends(get_db), user: User = Depends(current_us
                 snapshots[s.symbol] = s
 
     result = []
-    for r in rows:
-        symbol = provider_symbol(r.ticker, preferred_market)
+    for t in tickers:
+        symbol = provider_symbol(t, preferred_market)
         snap = snapshots.get(symbol)
         if not snap and preferred_market != "NSE":
             snap = db.scalar(
                 select(MarketSnapshot).where(
-                    MarketSnapshot.symbol == provider_symbol(r.ticker, "NSE"),
+                    MarketSnapshot.symbol == provider_symbol(t, "NSE"),
                     MarketSnapshot.kind == "prices",
                 ).order_by(MarketSnapshot.retrieved_at.desc()).limit(1)
             )
         calc = extract_last_completed_price(snap)
         result.append({
-            "ticker": r.ticker,
-            "name": UNIVERSE.get(r.ticker),
-            "added_at": r.created_at,
+            "ticker": t,
+            "name": UNIVERSE.get(t),
+            "sheet": target_sheet,
+            "added_at": None,
             "last_close": calc["last_close"],
             "change": calc["change"],
             "change_pct": calc["change_pct"],
@@ -72,21 +241,44 @@ def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db), user: Us
             404,
             f"'{body.ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
         )
-    if db.scalar(select(SavedStock).where(SavedStock.user_id == user.user_id, SavedStock.ticker == t)):
-        raise HTTPException(409, "Already in watchlist")
-    db.add(SavedStock(user_id=user.user_id, ticker=t))
-    db.commit()
-    return {"ticker": t, "name": UNIVERSE[t]}
+    watchlists, active = _get_user_watchlists(user, db)
+    sheet_name = body.sheet or active
+    if sheet_name not in watchlists:
+        watchlists[sheet_name] = []
+
+    if t in watchlists[sheet_name]:
+        raise HTTPException(409, f"'{t}' is already in {sheet_name}")
+
+    watchlists[sheet_name].append(t)
+    _save_user_watchlists(user, db, watchlists, active)
+    return {"ticker": t, "name": UNIVERSE[t], "sheet": sheet_name}
 
 
 @router.delete("/watchlist/{ticker}", status_code=204)
-def remove_from_watchlist(ticker: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    row = db.scalar(select(SavedStock).where(SavedStock.user_id == user.user_id,
-                                             SavedStock.ticker == normalize_ticker(ticker)))
-    if row is None:
+def remove_from_watchlist(ticker: str, sheet: str | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    t = normalize_ticker(ticker)
+    watchlists, active = _get_user_watchlists(user, db)
+    target_sheet = sheet or active
+
+    found = False
+    if sheet is not None:
+        if sheet in watchlists and t in watchlists[sheet]:
+            watchlists[sheet].remove(t)
+            found = True
+    else:
+        if target_sheet in watchlists and t in watchlists[target_sheet]:
+            watchlists[target_sheet].remove(t)
+            found = True
+        else:
+            for s_name, t_list in watchlists.items():
+                if t in t_list:
+                    t_list.remove(t)
+                    found = True
+
+    if not found:
         raise HTTPException(404, "Not in watchlist")
-    db.delete(row)
-    db.commit()
+
+    _save_user_watchlists(user, db, watchlists, active)
 
 
 @router.get("/preferences")

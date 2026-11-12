@@ -141,6 +141,13 @@ export interface WatchItem {
   change?: number | null;
   change_pct?: number | null;
   as_of?: string | null;
+  sheet?: string;
+}
+
+export interface WatchlistSheetsResponse {
+  sheets: string[];
+  active: string;
+  counts: Record<string, number>;
 }
 
 export interface StockOverview {
