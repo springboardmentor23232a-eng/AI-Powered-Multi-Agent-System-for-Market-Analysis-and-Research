@@ -68,7 +68,7 @@
 | **49** | Build protected user dashboard | `frontend/src/App.tsx`<br>`frontend/src/pages/HomePage.tsx` | Route guard `<Protected />` redirects unauthenticated visitors to `/login` | **PASS** |
 | **50** | Create Research History and connect to Tasks | `backend/app/models/entities.py` | History table populated directly from PostgreSQL tasks | **PASS** |
 | **51** | Implement Saved Stocks and watchlist operations | `backend/app/models/entities.py` | CRUD operations verified with unique constraints and isolation | **PASS** |
-| **52** | Add market and analysis-period preferences | `backend/app/api/workspace.py` | Market locked to NSE with validation; periods 1mo, 3mo, 6mo, 1y, 5y supported | **PASS** |
+| **52** | Add market and analysis-period preferences | `backend/app/api/workspace.py` | Markets NSE and BSE enabled with validation; periods 1mo, 3mo, 6mo, 1y, 5y supported | **PASS** |
 | **53** | Test complete registration-to-dashboard workflow | `backend/tests/integration/test_module1_flow.py` | `test_module1_flow.py::test_full_module1_registration_to_history_flow` | **PASS** |
 
 ---

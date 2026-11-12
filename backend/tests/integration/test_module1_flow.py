@@ -137,11 +137,16 @@ def test_full_module1_registration_to_history_flow(api):
     assert p_up.status_code == 200
     assert p_up.json()["analysis_period"] == "1y"
 
-    # Unsupported market rejected
-    for unsupported in ["BSE", "NASDAQ", "NYSE"]:
+    # BSE market also supported
+    p_bse = api.put("/preferences", json={"market": "BSE", "analysis_period": "1y"}, headers=headers)
+    assert p_bse.status_code == 200
+    assert p_bse.json()["market"] == "BSE"
+
+    # Unsupported markets rejected
+    for unsupported in ["NASDAQ", "NYSE"]:
         bad_mkt = api.put("/preferences", json={"market": unsupported, "analysis_period": "1y"}, headers=headers)
         assert bad_mkt.status_code == 422
-        assert "Only the NSE" in bad_mkt.json()["detail"]
+        assert "Supported exchanges: NSE, BSE" in bad_mkt.json()["detail"]
 
     # --- Step 19-24, 50: Research Execution & History ---
     # Start research (applies user preference "1y")
@@ -162,7 +167,7 @@ def test_full_module1_registration_to_history_flow(api):
     h_item = next(h for h in history if h["task_id"] == task_id)
     assert h_item["company_name"] == "Infosys"
     assert h_item["ticker"] == "INFY"
-    assert h_item["market"] == "NSE"
+    assert h_item["market"] == "BSE"
     assert h_item["requested_period"] == "1y"
     assert h_item["status"] in ("completed", "partial")
 

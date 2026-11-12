@@ -67,13 +67,14 @@ def create_research(body: ResearchRequest, background: BackgroundTasks, db: Sess
             404,
             f"'{body.ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
         )
-    if body.market.upper() != "NSE":
-        raise HTTPException(422, "Only the NSE market is supported")
+    market_code = (body.market or (user.preferences or {}).get("market") or "NSE").upper()
+    if market_code not in ("NSE", "BSE"):
+        raise HTTPException(422, f"Market '{market_code}' is not supported. Supported markets: NSE, BSE.")
     if body.as_of_date_in_future():
         raise HTTPException(422, "as_of must be a past date")
     _enforce_quotas(db, user)
     period = body.period or (user.preferences or {}).get("analysis_period") or "2y"
-    task = ResearchTask(user_id=user.user_id, ticker=ticker, market="NSE", requested_period=period,
+    task = ResearchTask(user_id=user.user_id, ticker=ticker, market=market_code, requested_period=period,
                         as_of_date=datetime.combine(body.as_of, datetime.min.time(), tzinfo=timezone.utc)
                         if body.as_of else None)
     db.add(task)

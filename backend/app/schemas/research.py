@@ -38,7 +38,7 @@ class TokenResponse(BaseModel):
 
 class ResearchRequest(BaseModel):
     ticker: str = Field(min_length=1, max_length=32)
-    market: str = "NSE"
+    market: str | None = None
     period: str | None = None
     as_of: date | None = None  # replay mode
 

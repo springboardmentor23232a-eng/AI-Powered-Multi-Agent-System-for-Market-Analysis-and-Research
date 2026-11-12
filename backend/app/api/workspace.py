@@ -26,8 +26,9 @@ class Preferences(BaseModel):
 
 @router.get("/watchlist")
 def get_watchlist(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    preferred_market = (user.preferences or {}).get("market", "NSE")
     rows = db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id).order_by(SavedStock.created_at)).all()
-    symbols = [provider_symbol(r.ticker, "NSE") for r in rows]
+    symbols = [provider_symbol(r.ticker, preferred_market) for r in rows]
     snapshots = {}
     if symbols:
         for s in db.scalars(
@@ -41,8 +42,16 @@ def get_watchlist(db: Session = Depends(get_db), user: User = Depends(current_us
 
     result = []
     for r in rows:
-        symbol = provider_symbol(r.ticker, "NSE")
-        calc = extract_last_completed_price(snapshots.get(symbol))
+        symbol = provider_symbol(r.ticker, preferred_market)
+        snap = snapshots.get(symbol)
+        if not snap and preferred_market != "NSE":
+            snap = db.scalar(
+                select(MarketSnapshot).where(
+                    MarketSnapshot.symbol == provider_symbol(r.ticker, "NSE"),
+                    MarketSnapshot.kind == "prices",
+                ).order_by(MarketSnapshot.retrieved_at.desc()).limit(1)
+            )
+        calc = extract_last_completed_price(snap)
         result.append({
             "ticker": r.ticker,
             "name": UNIVERSE.get(r.ticker),
@@ -88,8 +97,8 @@ def get_preferences(user: User = Depends(current_user)):
 @router.put("/preferences")
 def put_preferences(body: Preferences, db: Session = Depends(get_db), user: User = Depends(current_user)):
     market = body.market.upper()
-    if market != "NSE":
-        raise HTTPException(422, f"Market '{market}' is not supported. Only the NSE (National Stock Exchange) is currently enabled.")
+    if market not in ("NSE", "BSE"):
+        raise HTTPException(422, f"Market '{market}' is not supported. Supported exchanges: NSE, BSE.")
     if body.analysis_period not in ALLOWED_PERIODS:
         raise HTTPException(422, f"Analysis period '{body.analysis_period}' is not supported. Supported periods: {', '.join(ALLOWED_PERIODS)}")
     user.preferences = {"market": market, "analysis_period": body.analysis_period}

@@ -84,15 +84,17 @@ def test_watchlist_and_preferences(api):
     assert api.get("/preferences", headers=h).json()["analysis_period"] == "2y"
     assert api.put("/preferences", json={"market": "NSE", "analysis_period": "1y"}, headers=h).status_code == 200
     bse_res = api.put("/preferences", json={"market": "BSE", "analysis_period": "6mo"}, headers=h)
-    assert bse_res.status_code == 422
-    assert "Only the NSE" in bse_res.json()["detail"]
+    assert bse_res.status_code == 200
+    assert bse_res.json()["market"] == "BSE"
     assert api.put("/preferences", json={"market": "NASDAQ", "analysis_period": "1y"}, headers=h).status_code == 422
     assert api.put("/preferences", json={"market": "NYSE", "analysis_period": "1y"}, headers=h).status_code == 422
     tid = api.post("/research", json={"ticker": "TCS"}, headers=h).json()["task_id"]
-    assert api.get(f"/research/{tid}", headers=h).json()["period"] == "1y"      # preference applied
+    t_info = api.get(f"/research/{tid}", headers=h).json()
+    assert t_info["period"] == "6mo"      # preference applied
+    assert t_info["market"] == "BSE"      # preference applied
     hist = api.get("/research", headers=h).json()
     assert len(hist) > 0 and hist[0]["company_name"] == "Tata Consultancy Services"
-    assert hist[0]["requested_period"] == "1y"
+    assert hist[0]["requested_period"] == "6mo"
     assert api.put("/preferences", json={"market": "NYSE"}, headers=h).status_code == 422
 
 

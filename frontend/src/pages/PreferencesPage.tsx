@@ -5,7 +5,7 @@ import Icon from "../components/Icon";
 
 const MARKET_OPTIONS = [
   { value: "NSE", label: "NSE — National Stock Exchange of India", disabled: false },
-  { value: "BSE", label: "BSE — BSE Ltd., India (Disabled)", disabled: true },
+  { value: "BSE", label: "BSE — BSE Ltd., India", disabled: false },
   { value: "NASDAQ", label: "NASDAQ — US Stock Exchange (Disabled)", disabled: true },
   { value: "NYSE", label: "NYSE — New York Stock Exchange (Disabled)", disabled: true },
 ];
@@ -119,7 +119,7 @@ export default function PreferencesPage() {
                 ))}
               </select>
               <p className="text-xs text-slate-400">
-                Only the National Stock Exchange (NSE) is currently enabled for live analysis. Other exchanges (BSE, NASDAQ, NYSE) are shown per specification and rejected by the server if requested.
+                National Stock Exchange (NSE) and Bombay Stock Exchange (BSE) are enabled for equity research. US exchanges (NASDAQ, NYSE) are shown per specification and rejected by the server if requested.
               </p>
             </div>
           </div>
