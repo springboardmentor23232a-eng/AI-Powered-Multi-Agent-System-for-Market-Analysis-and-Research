@@ -42,15 +42,23 @@ class Preferences(BaseModel):
 def _get_user_watchlists(user: User, db: Session) -> tuple[dict[str, list[str]], str]:
     prefs = dict(user.preferences or {})
     watchlists: dict[str, list[str]] = dict(prefs.get("watchlists") or {})
-    active: str = prefs.get("active_watchlist") or "Sheet 1"
+    active: str = prefs.get("active_watchlist") or "Watchlist 1"
+
+    # Migrate legacy sheet names if any
+    changed = False
+    if "Sheet 1" in watchlists and "Watchlist 1" not in watchlists:
+        watchlists["Watchlist 1"] = watchlists.pop("Sheet 1")
+        if active == "Sheet 1":
+            active = "Watchlist 1"
+        changed = True
 
     # Fetch tickers saved in DB
     db_stocks = [r.ticker for r in db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id).order_by(SavedStock.created_at)).all()]
 
     if not watchlists:
-        watchlists = {"Sheet 1": db_stocks}
+        watchlists = {"Watchlist 1": db_stocks}
         prefs["watchlists"] = watchlists
-        prefs["active_watchlist"] = "Sheet 1"
+        prefs["active_watchlist"] = "Watchlist 1"
         user.preferences = prefs
         flag_modified(user, "preferences")
         db.add(user)
@@ -59,16 +67,16 @@ def _get_user_watchlists(user: User, db: Session) -> tuple[dict[str, list[str]],
         all_in_sheets = {t for sheet_tickers in watchlists.values() for t in sheet_tickers}
         orphans = [t for t in db_stocks if t not in all_in_sheets]
         if orphans:
-            first_sheet = next(iter(watchlists.keys()), "Sheet 1")
+            first_sheet = next(iter(watchlists.keys()), "Watchlist 1")
             watchlists.setdefault(first_sheet, []).extend(orphans)
-            prefs["watchlists"] = watchlists
-            user.preferences = prefs
-            flag_modified(user, "preferences")
-            db.add(user)
-            db.commit()
+            changed = True
 
         if active not in watchlists:
-            active = next(iter(watchlists.keys()), "Sheet 1")
+            active = next(iter(watchlists.keys()), "Watchlist 1")
+            changed = True
+
+        if changed:
+            prefs["watchlists"] = watchlists
             prefs["active_watchlist"] = active
             user.preferences = prefs
             flag_modified(user, "preferences")
@@ -115,10 +123,10 @@ def get_watchlist_sheets(db: Session = Depends(get_db), user: User = Depends(cur
 def create_watchlist_sheet(body: SheetCreate, db: Session = Depends(get_db), user: User = Depends(current_user)):
     name = body.name.strip()
     if not name:
-        raise HTTPException(422, "Sheet name cannot be empty")
+        raise HTTPException(422, "Watchlist name cannot be empty")
     watchlists, active = _get_user_watchlists(user, db)
     if name in watchlists:
-        raise HTTPException(409, f"Sheet '{name}' already exists")
+        raise HTTPException(409, f"Watchlist '{name}' already exists")
     watchlists[name] = []
     _save_user_watchlists(user, db, watchlists, name)
     return {
@@ -132,9 +140,9 @@ def create_watchlist_sheet(body: SheetCreate, db: Session = Depends(get_db), use
 def delete_watchlist_sheet(name: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     watchlists, active = _get_user_watchlists(user, db)
     if len(watchlists) <= 1:
-        raise HTTPException(400, "Cannot delete the only watchlist sheet")
+        raise HTTPException(400, "Cannot delete the only watchlist")
     if name not in watchlists:
-        raise HTTPException(404, f"Sheet '{name}' not found")
+        raise HTTPException(404, f"Watchlist '{name}' not found")
     del watchlists[name]
     new_active = active if active in watchlists else next(iter(watchlists.keys()))
     _save_user_watchlists(user, db, watchlists, new_active)
@@ -150,12 +158,12 @@ def rename_watchlist_sheet(body: SheetRename, db: Session = Depends(get_db), use
     old_name = body.old_name.strip()
     new_name = body.new_name.strip()
     if not new_name:
-        raise HTTPException(422, "New sheet name cannot be empty")
+        raise HTTPException(422, "New watchlist name cannot be empty")
     watchlists, active = _get_user_watchlists(user, db)
     if old_name not in watchlists:
-        raise HTTPException(404, f"Sheet '{old_name}' not found")
+        raise HTTPException(404, f"Watchlist '{old_name}' not found")
     if new_name in watchlists and new_name != old_name:
-        raise HTTPException(409, f"Sheet '{new_name}' already exists")
+        raise HTTPException(409, f"Watchlist '{new_name}' already exists")
     new_watchlists = {}
     for k, v in watchlists.items():
         if k == old_name:

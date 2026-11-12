@@ -77,48 +77,48 @@ def test_overview_endpoint_and_indices_and_watchlist(client):
 
 
 def test_watchlist_multiple_sheets(client):
-    """Verify multiple watchlist sheets (create, rename, switch, isolate items, delete)."""
-    reg = client.post("/auth/register", json={"email": "sheets_test@example.com", "password": "password123", "full_name": "Sheets User"}).json()
+    """Verify multiple trading platform watchlists (create, rename, switch, isolate items, delete)."""
+    reg = client.post("/auth/register", json={"email": "sheets_test@example.com", "password": "password123", "full_name": "Watchlist User"}).json()
     h = {"Authorization": f"Bearer {reg['access_token']}"}
 
-    # Initial state has default "Sheet 1"
+    # Initial state has default "Watchlist 1"
     sheets_info = client.get("/watchlist/sheets", headers=h).json()
-    assert sheets_info["sheets"] == ["Sheet 1"]
-    assert sheets_info["active"] == "Sheet 1"
+    assert sheets_info["sheets"] == ["Watchlist 1"]
+    assert sheets_info["active"] == "Watchlist 1"
 
-    # Add TCS to Sheet 1
+    # Add TCS to Watchlist 1
     client.post("/watchlist", json={"ticker": "TCS"}, headers=h)
-    s1_items = client.get("/watchlist?sheet=Sheet 1", headers=h).json()
+    s1_items = client.get("/watchlist?sheet=Watchlist 1", headers=h).json()
     assert len(s1_items) == 1
     assert s1_items[0]["ticker"] == "TCS"
 
-    # Create Sheet 2
-    c2 = client.post("/watchlist/sheets", json={"name": "Sheet 2"}, headers=h)
+    # Create Watchlist 2
+    c2 = client.post("/watchlist/sheets", json={"name": "Watchlist 2"}, headers=h)
     assert c2.status_code == 201
-    assert c2.json()["sheets"] == ["Sheet 1", "Sheet 2"]
-    assert c2.json()["active"] == "Sheet 2"
+    assert c2.json()["sheets"] == ["Watchlist 1", "Watchlist 2"]
+    assert c2.json()["active"] == "Watchlist 2"
 
-    # Add INFY to Sheet 2
+    # Add INFY to Watchlist 2
     client.post("/watchlist", json={"ticker": "INFY"}, headers=h)
-    s2_items = client.get("/watchlist?sheet=Sheet 2", headers=h).json()
+    s2_items = client.get("/watchlist?sheet=Watchlist 2", headers=h).json()
     assert len(s2_items) == 1
     assert s2_items[0]["ticker"] == "INFY"
 
-    # Sheet 1 still only has TCS
-    s1_items_again = client.get("/watchlist?sheet=Sheet 1", headers=h).json()
+    # Watchlist 1 still only has TCS
+    s1_items_again = client.get("/watchlist?sheet=Watchlist 1", headers=h).json()
     assert len(s1_items_again) == 1
     assert s1_items_again[0]["ticker"] == "TCS"
 
-    # Rename Sheet 2 -> Tech
-    ren = client.put("/watchlist/sheets/rename", json={"old_name": "Sheet 2", "new_name": "Tech"}, headers=h)
+    # Rename Watchlist 2 -> Tech
+    ren = client.put("/watchlist/sheets/rename", json={"old_name": "Watchlist 2", "new_name": "Tech"}, headers=h)
     assert ren.status_code == 200
     assert "Tech" in ren.json()["sheets"]
-    assert "Sheet 2" not in ren.json()["sheets"]
+    assert "Watchlist 2" not in ren.json()["sheets"]
 
-    # Delete Tech sheet
+    # Delete Tech watchlist
     d_sheet = client.delete("/watchlist/sheets/Tech", headers=h)
     assert d_sheet.status_code == 200
-    assert d_sheet.json()["sheets"] == ["Sheet 1"]
+    assert d_sheet.json()["sheets"] == ["Watchlist 1"]
 
-    # Cannot delete last sheet
-    assert client.delete("/watchlist/sheets/Sheet 1", headers=h).status_code == 400
+    # Cannot delete last watchlist
+    assert client.delete("/watchlist/sheets/Watchlist 1", headers=h).status_code == 400
