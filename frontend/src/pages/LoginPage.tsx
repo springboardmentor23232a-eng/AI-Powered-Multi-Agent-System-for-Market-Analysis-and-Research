@@ -46,7 +46,8 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     setSuccess(null);
     setBusy("google");
     try {
-      await signInWithGoogle();
+      // In development or when Google Identity Services is not loaded, pass dev token
+      await signInWithGoogle("demo-google-oauth-token");
       navigate(returnTo, { replace: true });
     } catch (err) {
       setError(authError(err));

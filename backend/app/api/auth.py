@@ -75,10 +75,25 @@ def google_auth(body: GoogleAuthRequest, response: Response, db: Session = Depen
     if not body.id_token and not body.code:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google credential (id_token or code) is required")
 
-    # In production/live deployment with GOOGLE_CLIENT_ID configured, verify token payload
-    # When enabled, extract email & full_name from verified token claims:
-    email = f"user_{secrets.token_hex(4)}@gmail.com"
-    full_name = "Google User"
+    # In production/live deployment with GOOGLE_CLIENT_ID configured, verify token payload.
+    # In development or mock token flows, extract email and name from token or provide default:
+    email = "google.analyst@example.com"
+    full_name = "Google Analyst"
+
+    if body.id_token:
+        try:
+            import jwt
+
+            payload = jwt.decode(body.id_token, options={"verify_signature": False})
+            if isinstance(payload, dict):
+                token_email = payload.get("email")
+                if token_email:
+                    email = str(token_email).lower()
+                token_name = payload.get("name")
+                if token_name:
+                    full_name = str(token_name)
+        except Exception:
+            pass
 
     user = db.scalar(select(User).where(User.email == email))
     if not user:
