@@ -55,9 +55,9 @@ html {
 body {
   font-family: var(--font-sans);
   font-feature-settings: "cv11" 1, "ss01" 1;
+  font-synthesis: none;
   background-color: #08090b !important;
   color: #f5f5f6 !important;
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -96,7 +96,6 @@ textarea {
   font-family: var(--font-sans);
 }
 
-.font-mono,
 code,
 kbd,
 samp,
@@ -108,15 +107,15 @@ pre,
 .metric-value,
 .stat-numeric,
 .tabular-nums {
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* Ensure report code and tabular numbers use IBM Plex Mono */
+/* Ensure report code and financial tables use IBM Plex Mono with tabular numbers */
 .report code,
 .report table td,
 .report pre {
-  font-family: var(--font-mono) !important;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
