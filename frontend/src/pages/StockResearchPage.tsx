@@ -20,7 +20,7 @@ import { FundamentalsPanel, NewsPanel, RiskPanel, TechnicalPanel } from "../comp
 import PriceChart, { type ChartRange, type PriceRow } from "../components/PriceChart";
 import { currency, shortDate } from "../lib/format";
 
-type TabKey = "overview" | "analysis" | "chart" | "financials" | "news" | "reports";
+type TabKey = "overview" | "financials" | "analysis" | "reports";
 
 export default function StockResearchPage() {
   const { ticker: rawTicker } = useParams<{ ticker: string }>();
@@ -175,25 +175,19 @@ export default function StockResearchPage() {
     }
   }
 
-  // Slice price rows client-side based on range
-  const visiblePriceRows = useMemo(() => {
-    if (priceRows.length === 0) return [];
-    const countMap: Record<ChartRange, number> = {
-      "1W": 5,
-      "1M": 21,
-      "3M": 63,
-      "6M": 126,
-      "1Y": 252,
-      "5Y": 1260,
-    };
-    const count = countMap[chartRange] || 252;
-    return priceRows.slice(-count);
-  }, [priceRows, chartRange]);
-
   const isUp = (overview?.change ?? 0) >= 0;
 
   return (
     <div className="space-y-6">
+      {/* Breadcrumb Navigation */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
+        <Link to="/" className="hover:text-primary transition font-medium">Dashboard</Link>
+        <span>/</span>
+        <Link to="/research" className="hover:text-primary transition font-medium">Research Hub</Link>
+        <span>/</span>
+        <span className="font-semibold text-slate-800">{ticker}</span>
+      </nav>
+
       {error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
@@ -329,12 +323,10 @@ export default function StockResearchPage() {
         <nav className="-mb-px flex space-x-6">
           {(
             [
-              { key: "overview", label: "Overview" },
-              { key: "analysis", label: "Analysis" },
-              { key: "chart", label: "Chart" },
-              { key: "financials", label: "Financials" },
-              { key: "news", label: "News & Sentiment" },
-              { key: "reports", label: `Reports (${tickerHistory.length})` },
+              { key: "overview", label: "Overview & Price Chart" },
+              { key: "financials", label: "Financial Statements" },
+              { key: "analysis", label: "Multi-Agent Intelligence" },
+              { key: "reports", label: `Research Archive (${tickerHistory.length})` },
             ] as const
           ).map((tab) => (
             <button
@@ -584,53 +576,18 @@ export default function StockResearchPage() {
                   <RiskPanel data={agentOutputs.risk.data} limitations={agentOutputs.risk.limitations} />
                 </div>
               )}
+
+              {agentOutputs.news && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+                  <h3 className="mb-4 text-base font-bold text-navy-900">News &amp; Sentiment Intelligence</h3>
+                  <NewsPanel data={agentOutputs.news.data} limitations={agentOutputs.news.limitations} />
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
-      {activeTab === "chart" && (
-        <div className="space-y-6">
-          <PriceChart
-            rows={priceRows}
-            range={chartRange}
-            onRangeChange={setChartRange}
-            loading={chartLoading}
-            ticker={ticker}
-          />
-
-          {/* OHLCV Summary Breakdown */}
-          {visiblePriceRows.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-              <h3 className="text-base font-bold text-navy-900">Period Trading Statistics ({chartRange})</h3>
-              <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Period Open</dt>
-                  <dd className="mt-1 font-bold text-slate-900">{currency(visiblePriceRows[0]?.open)}</dd>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Period High</dt>
-                  <dd className="mt-1 font-bold text-emerald-700">
-                    {currency(Math.max(...visiblePriceRows.map((r) => r.high)))}
-                  </dd>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Period Low</dt>
-                  <dd className="mt-1 font-bold text-rose-700">
-                    {currency(Math.min(...visiblePriceRows.map((r) => r.low)))}
-                  </dd>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Period Latest Close</dt>
-                  <dd className="mt-1 font-bold text-slate-900">
-                    {currency(visiblePriceRows[visiblePriceRows.length - 1]?.close)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          )}
-        </div>
-      )}
 
       {activeTab === "financials" && (
         <div className="space-y-6">
@@ -837,23 +794,6 @@ export default function StockResearchPage() {
         </div>
       )}
 
-      {activeTab === "news" && (
-        <div className="space-y-6">
-          {!agentOutputs.news ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-card">
-              <h3 className="text-base font-semibold text-navy-900">No news intelligence on record</h3>
-              <p className="mt-1 text-sm text-slate-500">
-                Run a research evaluation to collect and classify recent market headlines for {ticker}.
-              </p>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-              <h3 className="mb-4 text-base font-bold text-navy-900">News & Sentiment Intelligence</h3>
-              <NewsPanel data={agentOutputs.news.data} limitations={agentOutputs.news.limitations} />
-            </div>
-          )}
-        </div>
-      )}
 
       {activeTab === "reports" && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">

@@ -9,6 +9,7 @@ import HomePage from "./pages/HomePage";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import PreferencesPage from "./pages/PreferencesPage";
+import ResearchHubPage from "./pages/ResearchHubPage";
 import ResearchPage from "./pages/ResearchPage";
 import StockResearchPage from "./pages/StockResearchPage";
 import WatchlistPage from "./pages/WatchlistPage";
@@ -126,7 +127,7 @@ export default function App() {
           <Route path="/landing" element={<LandingPage />} />
           <Route path="/" element={<HomeOrLanding />} />
           <Route element={<Protected />}>
-            <Route path="/research" element={<HomePage />} />
+            <Route path="/research" element={<ResearchHubPage />} />
             <Route path="/research/:id" element={<ResearchPage />} />
             <Route path="/stocks/:ticker" element={<StockResearchPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />

@@ -81,3 +81,4 @@ describe("PriceChart component", () => {
     expect(html).toContain("No historical price bars available for this timeframe.");
   });
 });
+

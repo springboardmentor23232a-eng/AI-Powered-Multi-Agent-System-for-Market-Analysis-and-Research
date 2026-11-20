@@ -143,13 +143,16 @@ export default function ResearchPage() {
   return (
     <div className="space-y-6">
       {/* Back button & Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-900 transition"
-        >
-          <span>←</span> Back to Dashboard
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
+          <Link to="/" className="hover:text-primary transition font-medium">Dashboard</Link>
+          <span>/</span>
+          <Link to="/research" className="hover:text-primary transition font-medium">Research Hub</Link>
+          <span>/</span>
+          <Link to={`/stocks/${detail.ticker}`} className="hover:text-primary transition font-medium">{detail.ticker}</Link>
+          <span>/</span>
+          <span className="font-semibold text-slate-800">Dossier</span>
+        </nav>
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <span>Task ID:</span>
           <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">{detail.task_id.slice(0, 8)}</code>

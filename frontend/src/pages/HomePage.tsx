@@ -260,6 +260,56 @@ export default function HomePage() {
         {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
       </section>
 
+      {/* 3. Supported Universe Quick Directory */}
+      <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div>
+            <h2 className="text-sm font-bold text-navy-900">Supported Market Universe</h2>
+            <p className="text-xs text-slate-500">Fixed 20 liquid NSE companies with verified historical data snapshots.</p>
+          </div>
+          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-primary">
+            NSE · 20 Equities
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5 text-xs">
+          {[
+            { ticker: "TCS", name: "Tata Consultancy", sector: "IT" },
+            { ticker: "INFY", name: "Infosys", sector: "IT" },
+            { ticker: "RELIANCE", name: "Reliance Ind.", sector: "Energy" },
+            { ticker: "HDFCBANK", name: "HDFC Bank", sector: "Finance" },
+            { ticker: "ICICIBANK", name: "ICICI Bank", sector: "Finance" },
+            { ticker: "SBIN", name: "SBI", sector: "Finance" },
+            { ticker: "BHARTIARTL", name: "Bharti Airtel", sector: "Telecom" },
+            { ticker: "ITC", name: "ITC Ltd", sector: "Consumer" },
+            { ticker: "HINDUNILVR", name: "Hindustan Unilever", sector: "Consumer" },
+            { ticker: "LT", name: "Larsen & Toubro", sector: "Industrial" },
+            { ticker: "BAJFINANCE", name: "Bajaj Finance", sector: "Finance" },
+            { ticker: "KOTAKBANK", name: "Kotak Mahindra", sector: "Finance" },
+            { ticker: "AXISBANK", name: "Axis Bank", sector: "Finance" },
+            { ticker: "TATAMOTORS", name: "Tata Motors", sector: "Auto" },
+            { ticker: "MARUTI", name: "Maruti Suzuki", sector: "Auto" },
+            { ticker: "NTPC", name: "NTPC Ltd", sector: "Power" },
+            { ticker: "POWERGRID", name: "Power Grid", sector: "Power" },
+            { ticker: "ONGC", name: "ONGC", sector: "Energy" },
+            { ticker: "ULTRACEMCO", name: "UltraTech Cement", sector: "Materials" },
+            { ticker: "NESTLEIND", name: "Nestle India", sector: "Consumer" },
+          ].map((item) => (
+            <Link
+              key={item.ticker}
+              to={`/stocks/${item.ticker}`}
+              className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 p-2.5 transition hover:bg-blue-50/50 hover:border-blue-200"
+            >
+              <div>
+                <span className="font-bold text-navy-900">{item.ticker}</span>
+                <span className="block text-[11px] text-slate-500 truncate max-w-[100px]">{item.name}</span>
+              </div>
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">{item.sector}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* 4. Bottom Grid: 60/40 Split (Matching Panel 2) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left Column: Your Recent Research (~60%, 7 cols) */}

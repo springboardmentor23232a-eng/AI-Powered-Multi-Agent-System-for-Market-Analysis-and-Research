@@ -8,7 +8,7 @@ import Icon from "./Icon";
 
 const navigation = [
   { label: "Dashboard", to: "/", icon: "home", end: true },
-  { label: "Research", to: "/research", icon: "search", end: false },
+  { label: "Research Hub", to: "/research", icon: "search", end: false },
   { label: "Watchlist", to: "/watchlist", icon: "watchlist", end: false },
   { label: "History", to: "/history", icon: "history", end: false },
   { label: "Preferences", to: "/preferences", icon: "settings", end: false },
