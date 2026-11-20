@@ -17,19 +17,10 @@ import type {
 import { StatusPill } from "../components/Badges";
 import Icon from "../components/Icon";
 import { FundamentalsPanel, NewsPanel, RiskPanel, TechnicalPanel } from "../components/Panels";
+import PriceChart, { type ChartRange, type PriceRow } from "../components/PriceChart";
 import { currency, shortDate } from "../lib/format";
 
 type TabKey = "overview" | "analysis" | "chart" | "financials" | "news" | "reports";
-type ChartRange = "1W" | "1M" | "3M" | "6M" | "1Y" | "5Y";
-
-interface PriceRow {
-  date: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-}
 
 export default function StockResearchPage() {
   const { ticker: rawTicker } = useParams<{ ticker: string }>();
@@ -428,6 +419,17 @@ export default function StockResearchPage() {
             </dl>
           </div>
 
+          {/* Historical Price Chart */}
+          <div className="md:col-span-2">
+            <PriceChart
+              rows={priceRows}
+              range={chartRange}
+              onRangeChange={setChartRange}
+              loading={chartLoading}
+              ticker={ticker}
+            />
+          </div>
+
           {/* Data Quality & Validation Panel (Module 2 M2-6) */}
           <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -588,79 +590,43 @@ export default function StockResearchPage() {
       )}
 
       {activeTab === "chart" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-base font-bold text-navy-900">Historical Price Chart</h2>
-              <p className="text-xs text-slate-500">
-                Daily OHLCV data, as of last completed session. Intraday unsupported.
-              </p>
-            </div>
+        <div className="space-y-6">
+          <PriceChart
+            rows={priceRows}
+            range={chartRange}
+            onRangeChange={setChartRange}
+            loading={chartLoading}
+            ticker={ticker}
+          />
 
-            {/* Range Pills */}
-            <div className="flex items-center gap-1 rounded-xl border border-slate-200 p-1 bg-slate-50">
-              {(["1W", "1M", "3M", "6M", "1Y", "5Y"] as ChartRange[]).map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setChartRange(r)}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    chartRange === r
-                      ? "bg-white text-navy-900 shadow-sm"
-                      : "text-slate-500 hover:text-slate-900"
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {chartLoading ? (
-            <div className="h-64 flex items-center justify-center text-sm text-slate-400">
-              Loading price history...
-            </div>
-          ) : visiblePriceRows.length === 0 ? (
-            <div className="h-64 flex items-center justify-center text-sm text-slate-400">
-              No historical price data available for {ticker}.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {/* Simple HTML/SVG Chart Visualizer */}
-              <div className="h-64 w-full rounded-xl bg-slate-900 p-4 text-white flex flex-col justify-between">
-                <div className="flex justify-between text-xs text-slate-400">
-                  <span>Close: {currency(visiblePriceRows[visiblePriceRows.length - 1]?.close)}</span>
-                  <span>{visiblePriceRows[0]?.date} to {visiblePriceRows[visiblePriceRows.length - 1]?.date}</span>
+          {/* OHLCV Summary Breakdown */}
+          {visiblePriceRows.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+              <h3 className="text-base font-bold text-navy-900">Period Trading Statistics ({chartRange})</h3>
+              <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <dt className="text-xs text-slate-500">Period Open</dt>
+                  <dd className="mt-1 font-bold text-slate-900">{currency(visiblePriceRows[0]?.open)}</dd>
                 </div>
-                {/* SVG Line representation */}
-                <svg className="w-full h-44 overflow-visible" preserveAspectRatio="none">
-                  {(() => {
-                    const closes = visiblePriceRows.map((r) => r.close);
-                    const min = Math.min(...closes);
-                    const max = Math.max(...closes);
-                    const range = max - min || 1;
-                    const points = visiblePriceRows.map((r, i) => {
-                      const x = (i / (visiblePriceRows.length - 1 || 1)) * 100;
-                      const y = 100 - ((r.close - min) / range) * 85 - 5;
-                      return `${x}%,${y}%`;
-                    }).join(" ");
-                    return (
-                      <polyline
-                        fill="none"
-                        stroke="#38bdf8"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        points={points}
-                      />
-                    );
-                  })()}
-                </svg>
-                <div className="flex justify-between text-[11px] text-slate-500">
-                  <span>{visiblePriceRows.length} daily bars</span>
-                  <span>Range: {chartRange}</span>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <dt className="text-xs text-slate-500">Period High</dt>
+                  <dd className="mt-1 font-bold text-emerald-700">
+                    {currency(Math.max(...visiblePriceRows.map((r) => r.high)))}
+                  </dd>
                 </div>
-              </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <dt className="text-xs text-slate-500">Period Low</dt>
+                  <dd className="mt-1 font-bold text-rose-700">
+                    {currency(Math.min(...visiblePriceRows.map((r) => r.low)))}
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <dt className="text-xs text-slate-500">Period Latest Close</dt>
+                  <dd className="mt-1 font-bold text-slate-900">
+                    {currency(visiblePriceRows[visiblePriceRows.length - 1]?.close)}
+                  </dd>
+                </div>
+              </dl>
             </div>
           )}
         </div>
