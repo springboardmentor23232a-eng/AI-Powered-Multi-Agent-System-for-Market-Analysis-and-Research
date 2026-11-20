@@ -66,82 +66,19 @@ interface FeatureItem {
 
 const FEATURE_DEFINITIONS: FeatureItem[] = [
   {
-    id: "account-auth",
-    module: "Module 1",
-    title: "Account Authentication & Sessions",
-    description: "User registration, Argon2 password hashing, and HttpOnly session cookies with double-submit CSRF protection.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "research-history",
-    module: "Module 1",
-    title: "Research History & State Tracking",
-    description: "Complete task tracking with explicit statuses: Pending, Processing, Completed, Partial, and Failed.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "watchlist-sheets",
-    module: "Module 1",
-    title: "Multi-Watchlists & Sheet Tabs",
-    description: "Tabbed watchlists for organizing tickers with last completed close, daily change, and as-of dates.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "analyst-preferences",
-    module: "Module 1",
-    title: "Analyst Preferences & Periods",
-    description: "Configurable analysis horizons (1 Month, 3 Months, 6 Months, 1 Year, 5 Years) and market preferences.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "company-search",
-    module: "Module 2",
-    title: "Company Search & Universe Scope",
-    description: "Instant case-insensitive lookup across company names and tickers within the defined market universe.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "historical-prices",
-    module: "Module 2",
-    title: "Historical Prices & Daily OHLCV",
-    description: "Open, High, Low, Close, and Volume series with unadjusted closes as of the last completed session.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "financial-statements",
-    module: "Module 2",
-    title: "Company Profiles & Financials",
-    description: "Annual income statements, balance sheets, and cash flow line items with peer comparison metrics.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "sources-timestamps",
-    module: "Module 2",
-    title: "Sources & Retrieval Timestamps",
-    description: "Auditable provider URLs, exact as-of session dates, and retrieval timestamps recorded in IST.",
-    defaultStatus: "supported",
-  },
-  {
-    id: "data-validation",
-    module: "Module 2",
-    title: "Automated Data Validation Layer",
-    description: "Systematic checks for non-monotonic dates, unfinished mid-session bars, and missing financial items.",
-    defaultStatus: "supported",
-  },
-  {
     id: "market-nse",
-    module: "Module 2",
-    title: "National Stock Exchange (NSE)",
-    description: "Supported liquid large-cap universe with 15:30 IST session close enforcement.",
+    module: "Module 1",
+    title: "National Stock Exchange of India (NSE)",
+    description: "Primary exchange coverage for 20 liquid large-cap equities with Asia/Kolkata 15:30 IST session close.",
     isMarket: true,
     marketCode: "NSE",
     defaultStatus: "supported",
   },
   {
     id: "market-bse",
-    module: "Module 2",
+    module: "Module 1",
     title: "Bombay Stock Exchange (BSE)",
-    description: "Supported liquid universe with matching exchange symbols and session timing.",
+    description: "Dual-listed exchange routing with fallback pricing support and Asia/Kolkata session timing.",
     isMarket: true,
     marketCode: "BSE",
     defaultStatus: "supported",
@@ -201,6 +138,17 @@ const FEATURE_DEFINITIONS: FeatureItem[] = [
   },
 ];
 
+const TICKER_SAMPLES = [
+  { symbol: "RELIANCE", name: "Reliance Industries", price: "₹2,942.50", change: "+0.8%" },
+  { symbol: "TCS", name: "Tata Consultancy Services", price: "₹3,980.50", change: "+1.2%" },
+  { symbol: "HDFCBANK", name: "HDFC Bank Ltd", price: "₹1,684.20", change: "-0.3%" },
+  { symbol: "BAJFINANCE", name: "Bajaj Finance Ltd", price: "₹7,140.00", change: "+2.1%" },
+  { symbol: "INFY", name: "Infosys Ltd", price: "₹1,822.40", change: "+1.5%" },
+  { symbol: "ICICIBANK", name: "ICICI Bank Ltd", price: "₹1,248.60", change: "+0.6%" },
+  { symbol: "ITC", name: "ITC Ltd", price: "₹488.20", change: "+0.4%" },
+  { symbol: "BHARTIARTL", name: "Bharti Airtel Ltd", price: "₹1,560.00", change: "+1.1%" },
+];
+
 export default function LandingPage() {
   const [markets, setMarkets] = useState<MarketItem[]>(DEFAULT_MARKETS);
   const [authProviders, setAuthProviders] = useState<AuthProvidersResponse>({
@@ -218,9 +166,7 @@ export default function LandingPage() {
           setMarkets(res.markets);
         }
       })
-      .catch(() => {
-        // Fallback to DEFAULT_MARKETS
-      });
+      .catch(() => {});
 
     api.authProviders()
       .then((res) => {
@@ -228,9 +174,7 @@ export default function LandingPage() {
           setAuthProviders(res);
         }
       })
-      .catch(() => {
-        // Fallback default
-      });
+      .catch(() => {});
 
     return () => {
       active = false;
@@ -246,40 +190,40 @@ export default function LandingPage() {
   const supportedCount = nseMarket?.tickers_count ?? 20;
 
   return (
-    <div className="min-h-screen bg-bg text-slate-800 antialiased selection:bg-primary/20 selection:text-primary">
+    <div className="min-h-screen bg-black text-zinc-100 antialiased selection:bg-red-600 selection:text-white">
       {/* Skip Link for Accessibility */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-xl focus:outline-none focus:ring-2 focus:ring-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-red-600 focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-white focus:shadow-2xl focus:outline-none focus:ring-2 focus:ring-white"
       >
         Skip to main content
       </a>
 
-      {/* Semantic Header */}
-      <header role="banner" className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+      {/* Semantic Institutional Header */}
+      <header role="banner" className="sticky top-0 z-40 border-b border-zinc-800/80 bg-black/90 backdrop-blur-xl">
         <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-3 transition hover:opacity-95" aria-label="Veritas Home">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary text-xl font-bold text-white shadow-md shadow-primary/20" aria-hidden="true">
+          <Link to="/" className="flex items-center gap-3.5 transition hover:opacity-90" aria-label="Veritas Home">
+            <span className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-xl font-black text-white shadow-lg shadow-red-900/50 ring-1 ring-red-500/40" aria-hidden="true">
               V
             </span>
             <span>
-              <span className="block text-xl font-bold tracking-tight text-navy-900">Veritas</span>
-              <span className="block text-xs font-semibold uppercase tracking-wider text-primary">Equity Research</span>
+              <span className="block text-xl font-black tracking-tight text-white">Veritas</span>
+              <span className="block text-[10px] font-bold uppercase tracking-[0.22em] text-red-500">Equity Research</span>
             </span>
           </Link>
 
           {/* Navigation Links */}
           <nav aria-label="Main Navigation" className="hidden items-center gap-8 md:flex">
-            <a href="#features" className="text-sm font-semibold text-slate-600 transition hover:text-primary focus-ring rounded-lg px-2 py-1">
+            <a href="#features" className="text-sm font-medium text-zinc-400 transition hover:text-white focus-ring rounded-lg px-2 py-1">
               Features
             </a>
-            <a href="#how-it-works" className="text-sm font-semibold text-slate-600 transition hover:text-primary focus-ring rounded-lg px-2 py-1">
+            <a href="#how-it-works" className="text-sm font-medium text-zinc-400 transition hover:text-white focus-ring rounded-lg px-2 py-1">
               How It Works
             </a>
-            <a href="#data-sources" className="text-sm font-semibold text-slate-600 transition hover:text-primary focus-ring rounded-lg px-2 py-1">
+            <a href="#data-sources" className="text-sm font-medium text-zinc-400 transition hover:text-white focus-ring rounded-lg px-2 py-1">
               Data & Sources
             </a>
-            <a href="#scope" className="text-sm font-semibold text-slate-600 transition hover:text-primary focus-ring rounded-lg px-2 py-1">
+            <a href="#scope" className="text-sm font-medium text-zinc-400 transition hover:text-white focus-ring rounded-lg px-2 py-1">
               Scope
             </a>
           </nav>
@@ -288,13 +232,13 @@ export default function LandingPage() {
           <div className="flex items-center gap-3">
             <Link
               to="/login"
-              className="focus-ring inline-flex h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-navy-900 shadow-sm transition hover:bg-slate-50 hover:border-slate-400"
+              className="focus-ring inline-flex h-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#09090b] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-zinc-900 hover:border-zinc-700"
             >
               Sign In
             </Link>
             <Link
               to="/register"
-              className="focus-ring inline-flex h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-md shadow-primary/25 transition hover:bg-primary-hover"
+              className="focus-ring inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-r from-red-700 to-red-600 px-4 text-xs font-bold text-white shadow-lg shadow-red-900/40 transition hover:from-red-800 hover:to-red-700"
             >
               Create Account
             </Link>
@@ -304,24 +248,33 @@ export default function LandingPage() {
 
       {/* Main Content Landmark */}
       <main id="main-content">
-        {/* Hero Section */}
-        <section aria-labelledby="hero-heading" className="relative overflow-hidden bg-black py-16 sm:py-24">
+        {/* Hero Section with Luxury Radial Glow */}
+        <section
+          aria-labelledby="hero-heading"
+          className="relative overflow-hidden bg-black py-16 sm:py-24 border-b border-zinc-900"
+          style={{
+            background: "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(185, 28, 28, 0.20), rgba(0, 0, 0, 0) 70%), #000000",
+          }}
+        >
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid items-center gap-12 lg:grid-cols-12">
               <div className="text-center lg:col-span-7 lg:text-left">
                 {/* Active Universe Status Pill */}
-                <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3.5 py-1.5 text-xs font-semibold text-red-400">
-                  <span className="flex size-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-red-900/60 bg-red-950/40 px-3.5 py-1.5 text-xs font-semibold text-red-400 shadow-[0_0_20px_rgba(220,38,38,0.25)]">
+                  <span className="flex size-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
                   <span>{supportedCount} Liquid NSE Equities Supported · Daily Session Closes</span>
                 </div>
 
                 {/* Single H1 Tag */}
-                <h1 id="hero-heading" className="mt-6 text-4xl font-extrabold tracking-tight text-navy-900 sm:text-5xl lg:text-6xl">
-                  Research Smarter. <span className="text-primary">Verify Everything.</span>
+                <h1 id="hero-heading" className="mt-6 text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.08]">
+                  Research Smarter.{" "}
+                  <span className="bg-gradient-to-r from-red-500 via-rose-500 to-red-600 bg-clip-text text-transparent">
+                    Verify Everything.
+                  </span>
                 </h1>
 
                 {/* Value Statement */}
-                <p className="mt-6 text-lg leading-8 text-slate-600 sm:text-xl">
+                <p className="mt-6 text-base leading-7 text-zinc-300 sm:text-lg sm:leading-8 max-w-2xl">
                   An evidence-first equity research platform for Indian large-cap equities where every report line is a typed, auditable claim backed by stored source excerpts and mathematical formulas.
                 </p>
 
@@ -329,20 +282,20 @@ export default function LandingPage() {
                 <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
                   <Link
                     to="/register"
-                    className="focus-ring inline-flex h-12 items-center justify-center rounded-xl bg-primary px-7 text-base font-semibold text-white shadow-lg shadow-primary/30 transition hover:bg-primary-hover"
+                    className="focus-ring inline-flex h-12 items-center justify-center rounded-xl bg-gradient-to-r from-red-700 via-red-600 to-red-700 px-7 text-sm font-bold text-white shadow-xl shadow-red-900/50 transition hover:from-red-800 hover:to-red-600 hover:shadow-red-700/60"
                   >
                     Start Research Free
                   </Link>
                   <a
                     href="#how-it-works"
-                    className="focus-ring inline-flex h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-7 text-base font-semibold text-navy-900 shadow-sm transition hover:bg-slate-50"
+                    className="focus-ring inline-flex h-12 items-center justify-center rounded-xl border border-zinc-800 bg-[#09090b] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-zinc-900 hover:border-zinc-700"
                   >
                     Explore How It Works
                   </a>
                   {authProviders.google && (
                     <Link
                       to="/login"
-                      className="focus-ring inline-flex h-12 items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                      className="focus-ring inline-flex h-12 items-center justify-center gap-2.5 rounded-xl border border-zinc-800 bg-[#09090b] px-5 text-xs font-bold text-zinc-300 shadow-sm transition hover:bg-zinc-900 hover:border-zinc-700 hover:text-white"
                     >
                       <svg className="size-4" viewBox="0 0 24 24" aria-hidden="true">
                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -356,110 +309,112 @@ export default function LandingPage() {
                 </div>
 
                 {/* Sub-text Trust Badges */}
-                <div className="mt-8 flex flex-wrap items-center gap-6 text-xs font-semibold text-slate-500">
+                <div className="mt-8 flex flex-wrap items-center gap-6 text-xs font-semibold text-zinc-400">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-positive font-bold" aria-hidden="true">✓</span> Zero unverified opinions
+                    <span className="text-red-500 font-bold" aria-hidden="true">✓</span> Zero unverified opinions
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="text-positive font-bold" aria-hidden="true">✓</span> Typed FACT · CALC · AI claims
+                    <span className="text-red-500 font-bold" aria-hidden="true">✓</span> Typed FACT · CALC · AI claims
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="text-positive font-bold" aria-hidden="true">✓</span> Rule-based contradiction detection
+                    <span className="text-red-500 font-bold" aria-hidden="true">✓</span> Rule-based contradiction detection
                   </span>
                 </div>
               </div>
 
-              {/* Visual Built From Real Components (Labelled "Example, synthetic data") */}
+              {/* Interactive Dossier Terminal Card (Labelled "Example, synthetic data") */}
               <div className="lg:col-span-5">
-                <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-                  {/* Visual Header Pill */}
-                  <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="relative rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-2xl ring-1 ring-red-950/60">
+                  {/* Visual Header with Terminal Controls */}
+                  <div className="mb-4 flex items-center justify-between border-b border-zinc-800/80 pb-3">
                     <div className="flex items-center gap-2">
-                      <span className="flex size-7 items-center justify-center rounded-lg bg-navy-900 text-xs font-bold text-white">
-                        V
-                      </span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      <div className="flex items-center gap-1.5 mr-2">
+                        <span className="size-2.5 rounded-full bg-red-600/80" />
+                        <span className="size-2.5 rounded-full bg-zinc-700" />
+                        <span className="size-2.5 rounded-full bg-zinc-800" />
+                      </div>
+                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                         Research Dossier Preview
                       </span>
                     </div>
-                    <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                    <span className="inline-flex items-center rounded-md border border-red-900/50 bg-red-950/40 px-2.5 py-0.5 text-[10px] font-bold text-red-400">
                       Example, synthetic data
                     </span>
                   </div>
 
                   {/* Stock Header Tile */}
-                  <div className="rounded-xl bg-slate-50 p-4">
+                  <div className="rounded-xl bg-[#121215] border border-zinc-800/80 p-4">
                     <div className="flex items-start justify-between">
                       <div>
-                        <h2 className="text-lg font-bold text-navy-900">Tata Consultancy Services</h2>
-                        <p className="text-xs font-medium text-slate-500">TCS · NSE · Technology</p>
+                        <h2 className="text-base font-bold text-white">Tata Consultancy Services</h2>
+                        <p className="text-xs font-medium text-zinc-400">TCS · NSE · Technology</p>
                       </div>
                       <div className="text-right">
-                        <span className="text-base font-bold text-navy-900">₹3,980.50</span>
-                        <p className="text-xs font-semibold text-positive">+1.2% (1D)</p>
+                        <span className="text-base font-black text-white">₹3,980.50</span>
+                        <p className="text-xs font-bold text-emerald-400">+1.2% (1D)</p>
                       </div>
                     </div>
-                    <p className="mt-2 text-[11px] text-slate-500">
+                    <p className="mt-2 text-[10px] text-zinc-500">
                       As of last completed session close (2026-11-05 15:30 IST)
                     </p>
                   </div>
 
                   {/* Agent Signal Alignment Row */}
                   <div className="mt-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                       Agent Signal Alignment (3 Aligned)
                     </p>
                     <div className="mt-2 grid grid-cols-4 gap-2 text-center text-xs">
-                      <div className="rounded-lg border border-slate-200 bg-white p-2">
-                        <span className="block text-[10px] text-slate-500">Fundamental</span>
-                        <span className="font-bold text-positive">Bullish</span>
+                      <div className="rounded-lg border border-zinc-800 bg-[#0c0c0e] p-2">
+                        <span className="block text-[10px] text-zinc-400">Fundamental</span>
+                        <span className="font-bold text-emerald-400">Bullish</span>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-white p-2">
-                        <span className="block text-[10px] text-slate-500">Technical</span>
-                        <span className="font-bold text-caution">Neutral</span>
+                      <div className="rounded-lg border border-zinc-800 bg-[#0c0c0e] p-2">
+                        <span className="block text-[10px] text-zinc-400">Technical</span>
+                        <span className="font-bold text-zinc-300">Neutral</span>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-white p-2">
-                        <span className="block text-[10px] text-slate-500">Sentiment</span>
-                        <span className="font-bold text-positive">Bullish</span>
+                      <div className="rounded-lg border border-zinc-800 bg-[#0c0c0e] p-2">
+                        <span className="block text-[10px] text-zinc-400">Sentiment</span>
+                        <span className="font-bold text-emerald-400">Bullish</span>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-white p-2">
-                        <span className="block text-[10px] text-slate-500">Risk Level</span>
-                        <span className="font-bold text-caution">Moderate</span>
+                      <div className="rounded-lg border border-zinc-800 bg-[#0c0c0e] p-2">
+                        <span className="block text-[10px] text-zinc-400">Risk Level</span>
+                        <span className="font-bold text-amber-400">Moderate</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Typed Claims Ledger Sample */}
                   <div className="mt-4 space-y-2">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                       Typed Evidence Ledger
                     </p>
-                    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                    <div className="rounded-lg border border-zinc-800 bg-[#0c0c0e] p-2.5 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-white">FACT</span>
-                        <span className="font-semibold text-slate-700">Source Verified Excerpt</span>
+                        <span className="rounded bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 text-[10px] font-black text-white">FACT</span>
+                        <span className="font-semibold text-zinc-300">Source Verified Excerpt</span>
                       </div>
-                      <p className="mt-1 text-slate-600 italic">
+                      <p className="mt-1 text-zinc-400 italic">
                         &quot;Consolidated net profit rose 5.0% YoY to ₹11,909 Cr for the quarter.&quot;
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                    <div className="rounded-lg border border-zinc-800 bg-[#0c0c0e] p-2.5 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">CALC</span>
-                        <span className="font-semibold text-slate-700">Mathematical Tool Re-run</span>
+                        <span className="rounded bg-emerald-950/60 border border-emerald-800/60 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">CALC</span>
+                        <span className="font-semibold text-zinc-300">Mathematical Tool Re-run</span>
                       </div>
-                      <p className="mt-1 text-slate-600">
+                      <p className="mt-1 text-zinc-400">
                         RSI (14-day): 54.2 · Annualised Volatility: 18.4% · Max Drawdown: -8.2%
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-2.5 text-xs">
+                    <div className="rounded-lg border border-red-950/60 bg-red-950/20 p-2.5 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">CONTRADICTION</span>
-                        <span className="font-semibold text-amber-900">Signal Divergence Detected</span>
+                        <span className="rounded bg-red-900/60 border border-red-800/80 px-1.5 py-0.5 text-[10px] font-bold text-red-300">CONTRADICTION</span>
+                        <span className="font-semibold text-red-300">Signal Divergence Detected</span>
                       </div>
-                      <p className="mt-1 text-amber-800">
+                      <p className="mt-1 text-red-400/90">
                         Fundamental Bullish (revenue growth +5.0%) vs Technical Neutral (price below SMA 50).
                       </p>
                     </div>
@@ -467,18 +422,41 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
+
+            {/* Live 20 NSE Large-Caps Ticker Ribbon */}
+            <div className="mt-14 border-t border-zinc-900 pt-6">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-3 text-center sm:text-left">
+                Tracked NSE 20 Large Caps · Asia/Kolkata 15:30 IST Session Closes
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+                {TICKER_SAMPLES.map((item) => (
+                  <div
+                    key={item.symbol}
+                    className="flex flex-col rounded-xl border border-zinc-800/80 bg-[#09090b] p-2.5 transition hover:border-red-600/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)]"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-white">{item.symbol}</span>
+                      <span className={`text-[10px] font-bold ${item.change.startsWith("+") ? "text-emerald-400" : "text-rose-400"}`}>
+                        {item.change}
+                      </span>
+                    </div>
+                    <span className="mt-1 text-xs font-medium text-zinc-400">{item.price}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
         {/* Features Section */}
-        <section id="features" aria-labelledby="features-heading" className="border-t border-slate-200 bg-white py-20 sm:py-28">
+        <section id="features" aria-labelledby="features-heading" className="border-t border-zinc-900 bg-[#050505] py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center">
-              <p className="text-xs font-bold uppercase tracking-widest text-primary">Comprehensive Capability Matrix</p>
-              <h2 id="features-heading" className="mt-3 text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-500">Comprehensive Capability Matrix</p>
+              <h2 id="features-heading" className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
                 Modules 1, 2 & Core Platform Capabilities
               </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600">
+              <p className="mx-auto mt-4 max-w-2xl text-base text-zinc-400">
                 Every feature status dynamically follows the API registry. Transparent, tested, and evidence-grounded.
               </p>
             </div>
@@ -499,28 +477,28 @@ export default function LandingPage() {
                 return (
                   <div
                     key={feature.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-6 shadow-sm transition hover:shadow-md"
+                    className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_25px_rgba(220,38,38,0.15)]"
                   >
                     <div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                           {feature.module}
                         </span>
                         <span
                           className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-semibold ${
                             isSupported
-                              ? "bg-positive-bg text-positive"
-                              : "bg-slate-100 text-slate-600"
+                              ? "bg-red-950/40 text-red-400 border border-red-900/50"
+                              : "bg-zinc-900 text-zinc-500 border border-zinc-800"
                           }`}
                         >
                           {badgeText}
                         </span>
                       </div>
-                      <h3 className="mt-4 text-base font-bold text-navy-900">{feature.title}</h3>
-                      <p className="mt-2 text-sm leading-6 text-slate-600">{feature.description}</p>
+                      <h3 className="mt-4 text-base font-bold text-white">{feature.title}</h3>
+                      <p className="mt-2 text-sm leading-6 text-zinc-400">{feature.description}</p>
                     </div>
-                    <div className="mt-5 border-t border-slate-100 pt-3">
-                      <span className="text-xs font-medium text-slate-400">
+                    <div className="mt-5 border-t border-zinc-800/80 pt-3">
+                      <span className="text-xs font-medium text-zinc-500">
                         {isSupported ? "✓ Available in current build" : "Planned in future roadmap"}
                       </span>
                     </div>
@@ -532,70 +510,70 @@ export default function LandingPage() {
         </section>
 
         {/* How It Works Section */}
-        <section id="how-it-works" aria-labelledby="how-it-works-heading" className="border-t border-slate-200 bg-slate-50 py-20 sm:py-28">
+        <section id="how-it-works" aria-labelledby="how-it-works-heading" className="border-t border-zinc-900 bg-black py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center">
-              <p className="text-xs font-bold uppercase tracking-widest text-primary">Multi-Agent Architecture</p>
-              <h2 id="how-it-works-heading" className="mt-3 text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-500">Multi-Agent Architecture</p>
+              <h2 id="how-it-works-heading" className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
                 How Veritas Generates Auditable Research
               </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600">
+              <p className="mx-auto mt-4 max-w-2xl text-base text-zinc-400">
                 A deterministic, bounded 5-stage pipeline orchestrated by LangGraph with parallel worker nodes.
               </p>
             </div>
 
-            <div className="mt-14 grid gap-8 md:grid-cols-5">
+            <div className="mt-14 grid gap-6 md:grid-cols-5">
               {/* Step 1 */}
-              <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">
+              <div className="relative rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_20px_rgba(220,38,38,0.2)]">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-sm font-black text-white shadow-md shadow-red-900/40">
                   1
                 </span>
-                <h3 className="mt-4 text-base font-bold text-navy-900">Plan & Cache</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
+                <h3 className="mt-4 text-base font-bold text-white">Plan & Cache</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   Validates ticker, enforces universe scope, and warms the market data snapshot cache.
                 </p>
               </div>
 
               {/* Step 2 */}
-              <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">
+              <div className="relative rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_20px_rgba(220,38,38,0.2)]">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-sm font-black text-white shadow-md shadow-red-900/40">
                   2
                 </span>
-                <h3 className="mt-4 text-base font-bold text-navy-900">Parallel Agents</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
+                <h3 className="mt-4 text-base font-bold text-white">Parallel Agents</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   Fundamental, Technical, and News agents run concurrently with bounded provider retries.
                 </p>
               </div>
 
               {/* Step 3 */}
-              <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">
+              <div className="relative rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_20px_rgba(220,38,38,0.2)]">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-sm font-black text-white shadow-md shadow-red-900/40">
                   3
                 </span>
-                <h3 className="mt-4 text-base font-bold text-navy-900">Risk & Contradictions</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
+                <h3 className="mt-4 text-base font-bold text-white">Risk & Contradictions</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   Computes volatility and maximum drawdown, then executes the rule-based contradiction matrix.
                 </p>
               </div>
 
               {/* Step 4 */}
-              <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">
+              <div className="relative rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_20px_rgba(220,38,38,0.2)]">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-sm font-black text-white shadow-md shadow-red-900/40">
                   4
                 </span>
-                <h3 className="mt-4 text-base font-bold text-navy-900">Claim Verification</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
+                <h3 className="mt-4 text-base font-bold text-white">Claim Verification</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   FACT quotes verified against stored document text; CALCULATED metrics verified against tool logic.
                 </p>
               </div>
 
               {/* Step 5 */}
-              <div className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">
+              <div className="relative rounded-2xl border border-zinc-800 bg-[#09090b] p-6 shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_20px_rgba(220,38,38,0.2)]">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-sm font-black text-white shadow-md shadow-red-900/40">
                   5
                 </span>
-                <h3 className="mt-4 text-base font-bold text-navy-900">Dossier Assembly</h3>
-                <p className="mt-2 text-xs leading-5 text-slate-600">
+                <h3 className="mt-4 text-base font-bold text-white">Dossier Assembly</h3>
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   Assembles the verified report with source links, signals, and exportable Markdown and PDF views.
                 </p>
               </div>
@@ -604,62 +582,62 @@ export default function LandingPage() {
         </section>
 
         {/* Data & Sources Section */}
-        <section id="data-sources" aria-labelledby="data-sources-heading" className="border-t border-slate-200 bg-white py-20 sm:py-28">
+        <section id="data-sources" aria-labelledby="data-sources-heading" className="border-t border-zinc-900 bg-[#050505] py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid items-center gap-12 lg:grid-cols-2">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-primary">Honest Disclosure</p>
-                <h2 id="data-sources-heading" className="mt-3 text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-500">Honest Disclosure</p>
+                <h2 id="data-sources-heading" className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
                   Data Providers & Session Timing
                 </h2>
-                <p className="mt-4 text-base leading-7 text-slate-600">
+                <p className="mt-4 text-base leading-7 text-zinc-400">
                   Veritas is fully transparent about data sources and limitations. All market prices represent daily session data as of the last completed trading session.
                 </p>
 
                 <div className="mt-8 space-y-4">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <h3 className="text-sm font-bold text-navy-900">Daily Market Data</h3>
-                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                  <div className="rounded-xl border border-zinc-800 bg-[#09090b] p-4 transition hover:border-zinc-700">
+                    <h3 className="text-sm font-bold text-white">Daily Market Data</h3>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">
                       Sourced via unofficial Yahoo Finance library. Completed session bars only; mid-session unfinished bars before 16:00 IST are dropped to maintain statistical integrity.
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <h3 className="text-sm font-bold text-navy-900">News & Headlines</h3>
-                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                  <div className="rounded-xl border border-zinc-800 bg-[#09090b] p-4 transition hover:border-zinc-700">
+                    <h3 className="text-sm font-bold text-white">News & Headlines</h3>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">
                       Google News RSS headlines. Filtered post-fetch to exclude generic quote pages, chart index pages, and auto-generated price commentary from sentiment scoring.
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <h3 className="text-sm font-bold text-navy-900">Auditability & Timestamps</h3>
-                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                  <div className="rounded-xl border border-zinc-800 bg-[#09090b] p-4 transition hover:border-zinc-700">
+                    <h3 className="text-sm font-bold text-white">Auditability & Timestamps</h3>
+                    <p className="mt-1 text-xs leading-5 text-zinc-400">
                       Every dataset links directly to historical provider URLs with as-of dates and retrieval timestamps in Asia/Kolkata (IST).
                     </p>
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-zinc-800 bg-[#09090b] p-8 text-white shadow-xl">
+              <div className="rounded-2xl border border-zinc-800 bg-[#09090b] p-8 text-white shadow-xl ring-1 ring-red-950/40">
                 <h3 className="text-lg font-bold text-white">System Limitations & Boundaries</h3>
                 <p className="mt-2 text-xs leading-5 text-zinc-400">
                   Clear boundaries documented in line with our academic research guidelines:
                 </p>
                 <ul className="mt-6 space-y-3.5 text-xs text-zinc-300">
                   <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-amber-400">•</span>
+                    <span className="font-bold text-red-500">•</span>
                     <span><strong>Not Official Filings:</strong> Financial data is sourced from unofficial feeds and not directly from regulatory exchange-filed statements.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-amber-400">•</span>
+                    <span className="font-bold text-red-500">•</span>
                     <span><strong>Banking & NBFC Sector Metrics:</strong> Operating income and debt-to-equity ratios are excluded for financial institutions due to differing capital structures.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-amber-400">•</span>
+                    <span className="font-bold text-red-500">•</span>
                     <span><strong>Historical Replay Scope:</strong> Point-in-time replay reproduces historical technical indicators; news feeds are not stored historically.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="font-bold text-amber-400">•</span>
+                    <span className="font-bold text-red-500">•</span>
                     <span><strong>Data Provider Fallbacks:</strong> Single background worker with rate-limited quotas (3 active tasks, 30 tasks per day per account).</span>
                   </li>
                 </ul>
@@ -669,14 +647,14 @@ export default function LandingPage() {
         </section>
 
         {/* Scope & Not Investment Advice Section */}
-        <section id="scope" aria-labelledby="scope-heading" className="border-t border-slate-200 bg-slate-50 py-20 sm:py-28">
+        <section id="scope" aria-labelledby="scope-heading" className="border-t border-zinc-900 bg-black py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center">
-              <p className="text-xs font-bold uppercase tracking-widest text-primary">Universe & Compliance</p>
-              <h2 id="scope-heading" className="mt-3 text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-500">Universe & Compliance</p>
+              <h2 id="scope-heading" className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
                 Supported Scope & Compliance Notice
               </h2>
-              <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600">
+              <p className="mx-auto mt-4 max-w-2xl text-base text-zinc-400">
                 Veritas operates over a fixed universe of {supportedCount} liquid Indian equities across major economic sectors.
               </p>
             </div>
@@ -691,22 +669,22 @@ export default function LandingPage() {
               ].map((ticker) => (
                 <span
                   key={ticker}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-900 shadow-sm"
+                  className="rounded-lg border border-zinc-800 bg-[#09090b] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:border-red-600/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.25)]"
                 >
                   {ticker}
                 </span>
               ))}
             </div>
 
-            {/* Not Investment Advice Box */}
-            <div className="mt-14 rounded-2xl border border-amber-300 bg-amber-50/80 p-8 text-center sm:p-10">
-              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-amber-100 text-amber-800" aria-hidden="true">
+            {/* Not Investment Advice Box with Executive Crimson Ring */}
+            <div className="mt-14 rounded-2xl border border-red-900/60 bg-[#09090b] p-8 text-center sm:p-10 shadow-2xl ring-1 ring-red-950/60">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-red-950/60 border border-red-900/60 text-red-400" aria-hidden="true">
                 ℹ
               </div>
-              <h3 className="mt-4 text-base font-bold text-amber-900">
+              <h3 className="mt-4 text-base font-bold text-white">
                 Important Notice: Not Investment Advice
               </h3>
-              <p className="mx-auto mt-3 max-w-3xl text-sm leading-6 text-amber-800">
+              <p className="mx-auto mt-3 max-w-3xl text-sm leading-6 text-zinc-400">
                 Veritas Equity Research is an academic and research platform designed to evaluate evidence verification and multi-agent coordination in equity analysis. It does not provide financial advice, personalized recommendations, or buy/sell/hold ratings. All insights are rule-based and derived deterministically from historical data.
               </p>
             </div>
@@ -714,15 +692,15 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* Semantic Footer */}
-      <footer role="contentinfo" className="border-t border-navy-950 bg-navy-950 text-slate-400 py-12">
+      {/* Semantic Institutional Footer */}
+      <footer role="contentinfo" className="border-t border-zinc-900 bg-black text-zinc-500 py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center justify-between gap-6 sm:flex-row">
             <div className="flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-base font-bold text-white">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 to-red-800 text-base font-black text-white shadow-md shadow-red-900/40">
                 V
               </span>
-              <span className="text-base font-bold text-white">Veritas Equity Research</span>
+              <span className="text-base font-black text-white tracking-tight">Veritas Equity Research</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-6 text-xs font-semibold">
@@ -735,7 +713,7 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="mt-8 border-t border-white/10 pt-8 text-center text-xs text-slate-500">
+          <div className="mt-8 border-t border-zinc-900 pt-8 text-center text-xs text-zinc-500">
             <p>
               Built with FastAPI, LangGraph, React, TypeScript, and PostgreSQL. Strict claim verification with stored source citations.
             </p>

@@ -111,7 +111,7 @@ export default function HomePage() {
               Welcome back, {displayName}
             </h1>
             <p className="mt-1.5 text-sm text-zinc-300 leading-relaxed">
-              Explore, analyze and make informed investment.
+              Explore, analyze, and verify Indian large-cap equities with auditable multi-agent intelligence.
             </p>
             <div className="mt-5">
               <button
