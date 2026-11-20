@@ -97,7 +97,7 @@ export default function PreferencesPage() {
                   Target exchange for stock discovery, historical quotes, and company filings.
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-full bg-black px-2.5 py-1 text-xs font-bold text-white border border-black">
                 <span>{selectedMarket} Active</span>
               </span>
             </div>
@@ -158,7 +158,7 @@ export default function PreferencesPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#ff0000] px-6 text-sm font-bold text-white shadow-sm transition hover:bg-[#cc0000] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff0000] disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save Preferences"}
             </button>

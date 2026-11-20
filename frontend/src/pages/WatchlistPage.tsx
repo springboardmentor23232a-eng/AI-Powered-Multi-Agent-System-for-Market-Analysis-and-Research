@@ -257,8 +257,8 @@ export default function WatchlistPage() {
                 title="Click to view, double-click to rename"
                 className={`group flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition select-none ${
                   isActive
-                    ? "bg-navy-900 text-white shadow-md shadow-navy-900/20"
-                    : "bg-white border border-slate-200/80 text-slate-700 hover:border-slate-300 hover:bg-slate-100/60 hover:text-navy-900"
+                    ? "bg-black text-white shadow-md ring-1 ring-black"
+                    : "bg-white border border-zinc-200 text-zinc-700 hover:border-black hover:text-black"
                 }`}
               >
                 <span>{name}</span>

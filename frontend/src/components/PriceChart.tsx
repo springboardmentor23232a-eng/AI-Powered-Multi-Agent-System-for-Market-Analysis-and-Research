@@ -122,33 +122,33 @@ export default function PriceChart({
     ? pointsData[hoverIndex]
     : pointsData[pointsData.length - 1];
 
-  const strokeColor = isUp ? "#10b981" : "#f43f5e";
+  const strokeColor = "#ff0000";
 
   return (
     <div
-      className={`rounded-2xl border border-slate-800 bg-slate-950 p-6 text-white shadow-xl ${className}`}
+      className={`rounded-2xl border border-zinc-800 bg-black p-6 text-white shadow-2xl ${className}`}
       data-testid="price-chart-container"
     >
       {/* Chart Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-800/80 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
               {ticker ? `${ticker} · Historical OHLCV` : "Historical OHLCV"}
             </span>
-            <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+            <span className="rounded bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-300 border border-zinc-800">
               NSE Daily Close
             </span>
           </div>
 
           <div className="mt-1 flex flex-wrap items-baseline gap-3">
-            <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white" data-testid="chart-active-price">
+            <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-mono" data-testid="chart-active-price">
               {activePoint ? currency(activePoint.row.close) : "—"}
             </span>
             {activePoint && (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-bold ${
-                  isUp ? "text-emerald-400" : "text-rose-400"
+                  isUp ? "text-white" : "text-red-500"
                 }`}
               >
                 <span>{isUp ? "▲ +" : "▼ "}</span>
@@ -156,14 +156,14 @@ export default function PriceChart({
                 <span>({isUp ? "+" : ""}{netChangePct.toFixed(2)}% in {range})</span>
               </span>
             )}
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-zinc-400">
               {activePoint ? shortDate(activePoint.row.date) : ""}
             </span>
           </div>
         </div>
 
         {/* Timeframe Range Selector */}
-        <div className="flex items-center gap-1 rounded-xl bg-slate-900 p-1 border border-slate-800">
+        <div className="flex items-center gap-1 rounded-xl bg-zinc-950 p-1 border border-zinc-800">
           {(["1W", "1M", "3M", "6M", "1Y", "5Y"] as ChartRange[]).map((r) => (
             <button
               key={r}
@@ -171,8 +171,8 @@ export default function PriceChart({
               onClick={() => onRangeChange(r)}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                 range === r
-                  ? "bg-primary text-white shadow-sm"
-                  : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                  ? "bg-[#ff0000] text-white shadow-md font-bold"
+                  : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
               }`}
             >
               {r}

@@ -35,3 +35,4 @@ describe("ResearchHubPage component", () => {
     expect(html).toContain("Dossier Synthesizer");
   });
 });
+

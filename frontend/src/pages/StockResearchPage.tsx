@@ -203,32 +203,32 @@ export default function StockResearchPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-3xl font-extrabold tracking-tight text-navy-900">{ticker}</h1>
-              <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-bold text-primary">NSE</span>
+              <h1 className="text-3xl font-black tracking-tight text-black">{ticker}</h1>
+              <span className="rounded-md bg-red-50 px-2 py-0.5 text-xs font-bold text-[#ff0000] border border-red-200">NSE</span>
               {overview?.sector && (
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-800 border border-zinc-200">
                   {overview.sector}
                 </span>
               )}
               {overview?.industry && (
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">
                   {overview.industry}
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-zinc-600">
               {overview?.name || ticker}
             </p>
 
             {/* Price & Change */}
             <div className="mt-4 flex flex-wrap items-baseline gap-3">
-              <span className="text-3xl font-bold text-slate-900">
+              <span className="text-3xl font-black font-mono text-black">
                 {overview?.last_close != null ? currency(overview.last_close) : "—"}
               </span>
               {overview?.change != null && (
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
-                    isUp ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                    isUp ? "bg-black text-white" : "bg-[#ff0000] text-white"
                   }`}
                 >
                   {isUp ? "+" : ""}
@@ -238,7 +238,7 @@ export default function StockResearchPage() {
                   )}
                 </span>
               )}
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-zinc-500">
                 {overview?.as_of ? `As of ${overview.as_of} (Last completed session)` : "Daily data"}
               </span>
             </div>
@@ -249,10 +249,10 @@ export default function StockResearchPage() {
             <button
               type="button"
               onClick={handleToggleWatch}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition shadow-sm ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-bold transition shadow-sm ${
                 isWatched
-                  ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "border-[#ff0000] bg-red-50 text-[#ff0000]"
+                  : "border-zinc-300 bg-white text-black hover:bg-zinc-50"
               }`}
             >
               <Icon name="watchlist" size={16} />
@@ -263,10 +263,10 @@ export default function StockResearchPage() {
               type="button"
               onClick={handleStartResearch}
               disabled={startingResearch}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-hover transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff0000] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#cc0000] transition disabled:opacity-50"
             >
               <Icon name="search" size={16} />
-              <span>{startingResearch ? "Starting..." : "Run Research"}</span>
+              <span>{startingResearch ? "Starting..." : "Run Multi-Agent Research"}</span>
             </button>
 
             <button
@@ -335,8 +335,8 @@ export default function StockResearchPage() {
               onClick={() => setActiveTab(tab.key)}
               className={`pb-3 text-sm font-semibold transition border-b-2 ${
                 activeTab === tab.key
-                  ? "border-primary text-primary"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                  ? "border-[#ff0000] text-[#ff0000] font-bold"
+                  : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-black"
               }`}
             >
               {tab.label}

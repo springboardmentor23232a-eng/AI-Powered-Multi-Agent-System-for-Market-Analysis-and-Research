@@ -99,25 +99,25 @@ export default function HomePage() {
 
   return (
     <div className="space-y-6">
-      {/* 1. Hero Welcome Card (Matching Panel 2) */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-7 text-white shadow-lg">
-        {/* Subtle ambient lighting circles */}
-        <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-blue-400/20 blur-3xl" />
-        <div className="pointer-events-none absolute left-1/3 -bottom-16 h-48 w-48 rounded-full bg-indigo-500/20 blur-2xl" />
+      {/* 1. Hero Welcome Card (Executive Black, Pure Red & White) */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-black via-zinc-950 to-neutral-900 border border-zinc-800 p-7 text-white shadow-2xl">
+        {/* Subtle ambient red atmospheric glow */}
+        <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-red-600/15 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/3 -bottom-16 h-48 w-48 rounded-full bg-red-600/10 blur-2xl" />
 
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div className="max-w-xl">
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
+            <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">
               Welcome back, {displayName}
             </h1>
-            <p className="mt-1.5 text-sm text-blue-100/90 leading-relaxed">
+            <p className="mt-1.5 text-sm text-zinc-300 leading-relaxed">
               Explore, analyze and make informed investment.
             </p>
             <div className="mt-5">
               <button
                 type="button"
                 onClick={focusSearch}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-500 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-900/30 transition hover:from-indigo-400 hover:to-blue-400 focus-visible:outline-2 focus-visible:outline-white"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#ff0000] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-red-950/60 transition hover:bg-[#cc0000] focus-visible:outline-2 focus-visible:outline-white"
               >
                 <span>Start Research</span>
                 <span className="text-base leading-none">→</span>
@@ -125,21 +125,21 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Futuristic Glowing AI Chip (Matching Panel 2) */}
+          {/* Futuristic Glowing AI Chip (Black, Pure Red & White) */}
           <div className="hidden sm:flex items-center justify-center pr-2">
-            <div className="relative flex h-24 w-24 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-400/30 via-indigo-500/20 to-blue-600/40 p-[2px] shadow-[0_0_35px_rgba(59,130,246,0.45)] ring-1 ring-blue-300/40 backdrop-blur-md">
-              <div className="flex h-full w-full flex-col items-center justify-center rounded-[14px] bg-[#0A163B]/80 border border-blue-400/30">
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-2xl bg-black p-[2px] shadow-[0_0_35px_rgba(255,0,0,0.35)] ring-1 ring-red-600/40 backdrop-blur-md">
+              <div className="flex h-full w-full flex-col items-center justify-center rounded-[14px] bg-zinc-950/90 border border-red-600/30">
                 <div className="relative">
-                  <span className="text-2xl font-black tracking-widest text-transparent bg-clip-text bg-gradient-to-b from-white via-blue-100 to-blue-300 drop-shadow-[0_0_10px_rgba(96,165,250,0.8)]">
+                  <span className="text-2xl font-black tracking-widest text-white drop-shadow-[0_0_10px_rgba(255,0,0,0.8)]">
                     AI
                   </span>
-                  <div className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                  <div className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-emerald-400" />
+                  <div className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-[#ff0000] animate-ping" />
+                  <div className="absolute -top-1 -right-2 h-2 w-2 rounded-full bg-[#ff0000]" />
                 </div>
                 <div className="mt-1 flex items-center gap-1">
-                  <span className="h-1 w-1 rounded-full bg-blue-400" />
-                  <span className="h-1 w-3 rounded-full bg-blue-400/60" />
-                  <span className="h-1 w-1 rounded-full bg-blue-400" />
+                  <span className="h-1 w-1 rounded-full bg-[#ff0000]" />
+                  <span className="h-1 w-3 rounded-full bg-white/60" />
+                  <span className="h-1 w-1 rounded-full bg-[#ff0000]" />
                 </div>
               </div>
             </div>
@@ -148,9 +148,9 @@ export default function HomePage() {
       </section>
 
       {/* 2. Company Search Card */}
-      <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <section className="rounded-xl border border-zinc-200/90 bg-white p-5 shadow-sm">
         <div className="relative">
-          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
             <Icon name="search" size={18} />
           </span>
           <input
@@ -160,32 +160,32 @@ export default function HomePage() {
             placeholder="Search for a company (e.g. INFY, TCS, RELIANCE)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 transition"
+            className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 py-2.5 pl-10 pr-4 text-sm text-black placeholder:text-zinc-400 focus:border-[#ff0000] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#ff0000]/20 transition"
           />
           {searching && (
-            <span className="absolute inset-y-0 right-0 flex items-center pr-4 text-xs text-slate-400">
+            <span className="absolute inset-y-0 right-0 flex items-center pr-4 text-xs font-semibold text-[#ff0000]">
               Searching...
             </span>
           )}
         </div>
-        <p className="mt-1 text-[11px] text-slate-400">
+        <p className="mt-1 text-[11px] text-zinc-500">
           Supported universe: 20 liquid NSE equities (e.g. INFY, TCS, RELIANCE). US equities (AAPL, TSLA) are out of scope.
         </p>
 
         {/* Autocomplete Dropdown */}
         {hits.length > 0 && (
-          <ul className="mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
+          <ul className="mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl">
             {hits.map((h) => (
               <li
                 key={h.ticker}
-                className="flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 transition text-sm"
+                className="flex items-center justify-between px-4 py-2.5 hover:bg-zinc-50 transition text-sm border-b border-zinc-100 last:border-0"
               >
                 <Link
                   to={`/stocks/${h.ticker}`}
-                  className="flex flex-col hover:text-primary transition"
+                  className="flex flex-col hover:text-[#ff0000] transition"
                 >
-                  <span className="font-bold text-navy-900">{h.ticker}</span>
-                  <span className="text-xs text-slate-500 line-clamp-1">{h.name}</span>
+                  <span className="font-bold text-black">{h.ticker}</span>
+                  <span className="text-xs text-zinc-500 line-clamp-1">{h.name}</span>
                 </Link>
                 <div className="flex items-center gap-2">
                   <button
@@ -200,14 +200,14 @@ export default function HomePage() {
                         await refresh();
                       })
                     }
-                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+                    className="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:bg-zinc-100 transition"
                   >
                     {watching.has(h.ticker) ? "Unwatch" : "Watch"}
                   </button>
                   <button
                     type="button"
                     onClick={() => startResearch(h.ticker)}
-                    className="rounded-lg bg-navy-900 px-3.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                    className="rounded-lg bg-black px-3.5 py-1 text-xs font-bold text-white shadow-sm hover:bg-[#ff0000] transition"
                   >
                     Research
                   </button>
@@ -331,21 +331,21 @@ export default function HomePage() {
               {history.slice(0, 4).map((t) => (
                 <div
                   key={t.task_id}
-                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 p-3.5 transition hover:bg-slate-50 hover:border-slate-200"
+                  className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-3.5 transition hover:border-black"
                 >
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100/70 text-primary font-bold text-xs uppercase shadow-sm">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-black text-white font-black text-xs uppercase shadow-sm">
                       {t.ticker.slice(0, 3)}
                     </div>
                     <div>
                       <Link
                         to={`/stocks/${t.ticker}`}
-                        className="font-bold text-sm text-navy-900 hover:text-primary transition"
+                        className="font-bold text-sm text-black hover:text-[#ff0000] transition"
                       >
                         {t.company_name ? `${t.company_name} (${t.ticker})` : t.ticker}
                       </Link>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                        <span className="font-medium text-slate-600">{formatTaskStatus(t.status)}</span>
+                      <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+                        <span className="font-semibold text-black">{formatTaskStatus(t.status)}</span>
                         <span>·</span>
                         <span>{formatTimeAgo(t.created_at)}</span>
                       </div>
@@ -354,7 +354,7 @@ export default function HomePage() {
 
                   <Link
                     to={`/research/${t.task_id}`}
-                    className="inline-flex items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3.5 py-1.5 text-xs font-bold transition shadow-xs"
+                    className="inline-flex items-center justify-center rounded-lg bg-black hover:bg-[#ff0000] text-white px-3.5 py-1.5 text-xs font-bold transition shadow-xs"
                   >
                     View Report
                   </Link>

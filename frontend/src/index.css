@@ -1,58 +1,64 @@
 @import "tailwindcss";
 
 @theme {
-  --color-navy-900: #17284A;
-  --color-navy-950: #04173F;
-  --color-title-bar: #102652;
-  --color-primary: #284FF5;
-  --color-primary-hover: #1E3FD1;
-  --color-bg: #F4F7FD;
-  --color-card: #FFFFFF;
-  --color-card-border: #E2E8F0;
-  --color-positive: #047857;
-  --color-positive-bg: #B4F3D0;
-  --color-caution: #B45309;
-  --color-caution-bg: #FDF2DF;
-  --color-negative: #B91C1C;
-  --color-negative-bg: #FEE2E2;
-  --shadow-card: 0 8px 26px rgb(23 40 74 / 8%);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-black: #000000;
+  --color-white: #ffffff;
+  --color-pure-red: #ff0000;
+  --color-navy-900: #000000;
+  --color-navy-950: #09090b;
+  --color-title-bar: #000000;
+  --color-primary: #ff0000;
+  --color-primary-hover: #cc0000;
+  --color-bg: #f8f9fa;
+  --color-card: #ffffff;
+  --color-card-border: #e4e4e7;
+  --color-positive: #000000;
+  --color-positive-bg: #f4f4f5;
+  --color-caution: #ff0000;
+  --color-caution-bg: #fee2e2;
+  --color-negative: #ff0000;
+  --color-negative-bg: #fee2e2;
+  --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 html { font-family: var(--font-sans); }
 body { @apply bg-bg text-slate-900 antialiased; font-variant-numeric: tabular-nums; }
 
-.focus-ring:focus-visible { outline: 2px solid #284FF5; outline-offset: 2px; }
+.focus-ring:focus-visible { outline: 2px solid #ff0000; outline-offset: 2px; }
 
-.shell-sidebar { background: linear-gradient(180deg, #17284A 0%, #04173F 100%); }
-.shell-nav-link { @apply flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-blue-100 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white; }
-.shell-nav-link-active { @apply bg-primary text-white hover:bg-primary-hover; }
+/* 3-Color Shell Navigation: Black, Pure Red, White */
+.shell-sidebar { background: #000000; border-right: 1px solid #27272a; }
+.shell-nav-link { @apply flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white; }
+.shell-nav-link-active { @apply bg-[#ff0000] text-white hover:bg-[#cc0000] font-bold shadow-md shadow-red-950/50; }
 
-.auth-page { background: radial-gradient(ellipse at 12% 0%, #dbeafe 0%, #F4F7FD 44%, #eef2ff 100%); }
-.auth-panel { border: 1px solid #dbe3f0; background: white; }
-.auth-art { background: linear-gradient(120deg, #04173F 0%, #17284A 62%, #284FF5 160%); }
+/* Authentication Panels */
+.auth-page { background: #000000; }
+.auth-panel { border: 1px solid #27272a; background: #ffffff; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+.auth-art { background: linear-gradient(135deg, #000000 0%, #18181b 60%, #ff0000 160%); }
 .auth-card { min-width: 0; }
-.auth-label { @apply block text-sm font-semibold text-slate-800; }
-.auth-input { @apply mt-1.5 block min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-900 placeholder:text-slate-500; }
-.auth-primary { @apply inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60; }
-.auth-alert { @apply rounded-lg border border-negative/20 bg-negative-bg px-3 py-2 text-sm font-medium text-negative; }
+.auth-label { @apply block text-sm font-bold text-black; }
+.auth-input { @apply mt-1.5 block min-h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 text-sm font-normal text-black placeholder:text-zinc-400 focus:border-[#ff0000] focus:ring-2 focus:ring-[#ff0000]/20 focus:outline-none; }
+.auth-primary { @apply inline-flex min-h-12 items-center justify-center rounded-xl bg-[#ff0000] px-5 text-sm font-bold text-white shadow-sm transition hover:bg-[#cc0000] disabled:cursor-wait disabled:opacity-60; }
+.auth-alert { @apply rounded-lg border border-[#ff0000]/30 bg-red-50 px-3 py-2 text-sm font-semibold text-[#ff0000]; }
 
-.report h1 { @apply text-2xl font-semibold mb-2; }
-.report h2 { @apply text-lg font-semibold mt-6 mb-2 border-b border-slate-200 pb-1; }
-.report p { @apply my-2 text-sm leading-relaxed; }
-.report ul { @apply my-2 space-y-1; }
+/* Research Dossier Markdown Report */
+.report h1 { @apply text-2xl font-black text-black mb-2; }
+.report h2 { @apply text-lg font-bold text-black mt-6 mb-2 border-b border-zinc-200 pb-1; }
+.report p { @apply my-2 text-sm leading-relaxed text-zinc-800; }
+.report ul { @apply my-2 space-y-1 text-zinc-800; }
 .report li { @apply text-sm leading-relaxed; }
-.report blockquote { @apply my-2 border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm; }
-.report table { @apply my-3 w-full text-sm; display: block; overflow-x: auto; }
-.report th { @apply text-left font-medium border-b border-slate-300 px-2 py-1; }
-.report td { @apply border-b border-slate-100 px-2 py-1 align-top; }
-.report a { @apply text-blue-700 underline; }
-.report hr { @apply my-4 border-slate-200; }
+.report blockquote { @apply my-2 border-l-4 border-[#ff0000] bg-red-50/60 px-3 py-2 text-sm text-zinc-900; }
+.report table { @apply my-3 w-full text-sm border-collapse; display: block; overflow-x: auto; }
+.report th { @apply text-left font-bold text-black border-b-2 border-black px-3 py-1.5 bg-zinc-50; }
+.report td { @apply border-b border-zinc-200 px-3 py-2 align-top text-zinc-800; }
+.report a { @apply text-[#ff0000] font-semibold underline; }
+.report hr { @apply my-4 border-zinc-200; }
 
 @media print {
   @page { margin: 14mm; }
 
-  body { background: white !important; }
+  body { background: white !important; color: black !important; }
   body * { visibility: hidden !important; }
   .print-report, .print-report * { visibility: visible !important; }
   .print-report {

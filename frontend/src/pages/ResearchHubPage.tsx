@@ -86,17 +86,18 @@ export default function ResearchHubPage() {
       </nav>
 
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-2">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm space-y-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+            <h1 className="text-2xl font-black tracking-tight text-black">
               Multi-Agent Research Pipeline
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-zinc-600">
               Orchestrate autonomous specialized agents for fundamental, technical, news, and risk evaluations with strict evidence verification.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-primary ring-1 ring-primary/20">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black px-3 py-1 text-xs font-bold text-white border border-black">
+            <span className="size-2 rounded-full bg-[#ff0000] animate-pulse" />
             <span>LangGraph Supervisor Active</span>
           </span>
         </div>
@@ -158,12 +159,12 @@ export default function ResearchHubPage() {
               type="button"
               onClick={handleLaunch}
               disabled={launching}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-2.5 px-4 text-sm font-semibold text-white shadow-md hover:bg-primary-hover transition disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff0000] py-2.5 px-4 text-sm font-bold text-white shadow-md hover:bg-[#cc0000] transition disabled:opacity-50"
             >
               <Icon name="search" size={16} />
               <span>{launching ? "Initiating Agents..." : "Start Research Workflow"}</span>
             </button>
-            <p className="mt-1 text-center text-[11px] text-slate-400">
+            <p className="mt-1 text-center text-[11px] text-zinc-400">
               Parallel execution · Bounded retries
             </p>
           </div>
@@ -171,17 +172,17 @@ export default function ResearchHubPage() {
 
         {/* Quick Stock Chips */}
         <div>
-          <span className="block text-xs font-semibold text-slate-500 mb-2">Quick Select:</span>
+          <span className="block text-xs font-semibold text-zinc-500 mb-2">Quick Select:</span>
           <div className="flex flex-wrap gap-1.5">
             {UNIVERSE_TICKERS.map((t) => (
               <button
                 key={t.ticker}
                 type="button"
                 onClick={() => setSelectedTicker(t.ticker)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                   selectedTicker === t.ticker
-                    ? "bg-navy-900 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    ? "bg-black text-white shadow-sm"
+                    : "bg-zinc-100 text-zinc-800 hover:bg-zinc-200 border border-zinc-200"
                 }`}
               >
                 {t.ticker}
@@ -193,29 +194,29 @@ export default function ResearchHubPage() {
 
       {/* Active Running Tasks (if any) */}
       {activeTasks.length > 0 && (
-        <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-6 shadow-card space-y-4">
+        <div className="rounded-2xl border border-red-200 bg-red-50/40 p-6 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full bg-blue-600 animate-ping" />
-            <h2 className="text-base font-bold text-navy-900">Active Research Workflows ({activeTasks.length})</h2>
+            <span className="size-2.5 rounded-full bg-[#ff0000] animate-ping" />
+            <h2 className="text-base font-bold text-black">Active Research Workflows ({activeTasks.length})</h2>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {activeTasks.map((task) => (
               <div
                 key={task.task_id}
-                className="flex items-center justify-between rounded-xl border border-blue-200 bg-white p-4 shadow-sm"
+                className="flex items-center justify-between rounded-xl border border-red-200 bg-white p-4 shadow-sm"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-navy-900">{task.ticker}</span>
+                    <span className="font-bold text-black">{task.ticker}</span>
                     <StatusPill status={task.status} />
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-zinc-500">
                     Started {shortDate(task.created_at)} · {task.requested_period || "2y"}
                   </p>
                 </div>
                 <Link
                   to={`/research/${task.task_id}`}
-                  className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover transition"
+                  className="rounded-lg bg-[#ff0000] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#cc0000] transition"
                 >
                   View Live Progress →
                 </Link>
@@ -226,57 +227,57 @@ export default function ResearchHubPage() {
       )}
 
       {/* 7-Agent Architecture Flow Visualizer */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm space-y-4">
         <div>
-          <h2 className="text-base font-bold text-navy-900">Multi-Agent Workflow Stages</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base font-bold text-black">Multi-Agent Workflow Stages</h2>
+          <p className="text-xs text-zinc-500">
             Autonomous execution architecture coordinated by the LangGraph Supervisor.
           </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {AGENT_PIPELINE.map((stage) => (
-            <div key={stage.step} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 space-y-1">
-              <span className="text-[10px] font-bold font-mono text-primary uppercase">{stage.step}</span>
-              <h3 className="text-xs font-bold text-navy-900">{stage.name}</h3>
-              <p className="text-[11px] text-slate-500 leading-relaxed">{stage.desc}</p>
+            <div key={stage.step} className="rounded-xl border border-zinc-100 bg-zinc-50/70 p-3.5 space-y-1">
+              <span className="text-[10px] font-black font-mono text-[#ff0000] uppercase">{stage.step}</span>
+              <h3 className="text-xs font-bold text-black">{stage.name}</h3>
+              <p className="text-[11px] text-zinc-600 leading-relaxed">{stage.desc}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* Recent Research Dossiers Archive */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
           <div>
-            <h2 className="text-base font-bold text-navy-900">Recent Research Dossiers</h2>
-            <p className="text-xs text-slate-500">Completed analyst evaluations with verified claim citations.</p>
+            <h2 className="text-base font-bold text-black">Recent Research Dossiers</h2>
+            <p className="text-xs text-zinc-500">Completed analyst evaluations with verified claim citations.</p>
           </div>
-          <Link to="/history" className="text-xs font-semibold text-primary hover:underline">
+          <Link to="/history" className="text-xs font-semibold text-[#ff0000] hover:underline">
             View All History ({tasks.length}) →
           </Link>
         </div>
 
         {completedTasks.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400">
+          <div className="py-8 text-center text-xs text-zinc-400">
             No completed research reports available yet. Launch your first research task above.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-zinc-100">
             {completedTasks.slice(0, 8).map((t) => (
               <div key={t.task_id} className="flex flex-col sm:flex-row sm:items-center justify-between py-3 gap-2">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-10 items-center justify-center rounded-xl bg-blue-100/70 text-primary font-bold text-xs uppercase shadow-sm">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-black text-white font-black text-xs uppercase shadow-sm">
                     {t.ticker.slice(0, 3)}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <Link to={`/stocks/${t.ticker}`} className="font-bold text-sm text-navy-900 hover:text-primary transition">
+                      <Link to={`/stocks/${t.ticker}`} className="font-bold text-sm text-black hover:text-[#ff0000] transition">
                         {t.company_name ? `${t.company_name} (${t.ticker})` : t.ticker}
                       </Link>
                       <StatusPill status={t.status} />
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
                       <span>NSE</span>
                       <span>·</span>
                       <span>{t.requested_period || "2y"}</span>

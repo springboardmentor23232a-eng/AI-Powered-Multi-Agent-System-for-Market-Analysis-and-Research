@@ -221,25 +221,25 @@ export default function ResearchPage() {
                   key={step.id}
                   className={`flex flex-col justify-between rounded-xl border p-3 text-xs transition-all shadow-sm ${
                     isDone
-                      ? "border-emerald-200 bg-emerald-50/50 text-emerald-950"
+                      ? "border-black bg-black text-white"
                       : isRunning
-                      ? "border-primary bg-blue-50/70 text-primary ring-2 ring-primary/20 animate-pulse"
+                      ? "border-[#ff0000] bg-red-50 text-black ring-2 ring-[#ff0000]/30 animate-pulse"
                       : isFailed
-                      ? "border-red-200 bg-red-50 text-red-900"
+                      ? "border-[#ff0000] bg-red-600 text-white font-bold"
                       : isUnavailable
-                      ? "border-slate-200 bg-slate-50/60 text-slate-400"
-                      : "border-slate-200 bg-white text-slate-600"
+                      ? "border-zinc-200 bg-zinc-50 text-zinc-400"
+                      : "border-zinc-200 bg-white text-zinc-700"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className="text-slate-400 font-mono">{step.num}</span>
-                      {isDone && <span className="font-bold text-emerald-600">✓</span>}
-                      {isRunning && <span className="size-2 rounded-full bg-primary animate-ping" />}
-                      {isUnavailable && <span className="text-[10px] text-slate-400">N/A</span>}
+                      <span className={`font-mono ${isDone ? "text-zinc-400" : isRunning ? "text-[#ff0000]" : "text-zinc-400"}`}>{step.num}</span>
+                      {isDone && <span className="font-bold text-white">✓</span>}
+                      {isRunning && <span className="size-2 rounded-full bg-[#ff0000] animate-ping" />}
+                      {isUnavailable && <span className="text-[10px] text-zinc-400">N/A</span>}
                     </div>
-                    <div className="mt-1 font-bold text-navy-900 truncate">{step.name}</div>
-                    <div className="text-[10px] text-slate-500 leading-tight truncate">{step.role}</div>
+                    <div className={`mt-1 font-bold truncate ${isDone ? "text-white" : "text-black"}`}>{step.name}</div>
+                    <div className={`text-[10px] leading-tight truncate ${isDone ? "text-zinc-300" : "text-zinc-500"}`}>{step.role}</div>
                   </div>
 
                   <div className="mt-2.5 pt-2 border-t border-slate-200/50 flex items-center justify-between text-[10px]">
@@ -345,8 +345,8 @@ export default function ResearchPage() {
                   onClick={() => setTab(t)}
                   className={`whitespace-nowrap pb-3 text-sm font-semibold transition border-b-2 ${
                     tab === t
-                      ? "border-primary text-primary"
-                      : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
+                      ? "border-[#ff0000] text-[#ff0000] font-bold"
+                      : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-black"
                   }`}
                 >
                   {t}
