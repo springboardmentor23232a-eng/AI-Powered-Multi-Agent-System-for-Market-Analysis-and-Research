@@ -1,5 +1,5 @@
 import type {
-  AgentName, AgentOutput, Claim, Contradiction, Preferences, SearchHit, StockOverview, TaskDetail, TaskSummary, UserProfile, WatchItem, WatchlistSheetsResponse,
+  AgentName, AgentOutput, AuthProvidersResponse, Claim, Contradiction, MarketItem, Preferences, SearchHit, StockOverview, TaskDetail, TaskSummary, UserProfile, WatchItem, WatchlistSheetsResponse,
 } from "./types";
 
 function getBaseUrl(): string {
@@ -122,6 +122,8 @@ export const api = {
   setPreferences: (p: Preferences) => request<Preferences>("/preferences", { method: "PUT", body: JSON.stringify(p) }),
   overview: (ticker: string) => request<StockOverview>(`/stocks/${encodeURIComponent(ticker)}/overview`),
   health: () => request<{ status: string; provider?: string; synthetic?: boolean }>("/health?detail=true"),
+  markets: () => request<{ markets: MarketItem[] }>("/markets"),
+  authProviders: () => request<AuthProvidersResponse>("/auth/providers"),
   prices: (ticker: string, period = "2y") =>
     request<{ symbol: string; rows: { date: string; open: number; high: number; low: number; close: number; volume: number }[] }>(
       `/stocks/${encodeURIComponent(ticker)}/prices?period=${period}`

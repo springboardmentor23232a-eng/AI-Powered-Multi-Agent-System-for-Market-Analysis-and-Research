@@ -174,3 +174,21 @@ export interface UserProfile {
   full_name: string | null;
   preferences: Record<string, unknown> | null;
 }
+
+export interface MarketItem {
+  code: string;
+  name: string;
+  currency: string;
+  timezone: string;
+  close_time: string;
+  close_buffer_minutes: number;
+  yahoo_suffix: string;
+  status: "supported" | "not_supported";
+  tickers_count: number;
+  reason: string | null;
+}
+
+export interface AuthProvidersResponse {
+  google: boolean;
+  email_password: boolean;
+}

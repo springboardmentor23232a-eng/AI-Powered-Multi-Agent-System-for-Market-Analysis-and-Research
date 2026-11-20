@@ -116,3 +116,11 @@ def logout(response: Response):
 @router.get("/me")
 def me(user: User = Depends(current_user)):
     return {"user_id": str(user.user_id), "email": user.email, "full_name": user.full_name, "preferences": user.preferences}
+
+
+@router.get("/providers")
+def auth_providers():
+    return {
+        "google": bool(settings.google_client_id),
+        "email_password": True,
+    }

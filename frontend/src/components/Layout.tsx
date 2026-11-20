@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -14,7 +14,7 @@ const navigation = [
   { label: "Preferences", to: "/preferences", icon: "settings", end: false },
 ] as const;
 
-export default function Layout() {
+export default function Layout({ children }: { children?: ReactNode } = {}) {
   const { profile, profileError, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -156,7 +156,7 @@ export default function Layout() {
           </p>
         )}
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet />
+          {children ?? <Outlet />}
         </main>
       </div>
     </div>

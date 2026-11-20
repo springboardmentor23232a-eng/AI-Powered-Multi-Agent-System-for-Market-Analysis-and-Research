@@ -6,6 +6,7 @@ import Layout from "./components/Layout";
 import Icon from "./components/Icon";
 import HistoryPage from "./pages/HistoryPage";
 import HomePage from "./pages/HomePage";
+import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import PreferencesPage from "./pages/PreferencesPage";
 import ResearchPage from "./pages/ResearchPage";
@@ -101,6 +102,18 @@ function SyntheticDemoBanner() {
   );
 }
 
+function HomeOrLanding() {
+  const { authenticated, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-slate-400">
+        <span className="text-sm font-medium animate-pulse">Loading Veritas session...</span>
+      </div>
+    );
+  }
+  return authenticated ? <Layout><HomePage /></Layout> : <LandingPage />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -110,8 +123,9 @@ export default function App() {
           <Route path="/login" element={<LoginPage initialMode="login" />} />
           <Route path="/register" element={<LoginPage initialMode="register" />} />
           <Route path="/session-expired" element={<SessionExpiredPage />} />
+          <Route path="/landing" element={<LandingPage />} />
+          <Route path="/" element={<HomeOrLanding />} />
           <Route element={<Protected />}>
-            <Route path="/" element={<HomePage />} />
             <Route path="/research" element={<HomePage />} />
             <Route path="/research/:id" element={<ResearchPage />} />
             <Route path="/stocks/:ticker" element={<StockResearchPage />} />

@@ -11,6 +11,7 @@ from app.api import auth, research, stocks, workspace
 from app.core.config import settings, validate_production
 from app.core.database import SessionLocal, engine
 from app.core.logging import configure_logging
+from app.data.markets import get_all_markets
 from app.services.maintenance import reconcile_stale_tasks
 
 log = logging.getLogger("veritas.api")
@@ -88,3 +89,9 @@ def ready():
     except Exception:
         raise HTTPException(503, "Database unavailable")
     return {"status": "ready"}
+
+
+@app.get("/markets")
+def markets():
+    """List supported and unsupported markets."""
+    return {"markets": get_all_markets()}
