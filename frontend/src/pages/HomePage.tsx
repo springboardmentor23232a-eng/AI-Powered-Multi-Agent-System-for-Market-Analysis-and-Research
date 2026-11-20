@@ -261,13 +261,13 @@ export default function HomePage() {
       </section>
 
       {/* 3. Supported Universe Quick Directory */}
-      <section className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+      <section className="rounded-2xl border border-zinc-800 bg-[#09090b] p-5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
           <div>
-            <h2 className="text-sm font-bold text-navy-900">Supported Market Universe</h2>
-            <p className="text-xs text-slate-500">Fixed 20 liquid NSE companies with verified historical data snapshots.</p>
+            <h2 className="text-sm font-black text-white">Supported Market Universe</h2>
+            <p className="text-xs text-zinc-400">Fixed 20 liquid NSE companies with verified historical data snapshots.</p>
           </div>
-          <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-primary">
+          <span className="rounded-full bg-red-950/80 px-2.5 py-0.5 text-xs font-bold text-red-400 border border-red-800">
             NSE · 20 Equities
           </span>
         </div>
@@ -298,13 +298,13 @@ export default function HomePage() {
             <Link
               key={item.ticker}
               to={`/stocks/${item.ticker}`}
-              className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 p-2.5 transition hover:bg-blue-50/50 hover:border-blue-200"
+              className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-950 p-2.5 transition hover:border-red-600 hover:bg-zinc-900 group"
             >
               <div>
-                <span className="font-bold text-navy-900">{item.ticker}</span>
-                <span className="block text-[11px] text-slate-500 truncate max-w-[100px]">{item.name}</span>
+                <span className="font-bold text-white group-hover:text-red-400 transition">{item.ticker}</span>
+                <span className="block text-[11px] text-zinc-400 truncate max-w-[100px]">{item.name}</span>
               </div>
-              <span className="text-[10px] font-semibold text-slate-400 uppercase">{item.sector}</span>
+              <span className="text-[10px] font-bold text-red-500 uppercase">{item.sector}</span>
             </Link>
           ))}
         </div>
