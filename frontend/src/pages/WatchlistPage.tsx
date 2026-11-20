@@ -59,13 +59,12 @@ export default function WatchlistPage() {
       const data = await api.watchlist(name);
       setItems(data);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : `Failed to switch to ${name}`);
+      setError(err instanceof ApiError ? err.message : `Failed to load ${name}`);
     } finally {
       setLoading(false);
     }
   };
 
-  // Debounced search for adding stock
   useEffect(() => {
     if (!query.trim()) {
       setHits([]);
@@ -91,10 +90,12 @@ export default function WatchlistPage() {
     try {
       setError(null);
       await api.watch(ticker, activeWatchlist);
-      setSuccess(`Added ${ticker} to ${activeWatchlist}`);
       setQuery("");
       setHits([]);
-      await loadWatchlistsAndItems(activeWatchlist);
+      setSuccess(`Added ${ticker} to ${activeWatchlist}`);
+      const data = await api.watchlist(activeWatchlist);
+      setItems(data);
+      setCounts((prev) => ({ ...prev, [activeWatchlist]: (prev[activeWatchlist] || 0) + 1 }));
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : `Failed to add ${ticker}`);
@@ -105,34 +106,36 @@ export default function WatchlistPage() {
     try {
       setError(null);
       await api.unwatch(ticker, activeWatchlist);
+      setItems((prev) => prev.filter((i) => i.ticker !== ticker));
+      setCounts((prev) => ({ ...prev, [activeWatchlist]: Math.max(0, (prev[activeWatchlist] || 1) - 1) }));
       setSuccess(`Removed ${ticker} from ${activeWatchlist}`);
-      await loadWatchlistsAndItems(activeWatchlist);
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : `Failed to remove ${ticker}`);
     }
   }
 
-  function handleSearchSubmit(e: FormEvent) {
+  async function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
     if (hits.length > 0) {
-      handleAdd(hits[0].ticker);
+      await handleAdd(hits[0].ticker);
     }
   }
 
   async function handleCreateWatchlist(e: FormEvent) {
     e.preventDefault();
-    const name = newWatchlistName.trim() || `Watchlist ${watchlists.length + 1}`;
+    const name = newWatchlistName.trim();
+    if (!name) return;
     try {
       setError(null);
       const res = await api.createWatchlistSheet(name);
       setWatchlists(res.sheets);
-      setActiveWatchlist(res.active);
+      setActiveWatchlist(name);
       setCounts(res.counts);
       setIsAddingWatchlist(false);
       setNewWatchlistName("");
       setSuccess(`Created "${name}"`);
-      const data = await api.watchlist(res.active);
+      const data = await api.watchlist(name);
       setItems(data);
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -191,30 +194,31 @@ export default function WatchlistPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-navy-900">Watchlists</h1>
-          <p className="text-sm text-slate-500">
-            Monitor multiple custom watchlists with daily session closes and instant research access.
+          <h1 className="text-2xl font-bold tracking-tight text-white">Watchlists</h1>
+          <p className="text-xs sm:text-sm text-zinc-400">
+            Monitor custom watchlists with daily session closes and instant research access.
           </p>
         </div>
-        <div className="text-xs text-slate-500">
-          Tracking <span className="font-semibold text-navy-900">{items.length}</span> stocks in <span className="font-semibold text-primary">{activeWatchlist}</span> ({watchlists.length} {watchlists.length === 1 ? "list" : "lists"} total)
+        <div className="text-xs text-zinc-400">
+          Tracking <span className="font-semibold text-white">{items.length}</span> stocks in{" "}
+          <span className="font-semibold text-[#E50914]">{activeWatchlist}</span> ({watchlists.length} lists total)
         </div>
       </div>
 
       {/* Notifications */}
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-xl border border-rose-900/60 bg-rose-950/20 p-4 text-xs font-semibold text-rose-400">
           {error}
         </div>
       )}
       {success && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+        <div role="status" className="rounded-xl border border-emerald-900/60 bg-emerald-950/20 p-4 text-xs font-semibold text-emerald-400">
           {success}
         </div>
       )}
 
-      {/* Trading Platform Watchlist Tabs Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50/80 p-2 shadow-sm">
+      {/* Multi-Sheet Tabs Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto rounded-2xl border border-[#282D36] bg-[#111318] p-2 shadow-xl">
         <div className="flex items-center gap-2">
           {watchlists.map((name) => {
             const isActive = name === activeWatchlist;
@@ -240,7 +244,7 @@ export default function WatchlistPage() {
                     onKeyDown={(e) => {
                       if (e.key === "Escape") setEditingWatchlist(null);
                     }}
-                    className="h-9 rounded-xl border-2 border-primary bg-white px-3 text-xs font-bold text-navy-900 shadow-sm outline-none"
+                    className="h-8 rounded-lg border border-[#E50914] bg-[#171A20] px-2.5 text-xs font-bold text-white outline-none"
                   />
                 </form>
               );
@@ -255,18 +259,16 @@ export default function WatchlistPage() {
                   setRenameValue(name);
                 }}
                 title="Click to view, double-click to rename"
-                className={`group flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition select-none ${
+                className={`group flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition select-none ${
                   isActive
-                    ? "bg-black text-white shadow-md ring-1 ring-black"
-                    : "bg-white border border-zinc-200 text-zinc-700 hover:border-black hover:text-black"
+                    ? "bg-[#1C2028] text-white border border-[#282D36] shadow-sm"
+                    : "bg-[#171A20] text-zinc-400 hover:text-white border border-transparent hover:border-[#282D36]"
                 }`}
               >
                 <span>{name}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                    isActive
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 text-slate-600 group-hover:bg-slate-200"
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
+                    isActive ? "bg-[#111318] text-[#E50914] border border-[#282D36]" : "bg-[#111318] text-zinc-500"
                   }`}
                 >
                   {count}
@@ -281,22 +283,18 @@ export default function WatchlistPage() {
                     setRenameValue(name);
                   }}
                   title={`Rename ${name}`}
-                  className={`hidden size-4 items-center justify-center rounded text-[11px] opacity-75 hover:opacity-100 group-hover:flex ${
-                    isActive ? "text-slate-300 hover:text-white" : "text-slate-400 hover:text-primary"
-                  }`}
+                  className="hidden size-4 items-center justify-center text-[10px] opacity-75 hover:opacity-100 group-hover:flex text-zinc-400 hover:text-white"
                 >
                   ✎
                 </button>
 
-                {/* Inline Delete Button (if more than 1 watchlist) */}
+                {/* Inline Delete Button */}
                 {watchlists.length > 1 && (
                   <button
                     type="button"
                     onClick={(e) => handleDeleteWatchlist(name, e)}
                     title={`Delete ${name}`}
-                    className={`hidden size-4 items-center justify-center rounded text-sm font-bold opacity-75 hover:opacity-100 group-hover:flex ${
-                      isActive ? "text-slate-300 hover:text-red-300" : "text-slate-400 hover:text-red-600"
-                    }`}
+                    className="hidden size-4 items-center justify-center text-sm font-bold opacity-75 hover:opacity-100 group-hover:flex text-zinc-400 hover:text-rose-400"
                   >
                     ×
                   </button>
@@ -320,11 +318,11 @@ export default function WatchlistPage() {
                     setNewWatchlistName("");
                   }
                 }}
-                className="h-9 w-36 rounded-xl border border-primary bg-white px-3 text-xs font-semibold text-slate-900 shadow-sm outline-none"
+                className="h-8 w-32 rounded-lg border border-[#E50914] bg-[#171A20] px-2 text-xs font-semibold text-white outline-none"
               />
               <button
                 type="submit"
-                className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-primary-hover"
+                className="rounded-lg bg-[#E50914] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#c40812]"
               >
                 Add
               </button>
@@ -334,7 +332,7 @@ export default function WatchlistPage() {
                   setIsAddingWatchlist(false);
                   setNewWatchlistName("");
                 }}
-                className="rounded-xl px-2 py-2 text-xs font-bold text-slate-400 hover:text-slate-600"
+                className="rounded-lg px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200"
               >
                 ✕
               </button>
@@ -347,40 +345,40 @@ export default function WatchlistPage() {
                 setNewWatchlistName(`Watchlist ${watchlists.length + 1}`);
               }}
               title="Add new watchlist"
-              className="flex items-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-white/70 px-3.5 py-2 text-xs font-bold text-slate-600 hover:border-primary hover:bg-white hover:text-primary transition shadow-sm"
+              className="flex items-center gap-1.5 rounded-xl border border-dashed border-[#282D36] bg-[#171A20] px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white hover:border-zinc-600 transition"
             >
               <span className="text-sm font-bold leading-none">+</span>
-              <span>New Watchlist</span>
+              <span>New List</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Add Stock Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+      {/* Add Stock to Watchlist Card */}
+      <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-5 shadow-xl">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-            Add Stock to <span className="text-primary font-bold">{activeWatchlist}</span>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+            Add Stock to <span className="text-white font-bold">{activeWatchlist}</span>
           </h2>
-          <span className="text-xs text-slate-400">
-            Adding to selected watchlist
+          <span className="text-xs text-zinc-500">
+            20 liquid NSE large caps supported
           </span>
         </div>
         <form onSubmit={handleSearchSubmit} className="relative">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
-                <Icon name="search" size={18} />
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-zinc-400">
+                <Icon name="search" size={16} />
               </span>
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search stock by ticker or name to add to ${activeWatchlist} (e.g. INFY, TCS)...`}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+                placeholder={`Search stock by ticker or name to add to ${activeWatchlist} (e.g. INFY, TCS, BAJFINANCE)...`}
+                className="w-full rounded-xl border border-[#282D36] bg-[#171A20] py-2.5 pl-10 pr-4 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:border-[#E50914] focus:outline-none"
               />
               {searching && (
-                <span className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-xs text-slate-400">
+                <span className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-xs text-[#E50914]">
                   Searching...
                 </span>
               )}
@@ -388,7 +386,7 @@ export default function WatchlistPage() {
             {hits.length > 0 && (
               <button
                 type="submit"
-                className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover shadow-sm"
+                className="rounded-xl bg-[#E50914] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#c40812] transition shadow-sm"
               >
                 Add to {activeWatchlist}
               </button>
@@ -397,27 +395,27 @@ export default function WatchlistPage() {
 
           {/* Autocomplete Dropdown */}
           {hits.length > 0 && (
-            <ul className="absolute z-20 mt-2 max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+            <ul className="absolute z-20 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-[#282D36] bg-[#171A20] p-1 shadow-2xl">
               {hits.map((hit) => {
                 const alreadyAdded = items.some((i) => i.ticker === hit.ticker);
                 return (
                   <li
                     key={hit.ticker}
-                    className="flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-50 transition"
+                    className="flex items-center justify-between rounded-lg px-3.5 py-2.5 text-xs sm:text-sm hover:bg-[#1C2028] transition"
                   >
                     <div>
-                      <span className="font-semibold text-navy-900">{hit.ticker}</span>
-                      <span className="ml-2 text-xs text-slate-500">{hit.name}</span>
+                      <span className="font-bold text-white">{hit.ticker}</span>
+                      <span className="ml-2 text-xs text-zinc-400">{hit.name}</span>
                     </div>
                     {alreadyAdded ? (
-                      <span className="text-xs font-medium text-slate-400">In {activeWatchlist}</span>
+                      <span className="text-xs font-medium text-zinc-500">In {activeWatchlist}</span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleAdd(hit.ticker)}
-                        className="rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition"
+                        className="rounded-lg bg-[#E50914] px-3 py-1 text-xs font-semibold text-white hover:bg-[#c40812] transition"
                       >
-                        + Add to {activeWatchlist}
+                        + Add
                       </button>
                     )}
                   </li>
@@ -428,103 +426,159 @@ export default function WatchlistPage() {
         </form>
       </div>
 
-      {/* Watchlist Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-card overflow-hidden">
+      {/* Watchlist Content (Desktop Table & Mobile Cards) */}
+      <div className="rounded-2xl border border-[#282D36] bg-[#111318] shadow-xl overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-sm text-slate-500 animate-pulse">
+          <div className="p-12 text-center text-xs text-zinc-400 animate-pulse">
             Loading {activeWatchlist}...
           </div>
         ) : items.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-              <Icon name="watchlist" size={24} />
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-[#171A20] text-zinc-400 border border-[#282D36]">
+              <Icon name="watchlist" size={22} />
             </div>
-            <h3 className="text-base font-semibold text-navy-900">{activeWatchlist} is empty</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              Search and add stocks above to start monitoring prices in <span className="font-semibold text-navy-900">{activeWatchlist}</span>.
+            <h3 className="text-base font-semibold text-white">{activeWatchlist} is empty</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Search and add stocks above to start monitoring prices in <span className="font-semibold text-white">{activeWatchlist}</span>.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/75 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-6 py-3.5">Stock</th>
-                  <th className="px-6 py-3.5 text-right">Last Close</th>
-                  <th className="px-6 py-3.5 text-right">Change</th>
-                  <th className="hidden px-6 py-3.5 text-right sm:table-cell">As-Of Date</th>
-                  <th className="px-6 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {items.map((item) => {
-                  const hasPrice = item.last_close != null;
-                  const isUp = (item.change ?? 0) >= 0;
-                  return (
-                    <tr key={item.ticker} className="hover:bg-slate-50/60 transition">
-                      <td className="px-6 py-4">
+          <>
+            {/* Desktop Table View */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#282D36] bg-[#171A20] text-zinc-400">
+                    <th className="px-6 py-3.5 font-bold uppercase tracking-wider">Stock</th>
+                    <th className="px-6 py-3.5 text-right font-bold uppercase tracking-wider">Last Close</th>
+                    <th className="px-6 py-3.5 text-right font-bold uppercase tracking-wider">Session Change</th>
+                    <th className="px-6 py-3.5 text-right font-bold uppercase tracking-wider">As-Of Date</th>
+                    <th className="px-6 py-3.5 text-right font-bold uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#1F232B] font-mono">
+                  {items.map((item) => {
+                    const hasPrice = item.last_close != null;
+                    const isUp = (item.change ?? 0) >= 0;
+                    return (
+                      <tr key={item.ticker} className="hover:bg-[#171A20]/50 transition font-sans">
+                        <td className="px-6 py-4">
+                          <Link
+                            to={`/stocks/${item.ticker}`}
+                            className="font-bold text-white hover:text-[#E50914] transition text-sm"
+                          >
+                            {item.ticker}
+                          </Link>
+                          {item.name && (
+                            <div className="text-xs text-zinc-400 line-clamp-1">{item.name}</div>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-right font-semibold font-mono text-zinc-200">
+                          {hasPrice ? currency(item.last_close) : <span className="text-zinc-500">—</span>}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          {item.change != null ? (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold font-mono ${
+                                isUp
+                                  ? "bg-emerald-950/40 text-emerald-400 border border-emerald-800/60"
+                                  : "bg-rose-950/40 text-rose-400 border border-rose-800/60"
+                              }`}
+                            >
+                              {isUp ? "▲ +" : "▼ "}
+                              {currency(Math.abs(item.change))}
+                              {item.change_pct != null && (
+                                <span>({isUp ? "+" : ""}{item.change_pct.toFixed(2)}%)</span>
+                              )}
+                            </span>
+                          ) : (
+                            <span className="text-zinc-500">—</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-right text-xs text-zinc-400">
+                          {shortDate(item.as_of)}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/stocks/${item.ticker}`)}
+                              className="rounded-lg border border-[#282D36] bg-[#171A20] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-[#1C2028] transition"
+                            >
+                              Research
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemove(item.ticker)}
+                              title={`Remove from ${activeWatchlist}`}
+                              className="rounded-lg p-1.5 text-zinc-500 hover:text-rose-400 transition"
+                            >
+                              <Icon name="trash" size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards View (Responsive) */}
+            <div className="sm:hidden divide-y divide-[#282D36]">
+              {items.map((item) => {
+                const hasPrice = item.last_close != null;
+                const isUp = (item.change ?? 0) >= 0;
+                return (
+                  <div key={item.ticker} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
                         <Link
                           to={`/stocks/${item.ticker}`}
-                          className="font-bold text-navy-900 hover:text-primary transition"
+                          className="font-bold text-base text-white hover:text-[#E50914] transition"
                         >
                           {item.ticker}
                         </Link>
                         {item.name && (
-                          <div className="text-xs text-slate-500 line-clamp-1">{item.name}</div>
+                          <div className="text-xs text-zinc-400 line-clamp-1">{item.name}</div>
                         )}
-                      </td>
-                      <td className="px-6 py-4 text-right font-medium text-slate-900">
-                        {hasPrice ? currency(item.last_close) : <span className="text-slate-400">—</span>}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        {item.change != null ? (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              isUp
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-red-50 text-red-700"
-                            }`}
-                          >
-                            {isUp ? "+" : ""}
-                            {currency(item.change)}
-                            {item.change_pct != null && (
-                              <span className="text-[11px] opacity-80">
-                                ({isUp ? "+" : ""}{item.change_pct.toFixed(2)}%)
-                              </span>
-                            )}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-                      <td className="hidden px-6 py-4 text-right text-xs text-slate-500 sm:table-cell">
-                        {shortDate(item.as_of)}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/stocks/${item.ticker}`)}
-                            className="rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
-                          >
-                            Research
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemove(item.ticker)}
-                            title={`Remove from ${activeWatchlist}`}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition"
-                          >
-                            <Icon name="trash" size={16} />
-                          </button>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-bold font-mono text-sm text-zinc-200">
+                          {hasPrice ? currency(item.last_close) : "—"}
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {item.change != null && (
+                          <div className={`text-xs font-bold font-mono ${isUp ? "text-emerald-400" : "text-rose-400"}`}>
+                            {isUp ? "▲ +" : "▼ "}{Math.abs(item.change).toFixed(2)} ({isUp ? "+" : ""}{item.change_pct?.toFixed(2)}%)
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-[11px] text-zinc-500">As-of: {shortDate(item.as_of)}</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/stocks/${item.ticker}`)}
+                          className="rounded-lg border border-[#282D36] bg-[#171A20] px-3 py-1 text-xs font-semibold text-zinc-200"
+                        >
+                          Research
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemove(item.ticker)}
+                          className="rounded-lg p-1 text-zinc-500 hover:text-rose-400"
+                        >
+                          <Icon name="trash" size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
     </div>

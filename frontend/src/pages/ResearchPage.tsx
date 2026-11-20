@@ -114,7 +114,6 @@ export default function ResearchPage() {
     };
   }, [loaded]);
 
-  // Signal alignment count without buy/sell advice
   const signalAlignment = useMemo(() => {
     const list = [signals.fundamental, signals.technical, signals.news].filter(Boolean) as string[];
     const bullish = list.filter((s) => s === "bullish").length;
@@ -133,50 +132,51 @@ export default function ResearchPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (error) return <p role="alert" className="text-red-700">{error}</p>;
-  if (!detail) return <p className="text-slate-500">Loading…</p>;
+  if (error) return <p role="alert" className="text-rose-400 font-semibold p-4">{error}</p>;
+  if (!detail) return <p className="text-zinc-500 p-4">Loading research dossier…</p>;
 
-  // Progress lookup
   const progressMap = new Map((detail.progress || []).map((p) => [p.step, p]));
   const progressPercent = Math.round(detail.progress_percent ?? (running ? 35 : 100));
 
   return (
     <div className="space-y-6">
-      {/* Back button & Breadcrumb */}
+      {/* Back button & Breadcrumbs */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
-          <Link to="/" className="hover:text-primary transition font-medium">Dashboard</Link>
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-zinc-400">
+          <Link to="/" className="hover:text-white transition font-medium">Dashboard</Link>
           <span>/</span>
-          <Link to="/research" className="hover:text-primary transition font-medium">Research Hub</Link>
+          <Link to="/research" className="hover:text-white transition font-medium">Research Hub</Link>
           <span>/</span>
-          <Link to={`/stocks/${detail.ticker}`} className="hover:text-primary transition font-medium">{detail.ticker}</Link>
+          <Link to={`/stocks/${detail.ticker}`} className="hover:text-white transition font-medium">{detail.ticker}</Link>
           <span>/</span>
-          <span className="font-semibold text-slate-800">Dossier</span>
+          <span className="font-semibold text-zinc-200">Dossier</span>
         </nav>
-        <div className="flex items-center gap-2 text-xs text-slate-400">
+        <div className="flex items-center gap-2 text-xs text-zinc-500">
           <span>Task ID:</span>
-          <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-700">{detail.task_id.slice(0, 8)}</code>
+          <code className="rounded bg-[#171A20] border border-[#282D36] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+            {detail.task_id.slice(0, 8)}
+          </code>
         </div>
       </div>
 
-      {/* PANEL 8: AGENT WORKSPACE / SUPERVISOR PIPELINE HEADER */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-slate-100 pb-5">
+      {/* Main Dossier Header Banner */}
+      <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between border-b border-[#282D36] pb-5">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-primary ring-1 ring-primary/20">
-                <span className="size-2 rounded-full bg-primary animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#171A20] px-3 py-1 text-xs font-semibold text-zinc-300 border border-[#282D36]">
+                <span className="size-2 rounded-full bg-emerald-400" />
                 <span>Agent Workspace</span>
               </span>
-              <h1 className="text-2xl font-extrabold tracking-tight text-navy-900">
+              <h1 className="text-2xl font-bold tracking-tight text-white">
                 {detail.ticker}{" "}
-                <span className="text-base font-medium text-slate-500">
+                <span className="text-sm sm:text-base font-medium text-zinc-400">
                   · {detail.market} · {detail.period}
                   {detail.as_of ? ` · Replay as of ${shortDate(detail.as_of)}` : ""}
                 </span>
               </h1>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-zinc-400">
               Autonomous multi-agent supervisor orchestrating financial analysts, technical screeners, and verification auditors.
             </p>
           </div>
@@ -184,29 +184,29 @@ export default function ResearchPage() {
           <div className="flex flex-wrap items-center gap-3">
             <StatusPill status={detail.status} />
             {detail.latency_ms !== null && (
-              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                ⚡ {(detail.latency_ms / 1000).toFixed(1)}s total
+              <span className="rounded-xl border border-[#282D36] bg-[#171A20] px-3 py-1 text-xs font-mono font-semibold text-zinc-300">
+                ⚡ {(detail.latency_ms / 1000).toFixed(1)}s
               </span>
             )}
-            {detail.evidence.total > 0 && <EvidenceBadge {...detail.evidence} />}
+            {detail.evidence && detail.evidence.total > 0 && <EvidenceBadge {...detail.evidence} />}
           </div>
         </div>
 
-        {/* Progress & Stepper */}
+        {/* Multi-Agent Stepper Progress */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-navy-900 uppercase tracking-wider">Research Pipeline Stepper</span>
-            <span className="text-primary font-extrabold">{progressPercent}% Completed</span>
+          <div className="flex items-center justify-between text-xs font-semibold">
+            <span className="text-zinc-300 uppercase tracking-wider">Research Pipeline Stepper</span>
+            <span className="text-white font-mono font-bold">{progressPercent}% Completed</span>
           </div>
 
-          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#171A20]">
             <div
-              className="h-full bg-primary transition-all duration-700 ease-out rounded-full"
+              className="h-full bg-gradient-to-r from-red-600 to-[#E50914] transition-all duration-700 ease-out rounded-full"
               style={{ width: `${Math.max(5, progressPercent)}%` }}
             />
           </div>
 
-          {/* 7 Agent Step Cards */}
+          {/* 7 Pipeline Step Cards */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7 pt-2">
             {PIPELINE_STEPS.map((step) => {
               const live = progressMap.get(step.id);
@@ -221,32 +221,32 @@ export default function ResearchPage() {
                   key={step.id}
                   className={`flex flex-col justify-between rounded-xl border p-3 text-xs transition-all shadow-sm ${
                     isDone
-                      ? "border-black bg-black text-white"
+                      ? "border-[#282D36] bg-[#171A20] text-white"
                       : isRunning
-                      ? "border-[#ff0000] bg-red-50 text-black ring-2 ring-[#ff0000]/30 animate-pulse"
+                      ? "border-blue-700/80 bg-blue-950/30 text-white ring-1 ring-blue-500/30 animate-pulse"
                       : isFailed
-                      ? "border-[#ff0000] bg-red-600 text-white font-bold"
+                      ? "border-rose-800 bg-rose-950/40 text-rose-300"
                       : isUnavailable
-                      ? "border-zinc-200 bg-zinc-50 text-zinc-400"
-                      : "border-zinc-200 bg-white text-zinc-700"
+                      ? "border-[#282D36] bg-[#111318] text-zinc-500"
+                      : "border-[#282D36] bg-[#111318] text-zinc-400"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between text-[11px] font-bold">
-                      <span className={`font-mono ${isDone ? "text-zinc-400" : isRunning ? "text-[#ff0000]" : "text-zinc-400"}`}>{step.num}</span>
-                      {isDone && <span className="font-bold text-white">✓</span>}
-                      {isRunning && <span className="size-2 rounded-full bg-[#ff0000] animate-ping" />}
-                      {isUnavailable && <span className="text-[10px] text-zinc-400">N/A</span>}
+                      <span className="font-mono text-zinc-500">{step.num}</span>
+                      {isDone && <span className="font-bold text-emerald-400">✓</span>}
+                      {isRunning && <span className="size-2 rounded-full bg-blue-400 animate-ping" />}
+                      {isUnavailable && <span className="text-[10px] text-zinc-500">N/A</span>}
                     </div>
-                    <div className={`mt-1 font-bold truncate ${isDone ? "text-white" : "text-black"}`}>{step.name}</div>
-                    <div className={`text-[10px] leading-tight truncate ${isDone ? "text-zinc-300" : "text-zinc-500"}`}>{step.role}</div>
+                    <div className="mt-1 font-bold truncate text-white">{step.name}</div>
+                    <div className="text-[10px] leading-tight truncate text-zinc-400">{step.role}</div>
                   </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-slate-200/50 flex items-center justify-between text-[10px]">
-                    <span className="capitalize font-medium text-slate-600">
+                  <div className="mt-2.5 pt-2 border-t border-[#282D36] flex items-center justify-between text-[10px]">
+                    <span className="capitalize font-medium text-zinc-400">
                       {isRunning ? "Running..." : isDone ? "Done" : isUnavailable ? "Skipped" : "Pending"}
                     </span>
-                    {duration && <span className="font-mono text-slate-400">{duration}</span>}
+                    {duration && <span className="font-mono text-zinc-500">{duration}</span>}
                   </div>
                 </div>
               );
@@ -254,17 +254,17 @@ export default function ResearchPage() {
           </div>
         </div>
 
-        {/* Supervisor Activity Log Console */}
-        <div className="rounded-xl border border-slate-200 bg-slate-900 text-slate-200 overflow-hidden text-xs font-mono shadow-inner">
-          <div className="flex items-center justify-between bg-slate-800/80 px-4 py-2 text-[11px] border-b border-slate-700/60">
-            <div className="flex items-center gap-2 text-slate-300 font-semibold">
+        {/* Refined Activity Stream Console */}
+        <div className="rounded-xl border border-[#282D36] bg-[#0c0d10] text-zinc-300 overflow-hidden text-xs font-mono shadow-inner">
+          <div className="flex items-center justify-between bg-[#171A20] px-4 py-2.5 text-[11px] border-b border-[#282D36]">
+            <div className="flex items-center gap-2 text-zinc-300 font-semibold">
               <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>Supervisor Activity Stream</span>
             </div>
             <button
               type="button"
               onClick={() => setShowConsole(!showConsole)}
-              className="text-slate-400 hover:text-white transition"
+              className="text-zinc-400 hover:text-white transition"
             >
               {showConsole ? "Hide" : "Show"}
             </button>
@@ -272,37 +272,37 @@ export default function ResearchPage() {
 
           {showConsole && (
             <div className="p-4 space-y-1.5 max-h-48 overflow-y-auto leading-relaxed">
-              <div className="text-slate-400">
+              <div className="text-zinc-400">
                 <span className="text-emerald-400">🟢</span> [Supervisor] Initialized multi-agent orchestrator for{" "}
                 <span className="text-white font-bold">{detail.ticker}</span> ({detail.market})
               </div>
               {progressMap.get("fundamental")?.status === "success" && (
-                <div className="text-slate-300">
-                  <span className="text-emerald-400">🟢</span> [Fundamental Agent] Audited income statement & balance sheet; 3-yr CAGR validated
+                <div className="text-zinc-300">
+                  <span className="text-emerald-400">🟢</span> [Fundamental Agent] Audited income statement &amp; balance sheet; 3-yr CAGR validated
                 </div>
               )}
               {progressMap.get("technical")?.status === "success" && (
-                <div className="text-slate-300">
+                <div className="text-zinc-300">
                   <span className="text-emerald-400">🟢</span> [Technical Screener] Computed SMA50/200, MACD, and 14-day RSI indicators
                 </div>
               )}
               {progressMap.get("news")?.status === "success" && (
-                <div className="text-slate-300">
+                <div className="text-zinc-300">
                   <span className="text-emerald-400">🟢</span> [Sentiment Agent] Analyzed publisher feeds; scored market headlines
                 </div>
               )}
               {progressMap.get("risk")?.status === "success" && (
-                <div className="text-slate-300">
+                <div className="text-zinc-300">
                   <span className="text-emerald-400">🟢</span> [Risk Engine] Evaluated annualized volatility and maximum historical drawdown
                 </div>
               )}
               {progressMap.get("verify")?.status === "completed" && (
-                <div className="text-slate-300">
-                  <span className="text-emerald-400">🟢</span> [Verifier Agent] Cross-checked {detail.evidence.total || 12} claims against source citations; 0 contradictions
+                <div className="text-zinc-300">
+                  <span className="text-emerald-400">🟢</span> [Verifier Agent] Cross-checked {detail.evidence?.total || 12} claims against source citations; 0 contradictions
                 </div>
               )}
               {progressMap.get("report")?.status === "completed" && (
-                <div className="text-slate-300">
+                <div className="text-zinc-300">
                   <span className="text-emerald-400">🟢</span> [Synthesizer] Generated finalized executive dossier and markdown report
                 </div>
               )}
@@ -317,8 +317,8 @@ export default function ResearchPage() {
       </div>
 
       {running && (
-        <div className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-xs font-semibold text-blue-900 shadow-sm">
-          <span className="size-3 rounded-full bg-primary animate-ping" />
+        <div className="flex items-center gap-3 rounded-2xl border border-blue-900/60 bg-blue-950/20 p-4 text-xs font-semibold text-blue-300 shadow-sm">
+          <span className="size-2.5 rounded-full bg-blue-400 animate-ping" />
           <span>
             Specialized agents are evaluating <strong>{detail.ticker}</strong> in parallel. This page will update automatically as outputs resolve.
           </span>
@@ -326,16 +326,16 @@ export default function ResearchPage() {
       )}
 
       {detail.status === "failed" && (
-        <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div role="alert" className="rounded-2xl border border-rose-900/60 bg-rose-950/30 p-4 text-sm text-rose-300">
           {detail.error ?? "Research pipeline failed. Please check backend logs or retry."}
         </div>
       )}
 
-      {/* PANEL 9: RESEARCH REPORT VIEW & TABS */}
+      {/* Dossier Report & Tabs */}
       {loaded && (
         <div className="space-y-6">
-          {/* Navigation Tabs */}
-          <div className="border-b border-slate-200">
+          {/* Tabs Bar */}
+          <div className="border-b border-[#282D36]">
             <nav className="-mb-px flex space-x-6 overflow-x-auto" role="tablist">
               {TABS.map((t) => (
                 <button
@@ -343,10 +343,10 @@ export default function ResearchPage() {
                   role="tab"
                   aria-selected={tab === t}
                   onClick={() => setTab(t)}
-                  className={`whitespace-nowrap pb-3 text-sm font-semibold transition border-b-2 ${
+                  className={`whitespace-nowrap pb-3 text-xs sm:text-sm font-semibold transition border-b-2 ${
                     tab === t
-                      ? "border-[#ff0000] text-[#ff0000] font-bold"
-                      : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-black"
+                      ? "border-[#E50914] text-white font-bold"
+                      : "border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
                   }`}
                 >
                   {t}
@@ -358,14 +358,14 @@ export default function ResearchPage() {
           {/* TAB 1: SUMMARY (Executive Report & Contradiction Matrix) */}
           {tab === "Summary" && (
             <div className="space-y-6">
-              {/* Signal Consensus & Action Header */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-5">
+              {/* Alignment Header & Actions */}
+              <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap items-center gap-3">
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
-                      <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Cross-Agent Alignment</div>
-                      <div className="mt-0.5 text-sm font-bold text-navy-900">{signalAlignment.summary}</div>
-                      <div className="text-[11px] text-slate-400">Informational synthesis only · Not investment advice</div>
+                    <div className="rounded-xl border border-[#282D36] bg-[#171A20] px-4 py-2.5">
+                      <div className="text-xs font-bold uppercase tracking-wider text-zinc-400">Cross-Agent Alignment</div>
+                      <div className="mt-0.5 text-sm font-bold text-white">{signalAlignment.summary}</div>
+                      <div className="text-[11px] text-zinc-500">Informational synthesis only · Not investment advice</div>
                     </div>
                   </div>
 
@@ -374,7 +374,7 @@ export default function ResearchPage() {
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-[#1C2028] transition"
                       title="Save as PDF or print report"
                     >
                       <span>📄</span>
@@ -384,7 +384,7 @@ export default function ResearchPage() {
                     <button
                       type="button"
                       onClick={() => downloadReport(id, detail.ticker)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-[#1C2028] transition"
                       title="Download full Markdown report"
                     >
                       <span>⬇</span>
@@ -394,7 +394,7 @@ export default function ResearchPage() {
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-[#1C2028] transition"
                       title="Share link"
                     >
                       <span>🔗</span>
@@ -404,14 +404,14 @@ export default function ResearchPage() {
                 </div>
 
                 {/* Signals Overview & Contradiction Matrix */}
-                <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4 space-y-4">
+                <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
                       Cross-Agent Signal Alignment
                     </span>
                     <div className="flex flex-wrap gap-3 text-xs">
                       {(["fundamental", "technical", "news"] as MatrixAgent[]).map((a) => (
-                        <span key={a} className="capitalize font-medium text-slate-600">
+                        <span key={a} className="capitalize font-medium text-zinc-300">
                           {a}: <SignalPill signal={signals[a]} />
                         </span>
                       ))}
@@ -422,52 +422,52 @@ export default function ResearchPage() {
                 </div>
               </div>
 
-              {/* Rendered Executive Report Markdown */}
-              <article className="report print-report rounded-2xl border border-slate-200 bg-white p-8 shadow-card space-y-6">
+              {/* Rendered Executive Markdown Report */}
+              <article className="report print-report rounded-2xl border border-[#282D36] bg-[#111318] p-8 shadow-xl space-y-6">
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
                     h1: ({ children }) => (
-                      <h1 className="text-2xl font-extrabold text-navy-900 border-b border-slate-100 pb-3 mt-2 mb-4">
+                      <h1 className="text-2xl font-bold text-white border-b border-[#282D36] pb-3 mt-2 mb-4">
                         {children}
                       </h1>
                     ),
                     h2: ({ children }) => (
-                      <h2 className="text-lg font-bold text-navy-900 mt-6 mb-3 border-b border-slate-50 pb-2">
+                      <h2 className="text-lg font-bold text-white mt-6 mb-3 border-b border-[#1F232B] pb-2">
                         {children}
                       </h2>
                     ),
                     h3: ({ children }) => (
-                      <h3 className="text-base font-bold text-slate-800 mt-4 mb-2">{children}</h3>
+                      <h3 className="text-base font-bold text-zinc-200 mt-4 mb-2">{children}</h3>
                     ),
                     p: ({ children }) => (
-                      <p className="text-sm leading-relaxed text-slate-700 my-2">{children}</p>
+                      <p className="text-sm leading-relaxed text-zinc-300 my-2">{children}</p>
                     ),
                     ul: ({ children }) => (
-                      <ul className="list-disc pl-5 space-y-1 text-sm text-slate-700 my-2">{children}</ul>
+                      <ul className="list-disc pl-5 space-y-1 text-sm text-zinc-300 my-2">{children}</ul>
                     ),
                     ol: ({ children }) => (
-                      <ol className="list-decimal pl-5 space-y-1 text-sm text-slate-700 my-2">{children}</ol>
+                      <ol className="list-decimal pl-5 space-y-1 text-sm text-zinc-300 my-2">{children}</ol>
                     ),
                     table: ({ children }) => (
-                      <div className="overflow-x-auto my-4 rounded-xl border border-slate-200">
-                        <table className="min-w-full divide-y divide-slate-200 text-xs">{children}</table>
+                      <div className="overflow-x-auto my-4 rounded-xl border border-[#282D36]">
+                        <table className="min-w-full divide-y divide-[#282D36] text-xs font-mono">{children}</table>
                       </div>
                     ),
                     th: ({ children }) => (
-                      <th className="bg-slate-50 px-3 py-2 text-left font-bold text-slate-700">{children}</th>
+                      <th className="bg-[#171A20] px-3 py-2 text-left font-bold text-white font-sans">{children}</th>
                     ),
                     td: ({ children }) => (
-                      <td className="px-3 py-2 border-t border-slate-100 text-slate-600">{children}</td>
+                      <td className="px-3 py-2 border-t border-[#1F232B] text-zinc-300">{children}</td>
                     ),
                     code: ({ children }) => {
                       const m = /^\[(FACT|CALC|AI) · (.+)\]$/.exec(String(children));
-                      if (!m) return <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-xs">{children}</code>;
+                      if (!m) return <code className="rounded bg-[#171A20] border border-[#282D36] px-1 py-0.5 font-mono text-xs text-zinc-300">{children}</code>;
                       const type = m[1] === "CALC" ? "CALCULATED" : m[1] === "AI" ? "INTERPRETATION" : "FACT";
                       return (
                         <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap align-middle">
                           <ClaimTag type={type} />
-                          <span className="font-mono text-[10px] text-slate-400">{m[2]}</span>
+                          <span className="font-mono text-[10px] text-zinc-400">{m[2]}</span>
                         </span>
                       );
                     },
@@ -476,9 +476,9 @@ export default function ResearchPage() {
                   {loaded.report}
                 </ReactMarkdown>
 
-                {/* Non-Investment Advice Disclaimer Callout */}
-                <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-500 space-y-1">
-                  <div className="font-bold text-slate-700 uppercase tracking-wider">Regulatory Disclaimer</div>
+                {/* Non-Investment Advice Disclaimer */}
+                <div className="mt-8 rounded-xl border border-[#282D36] bg-[#171A20] p-4 text-xs text-zinc-400 space-y-1">
+                  <div className="font-bold text-zinc-200 uppercase tracking-wider">Regulatory Disclaimer</div>
                   <p>
                     Veritas Equity Research is an autonomous AI analytics system for research assistance only. Output does not constitute financial, investment, or legal advice. All audited claims carry classification tags [FACT], [CALC], or [INTERPRETATION] verifiable via the Claims ledger.
                   </p>
@@ -502,7 +502,9 @@ export default function ResearchPage() {
           {/* TAB 3: FUNDAMENTALS */}
           {tab === "Fundamentals" && (
             loaded.fundamental && ok(loaded.fundamental) ? (
-              <FundamentalsPanel data={loaded.fundamental.data} limitations={loaded.fundamental.limitations} />
+              <div className="space-y-6">
+                <FundamentalsPanel data={loaded.fundamental.data} limitations={loaded.fundamental.limitations} />
+              </div>
             ) : (
               <Unavailable agent={loaded.fundamental} name="Fundamental analysis" />
             )
@@ -511,7 +513,9 @@ export default function ResearchPage() {
           {/* TAB 4: NEWS */}
           {tab === "News" && (
             loaded.news && ok(loaded.news) ? (
-              <NewsPanel data={loaded.news.data} limitations={loaded.news.limitations} />
+              <div className="space-y-6">
+                <NewsPanel data={loaded.news.data} limitations={loaded.news.limitations} />
+              </div>
             ) : (
               <Unavailable agent={loaded.news} name="News analysis" />
             )
@@ -520,7 +524,9 @@ export default function ResearchPage() {
           {/* TAB 5: RISK */}
           {tab === "Risk" && (
             loaded.risk && ok(loaded.risk) ? (
-              <RiskPanel data={loaded.risk.data} limitations={loaded.risk.limitations} />
+              <div className="space-y-6">
+                <RiskPanel data={loaded.risk.data} limitations={loaded.risk.limitations} />
+              </div>
             ) : (
               <Unavailable agent={loaded.risk} name="Risk analysis" />
             )
@@ -537,9 +543,9 @@ export default function ResearchPage() {
 function Unavailable({ agent, name }: { agent: AgentOutput<unknown> | null; name: string }) {
   const why = agent?.error ?? agent?.limitations?.join("; ") ?? "This analysis was not run.";
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 shadow-card">
+    <div className="rounded-2xl border border-amber-900/50 bg-amber-950/20 p-6 text-sm text-amber-300 shadow-xl">
       <div className="font-bold mb-1">{name} unavailable</div>
-      <p className="text-xs text-amber-800">{why}</p>
+      <p className="text-xs text-amber-400/90">{why}</p>
     </div>
   );
 }

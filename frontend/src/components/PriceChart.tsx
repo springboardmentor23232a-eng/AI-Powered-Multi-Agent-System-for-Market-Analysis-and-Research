@@ -122,21 +122,22 @@ export default function PriceChart({
     ? pointsData[hoverIndex]
     : pointsData[pointsData.length - 1];
 
-  const strokeColor = "#ff0000";
+  // Green exclusively for positive movement, red for negative movement
+  const strokeColor = isUp ? "#10B981" : "#EF4444";
 
   return (
     <div
-      className={`rounded-2xl border border-zinc-800 bg-black p-6 text-white shadow-2xl ${className}`}
+      className={`rounded-2xl border border-[#282D36] bg-[#111318] p-6 text-white shadow-xl ${className}`}
       data-testid="price-chart-container"
     >
       {/* Chart Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-zinc-800/80 pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[#282D36] pb-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
               {ticker ? `${ticker} · Historical OHLCV` : "Historical OHLCV"}
             </span>
-            <span className="rounded bg-zinc-900 px-2 py-0.5 text-[10px] font-bold text-zinc-300 border border-zinc-800">
+            <span className="rounded bg-[#171A20] px-2 py-0.5 text-[10px] font-bold text-zinc-300 border border-[#282D36]">
               NSE Daily Close
             </span>
           </div>
@@ -148,7 +149,7 @@ export default function PriceChart({
             {activePoint && (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-bold ${
-                  isUp ? "text-white" : "text-red-500"
+                  isUp ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
                 <span>{isUp ? "▲ +" : "▼ "}</span>
@@ -163,7 +164,7 @@ export default function PriceChart({
         </div>
 
         {/* Timeframe Range Selector */}
-        <div className="flex items-center gap-1 rounded-xl bg-zinc-950 p-1 border border-zinc-800">
+        <div className="flex items-center gap-1 rounded-xl bg-[#171A20] p-1 border border-[#282D36]">
           {(["1W", "1M", "3M", "6M", "1Y", "5Y"] as ChartRange[]).map((r) => (
             <button
               key={r}
@@ -171,8 +172,8 @@ export default function PriceChart({
               onClick={() => onRangeChange(r)}
               className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
                 range === r
-                  ? "bg-[#ff0000] text-white shadow-md font-bold"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-800/60"
+                  ? "bg-[#E50914] text-white shadow-md font-bold"
+                  : "text-zinc-400 hover:text-white hover:bg-[#1C2028]"
               }`}
             >
               {r}
@@ -184,11 +185,11 @@ export default function PriceChart({
       {/* SVG Canvas Area */}
       <div className="relative mt-4">
         {loading ? (
-          <div className="h-64 sm:h-72 flex items-center justify-center text-sm text-slate-400 animate-pulse">
+          <div className="h-64 sm:h-72 flex items-center justify-center text-sm text-zinc-400 animate-pulse">
             {`Loading price series for ${ticker || "symbol"}...`}
           </div>
         ) : visibleRows.length === 0 ? (
-          <div className="h-64 sm:h-72 flex items-center justify-center text-sm text-slate-400">
+          <div className="h-64 sm:h-72 flex items-center justify-center text-sm text-zinc-400">
             No historical price bars available for this timeframe.
           </div>
         ) : (
@@ -202,8 +203,8 @@ export default function PriceChart({
           >
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.28" />
-                <stop offset="85%" stopColor={strokeColor} stopOpacity="0.03" />
+                <stop offset="0%" stopColor={strokeColor} stopOpacity="0.25" />
+                <stop offset="85%" stopColor={strokeColor} stopOpacity="0.02" />
                 <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
               </linearGradient>
             </defs>
@@ -219,14 +220,14 @@ export default function PriceChart({
                     y1={yVal}
                     x2={width - padding.right}
                     y2={yVal}
-                    stroke="#1e293b"
+                    stroke="#1f232b"
                     strokeWidth="1"
                     strokeDasharray="3 3"
                   />
                   <text
                     x={width - padding.right + 8}
                     y={yVal + 3}
-                    fill="#64748b"
+                    fill="#71717a"
                     fontSize="10"
                     fontFamily="monospace"
                   >
@@ -264,14 +265,14 @@ export default function PriceChart({
                   y1={padding.top}
                   x2={activePoint.x}
                   y2={padding.top + chartHeight}
-                  stroke="#94a3b8"
+                  stroke="#71717a"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
                 <circle
                   cx={activePoint.x}
                   cy={activePoint.y}
-                  r="5.5"
+                  r="5"
                   fill={strokeColor}
                   stroke="#ffffff"
                   strokeWidth="2"
@@ -283,7 +284,7 @@ export default function PriceChart({
             <text
               x={padding.left}
               y={height - 10}
-              fill="#64748b"
+              fill="#71717a"
               fontSize="10"
             >
               {visibleRows[0]?.date}
@@ -292,7 +293,7 @@ export default function PriceChart({
               x={padding.left + chartWidth / 2}
               y={height - 10}
               textAnchor="middle"
-              fill="#64748b"
+              fill="#71717a"
               fontSize="10"
             >
               {visibleRows[Math.floor(visibleRows.length / 2)]?.date}
@@ -301,7 +302,7 @@ export default function PriceChart({
               x={width - padding.right}
               y={height - 10}
               textAnchor="end"
-              fill="#64748b"
+              fill="#71717a"
               fontSize="10"
             >
               {visibleRows[visibleRows.length - 1]?.date}
@@ -311,14 +312,14 @@ export default function PriceChart({
       </div>
 
       {/* Footer Info */}
-      <div className="mt-3 flex flex-wrap items-center justify-between border-t border-slate-800/60 pt-3 text-xs text-slate-400">
+      <div className="mt-3 flex flex-wrap items-center justify-between border-t border-[#282D36] pt-3 text-xs text-zinc-400">
         <div className="flex items-center gap-4">
-          <span>Range Bars: <strong className="text-slate-300">{visibleRows.length}</strong></span>
+          <span>Range Bars: <strong className="text-zinc-200">{visibleRows.length}</strong></span>
           {activePoint && (
-            <span>Volume: <strong className="text-slate-300">{activePoint.row.volume ? activePoint.row.volume.toLocaleString("en-IN") : "—"}</strong></span>
+            <span>Volume: <strong className="text-zinc-200">{activePoint.row.volume ? activePoint.row.volume.toLocaleString("en-IN") : "—"}</strong></span>
           )}
         </div>
-        <div className="text-[11px] text-slate-500">
+        <div className="text-[11px] text-zinc-500">
           Hover over chart to inspect daily closing prices · Unofficial Yahoo Finance
         </div>
       </div>

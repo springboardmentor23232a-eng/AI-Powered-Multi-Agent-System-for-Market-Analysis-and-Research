@@ -32,17 +32,19 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
     }
     let active = true;
     const timer = window.setTimeout(() => {
-      api.search(query.trim()).then((result) => {
-        if (active) {
-          setHits(result.results);
-          setSearchError(null);
-        }
-      }).catch(() => {
-        if (active) {
-          setHits([]);
-          setSearchError("Company search is temporarily unavailable.");
-        }
-      });
+      api.search(query.trim())
+        .then((result) => {
+          if (active) {
+            setHits(result.results);
+            setSearchError(null);
+          }
+        })
+        .catch(() => {
+          if (active) {
+            setHits([]);
+            setSearchError("Company search is temporarily unavailable.");
+          }
+        });
     }, 250);
     return () => {
       active = false;
@@ -59,6 +61,7 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
     navigate(`/stocks/${encodeURIComponent(hit.ticker)}`);
     setQuery("");
     setHits([]);
+    setMenuOpen(false);
   }
 
   function submitSearch(event: FormEvent) {
@@ -66,8 +69,8 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
     if (hits[0]) chooseCompany(hits[0]);
   }
 
-  const navItems = (
-    <>
+  const navLinks = (
+    <div className="space-y-1">
       {navigation.map((item) => (
         <NavLink
           key={item.to}
@@ -76,86 +79,164 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
           onClick={() => setMenuOpen(false)}
           className={({ isActive }) => `shell-nav-link ${isActive ? "shell-nav-link-active" : ""}`}
         >
-          <span className="flex w-6 justify-center"><Icon name={item.icon} /></span>
-          <span>{item.label}</span>
+          <span className="flex size-5 shrink-0 items-center justify-center">
+            <Icon name={item.icon} size={18} />
+          </span>
+          <span className="truncate">{item.label}</span>
         </NavLink>
       ))}
-      <button onClick={signOut} className="shell-nav-link mt-2 w-full text-left">
-        <span className="flex w-6 justify-center"><Icon name="logout" /></span>
-        <span>Logout</span>
-      </button>
-    </>
+      <div className="pt-2">
+        <button
+          type="button"
+          onClick={signOut}
+          className="shell-nav-link w-full text-left text-zinc-400 hover:text-rose-400"
+        >
+          <span className="flex size-5 shrink-0 items-center justify-center">
+            <Icon name="logout" size={18} />
+          </span>
+          <span className="truncate">Logout</span>
+        </button>
+      </div>
+    </div>
   );
 
   return (
-    <div className="min-h-screen bg-bg text-slate-800">
-      <aside className="shell-sidebar fixed inset-y-0 left-0 z-30 hidden w-64 flex-col px-4 py-6 lg:flex">
-        <Link to="/" className="mb-10 flex items-center gap-3 px-2 text-white">
-          <span className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-red-600 via-red-700 to-red-900 text-xl font-black text-white shadow-lg shadow-red-950/80 ring-1 ring-red-500/30" aria-hidden="true">V</span>
-          <span><span className="block text-lg font-black tracking-tight text-white">Veritas</span><span className="block text-xs font-bold uppercase tracking-wider text-red-500">Equity Research</span></span>
+    <div className="min-h-screen bg-[#08090B] text-[#F5F5F6]">
+      {/* Desktop Sidebar (Linear-styled) */}
+      <aside className="shell-sidebar fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#111318] border-r border-[#282D36] px-4 py-6 lg:flex">
+        {/* Brand identity */}
+        <Link to="/" className="mb-8 flex items-center gap-3 px-2 text-white transition hover:opacity-95" aria-label="Veritas Home">
+          <span
+            className="flex size-9 items-center justify-center rounded-lg bg-[#E50914] text-base font-black text-white shadow-md shadow-red-950/50"
+            aria-hidden="true"
+          >
+            V
+          </span>
+          <span>
+            <span className="block text-base font-black tracking-tight text-white">Veritas</span>
+            <span className="block text-[10px] font-bold uppercase tracking-[0.2em] text-[#E50914]">
+              Equity Research
+            </span>
+          </span>
         </Link>
-        <nav aria-label="Main navigation" className="space-y-2">{navItems}</nav>
-        <div className="mt-auto rounded-xl border border-zinc-800 bg-zinc-950/80 p-3 text-xs leading-5 text-zinc-400">
-          Daily market data, as of the last completed session.
+
+        {/* Sidebar Nav */}
+        <nav aria-label="Main navigation" className="flex-1">
+          {navLinks}
+        </nav>
+
+        {/* Session context footer */}
+        <div className="mt-auto rounded-xl border border-[#282D36] bg-[#171A20] p-3 text-[11px] leading-relaxed text-zinc-400">
+          <div className="flex items-center gap-1.5 font-semibold text-zinc-300">
+            <span className="size-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span>NSE / BSE Session Data</span>
+          </div>
+          <p className="mt-1 text-[10px] text-zinc-500">
+            As of last completed session close (15:30 IST).
+          </p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-64">
-        <header className="shell-header sticky top-0 z-20 border-b border-zinc-800 bg-black/95 backdrop-blur">
-          <div className="flex min-h-16 items-center gap-3 px-4 py-3 sm:px-6">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-navigation"
-              aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="focus-ring inline-flex size-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-950 text-white lg:hidden"
-            >
-              <Icon name={menuOpen ? "close" : "menu"} />
-            </button>
-            <Link to="/" className="shrink-0 text-lg font-black tracking-tight text-white lg:hidden">Veritas</Link>
-            <form onSubmit={submitSearch} role="search" className="relative mx-auto w-full max-w-xl">
-              <label className="sr-only" htmlFor="global-company-search">Search for a company</label>
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><Icon name="search" size={18} /></span>
+      {/* Main Content Area */}
+      <div className="min-h-screen lg:pl-64 flex flex-col">
+        {/* Top Header */}
+        <header className="shell-header sticky top-0 z-20 border-b border-[#282D36] bg-[#111318]/95 backdrop-blur-md">
+          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+            {/* Mobile menu toggle & brand */}
+            <div className="flex items-center gap-3 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((open) => !open)}
+                aria-expanded={menuOpen}
+                aria-controls="mobile-navigation"
+                aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+                className="focus-ring inline-flex size-10 items-center justify-center rounded-lg border border-[#282D36] bg-[#171A20] text-zinc-200"
+              >
+                <Icon name={menuOpen ? "close" : "menu"} size={20} />
+              </button>
+              <Link to="/" className="flex items-center gap-2 text-white font-black tracking-tight text-lg">
+                <span className="flex size-7 items-center justify-center rounded-md bg-[#E50914] text-xs font-black">
+                  V
+                </span>
+                <span>Veritas</span>
+              </Link>
+            </div>
+
+            {/* Global Company Search Form */}
+            <form onSubmit={submitSearch} role="search" className="relative flex-1 max-w-xl mx-auto">
+              <label className="sr-only" htmlFor="global-company-search">
+                Search for a company
+              </label>
+              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400">
+                <Icon name="search" size={16} />
+              </span>
               <input
                 id="global-company-search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search for a company (e.g. TCS, INFY)..."
+                placeholder="Search by name or ticker (e.g. TCS, INFY, BAJFINANCE)..."
                 autoComplete="off"
-                className="focus-ring w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-10 pr-3 text-sm text-white placeholder:text-zinc-500 focus:border-red-600 focus:bg-black transition"
+                className="w-full rounded-xl border border-[#282D36] bg-[#171A20] py-2 pl-10 pr-4 text-xs sm:text-sm text-[#F5F5F6] placeholder:text-zinc-500 focus:border-[#E50914] focus:bg-[#111318] focus:outline-none transition"
               />
               {(hits.length > 0 || searchError) && (
-                <div className="absolute left-0 right-0 top-full z-40 mt-2 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-                  {searchError && <p role="status" className="px-4 py-3 text-sm text-zinc-400">{searchError}</p>}
+                <div className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-[#282D36] bg-[#171A20] p-1 shadow-2xl">
+                  {searchError && (
+                    <p role="status" className="p-3 text-xs text-zinc-400">
+                      {searchError}
+                    </p>
+                  )}
                   {hits.map((hit) => (
-                    <button key={hit.ticker} type="button" onClick={() => chooseCompany(hit)} className="block w-full px-4 py-3 text-left text-sm hover:bg-zinc-900 focus-visible:bg-zinc-900 border-b border-zinc-900 last:border-0 transition">
-                      <span className="font-bold text-white">{hit.name}</span>
-                      <span className="ml-2 text-xs font-bold text-red-500">{hit.ticker} · {hit.market}</span>
+                    <button
+                      key={hit.ticker}
+                      type="button"
+                      onClick={() => chooseCompany(hit)}
+                      className="flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-left text-xs sm:text-sm hover:bg-[#1C2028] transition"
+                    >
+                      <span className="font-semibold text-white truncate max-w-[240px] sm:max-w-xs">
+                        {hit.name}
+                      </span>
+                      <span className="ml-2 shrink-0 rounded bg-[#111318] px-2 py-0.5 text-[11px] font-bold text-[#E50914] border border-[#282D36]">
+                        {hit.ticker} · {hit.market}
+                      </span>
                     </button>
                   ))}
                 </div>
               )}
             </form>
-            <div className="flex shrink-0 items-center gap-2">
-              <span className="hidden max-w-36 truncate text-sm font-semibold text-white sm:inline">
+
+            {/* User Account / Profile */}
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="hidden max-w-36 truncate text-xs font-semibold text-zinc-300 md:inline">
                 {profile?.full_name || profile?.email?.split("@")[0] || ""}
               </span>
-              <span aria-label={`Signed in as ${profile?.full_name || profile?.email || "user"}`} title={profileError || undefined} className="flex size-10 items-center justify-center rounded-full bg-zinc-900 text-sm font-black text-white border border-zinc-700 shadow-sm">
+              <span
+                aria-label={`Signed in as ${profile?.full_name || profile?.email || "user"}`}
+                title={profileError || undefined}
+                className="flex size-9 items-center justify-center rounded-full bg-[#1C2028] text-xs font-bold text-white border border-[#282D36] shadow-sm"
+              >
                 {initials}
               </span>
             </div>
           </div>
-          <nav id="mobile-navigation" aria-label="Main navigation" className={`${menuOpen ? "block" : "hidden"} border-t border-zinc-800 bg-black px-4 py-3 lg:hidden`}>
-            <div className="space-y-1">{navItems}</div>
+
+          {/* Mobile Navigation Drawer */}
+          <nav
+            id="mobile-navigation"
+            aria-label="Mobile navigation"
+            className={`${menuOpen ? "block" : "hidden"} border-t border-[#282D36] bg-[#111318] px-4 py-4 lg:hidden shadow-2xl`}
+          >
+            {navLinks}
           </nav>
         </header>
+
         {profileError && (
-          <p role="status" className="border-b border-caution/20 bg-caution-bg px-4 py-2 text-sm text-caution sm:px-6 lg:px-8">
+          <div role="status" className="border-b border-amber-900/50 bg-amber-950/20 px-4 py-2 text-xs text-amber-400 sm:px-6 lg:px-8">
             {profileError}.
-          </p>
+          </div>
         )}
-        <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+
+        {/* Main Content Container with Standardized Width */}
+        <main className="flex-1 mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
           {children ?? <Outlet />}
         </main>
       </div>

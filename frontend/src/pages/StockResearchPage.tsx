@@ -70,7 +70,6 @@ export default function StockResearchPage() {
     setError(null);
 
     try {
-      // 1. Fetch overview, watchlist, history, and financials
       setFinancialsLoading(true);
       api.financials(ticker)
         .then((res) => setFinancials(res))
@@ -86,7 +85,6 @@ export default function StockResearchPage() {
       if (ovData.status === "fulfilled") {
         setOverview(ovData.value);
       } else {
-        // If not cached yet, set basic fallback info
         setOverview({
           ticker,
           name: ticker,
@@ -180,66 +178,71 @@ export default function StockResearchPage() {
   return (
     <div className="space-y-6">
       {/* Breadcrumb Navigation */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
-        <Link to="/" className="hover:text-primary transition font-medium">Dashboard</Link>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-zinc-400">
+        <Link to="/" className="hover:text-white transition font-medium">Dashboard</Link>
         <span>/</span>
-        <Link to="/research" className="hover:text-primary transition font-medium">Research Hub</Link>
+        <Link to="/research" className="hover:text-white transition font-medium">Research Hub</Link>
         <span>/</span>
-        <span className="font-semibold text-slate-800">{ticker}</span>
+        <span className="font-semibold text-zinc-200">{ticker}</span>
       </nav>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-xl border border-rose-900/60 bg-rose-950/20 p-4 text-xs font-semibold text-rose-400">
           {error}
         </div>
       )}
       {loading && !overview && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-card">
+        <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-8 text-center text-xs text-zinc-400">
           Loading stock data for {ticker}...
         </div>
       )}
+
       {/* Stock Header Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
+      <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-3xl font-black tracking-tight text-black">{ticker}</h1>
-              <span className="rounded-md bg-red-50 px-2 py-0.5 text-xs font-bold text-[#ff0000] border border-red-200">NSE</span>
+              <h1 className="text-3xl font-black tracking-tight text-white">{ticker}</h1>
+              <span className="rounded-md bg-[#171A20] px-2 py-0.5 text-xs font-bold text-zinc-300 border border-[#282D36]">
+                NSE
+              </span>
               {overview?.sector && (
-                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-semibold text-zinc-800 border border-zinc-200">
+                <span className="rounded-md bg-[#171A20] px-2 py-0.5 text-xs font-semibold text-zinc-300 border border-[#282D36]">
                   {overview.sector}
                 </span>
               )}
               {overview?.industry && (
-                <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">
+                <span className="rounded-md bg-[#171A20] px-2 py-0.5 text-xs font-medium text-zinc-400 border border-[#282D36]">
                   {overview.industry}
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-zinc-600">
+            <p className="mt-1 text-sm text-zinc-400">
               {overview?.name || ticker}
             </p>
 
-            {/* Price & Change */}
+            {/* Price & Change with Tabular Numerals */}
             <div className="mt-4 flex flex-wrap items-baseline gap-3">
-              <span className="text-3xl font-black font-mono text-black">
+              <span className="text-3xl font-extrabold font-mono text-white">
                 {overview?.last_close != null ? currency(overview.last_close) : "—"}
               </span>
               {overview?.change != null && (
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
-                    isUp ? "bg-black text-white" : "bg-[#ff0000] text-white"
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-0.5 text-xs font-bold font-mono ${
+                    isUp
+                      ? "bg-emerald-950/40 text-emerald-400 border border-emerald-800/60"
+                      : "bg-rose-950/40 text-rose-400 border border-rose-800/60"
                   }`}
                 >
-                  {isUp ? "+" : ""}
-                  {currency(overview.change)}
+                  {isUp ? "▲ +" : "▼ "}
+                  {currency(Math.abs(overview.change))}
                   {overview.change_pct != null && (
                     <span>({isUp ? "+" : ""}{overview.change_pct.toFixed(2)}%)</span>
                   )}
                 </span>
               )}
               <span className="text-xs text-zinc-500">
-                {overview?.as_of ? `As of ${overview.as_of} (Last completed session)` : "Daily data"}
+                {overview?.as_of ? `As of ${overview.as_of} (Last completed session)` : "Daily session close"}
               </span>
             </div>
           </div>
@@ -249,10 +252,10 @@ export default function StockResearchPage() {
             <button
               type="button"
               onClick={handleToggleWatch}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-bold transition shadow-sm ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-semibold transition ${
                 isWatched
-                  ? "border-[#ff0000] bg-red-50 text-[#ff0000]"
-                  : "border-zinc-300 bg-white text-black hover:bg-zinc-50"
+                  ? "border-emerald-800/60 bg-emerald-950/40 text-emerald-400"
+                  : "border-[#282D36] bg-[#171A20] text-zinc-200 hover:bg-[#1C2028]"
               }`}
             >
               <Icon name="watchlist" size={16} />
@@ -263,7 +266,7 @@ export default function StockResearchPage() {
               type="button"
               onClick={handleStartResearch}
               disabled={startingResearch}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff0000] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#cc0000] transition disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#E50914] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-red-950/50 hover:bg-[#c40812] transition disabled:opacity-50"
             >
               <Icon name="search" size={16} />
               <span>{startingResearch ? "Starting..." : "Run Multi-Agent Research"}</span>
@@ -272,7 +275,7 @@ export default function StockResearchPage() {
             <button
               type="button"
               onClick={() => setShowReplay(!showReplay)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
+              className="rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2.5 text-xs font-medium text-zinc-300 hover:bg-[#1C2028] transition"
               title="Historical replay options"
             >
               Replay
@@ -282,8 +285,8 @@ export default function StockResearchPage() {
 
         {/* Replay Options Expandable */}
         {showReplay && (
-          <div className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-600">
-            <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
+          <div className="mt-4 border-t border-[#282D36] pt-4 text-xs text-zinc-400">
+            <label className="block font-semibold uppercase tracking-wider text-zinc-400 mb-1">
               Historical Replay (As-of past date)
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -292,12 +295,12 @@ export default function StockResearchPage() {
                 value={asOfReplay}
                 max={new Date().toISOString().slice(0, 10)}
                 onChange={(e) => setAsOfReplay(e.target.value)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-800"
+                className="rounded-lg border border-[#282D36] bg-[#171A20] px-3 py-1.5 text-xs text-white"
               />
               <button
                 type="button"
                 onClick={handleStartResearch}
-                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                className="rounded-lg bg-[#E50914] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#c40812] transition"
               >
                 Run Replay Research
               </button>
@@ -305,22 +308,22 @@ export default function StockResearchPage() {
                 <button
                   type="button"
                   onClick={() => setAsOfReplay("")}
-                  className="text-xs text-slate-400 hover:text-slate-600"
+                  className="text-xs text-zinc-500 hover:text-zinc-300 transition"
                 >
                   Clear date
                 </button>
               )}
             </div>
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-[11px] text-zinc-500">
               Evaluates historical prices up to the selected date. News agent is skipped in replay mode; latest financial filings prior to date are used.
             </p>
           </div>
         )}
       </div>
 
-      {/* Tabs Bar */}
-      <div className="border-b border-slate-200">
-        <nav className="-mb-px flex space-x-6">
+      {/* 4 Tabs Bar */}
+      <div className="border-b border-[#282D36]">
+        <nav className="-mb-px flex space-x-6 overflow-x-auto">
           {(
             [
               { key: "overview", label: "Overview & Price Chart" },
@@ -333,10 +336,10 @@ export default function StockResearchPage() {
               key={tab.key}
               type="button"
               onClick={() => setActiveTab(tab.key)}
-              className={`pb-3 text-sm font-semibold transition border-b-2 ${
+              className={`pb-3 text-xs sm:text-sm font-semibold transition border-b-2 whitespace-nowrap ${
                 activeTab === tab.key
-                  ? "border-[#ff0000] text-[#ff0000] font-bold"
-                  : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-black"
+                  ? "border-[#E50914] text-white font-bold"
+                  : "border-transparent text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
               }`}
             >
               {tab.label}
@@ -345,28 +348,28 @@ export default function StockResearchPage() {
         </nav>
       </div>
 
-      {/* Tab Contents */}
+      {/* Tab 1: Overview & Price Chart */}
       {activeTab === "overview" && (
         <div className="grid gap-6 md:grid-cols-2">
-          {/* Market Data Snapshot */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-            <h2 className="text-base font-bold text-navy-900">Trading Metrics</h2>
-            <dl className="grid grid-cols-2 gap-4 text-sm">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs text-slate-500">Last Completed Close</dt>
-                <dd className="mt-1 font-bold text-slate-900">
+          {/* Trading Metrics Card */}
+          <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-4">
+            <h2 className="text-base font-bold text-white">Trading Metrics</h2>
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <dt className="text-xs text-zinc-400">Last Completed Close</dt>
+                <dd className="mt-1 font-bold font-mono text-white">
                   {overview?.last_close != null ? currency(overview.last_close) : "—"}
                 </dd>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs text-slate-500">Previous Close</dt>
-                <dd className="mt-1 font-bold text-slate-900">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <dt className="text-xs text-zinc-400">Previous Close</dt>
+                <dd className="mt-1 font-bold font-mono text-white">
                   {overview?.prev_close != null ? currency(overview.prev_close) : "—"}
                 </dd>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs text-slate-500">Session Change</dt>
-                <dd className={`mt-1 font-bold ${isUp ? "text-emerald-700" : "text-red-700"}`}>
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <dt className="text-xs text-zinc-400">Session Change</dt>
+                <dd className={`mt-1 font-bold font-mono ${isUp ? "text-emerald-400" : "text-rose-400"}`}>
                   {overview?.change != null ? (
                     <>
                       {isUp ? "+" : ""}{currency(overview.change)}{" "}
@@ -377,34 +380,34 @@ export default function StockResearchPage() {
                   )}
                 </dd>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <dt className="text-xs text-slate-500">As-Of Date</dt>
-                <dd className="mt-1 font-semibold text-slate-800">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <dt className="text-xs text-zinc-400">As-Of Date</dt>
+                <dd className="mt-1 font-semibold text-zinc-200">
                   {shortDate(overview?.as_of)}
                 </dd>
               </div>
             </dl>
           </div>
 
-          {/* Company Profile */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-            <h2 className="text-base font-bold text-navy-900">Company Profile</h2>
+          {/* Company Profile Card */}
+          <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-4">
+            <h2 className="text-base font-bold text-white">Company Profile</h2>
             <dl className="space-y-3 text-sm">
-              <div className="flex justify-between border-b border-slate-100 pb-2">
-                <dt className="text-slate-500">Exchange</dt>
-                <dd className="font-semibold text-navy-900">NSE (National Stock Exchange)</dd>
+              <div className="flex justify-between border-b border-[#282D36] pb-2">
+                <dt className="text-zinc-400">Exchange</dt>
+                <dd className="font-semibold text-white">NSE (National Stock Exchange)</dd>
               </div>
-              <div className="flex justify-between border-b border-slate-100 pb-2">
-                <dt className="text-slate-500">Sector</dt>
-                <dd className="font-semibold text-slate-800">{overview?.sector || "—"}</dd>
+              <div className="flex justify-between border-b border-[#282D36] pb-2">
+                <dt className="text-zinc-400">Sector</dt>
+                <dd className="font-semibold text-zinc-200">{overview?.sector || "—"}</dd>
               </div>
-              <div className="flex justify-between border-b border-slate-100 pb-2">
-                <dt className="text-slate-500">Industry</dt>
-                <dd className="font-semibold text-slate-800">{overview?.industry || "—"}</dd>
+              <div className="flex justify-between border-b border-[#282D36] pb-2">
+                <dt className="text-zinc-400">Industry</dt>
+                <dd className="font-semibold text-zinc-200">{overview?.industry || "—"}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-500">Cache Retrievial</dt>
-                <dd className="text-xs text-slate-500">
+                <dt className="text-zinc-400">Cache Retrieval</dt>
+                <dd className="text-xs text-zinc-500">
                   {overview?.retrieval_time ? shortDate(overview.retrieval_time) : "Cached snapshot"}
                 </dd>
               </div>
@@ -422,65 +425,69 @@ export default function StockResearchPage() {
             />
           </div>
 
-          {/* Data Quality & Validation Panel (Module 2 M2-6) */}
-          <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+          {/* Data Quality & Session Validation */}
+          <div className="md:col-span-2 rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-base font-bold text-navy-900">Data Quality &amp; Session Validation</h2>
-                <p className="text-xs text-slate-500">
+                <h2 className="text-base font-bold text-white">Data Quality &amp; Session Validation</h2>
+                <p className="text-xs text-zinc-400">
                   Automated checks for missing values, non-monotonic dates, session close timing, and price anomalies.
                 </p>
               </div>
               <span
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
                   priceValidation?.is_usable !== false
-                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                    : "bg-amber-50 text-amber-700 border border-amber-200"
+                    ? "bg-emerald-950/40 text-emerald-400 border border-emerald-800/60"
+                    : "bg-amber-950/40 text-amber-400 border border-amber-800/60"
                 }`}
               >
                 <span>{priceValidation?.is_usable !== false ? "✓ Clean & Valid" : "⚠ Validation Issues"}</span>
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-              <div className="rounded-xl bg-slate-50 p-3">
-                <span className="text-xs text-slate-500">Rows Received</span>
-                <p className="mt-1 font-bold text-slate-900">
+            <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <span className="text-xs text-zinc-400">Rows Received</span>
+                <p className="mt-1 font-bold text-white font-mono">
                   {priceValidation?.rows_in ?? priceRows.length} daily bars
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <span className="text-xs text-slate-500">Usable Rows</span>
-                <p className="mt-1 font-bold text-slate-900">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <span className="text-xs text-zinc-400">Usable Rows</span>
+                <p className="mt-1 font-bold text-white font-mono">
                   {priceValidation?.rows_out ?? priceRows.length} daily bars
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <span className="text-xs text-slate-500">Session Close Rule</span>
-                <p className="mt-1 font-bold text-slate-900">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <span className="text-xs text-zinc-400">Session Close Rule</span>
+                <p className="mt-1 font-bold text-white font-mono">
                   15:30 IST + Buffer
                 </p>
               </div>
-              <div className="rounded-xl bg-slate-50 p-3">
-                <span className="text-xs text-slate-500">Data Provider</span>
-                <p className="mt-1 font-bold text-slate-900">
+              <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                <span className="text-xs text-zinc-400">Data Provider</span>
+                <p className="mt-1 font-bold text-white">
                   {priceSource?.provider || "yfinance (Yahoo)"}
                 </p>
+                {priceSourceUrl && (
+                  <span className="text-[10px] text-zinc-500 font-mono truncate block max-w-full">
+                    {priceSourceUrl}
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Validation Observations / Clean status */}
-            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+            <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-4 text-xs">
               {priceValidation && priceValidation.issues && priceValidation.issues.length > 0 ? (
                 <div className="space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
                     Detected Quality Observations ({priceValidation.issues.length})
                   </span>
-                  <ul className="divide-y divide-slate-200/60 text-xs">
+                  <ul className="divide-y divide-[#282D36] text-xs">
                     {priceValidation.issues.map((iss, idx) => (
                       <li key={idx} className="flex items-center justify-between py-1.5">
-                        <span className="text-slate-700">{iss.message}</span>
-                        <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800 uppercase text-[10px]">
+                        <span className="text-zinc-300">{iss.message}</span>
+                        <span className="ml-2 rounded bg-amber-950/60 border border-amber-800/60 px-2 py-0.5 font-semibold text-amber-400 uppercase text-[10px]">
                           {iss.severity} · {iss.code}
                         </span>
                       </li>
@@ -488,7 +495,7 @@ export default function StockResearchPage() {
                   </ul>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs text-emerald-800">
+                <div className="flex items-center gap-2 text-xs text-emerald-400">
                   <span className="font-bold">✓</span>
                   <span>
                     All OHLCV validation rules verified: zero null prices, non-monotonic dates, or unfinished session bars.
@@ -496,123 +503,35 @@ export default function StockResearchPage() {
                 </div>
               )}
             </div>
-
-            {/* Sources & Retrieval Timestamps (M2-5) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-              <div>
-                <span>Source snapshot retrieved at </span>
-                <strong className="text-slate-700">
-                  {priceSource?.retrieved_at ? shortDate(priceSource.retrieved_at) : (overview?.retrieval_time ? shortDate(overview.retrieval_time) : "Recent session")}
-                </strong>
-                <span> (Asia/Kolkata IST)</span>
-              </div>
-              {priceSourceUrl && (
-                <a
-                  href={priceSourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-semibold text-primary hover:underline"
-                >
-                  Verify source URL ↗
-                </a>
-              )}
-            </div>
           </div>
         </div>
       )}
 
-      {activeTab === "analysis" && (
-        <div className="space-y-6">
-          {!latestTask ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-card">
-              <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-blue-50 text-primary">
-                <Icon name="search" size={24} />
-              </div>
-              <h3 className="text-base font-semibold text-navy-900">No multi-agent research available</h3>
-              <p className="mt-1 max-w-md mx-auto text-sm text-slate-500">
-                You haven&apos;t run research on {ticker} yet. Click &quot;Run Research&quot; above to trigger parallel fundamental, technical, news, and risk evaluations.
-              </p>
-              <button
-                type="button"
-                onClick={handleStartResearch}
-                className="mt-4 inline-flex items-center rounded-xl bg-primary px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-hover"
-              >
-                Run Research Now
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between rounded-xl bg-blue-50/70 p-4 text-xs text-slate-700">
-                <span>
-                  Showing analysis from research run on{" "}
-                  <strong>{shortDate(latestTask.created_at)}</strong> (Status:{" "}
-                  <StatusPill status={latestTask.status} />)
-                </span>
-                <Link
-                  to={`/research/${latestTask.task_id}`}
-                  className="font-semibold text-primary underline"
-                >
-                  View full task →
-                </Link>
-              </div>
-
-              {agentOutputs.fundamental && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-                  <h3 className="mb-4 text-base font-bold text-navy-900">Fundamental Analysis</h3>
-                  <FundamentalsPanel data={agentOutputs.fundamental.data} limitations={agentOutputs.fundamental.limitations} />
-                </div>
-              )}
-
-              {agentOutputs.technical && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-                  <h3 className="mb-4 text-base font-bold text-navy-900">Technical Analysis</h3>
-                  <TechnicalPanel data={agentOutputs.technical.data} limitations={agentOutputs.technical.limitations} />
-                </div>
-              )}
-
-              {agentOutputs.risk && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-                  <h3 className="mb-4 text-base font-bold text-navy-900">Risk Assessment</h3>
-                  <RiskPanel data={agentOutputs.risk.data} limitations={agentOutputs.risk.limitations} />
-                </div>
-              )}
-
-              {agentOutputs.news && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-                  <h3 className="mb-4 text-base font-bold text-navy-900">News &amp; Sentiment Intelligence</h3>
-                  <NewsPanel data={agentOutputs.news.data} limitations={agentOutputs.news.limitations} />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-
+      {/* Tab 2: Financial Statements */}
       {activeTab === "financials" && (
         <div className="space-y-6">
           {financialsLoading ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-400 shadow-card">
+            <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-12 text-center text-xs text-zinc-400">
               Loading financial statements and profile...
             </div>
           ) : !financials || !financials.data ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-card">
-              <h3 className="text-base font-semibold text-navy-900">No financial statements on record</h3>
-              <p className="mt-1 text-sm text-slate-500">
+            <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-12 text-center">
+              <h3 className="text-base font-semibold text-white">No financial statements on record</h3>
+              <p className="mt-1 text-xs text-zinc-400">
                 Financial statements could not be loaded for {ticker}.
               </p>
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Profile & Valuation Metrics Card (Module 2 M2-4) */}
+              {/* Valuation & Capital Metrics Card */}
               {financials.data.profile && (
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+                <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <h2 className="text-base font-bold text-navy-900">
+                      <h2 className="text-base font-bold text-white">
                         {financials.data.profile.longName || ticker} — Valuation &amp; Capital Metrics
                       </h2>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-zinc-400">
                         {financials.data.profile.sector || overview?.sector || "Equity"} · {financials.data.profile.industry || overview?.industry || "Market"} · Currency: {financials.data.profile.currency || "INR"}
                       </p>
                     </div>
@@ -621,41 +540,41 @@ export default function StockResearchPage() {
                         href={financials.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-semibold text-primary hover:underline"
+                        className="text-xs font-semibold text-[#E50914] hover:underline"
                       >
                         Source Filings URL ↗
                       </a>
                     )}
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <dt className="text-xs text-slate-500">Market Capitalisation</dt>
-                      <dd className="mt-1 font-bold text-slate-900">
+                  <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3.5">
+                      <dt className="text-xs text-zinc-400">Market Capitalisation</dt>
+                      <dd className="mt-1 font-bold font-mono text-white">
                         {financials.data.profile.marketCap != null
                           ? currency(financials.data.profile.marketCap)
                           : "—"}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <dt className="text-xs text-slate-500">Trailing P/E Ratio</dt>
-                      <dd className="mt-1 font-bold text-slate-900">
+                    <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3.5">
+                      <dt className="text-xs text-zinc-400">Trailing P/E Ratio</dt>
+                      <dd className="mt-1 font-bold font-mono text-white">
                         {financials.data.profile.trailingPE != null
                           ? financials.data.profile.trailingPE.toFixed(2)
                           : "—"}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <dt className="text-xs text-slate-500">Price to Book (P/B)</dt>
-                      <dd className="mt-1 font-bold text-slate-900">
+                    <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3.5">
+                      <dt className="text-xs text-zinc-400">Price to Book (P/B)</dt>
+                      <dd className="mt-1 font-bold font-mono text-white">
                         {financials.data.profile.priceToBook != null
                           ? financials.data.profile.priceToBook.toFixed(2)
                           : "—"}
                       </dd>
                     </div>
-                    <div className="rounded-xl bg-slate-50 p-3">
-                      <dt className="text-xs text-slate-500">Return on Equity (ROE)</dt>
-                      <dd className="mt-1 font-bold text-slate-900">
+                    <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3.5">
+                      <dt className="text-xs text-zinc-400">Return on Equity (ROE)</dt>
+                      <dd className="mt-1 font-bold font-mono text-white">
                         {financials.data.profile.returnOnEquity != null
                           ? `${(financials.data.profile.returnOnEquity * 100).toFixed(2)}%`
                           : "—"}
@@ -665,157 +584,182 @@ export default function StockResearchPage() {
                 </div>
               )}
 
-              {/* Annual Financial Statement Multi-Year Table (Module 2 M2-4) */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+              {/* Annual Statements Multi-Year Table */}
+              <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-4">
                 <div>
-                  <h3 className="text-base font-bold text-navy-900">Annual Financial Performance (Multi-Year Comparison)</h3>
-                  <p className="text-xs text-slate-500">
-                    Annual statements with fiscal years displayed in comparative columns.
+                  <h3 className="text-base font-bold text-white">Annual Financial Statements (Comparative FY)</h3>
+                  <p className="text-xs text-zinc-400">
+                    Audited income statement and balance sheet lines across reporting years.
                   </p>
                 </div>
 
                 {financials.data.annual && financials.data.annual.length > 0 ? (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-slate-700">
+                  <div className="overflow-x-auto rounded-xl border border-[#282D36]">
+                    <table className="w-full text-left text-xs">
                       <thead>
-                        <tr className="border-b border-slate-200 bg-slate-50">
-                          <th className="py-3 px-4 font-bold text-navy-900">Financial Metric</th>
+                        <tr className="border-b border-[#282D36] bg-[#171A20]">
+                          <th className="py-3 px-4 font-bold text-white sticky left-0 bg-[#171A20]">Financial Metric</th>
                           {financials.data.annual.map((row) => (
-                            <th key={row.year} className="py-3 px-4 font-bold text-navy-900 text-right">
+                            <th key={row.year} className="py-3 px-4 font-bold text-white text-right font-mono">
                               FY{row.year}
                             </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {/* Income Statement Section */}
-                        <tr className="bg-slate-50/50">
-                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-primary text-[10px]">
+                      <tbody className="divide-y divide-[#1F232B] font-mono">
+                        <tr className="bg-[#171A20]/60 font-sans">
+                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-[#E50914] text-[10px]">
                             Income Statement Line Items
                           </td>
                         </tr>
                         <tr>
-                          <td className="py-2.5 px-4 font-semibold text-slate-800">Operating Revenue</td>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Revenue</td>
                           {financials.data.annual.map((row) => (
-                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
                               {row.revenue != null ? currency(row.revenue) : "—"}
                             </td>
                           ))}
                         </tr>
                         <tr>
-                          <td className="py-2.5 px-4 font-semibold text-slate-800">Operating Income</td>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Income</td>
                           {financials.data.annual.map((row) => (
-                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
                               {row.operating_income != null ? currency(row.operating_income) : "—"}
                             </td>
                           ))}
                         </tr>
                         <tr>
-                          <td className="py-2.5 px-4 font-semibold text-slate-800">Net Income</td>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Net Income</td>
                           {financials.data.annual.map((row) => (
-                            <td key={row.year} className="py-2.5 px-4 text-right font-medium text-navy-900">
+                            <td key={row.year} className="py-2.5 px-4 text-right font-bold text-white">
                               {row.net_income != null ? currency(row.net_income) : "—"}
                             </td>
                           ))}
                         </tr>
-                        <tr>
-                          <td className="py-2.5 px-4 text-slate-600">Net Profit Margin (%)</td>
-                          {financials.data.annual.map((row) => {
-                            const margin = row.revenue && row.net_income ? (row.net_income / row.revenue) * 100 : null;
-                            return (
-                              <td key={row.year} className="py-2.5 px-4 text-right font-semibold text-slate-800">
-                                {margin != null ? `${margin.toFixed(2)}%` : "—"}
-                              </td>
-                            );
-                          })}
-                        </tr>
 
-                        {/* Balance Sheet Section */}
-                        <tr className="bg-slate-50/50">
-                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-primary text-[10px]">
+                        <tr className="bg-[#171A20]/60 font-sans">
+                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-[#E50914] text-[10px]">
                             Balance Sheet Line Items
                           </td>
                         </tr>
                         <tr>
-                          <td className="py-2.5 px-4 font-semibold text-slate-800">Total Debt</td>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Debt</td>
                           {financials.data.annual.map((row) => (
-                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
                               {row.total_debt != null ? currency(row.total_debt) : "—"}
                             </td>
                           ))}
                         </tr>
                         <tr>
-                          <td className="py-2.5 px-4 font-semibold text-slate-800">Total Stockholders&apos; Equity</td>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Stockholders&apos; Equity</td>
                           {financials.data.annual.map((row) => (
-                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
                               {row.total_equity != null ? currency(row.total_equity) : "—"}
                             </td>
                           ))}
-                        </tr>
-                        <tr>
-                          <td className="py-2.5 px-4 text-slate-600">Debt-to-Equity Ratio</td>
-                          {financials.data.annual.map((row) => {
-                            const de = row.total_debt != null && row.total_equity ? row.total_debt / row.total_equity : null;
-                            return (
-                              <td key={row.year} className="py-2.5 px-4 text-right font-semibold text-slate-800">
-                                {de != null ? de.toFixed(2) : "—"}
-                              </td>
-                            );
-                          })}
                         </tr>
                       </tbody>
                     </table>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-500">No annual statements on record for {ticker}.</p>
+                  <p className="text-xs text-zinc-500">No annual statements on record for {ticker}.</p>
                 )}
-
-                {/* Audit trail / source document metadata */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-                  <div>
-                    <span>Source document: </span>
-                    <strong className="text-slate-700">{financials.source?.provider || "yfinance"}</strong>
-                    <span> · Retrieved at {financials.source?.retrieved_at ? shortDate(financials.source.retrieved_at) : "Recent session"} (Asia/Kolkata IST)</span>
-                  </div>
-                  {financials.url && (
-                    <a
-                      href={financials.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold text-primary hover:underline"
-                    >
-                      View source financials link ↗
-                    </a>
-                  )}
-                </div>
               </div>
             </div>
           )}
         </div>
       )}
 
-
-      {activeTab === "reports" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-          <h2 className="text-base font-bold text-navy-900">Research Reports for {ticker}</h2>
-          {tickerHistory.length === 0 ? (
-            <p className="text-sm text-slate-500">No reports generated for this stock yet.</p>
+      {/* Tab 3: Multi-Agent Intelligence */}
+      {activeTab === "analysis" && (
+        <div className="space-y-6">
+          {!latestTask ? (
+            <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-12 text-center shadow-xl">
+              <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-[#171A20] text-[#E50914] border border-[#282D36]">
+                <Icon name="search" size={22} />
+              </div>
+              <h3 className="text-base font-semibold text-white">No multi-agent research available</h3>
+              <p className="mt-1 max-w-md mx-auto text-xs text-zinc-400">
+                You haven&apos;t run research on {ticker} yet. Click &quot;Run Multi-Agent Research&quot; above to trigger parallel evaluations.
+              </p>
+              <button
+                type="button"
+                onClick={handleStartResearch}
+                className="mt-4 inline-flex items-center rounded-xl bg-[#E50914] px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-red-950/50 hover:bg-[#c40812] transition"
+              >
+                Run Research Now
+              </button>
+            </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between rounded-xl border border-[#282D36] bg-[#171A20] p-4 text-xs text-zinc-300">
+                <span>
+                  Analysis from research run on{" "}
+                  <strong>{shortDate(latestTask.created_at)}</strong> (Status:{" "}
+                  <StatusPill status={latestTask.status} />)
+                </span>
+                <Link
+                  to={`/research/${latestTask.task_id}`}
+                  className="font-semibold text-[#E50914] hover:underline"
+                >
+                  View full research dossier →
+                </Link>
+              </div>
+
+              {agentOutputs.fundamental && (
+                <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl">
+                  <h3 className="mb-4 text-base font-bold text-white">Fundamental Analysis</h3>
+                  <FundamentalsPanel data={agentOutputs.fundamental.data} limitations={agentOutputs.fundamental.limitations} />
+                </div>
+              )}
+
+              {agentOutputs.technical && (
+                <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl">
+                  <h3 className="mb-4 text-base font-bold text-white">Technical Analysis</h3>
+                  <TechnicalPanel data={agentOutputs.technical.data} limitations={agentOutputs.technical.limitations} />
+                </div>
+              )}
+
+              {agentOutputs.risk && (
+                <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl">
+                  <h3 className="mb-4 text-base font-bold text-white">Risk Assessment</h3>
+                  <RiskPanel data={agentOutputs.risk.data} limitations={agentOutputs.risk.limitations} />
+                </div>
+              )}
+
+              {agentOutputs.news && (
+                <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl">
+                  <h3 className="mb-4 text-base font-bold text-white">News &amp; Sentiment Intelligence</h3>
+                  <NewsPanel data={agentOutputs.news.data} limitations={agentOutputs.news.limitations} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 4: Research Archive */}
+      {activeTab === "reports" && (
+        <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-4">
+          <h2 className="text-base font-bold text-white">Research Dossier Archive for {ticker}</h2>
+          {tickerHistory.length === 0 ? (
+            <p className="text-xs text-zinc-500">No reports generated for this stock yet.</p>
+          ) : (
+            <ul className="divide-y divide-[#282D36]">
               {tickerHistory.map((t) => (
-                <li key={t.task_id} className="flex items-center justify-between py-3 text-sm">
+                <li key={t.task_id} className="flex items-center justify-between py-3 text-xs sm:text-sm">
                   <div>
-                    <span className="font-semibold text-navy-900">Research from {shortDate(t.created_at)}</span>
-                    <span className="ml-2 text-xs text-slate-500">({t.requested_period || "2y"})</span>
+                    <span className="font-semibold text-white">Evaluation from {shortDate(t.created_at)}</span>
+                    <span className="ml-2 text-xs text-zinc-400">({t.requested_period || "2y"})</span>
                     <div className="mt-1">
                       <StatusPill status={t.status} />
                     </div>
                   </div>
                   <Link
                     to={`/research/${t.task_id}`}
-                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition"
+                    className="rounded-lg border border-[#282D36] bg-[#171A20] hover:bg-[#1C2028] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition"
                   >
-                    View Report →
+                    View Dossier →
                   </Link>
                 </li>
               ))}

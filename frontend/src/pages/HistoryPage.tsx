@@ -62,7 +62,7 @@ export default function HistoryPage() {
   }, [tasks, activeFilter, searchFilter]);
 
   const tabs: { key: FilterTab; label: string; count: number }[] = [
-    { key: "all", label: "All", count: counts.all },
+    { key: "all", label: "All Research", count: counts.all },
     { key: "completed", label: "Completed", count: counts.completed },
     { key: "partial", label: "Partial", count: counts.partial },
     { key: "processing", label: "Processing", count: counts.processing },
@@ -72,27 +72,41 @@ export default function HistoryPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-navy-900">Research History</h1>
-          <p className="text-sm text-slate-500">
-            All multi-agent stock research evaluations executed in your workspace.
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[#F5F5F6]">Research Archive</h1>
+            <span className="rounded-md border border-[#282D36] bg-[#171A20] px-2 py-0.5 text-xs font-mono font-medium tabular-nums text-[#A1A1AA]">
+              {tasks.length} {tasks.length === 1 ? "task" : "tasks"}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-[#71717A]">
+            Audit trail of all multi-agent equity evaluations executed in your institutional workspace.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadHistory}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 transition"
-        >
-          <Icon name="refresh" size={14} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadHistory}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#282D36] bg-[#111318] px-3.5 py-2 text-xs font-semibold text-[#F5F5F6] transition hover:bg-[#171A20] hover:border-[#3E4552]"
+          >
+            <Icon name="refresh" size={13} />
+            <span>Refresh</span>
+          </button>
+          <Link
+            to="/hub"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#E50914] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#C40812]"
+          >
+            <Icon name="search" size={13} />
+            <span>New Research</span>
+          </Link>
+        </div>
       </div>
 
       {/* Filter Tabs & Search Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#282D36] bg-[#111318] p-1">
           {tabs.map((tab) => {
             const active = activeFilter === tab.key;
             return (
@@ -100,126 +114,249 @@ export default function HistoryPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveFilter(tab.key)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "bg-primary text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-[#1C2028] text-[#F5F5F6] shadow-sm font-semibold border border-[#3E4552]"
+                    : "text-[#A1A1AA] hover:bg-[#171A20] hover:text-[#F5F5F6]"
                 }`}
               >
-                {tab.label} <span className={`ml-1 text-[11px] ${active ? "text-white/80" : "text-slate-400"}`}>({tab.count})</span>
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-mono tabular-nums ${
+                    active ? "bg-[#E50914] text-white" : "bg-[#171A20] text-[#71717A]"
+                  }`}
+                >
+                  {tab.count}
+                </span>
               </button>
             );
           })}
         </div>
 
         {/* Search Filter */}
-        <div className="relative sm:w-64">
-          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-            <Icon name="search" size={16} />
+        <div className="relative w-full sm:w-72">
+          <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[#71717A]">
+            <Icon name="search" size={14} />
           </span>
           <input
             type="text"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
-            placeholder="Filter by company or ticker..."
-            className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            placeholder="Search by ticker or name..."
+            className="w-full rounded-xl border border-[#282D36] bg-[#111318] py-2 pl-9 pr-3 text-xs text-[#F5F5F6] placeholder:text-[#71717A] focus:border-[#E50914] focus:outline-none focus:ring-1 focus:ring-[#E50914]"
           />
+          {searchFilter && (
+            <button
+              type="button"
+              onClick={() => setSearchFilter("")}
+              className="absolute inset-y-0 right-0 flex items-center pr-3 text-[#71717A] hover:text-[#F5F5F6]"
+            >
+              ×
+            </button>
+          )}
         </div>
       </div>
 
       {/* Error state */}
       {error && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-xl border border-red-900/50 bg-red-950/20 p-4 text-xs text-red-300">
           {error}
         </div>
       )}
 
-      {/* Table Card */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-card overflow-hidden">
+      {/* Main Table / Card Container */}
+      <div className="rounded-2xl border border-[#282D36] bg-[#111318] shadow-card overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">Loading research history...</div>
+          <div className="p-12 text-center text-xs text-[#A1A1AA]">
+            <div className="mx-auto mb-3 flex size-8 animate-spin items-center justify-center rounded-full border-2 border-[#282D36] border-t-[#E50914]" />
+            Loading research archive...
+          </div>
         ) : filteredTasks.length === 0 ? (
           <div className="p-12 text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-              <Icon name="history" size={24} />
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl border border-[#282D36] bg-[#171A20] text-[#71717A]">
+              <Icon name="history" size={20} />
             </div>
-            <h3 className="text-base font-semibold text-navy-900">No research records found</h3>
-            <p className="mt-1 text-sm text-slate-500">
+            <h3 className="text-sm font-semibold text-[#F5F5F6]">No research records found</h3>
+            <p className="mx-auto mt-1 max-w-sm text-xs text-[#71717A]">
               {activeFilter === "all"
-                ? "You haven't run any equity research tasks yet. Search for a company on the Dashboard to start."
-                : `No research tasks matching the "${activeFilter}" filter.`}
+                ? "No equity evaluations have been executed yet. Initiate research from the Research Hub or stock detail page."
+                : `No research evaluations matching the "${activeFilter}" filter state.`}
             </p>
-            {activeFilter === "all" && (
+            {activeFilter === "all" ? (
               <Link
-                to="/"
-                className="mt-4 inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-primary-hover transition"
+                to="/hub"
+                className="mt-4 inline-flex items-center justify-center rounded-lg bg-[#E50914] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#C40812] transition"
               >
-                Go to Dashboard
+                Initiate First Research
               </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveFilter("all");
+                  setSearchFilter("");
+                }}
+                className="mt-4 inline-flex items-center justify-center rounded-lg border border-[#282D36] bg-[#171A20] px-3.5 py-1.5 text-xs font-medium text-[#F5F5F6] hover:bg-[#1C2028] transition"
+              >
+                Reset Filters
+              </button>
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/75 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th className="px-6 py-3.5">Company & Ticker</th>
-                  <th className="px-6 py-3.5">Date</th>
-                  <th className="hidden px-6 py-3.5 md:table-cell">Period</th>
-                  <th className="px-6 py-3.5">Status</th>
-                  <th className="hidden px-6 py-3.5 text-right sm:table-cell">Evidence Score</th>
-                  <th className="px-6 py-3.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredTasks.map((t) => (
-                  <tr key={t.task_id} className="hover:bg-slate-50/60 transition">
-                    <td className="px-6 py-4">
-                      <Link
-                        to={`/research/${t.task_id}`}
-                        className="font-bold text-navy-900 hover:text-primary transition"
-                      >
-                        {t.ticker}
-                      </Link>
-                      {t.company_name && (
-                        <div className="text-xs text-slate-500 line-clamp-1">{t.company_name}</div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-xs text-slate-600">
-                      {shortDate(t.created_at)}
-                    </td>
-                    <td className="hidden px-6 py-4 text-xs text-slate-500 md:table-cell">
-                      {t.requested_period || "2y"}
-                    </td>
-                    <td className="px-6 py-4">
+          <>
+            {/* Desktop Table View (Hidden on mobile) */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#282D36] bg-[#171A20]/80 font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
+                  <tr>
+                    <th className="px-5 py-3">Security</th>
+                    <th className="px-5 py-3">Execution Date</th>
+                    <th className="px-5 py-3">Lookback</th>
+                    <th className="px-5 py-3">Workflow State</th>
+                    <th className="px-5 py-3 text-right">Evidence Verification</th>
+                    <th className="px-5 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#282D36]/60 font-sans">
+                  {filteredTasks.map((t) => {
+                    const isCompleted = t.status === "completed";
+                    const isPartial = t.status === "partial";
+                    const isRunning = t.status === "running" || t.status === "queued";
+                    return (
+                      <tr key={t.task_id} className="hover:bg-[#171A20]/60 transition">
+                        <td className="px-5 py-3.5">
+                          <Link
+                            to={`/research/${t.task_id}`}
+                            className="font-bold text-[#F5F5F6] hover:text-[#E50914] transition"
+                          >
+                            {t.ticker}
+                          </Link>
+                          {t.company_name && (
+                            <div className="text-[11px] text-[#71717A] truncate max-w-xs">{t.company_name}</div>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 font-mono text-[#A1A1AA] tabular-nums">
+                          {shortDate(t.created_at)}
+                        </td>
+                        <td className="px-5 py-3.5 font-mono text-[#71717A]">
+                          {t.requested_period || "2y"}
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <StatusPill status={t.status} />
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-mono tabular-nums">
+                          {t.evidence_percent != null ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <span
+                                className={`text-[11px] font-semibold ${
+                                  t.evidence_percent >= 80
+                                    ? "text-[#10B981]"
+                                    : t.evidence_percent >= 50
+                                    ? "text-[#F59E0B]"
+                                    : "text-[#EF4444]"
+                                }`}
+                              >
+                                {t.evidence_percent.toFixed(1)}%
+                              </span>
+                              <span className="text-[10px] text-[#71717A]">verified</span>
+                            </div>
+                          ) : isCompleted ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <span className="text-[11px] font-semibold text-[#10B981]">100.0%</span>
+                              <span className="text-[10px] text-[#71717A]">verified</span>
+                            </div>
+                          ) : isRunning ? (
+                            <span className="text-[10px] text-[#60A5FA] animate-pulse">evaluating...</span>
+                          ) : (
+                            <span className="text-[#71717A]">—</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <Link
+                            to={`/research/${t.task_id}`}
+                            className="inline-flex items-center gap-1 rounded-md border border-[#282D36] bg-[#171A20] px-2.5 py-1 text-[11px] font-semibold text-[#F5F5F6] hover:bg-[#1C2028] hover:border-[#3E4552] hover:text-white transition"
+                          >
+                            <span>{isCompleted || isPartial ? "Open Dossier" : "View Pipeline"}</span>
+                            <span>→</span>
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card List (Visible below sm) */}
+            <div className="sm:hidden divide-y divide-[#282D36]/60">
+              {filteredTasks.map((t) => {
+                const isCompleted = t.status === "completed";
+                const isPartial = t.status === "partial";
+                const isRunning = t.status === "running" || t.status === "queued";
+                return (
+                  <div key={t.task_id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <Link
+                          to={`/research/${t.task_id}`}
+                          className="font-bold text-sm text-[#F5F5F6] hover:text-[#E50914] transition"
+                        >
+                          {t.ticker}
+                        </Link>
+                        {t.company_name && (
+                          <div className="text-xs text-[#71717A] line-clamp-1">{t.company_name}</div>
+                        )}
+                      </div>
                       <StatusPill status={t.status} />
-                    </td>
-                    <td className="hidden px-6 py-4 text-right text-xs font-medium text-slate-700 sm:table-cell">
-                      {t.evidence_percent != null ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                          {t.evidence_percent.toFixed(1)}% verified
-                        </span>
-                      ) : t.status === "completed" ? (
-                        "100.0% verified"
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-right">
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-[#A1A1AA] pt-1">
+                      <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
+                        <span>{shortDate(t.created_at)}</span>
+                        <span>•</span>
+                        <span>{t.requested_period || "2y"}</span>
+                      </div>
+                      <div className="font-mono text-xs">
+                        {t.evidence_percent != null ? (
+                          <span className={t.evidence_percent >= 75 ? "text-[#10B981]" : "text-[#F59E0B]"}>
+                            {t.evidence_percent.toFixed(1)}% verified
+                          </span>
+                        ) : isCompleted ? (
+                          <span className="text-[#10B981]">100.0% verified</span>
+                        ) : isRunning ? (
+                          <span className="text-[#60A5FA]">evaluating...</span>
+                        ) : (
+                          <span className="text-[#71717A]">—</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="pt-1">
                       <Link
                         to={`/research/${t.task_id}`}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-primary hover:text-white transition"
+                        className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#282D36] bg-[#171A20] py-2 text-xs font-semibold text-[#F5F5F6] hover:bg-[#1C2028] transition"
                       >
-                        <span>{t.status === "completed" || t.status === "partial" ? "View Report" : "View Status"}</span>
+                        <span>{isCompleted || isPartial ? "Open Research Dossier" : "Track Progress"}</span>
                         <span>→</span>
                       </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
+      </div>
+
+      {/* Institutional Explanatory Note */}
+      <div className="rounded-xl border border-[#282D36] bg-[#111318]/60 p-4 text-xs text-[#71717A]">
+        <div className="flex items-start gap-2.5">
+          <Icon name="shield" size={15} className="mt-0.5 shrink-0 text-[#A1A1AA]" />
+          <div>
+            <span className="font-semibold text-[#A1A1AA]">Auditable Multi-Agent Traceability: </span>
+            Every dossier record links to an immutable snapshot of raw historical data, agent reasoning chains, and verified citations. Research artifacts are preserved for regulatory compliance and audit review.
+          </div>
+        </div>
       </div>
     </div>
   );
