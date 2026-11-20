@@ -168,6 +168,85 @@ export interface Preferences {
   analysis_period: string;
 }
 
+export interface ValidationIssue {
+  code: string;
+  severity: "warning" | "error";
+  message: string;
+  count?: number;
+}
+
+export interface ValidationReport {
+  rows_in: number;
+  rows_out: number;
+  issues: ValidationIssue[];
+  is_usable: boolean;
+}
+
+export interface MarketSource {
+  provider: string;
+  retrieved_at: string;
+  content_hash?: string;
+  from_cache?: boolean;
+}
+
+export interface PricesResponse {
+  ticker: string;
+  market: string;
+  symbol: string;
+  period: string;
+  as_of: string | null;
+  rows: {
+    date: string;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+  }[];
+  validation?: ValidationReport;
+  source?: MarketSource;
+  url?: string;
+}
+
+export interface AnnualFinancialRow {
+  year: number;
+  revenue?: number | null;
+  gross_profit?: number | null;
+  operating_income?: number | null;
+  net_income?: number | null;
+  total_assets?: number | null;
+  total_liabilities?: number | null;
+  total_debt?: number | null;
+  total_equity?: number | null;
+  cash?: number | null;
+  operating_cash_flow?: number | null;
+  capital_expenditure?: number | null;
+  free_cash_flow?: number | null;
+}
+
+export interface CompanyFinancialsResponse {
+  ticker: string;
+  market: string;
+  symbol: string;
+  data: {
+    profile?: {
+      longName?: string;
+      sector?: string;
+      industry?: string;
+      marketCap?: number;
+      currency?: string;
+      sharesOutstanding?: number;
+      trailingPE?: number;
+      priceToBook?: number;
+      returnOnEquity?: number;
+    };
+    annual?: AnnualFinancialRow[];
+  };
+  issues?: ValidationIssue[];
+  source?: MarketSource;
+  url?: string;
+}
+
 export interface UserProfile {
   user_id: string;
   email: string;

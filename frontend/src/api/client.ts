@@ -124,9 +124,11 @@ export const api = {
   health: () => request<{ status: string; provider?: string; synthetic?: boolean }>("/health?detail=true"),
   markets: () => request<{ markets: MarketItem[] }>("/markets"),
   authProviders: () => request<AuthProvidersResponse>("/auth/providers"),
-  prices: (ticker: string, period = "2y") =>
-    request<{ symbol: string; rows: { date: string; open: number; high: number; low: number; close: number; volume: number }[] }>(
-      `/stocks/${encodeURIComponent(ticker)}/prices?period=${period}`
+  financials: (ticker: string) =>
+    request<import("./types").CompanyFinancialsResponse>(`/stocks/${encodeURIComponent(ticker)}/financials`),
+  prices: (ticker: string, period = "2y", as_of?: string) =>
+    request<import("./types").PricesResponse>(
+      `/stocks/${encodeURIComponent(ticker)}/prices?period=${period}${as_of ? `&as_of=${encodeURIComponent(as_of)}` : ""}`
     ),
 };
 

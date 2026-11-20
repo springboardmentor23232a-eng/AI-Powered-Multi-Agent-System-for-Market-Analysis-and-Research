@@ -62,3 +62,4 @@ def get_all_markets() -> list[dict[str, Any]]:
 
 def get_market(code: str) -> dict[str, Any] | None:
     return MARKET_REGISTRY.get(code.upper())
+

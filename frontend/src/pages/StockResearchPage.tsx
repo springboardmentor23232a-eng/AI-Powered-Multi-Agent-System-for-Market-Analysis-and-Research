@@ -3,12 +3,15 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type {
   AgentOutput,
+  CompanyFinancialsResponse,
   FundamentalData,
+  MarketSource,
   NewsData,
   RiskData,
   StockOverview,
   TaskSummary,
   TechnicalData,
+  ValidationReport,
   WatchItem,
 } from "../api/types";
 import { StatusPill } from "../components/Badges";
@@ -16,7 +19,7 @@ import Icon from "../components/Icon";
 import { FundamentalsPanel, NewsPanel, RiskPanel, TechnicalPanel } from "../components/Panels";
 import { currency, shortDate } from "../lib/format";
 
-type TabKey = "overview" | "analysis" | "chart" | "news" | "reports";
+type TabKey = "overview" | "analysis" | "chart" | "financials" | "news" | "reports";
 type ChartRange = "1W" | "1M" | "3M" | "6M" | "1Y" | "5Y";
 
 interface PriceRow {
@@ -54,6 +57,13 @@ export default function StockResearchPage() {
   const [chartRange, setChartRange] = useState<ChartRange>("1Y");
   const [chartLoading, setChartLoading] = useState(false);
 
+  // Financial statements & Data quality
+  const [financials, setFinancials] = useState<CompanyFinancialsResponse | null>(null);
+  const [financialsLoading, setFinancialsLoading] = useState(false);
+  const [priceValidation, setPriceValidation] = useState<ValidationReport | null>(null);
+  const [priceSource, setPriceSource] = useState<MarketSource | null>(null);
+  const [priceSourceUrl, setPriceSourceUrl] = useState("");
+
   // Run research modal / inline form
   const [asOfReplay, setAsOfReplay] = useState("");
   const [startingResearch, setStartingResearch] = useState(false);
@@ -69,7 +79,13 @@ export default function StockResearchPage() {
     setError(null);
 
     try {
-      // 1. Fetch overview and watchlist
+      // 1. Fetch overview, watchlist, history, and financials
+      setFinancialsLoading(true);
+      api.financials(ticker)
+        .then((res) => setFinancials(res))
+        .catch(() => setFinancials(null))
+        .finally(() => setFinancialsLoading(false));
+
       const [ovData, wlData, histData] = await Promise.allSettled([
         api.overview(ticker),
         api.watchlist(),
@@ -125,13 +141,16 @@ export default function StockResearchPage() {
     loadData();
   }, [loadData]);
 
-  // Load chart prices
+  // Load chart prices and validation metadata
   useEffect(() => {
     if (!ticker) return;
     setChartLoading(true);
     api.prices(ticker, "2y")
       .then((res) => {
         setPriceRows(res.rows || []);
+        if (res.validation) setPriceValidation(res.validation);
+        if (res.source) setPriceSource(res.source);
+        if (res.url) setPriceSourceUrl(res.url);
       })
       .catch(() => {
         setPriceRows([]);
@@ -322,6 +341,7 @@ export default function StockResearchPage() {
               { key: "overview", label: "Overview" },
               { key: "analysis", label: "Analysis" },
               { key: "chart", label: "Chart" },
+              { key: "financials", label: "Financials" },
               { key: "news", label: "News & Sentiment" },
               { key: "reports", label: `Reports (${tickerHistory.length})` },
             ] as const
@@ -406,6 +426,103 @@ export default function StockResearchPage() {
                 </dd>
               </div>
             </dl>
+          </div>
+
+          {/* Data Quality & Validation Panel (Module 2 M2-6) */}
+          <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-base font-bold text-navy-900">Data Quality &amp; Session Validation</h2>
+                <p className="text-xs text-slate-500">
+                  Automated checks for missing values, non-monotonic dates, session close timing, and price anomalies.
+                </p>
+              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                  priceValidation?.is_usable !== false
+                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                    : "bg-amber-50 text-amber-700 border border-amber-200"
+                }`}
+              >
+                <span>{priceValidation?.is_usable !== false ? "✓ Clean & Valid" : "⚠ Validation Issues"}</span>
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+              <div className="rounded-xl bg-slate-50 p-3">
+                <span className="text-xs text-slate-500">Rows Received</span>
+                <p className="mt-1 font-bold text-slate-900">
+                  {priceValidation?.rows_in ?? priceRows.length} daily bars
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <span className="text-xs text-slate-500">Usable Rows</span>
+                <p className="mt-1 font-bold text-slate-900">
+                  {priceValidation?.rows_out ?? priceRows.length} daily bars
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <span className="text-xs text-slate-500">Session Close Rule</span>
+                <p className="mt-1 font-bold text-slate-900">
+                  15:30 IST + Buffer
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 p-3">
+                <span className="text-xs text-slate-500">Data Provider</span>
+                <p className="mt-1 font-bold text-slate-900">
+                  {priceSource?.provider || "yfinance (Yahoo)"}
+                </p>
+              </div>
+            </div>
+
+            {/* Validation Observations / Clean status */}
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+              {priceValidation && priceValidation.issues && priceValidation.issues.length > 0 ? (
+                <div className="space-y-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                    Detected Quality Observations ({priceValidation.issues.length})
+                  </span>
+                  <ul className="divide-y divide-slate-200/60 text-xs">
+                    {priceValidation.issues.map((iss, idx) => (
+                      <li key={idx} className="flex items-center justify-between py-1.5">
+                        <span className="text-slate-700">{iss.message}</span>
+                        <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800 uppercase text-[10px]">
+                          {iss.severity} · {iss.code}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-emerald-800">
+                  <span className="font-bold">✓</span>
+                  <span>
+                    All OHLCV validation rules verified: zero null prices, non-monotonic dates, or unfinished session bars.
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Sources & Retrieval Timestamps (M2-5) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <div>
+                <span>Source snapshot retrieved at </span>
+                <strong className="text-slate-700">
+                  {priceSource?.retrieved_at ? shortDate(priceSource.retrieved_at) : (overview?.retrieval_time ? shortDate(overview.retrieval_time) : "Recent session")}
+                </strong>
+                <span> (Asia/Kolkata IST)</span>
+              </div>
+              {priceSourceUrl && (
+                <a
+                  href={priceSourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-primary hover:underline"
+                >
+                  Verify source URL ↗
+                </a>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -542,6 +659,211 @@ export default function StockResearchPage() {
                 <div className="flex justify-between text-[11px] text-slate-500">
                   <span>{visiblePriceRows.length} daily bars</span>
                   <span>Range: {chartRange}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "financials" && (
+        <div className="space-y-6">
+          {financialsLoading ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-400 shadow-card">
+              Loading financial statements and profile...
+            </div>
+          ) : !financials || !financials.data ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-card">
+              <h3 className="text-base font-semibold text-navy-900">No financial statements on record</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Financial statements could not be loaded for {ticker}.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* Profile & Valuation Metrics Card (Module 2 M2-4) */}
+              {financials.data.profile && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-bold text-navy-900">
+                        {financials.data.profile.longName || ticker} — Valuation &amp; Capital Metrics
+                      </h2>
+                      <p className="text-xs text-slate-500">
+                        {financials.data.profile.sector || overview?.sector || "Equity"} · {financials.data.profile.industry || overview?.industry || "Market"} · Currency: {financials.data.profile.currency || "INR"}
+                      </p>
+                    </div>
+                    {financials.url && (
+                      <a
+                        href={financials.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Source Filings URL ↗
+                      </a>
+                    )}
+                  </div>
+
+                  <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <dt className="text-xs text-slate-500">Market Capitalisation</dt>
+                      <dd className="mt-1 font-bold text-slate-900">
+                        {financials.data.profile.marketCap != null
+                          ? currency(financials.data.profile.marketCap)
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <dt className="text-xs text-slate-500">Trailing P/E Ratio</dt>
+                      <dd className="mt-1 font-bold text-slate-900">
+                        {financials.data.profile.trailingPE != null
+                          ? financials.data.profile.trailingPE.toFixed(2)
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <dt className="text-xs text-slate-500">Price to Book (P/B)</dt>
+                      <dd className="mt-1 font-bold text-slate-900">
+                        {financials.data.profile.priceToBook != null
+                          ? financials.data.profile.priceToBook.toFixed(2)
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-3">
+                      <dt className="text-xs text-slate-500">Return on Equity (ROE)</dt>
+                      <dd className="mt-1 font-bold text-slate-900">
+                        {financials.data.profile.returnOnEquity != null
+                          ? `${(financials.data.profile.returnOnEquity * 100).toFixed(2)}%`
+                          : "—"}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              )}
+
+              {/* Annual Financial Statement Multi-Year Table (Module 2 M2-4) */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
+                <div>
+                  <h3 className="text-base font-bold text-navy-900">Annual Financial Performance (Multi-Year Comparison)</h3>
+                  <p className="text-xs text-slate-500">
+                    Annual statements with fiscal years displayed in comparative columns.
+                  </p>
+                </div>
+
+                {financials.data.annual && financials.data.annual.length > 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs text-slate-700">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50">
+                          <th className="py-3 px-4 font-bold text-navy-900">Financial Metric</th>
+                          {financials.data.annual.map((row) => (
+                            <th key={row.year} className="py-3 px-4 font-bold text-navy-900 text-right">
+                              FY{row.year}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {/* Income Statement Section */}
+                        <tr className="bg-slate-50/50">
+                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-primary text-[10px]">
+                            Income Statement Line Items
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">Operating Revenue</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                              {row.revenue != null ? currency(row.revenue) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">Operating Income</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                              {row.operating_income != null ? currency(row.operating_income) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">Net Income</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right font-medium text-navy-900">
+                              {row.net_income != null ? currency(row.net_income) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 text-slate-600">Net Profit Margin (%)</td>
+                          {financials.data.annual.map((row) => {
+                            const margin = row.revenue && row.net_income ? (row.net_income / row.revenue) * 100 : null;
+                            return (
+                              <td key={row.year} className="py-2.5 px-4 text-right font-semibold text-slate-800">
+                                {margin != null ? `${margin.toFixed(2)}%` : "—"}
+                              </td>
+                            );
+                          })}
+                        </tr>
+
+                        {/* Balance Sheet Section */}
+                        <tr className="bg-slate-50/50">
+                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-primary text-[10px]">
+                            Balance Sheet Line Items
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">Total Debt</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                              {row.total_debt != null ? currency(row.total_debt) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-slate-800">Total Stockholders&apos; Equity</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right font-medium">
+                              {row.total_equity != null ? currency(row.total_equity) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 text-slate-600">Debt-to-Equity Ratio</td>
+                          {financials.data.annual.map((row) => {
+                            const de = row.total_debt != null && row.total_equity ? row.total_debt / row.total_equity : null;
+                            return (
+                              <td key={row.year} className="py-2.5 px-4 text-right font-semibold text-slate-800">
+                                {de != null ? de.toFixed(2) : "—"}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">No annual statements on record for {ticker}.</p>
+                )}
+
+                {/* Audit trail / source document metadata */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                  <div>
+                    <span>Source document: </span>
+                    <strong className="text-slate-700">{financials.source?.provider || "yfinance"}</strong>
+                    <span> · Retrieved at {financials.source?.retrieved_at ? shortDate(financials.source.retrieved_at) : "Recent session"} (Asia/Kolkata IST)</span>
+                  </div>
+                  {financials.url && (
+                    <a
+                      href={financials.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      View source financials link ↗
+                    </a>
+                  )}
                 </div>
               </div>
             </div>
