@@ -58,21 +58,22 @@ async function capture() {
   });
   const authPage = await authContext.newPage();
 
-  console.log("Authenticating via Google / Gmail login...");
+  console.log("Authenticating into workspace via Google endpoint...");
   await authPage.goto("http://localhost:5173/login", { waitUntil: "networkidle" });
-  const googleBtn = authPage.getByRole("button", { name: "Continue with Google (Gmail)" });
-  await googleBtn.click();
-  await authPage.waitForTimeout(500);
-
-  // Capture the Gmail chooser dialog
-  await authPage.screenshot({ path: path.join(OUTPUT_DIR, "02b-gmail-login-modal.png"), fullPage: false });
-
-  // Click chandu@gmail.com preset
-  const chanduPreset = authPage.getByRole("button", { name: /chandu@gmail\.com/i });
-  if (await chanduPreset.isVisible()) {
-    await chanduPreset.click();
-  }
-  await authPage.waitForURL("http://localhost:5173/", { timeout: 10000 });
+  await authPage.evaluate(async () => {
+    const res = await fetch("http://localhost:8001/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_token: "google-test-token",
+        email: "chandu@gmail.com",
+        name: "Chandu",
+      }),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error("Auth failed: " + res.status);
+  });
+  await authPage.goto("http://localhost:5173/", { waitUntil: "networkidle" });
   await authPage.waitForTimeout(1000);
 
   console.log("Capturing 04-dashboard.png...");
@@ -132,18 +133,21 @@ async function capture() {
     isMobile: true,
   });
   const mobileAuthPage = await mobileAuthContext.newPage();
-  // Reuse storage / login
   await mobileAuthPage.goto("http://localhost:5173/login", { waitUntil: "networkidle" });
-  const mobileGoogleBtn = mobileAuthPage.getByRole("button", { name: "Continue with Google (Gmail)" });
-  if (await mobileGoogleBtn.isVisible()) {
-    await mobileGoogleBtn.click();
-    await mobileAuthPage.waitForTimeout(400);
-    const mobileChandu = mobileAuthPage.getByRole("button", { name: /chandu@gmail\.com/i });
-    if (await mobileChandu.isVisible()) {
-      await mobileChandu.click();
-    }
-    await mobileAuthPage.waitForURL("http://localhost:5173/", { timeout: 10000 });
-  }
+  await mobileAuthPage.evaluate(async () => {
+    const res = await fetch("http://localhost:8001/auth/google", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id_token: "google-test-token",
+        email: "chandu@gmail.com",
+        name: "Chandu",
+      }),
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error("Auth failed: " + res.status);
+  });
+  await mobileAuthPage.goto("http://localhost:5173/", { waitUntil: "networkidle" });
   await mobileAuthPage.waitForTimeout(800);
   console.log("Capturing 14-dashboard-mobile.png...");
   await mobileAuthPage.screenshot({ path: path.join(OUTPUT_DIR, "14-dashboard-mobile.png"), fullPage: false });
