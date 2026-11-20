@@ -98,7 +98,7 @@ export default function PreferencesPage() {
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-primary">
-                <span>NSE Active</span>
+                <span>{selectedMarket} Active</span>
               </span>
             </div>
 

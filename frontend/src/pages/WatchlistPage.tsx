@@ -193,7 +193,7 @@ export default function WatchlistPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-navy-900">Watchlists</h1>
           <p className="text-sm text-slate-500">
-            Monitor multiple custom watchlists with real-time session closes and instant research access.
+            Monitor multiple custom watchlists with daily session closes and instant research access.
           </p>
         </div>
         <div className="text-xs text-slate-500">
