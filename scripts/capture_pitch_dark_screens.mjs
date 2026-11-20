@@ -60,9 +60,9 @@ async function capture() {
 
   console.log("Authenticating via Google / Gmail login...");
   await authPage.goto("http://localhost:5173/login", { waitUntil: "networkidle" });
-  const googleBtn = authPage.getByRole("button", { name: /continue with google/i });
+  const googleBtn = authPage.getByRole("button", { name: "Continue with Google (Gmail)" });
   await googleBtn.click();
-  await authPage.waitForTimeout(400);
+  await authPage.waitForTimeout(500);
 
   // Capture the Gmail chooser dialog
   await authPage.screenshot({ path: path.join(OUTPUT_DIR, "02b-gmail-login-modal.png"), fullPage: false });
@@ -134,7 +134,7 @@ async function capture() {
   const mobileAuthPage = await mobileAuthContext.newPage();
   // Reuse storage / login
   await mobileAuthPage.goto("http://localhost:5173/login", { waitUntil: "networkidle" });
-  const mobileGoogleBtn = mobileAuthPage.getByRole("button", { name: /continue with google/i });
+  const mobileGoogleBtn = mobileAuthPage.getByRole("button", { name: "Continue with Google (Gmail)" });
   if (await mobileGoogleBtn.isVisible()) {
     await mobileGoogleBtn.click();
     await mobileAuthPage.waitForTimeout(400);
