@@ -1,6 +1,14 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+@import "@fontsource/ibm-plex-mono/700.css";
 @import "tailwindcss";
 
 @theme {
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
   --color-bg: #08090b;
   --color-surface-primary: #111318;
   --color-surface-secondary: #171a20;
@@ -31,8 +39,11 @@
   --color-caution-bg: rgba(245, 158, 11, 0.12);
   --color-negative: #ef4444;
   --color-negative-bg: rgba(239, 68, 68, 0.12);
+}
 
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+:root {
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 }
 
 html {
@@ -42,11 +53,71 @@ html {
 }
 
 body {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11" 1, "ss01" 1;
   background-color: #08090b !important;
   color: #f5f5f6 !important;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   GLOBAL TYPOGRAPHY IDENTITY STANDARDIZATION
+   Primary UI: Inter Variable (400 body, 500 controls/labels, 600 section headers, 700 headings)
+   Financial & Numerical Data: IBM Plex Mono (tabular-nums, 500-600)
+   ========================================================================== */
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+}
+
+h1 {
+  font-weight: 700;
+}
+
+h2 {
+  font-weight: 600;
+}
+
+h3, h4 {
+  font-weight: 600;
+}
+
+.font-sans,
+.prose,
+p,
+button,
+label,
+input,
+select,
+textarea {
+  font-family: var(--font-sans);
+}
+
+.font-mono,
+code,
+kbd,
+samp,
+pre,
+.financial-data,
+.stock-price,
+.ticker,
+.ticker-symbol,
+.metric-value,
+.stat-numeric,
+.tabular-nums {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure report code and tabular numbers use IBM Plex Mono */
+.report code,
+.report table td,
+.report pre {
+  font-family: var(--font-mono) !important;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ==========================================================================

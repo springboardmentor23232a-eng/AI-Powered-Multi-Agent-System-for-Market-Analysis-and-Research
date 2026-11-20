@@ -11,6 +11,8 @@
     "test:e2e": "node ../scripts/test_playwright_m1.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
     "plotly.js-basic-dist-min": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

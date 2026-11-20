@@ -229,7 +229,7 @@ export default function PriceChart({
                     y={yVal + 3}
                     fill="#71717a"
                     fontSize="10"
-                    fontFamily="monospace"
+                    fontFamily="var(--font-mono)"
                   >
                     {priceVal.toLocaleString("en-IN", { maximumFractionDigits: 0 })}
                   </text>
