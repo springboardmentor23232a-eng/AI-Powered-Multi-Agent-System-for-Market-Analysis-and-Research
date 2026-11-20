@@ -10,7 +10,7 @@ interface AuthState {
   profile: UserProfile | null;
   profileError: string | null;
   signIn: (email: string, password: string, mode: "login" | "register", fullName?: string, confirmPassword?: string) => Promise<void>;
-  signInWithGoogle: (id_token?: string, code?: string) => Promise<void>;
+  signInWithGoogle: (id_token?: string, code?: string, email?: string, name?: string) => Promise<void>;
   signOut: () => void;
 }
 
@@ -71,8 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signInWithGoogle = useCallback(async (id_token?: string, code?: string) => {
-    const user = await api.googleLogin(id_token, code);
+  const signInWithGoogle = useCallback(async (id_token?: string, code?: string, email?: string, name?: string) => {
+    const user = await api.googleLogin(id_token, code, email, name);
     setSessionExpired(false);
     setProfile(user);
     setProfileError(null);

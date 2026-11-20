@@ -58,10 +58,20 @@ async function capture() {
   });
   const authPage = await authContext.newPage();
 
-  console.log("Authenticating via Google demo button...");
+  console.log("Authenticating via Google / Gmail login...");
   await authPage.goto("http://localhost:5173/login", { waitUntil: "networkidle" });
   const googleBtn = authPage.getByRole("button", { name: /continue with google/i });
   await googleBtn.click();
+  await authPage.waitForTimeout(400);
+
+  // Capture the Gmail chooser dialog
+  await authPage.screenshot({ path: path.join(OUTPUT_DIR, "02b-gmail-login-modal.png"), fullPage: false });
+
+  // Click chandu@gmail.com preset
+  const chanduPreset = authPage.getByRole("button", { name: /chandu@gmail\.com/i });
+  if (await chanduPreset.isVisible()) {
+    await chanduPreset.click();
+  }
   await authPage.waitForURL("http://localhost:5173/", { timeout: 10000 });
   await authPage.waitForTimeout(1000);
 
@@ -127,6 +137,11 @@ async function capture() {
   const mobileGoogleBtn = mobileAuthPage.getByRole("button", { name: /continue with google/i });
   if (await mobileGoogleBtn.isVisible()) {
     await mobileGoogleBtn.click();
+    await mobileAuthPage.waitForTimeout(400);
+    const mobileChandu = mobileAuthPage.getByRole("button", { name: /chandu@gmail\.com/i });
+    if (await mobileChandu.isVisible()) {
+      await mobileChandu.click();
+    }
     await mobileAuthPage.waitForURL("http://localhost:5173/", { timeout: 10000 });
   }
   await mobileAuthPage.waitForTimeout(800);

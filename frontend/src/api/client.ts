@@ -75,10 +75,12 @@ export const api = {
     await post("/auth/login", { email, password });
     return api.me();
   },
-  googleLogin: async (id_token?: string, code?: string): Promise<UserProfile> => {
+  googleLogin: async (id_token?: string, code?: string, email?: string, name?: string): Promise<UserProfile> => {
     await post("/auth/google", {
       ...(id_token ? { id_token } : {}),
       ...(code ? { code } : {}),
+      ...(email ? { email } : {}),
+      ...(name ? { name } : {}),
     });
     return api.me();
   },

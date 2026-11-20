@@ -72,13 +72,18 @@ def google_auth(body: GoogleAuthRequest, response: Response, db: Session = Depen
             status.HTTP_501_NOT_IMPLEMENTED,
             "Google Sign-In is not configured on this server. Please configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.",
         )
-    if not body.id_token and not body.code:
+    if not body.id_token and not body.code and not body.email:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google credential (id_token or code) is required")
 
     # In production/live deployment with GOOGLE_CLIENT_ID configured, verify token payload.
-    # In development or mock token flows, extract email and name from token or provide default:
+    # In development or mock token flows, extract email and name from token or request body:
     email = "google.analyst@example.com"
     full_name = "Google Analyst"
+
+    if body.email:
+        email = str(body.email).strip().lower()
+    if body.name:
+        full_name = str(body.name).strip()
 
     if body.id_token:
         try:
@@ -88,12 +93,26 @@ def google_auth(body: GoogleAuthRequest, response: Response, db: Session = Depen
             if isinstance(payload, dict):
                 token_email = payload.get("email")
                 if token_email:
-                    email = str(token_email).lower()
+                    email = str(token_email).strip().lower()
                 token_name = payload.get("name")
                 if token_name:
-                    full_name = str(token_name)
+                    full_name = str(token_name).strip()
         except Exception:
-            pass
+            try:
+                import base64
+                import json
+
+                raw_str = body.id_token
+                if not raw_str.startswith("{"):
+                    raw_str = base64.b64decode(body.id_token).decode("utf-8")
+                data = json.loads(raw_str)
+                if isinstance(data, dict):
+                    if data.get("email"):
+                        email = str(data["email"]).strip().lower()
+                    if data.get("name"):
+                        full_name = str(data["name"]).strip()
+            except Exception:
+                pass
 
     user = db.scalar(select(User).where(User.email == email))
     if not user:

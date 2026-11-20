@@ -25,6 +25,8 @@ class LoginRequest(BaseModel):
 class GoogleAuthRequest(BaseModel):
     id_token: str | None = None
     code: str | None = None
+    email: str | None = None
+    name: str | None = None
 
 
 ALLOWED_PERIODS = ("1mo", "3mo", "6mo", "1y", "2y", "5y")
