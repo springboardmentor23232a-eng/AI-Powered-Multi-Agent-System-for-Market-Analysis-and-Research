@@ -35,25 +35,25 @@ function SessionExpiredPage() {
     ? location.state.from
     : null;
   return (
-    <main className="auth-page min-h-screen px-5 py-10">
-      <section className="auth-panel mx-auto flex min-h-[min(620px,calc(100vh-5rem))] max-w-5xl overflow-hidden rounded-3xl shadow-2xl">
-        <div className="auth-art hidden flex-1 flex-col justify-between p-10 text-white md:flex">
+    <main className="auth-page min-h-screen px-5 py-10 flex items-center justify-center bg-black">
+      <section className="auth-panel mx-auto flex min-h-[min(620px,calc(100vh-5rem))] max-w-5xl overflow-hidden rounded-3xl shadow-2xl border border-zinc-800 bg-[#09090b]">
+        <div className="auth-art hidden flex-1 flex-col justify-between p-10 text-white md:flex bg-gradient-to-br from-black via-[#0f0505] to-[#7f1d1d]">
           <Brand />
-          <p className="max-w-sm text-lg leading-8 text-blue-100">
+          <p className="max-w-sm text-lg leading-8 text-zinc-300">
             Your session has ended. Sign in again to continue your research.
           </p>
         </div>
-        <div className="flex flex-1 flex-col items-center justify-center bg-white px-7 py-12 text-center sm:px-12">
-          <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-blue-50 text-primary"><Icon name="lock" size={30} /></div>
-          <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-primary">Session expired</p>
-          <h1 className="text-3xl font-semibold text-slate-900">Please log in again</h1>
-          <p className="mt-3 max-w-sm text-sm leading-6 text-slate-600">
+        <div className="flex flex-1 flex-col items-center justify-center bg-[#09090b] px-7 py-12 text-center sm:px-12 border-l border-zinc-800/80">
+          <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-red-950/40 text-red-500 border border-red-900/50"><Icon name="lock" size={30} /></div>
+          <p className="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-red-500">Session expired</p>
+          <h1 className="text-3xl font-semibold text-white">Please log in again</h1>
+          <p className="mt-3 max-w-sm text-sm leading-6 text-zinc-400">
             Your session is no longer active. Sign in to return to the page you were viewing.
           </p>
           <Link
             to="/login"
             state={{ from }}
-            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-6 font-semibold text-white shadow-sm transition hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-xl bg-gradient-to-r from-red-700 to-red-600 px-6 font-semibold text-white shadow-lg shadow-red-900/40 transition hover:from-red-800 hover:to-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
           >
             Go to Login
           </Link>

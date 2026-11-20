@@ -305,13 +305,13 @@ export default function LandingPage() {
       {/* Main Content Landmark */}
       <main id="main-content">
         {/* Hero Section */}
-        <section aria-labelledby="hero-heading" className="relative overflow-hidden bg-gradient-to-b from-white via-blue-50/30 to-bg py-16 sm:py-24">
+        <section aria-labelledby="hero-heading" className="relative overflow-hidden bg-black py-16 sm:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="grid items-center gap-12 lg:grid-cols-12">
               <div className="text-center lg:col-span-7 lg:text-left">
                 {/* Active Universe Status Pill */}
-                <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3.5 py-1.5 text-xs font-semibold text-primary">
-                  <span className="flex size-2 rounded-full bg-positive" aria-hidden="true" />
+                <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3.5 py-1.5 text-xs font-semibold text-red-400">
+                  <span className="flex size-2 rounded-full bg-emerald-400" aria-hidden="true" />
                   <span>{supportedCount} Liquid NSE Equities Supported · Daily Session Closes</span>
                 </div>
 
@@ -436,7 +436,7 @@ export default function LandingPage() {
                     </p>
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">FACT</span>
+                        <span className="rounded bg-zinc-800 border border-zinc-700 px-1.5 py-0.5 text-[10px] font-bold text-white">FACT</span>
                         <span className="font-semibold text-slate-700">Source Verified Excerpt</span>
                       </div>
                       <p className="mt-1 text-slate-600 italic">
@@ -640,12 +640,12 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-navy-950 p-8 text-white shadow-xl">
+              <div className="rounded-2xl border border-zinc-800 bg-[#09090b] p-8 text-white shadow-xl">
                 <h3 className="text-lg font-bold text-white">System Limitations & Boundaries</h3>
-                <p className="mt-2 text-xs leading-5 text-blue-200">
+                <p className="mt-2 text-xs leading-5 text-zinc-400">
                   Clear boundaries documented in line with our academic research guidelines:
                 </p>
-                <ul className="mt-6 space-y-3.5 text-xs text-blue-100">
+                <ul className="mt-6 space-y-3.5 text-xs text-zinc-300">
                   <li className="flex items-start gap-2.5">
                     <span className="font-bold text-amber-400">•</span>
                     <span><strong>Not Official Filings:</strong> Financial data is sourced from unofficial feeds and not directly from regulatory exchange-filed statements.</span>
