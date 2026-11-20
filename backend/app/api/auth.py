@@ -141,5 +141,7 @@ def me(user: User = Depends(current_user)):
 def auth_providers():
     return {
         "google": bool(settings.google_client_id),
+        "google_client_id": settings.google_client_id if settings.google_client_id else None,
+        "is_placeholder_client_id": bool(settings.google_client_id and ("dev-" in settings.google_client_id or "placeholder" in settings.google_client_id)),
         "email_password": True,
     }

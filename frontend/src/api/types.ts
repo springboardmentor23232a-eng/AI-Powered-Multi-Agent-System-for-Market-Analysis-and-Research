@@ -269,5 +269,7 @@ export interface MarketItem {
 
 export interface AuthProvidersResponse {
   google: boolean;
+  google_client_id?: string | null;
+  is_placeholder_client_id?: boolean;
   email_password: boolean;
 }

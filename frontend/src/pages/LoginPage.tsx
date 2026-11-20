@@ -1,8 +1,43 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
+import type { AuthProvidersResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { getReturnPath } from "../auth/navigation";
+
+interface GoogleCredentialResponse {
+  credential: string;
+  select_by?: string;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (options: {
+            client_id: string;
+            callback: (response: GoogleCredentialResponse) => void;
+            auto_select?: boolean;
+            cancel_on_tap_outside?: boolean;
+          }) => void;
+          renderButton: (
+            parent: HTMLElement,
+            options: {
+              type?: "standard" | "icon";
+              theme?: "outline" | "filled_blue" | "filled_black";
+              size?: "large" | "medium" | "small";
+              text?: "signin_with" | "signup_with" | "continue_with" | "signin";
+              shape?: "rectangular" | "pill" | "circle" | "square";
+              width?: string | number;
+            }
+          ) => void;
+          prompt: (momentListener?: (notification: unknown) => void) => void;
+        };
+      };
+    };
+  }
+}
 
 function authError(error: unknown): string {
   if (error instanceof ApiError && error.status === 429) {
@@ -51,10 +86,80 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<"login" | "register" | "google" | null>(null);
 
-  // Google / Gmail Interactive Sign-in state
+  // Google / Gmail Auth state
+  const [authProviders, setAuthProviders] = useState<AuthProvidersResponse | null>(null);
   const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [customGmail, setCustomGmail] = useState("");
   const [customName, setCustomName] = useState("");
+  const [showSetupGuide, setShowSetupGuide] = useState(false);
+  const officialGsiRef = useRef<HTMLDivElement | null>(null);
+
+  // Fetch configured auth providers
+  useEffect(() => {
+    api.authProviders()
+      .then((res) => setAuthProviders(res))
+      .catch(() => {});
+  }, []);
+
+  // Handle OAuth 2.0 redirect hash fragments (#id_token=... or #access_token=...)
+  useEffect(() => {
+    if (window.location.hash) {
+      const hash = window.location.hash.substring(1);
+      const params = new URLSearchParams(hash);
+      const idToken = params.get("id_token");
+      const accessToken = params.get("access_token");
+      if (idToken || accessToken) {
+        setBusy("google");
+        signInWithGoogle(idToken || accessToken || undefined)
+          .then(() => navigate(returnTo, { replace: true }))
+          .catch((err) => setError(authError(err)))
+          .finally(() => {
+            setBusy(null);
+            // Clean hash from URL
+            window.history.replaceState(null, "", window.location.pathname + window.location.search);
+          });
+      }
+    }
+  }, [navigate, returnTo, signInWithGoogle]);
+
+  // Attempt to initialize Google Identity Services (GSI) if available
+  useEffect(() => {
+    if (!authProviders?.google_client_id) return;
+    const clientId = authProviders.google_client_id;
+
+    if (window.google?.accounts?.id && officialGsiRef.current) {
+      try {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (response: GoogleCredentialResponse) => {
+            if (response.credential) {
+              setBusy("google");
+              try {
+                await signInWithGoogle(response.credential);
+                navigate(returnTo, { replace: true });
+              } catch (err) {
+                setError(authError(err));
+              } finally {
+                setBusy(null);
+              }
+            }
+          },
+        });
+
+        // Clear existing children and render official GSI button
+        officialGsiRef.current.innerHTML = "";
+        window.google.accounts.id.renderButton(officialGsiRef.current, {
+          theme: "filled_black",
+          size: "large",
+          text: "continue_with",
+          shape: "pill",
+          width: 320,
+        });
+      } catch {
+        // GSI will fail gracefully if client ID is placeholder
+      }
+    }
+  }, [authProviders, navigate, returnTo, signInWithGoogle]);
 
   if (loading) return null;
   if (authenticated) return <Navigate to={returnTo} replace />;
@@ -73,9 +178,9 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     setSuccess(null);
     setBusy("google");
     try {
-      const targetEmail = gmailEmail ? gmailEmail.trim().toLowerCase() : "google.analyst@example.com";
+      const targetEmail = gmailEmail ? gmailEmail.trim().toLowerCase() : "chandu@gmail.com";
       const targetName = gmailName ? gmailName.trim() : (targetEmail.split("@")[0] || "Google Analyst");
-      
+
       // Pass the specific Gmail identity to backend
       await signInWithGoogle("google-identity-token", undefined, targetEmail, targetName);
       setShowGoogleModal(false);
@@ -85,6 +190,17 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     } finally {
       setBusy(null);
     }
+  }
+
+  function launchOfficialGoogleOAuthPopup() {
+    const clientId = authProviders?.google_client_id || "dev-google-client-id.apps.googleusercontent.com";
+    const redirectUri = window.location.origin + "/login";
+    const scope = encodeURIComponent("openid email profile");
+    const nonce = Date.now().toString();
+    const oauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token%20id_token&scope=${scope}&nonce=${nonce}`;
+
+    // Open Google's official accounts.google.com authentication window
+    window.open(oauthUrl, "GoogleSignIn", "width=500,height=600,menubar=no,toolbar=no,status=no");
   }
 
   function handleCustomGmailSubmit(e: FormEvent) {
@@ -187,8 +303,11 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
             </button>
           </div>
 
-          {/* Google / Gmail OAuth Action Button */}
-          <div className="mb-5">
+          {/* Google / Gmail Action Button */}
+          <div className="mb-5 space-y-2">
+            {/* Official GSI container if rendered */}
+            <div ref={officialGsiRef} className="flex justify-center empty:hidden" />
+
             <button
               type="button"
               onClick={() => setShowGoogleModal(true)}
@@ -378,7 +497,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
       {/* Google / Gmail Sign-In Modal */}
       {showGoogleModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-2xl">
+          <div className="relative w-full max-w-lg rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-2xl space-y-4">
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-[#282D36] pb-4">
               <div className="flex items-center gap-3">
@@ -403,8 +522,8 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
                   </svg>
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#F5F5F6]">Sign in with Google</h3>
-                  <p className="text-[11px] text-[#A1A1AA]">Choose or enter a Gmail account for Veritas</p>
+                  <h3 className="text-sm font-bold text-[#F5F5F6]">Google &amp; Gmail Authentication</h3>
+                  <p className="text-[11px] text-[#A1A1AA]">Sign in to your Veritas equity research workspace</p>
                 </div>
               </div>
               <button
@@ -416,10 +535,41 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
               </button>
             </div>
 
+            {/* OAuth Status Card */}
+            <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-zinc-300">Google OAuth 2.0 Configuration:</span>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-mono font-bold ${
+                  authProviders?.is_placeholder_client_id
+                    ? "bg-amber-950/40 text-amber-400 border border-amber-800/60"
+                    : "bg-emerald-950/40 text-emerald-400 border border-emerald-800/60"
+                }`}>
+                  {authProviders?.is_placeholder_client_id ? "Dev Placeholder Client ID" : "Live Google Client ID"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-[#71717A]">
+                {authProviders?.is_placeholder_client_id
+                  ? "Configured with development placeholder. Live Google Cloud authentication requires registered credentials in .env (GOOGLE_CLIENT_ID). Direct Gmail authentication works seamlessly below."
+                  : `Configured with Client ID: ${authProviders?.google_client_id}`}
+              </p>
+            </div>
+
+            {/* Official Google OAuth Popup Button (if configured) */}
+            <div>
+              <button
+                type="button"
+                onClick={launchOfficialGoogleOAuthPopup}
+                className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#3E4552] bg-[#1C2028] py-2 text-xs font-semibold text-white hover:bg-[#282D36] transition"
+              >
+                <span>🌐</span>
+                <span>Launch Official Google OAuth Consent Screen</span>
+              </button>
+            </div>
+
             {/* Account Chooser / Presets */}
-            <div className="mt-4 space-y-3">
+            <div className="space-y-2.5 pt-1">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-                Select Gmail Account
+                Direct Gmail Account Access
               </span>
               <div className="space-y-2">
                 {GMAIL_PRESETS.map((acc) => (
@@ -444,7 +594,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
                       </div>
                     </div>
                     <span className="text-[10px] font-mono text-[#71717A] group-hover:text-[#E50914] transition">
-                      Connect →
+                      Sign In →
                     </span>
                   </button>
                 ))}
@@ -452,37 +602,60 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
             </div>
 
             {/* Custom Gmail Form */}
-            <form onSubmit={handleCustomGmailSubmit} className="mt-5 border-t border-[#282D36] pt-4 space-y-3">
+            <form onSubmit={handleCustomGmailSubmit} className="border-t border-[#282D36] pt-3 space-y-2.5">
               <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-                Or Use Another Gmail Account
+                Or Enter Custom Gmail Address
               </span>
-              <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
                   required
                   placeholder="yourname@gmail.com"
                   value={customGmail}
                   onChange={(e) => setCustomGmail(e.target.value)}
-                  className="w-full rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs text-[#F5F5F6] placeholder:text-[#71717A] focus:border-[#E50914] focus:outline-none"
+                  className="rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs text-[#F5F5F6] placeholder:text-[#71717A] focus:border-[#E50914] focus:outline-none"
                 />
-              </div>
-              <div>
                 <input
                   type="text"
-                  placeholder="Display Name (e.g. Senior Analyst)"
+                  placeholder="Display Name (optional)"
                   value={customName}
                   onChange={(e) => setCustomName(e.target.value)}
-                  className="w-full rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs text-[#F5F5F6] placeholder:text-[#71717A] focus:border-[#E50914] focus:outline-none"
+                  className="rounded-xl border border-[#282D36] bg-[#171A20] px-3.5 py-2 text-xs text-[#F5F5F6] placeholder:text-[#71717A] focus:border-[#E50914] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy === "google" || !customGmail.trim()}
-                className="w-full rounded-xl bg-[#E50914] py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#C40812] disabled:opacity-50"
+                className="w-full rounded-xl bg-[#E50914] py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#C40812] disabled:opacity-50"
               >
-                {busy === "google" ? "Authenticating with Gmail..." : "Sign In with this Gmail"}
+                {busy === "google" ? "Authenticating with Gmail..." : "Sign In with Custom Gmail"}
               </button>
             </form>
+
+            {/* Expandable Google Cloud Setup Guide */}
+            <div className="border-t border-[#282D36] pt-3 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowSetupGuide(!showSetupGuide)}
+                className="text-[11px] font-semibold text-[#71717A] hover:text-[#A1A1AA] flex items-center justify-between w-full"
+              >
+                <span>How to connect real Google Cloud Console credentials?</span>
+                <span>{showSetupGuide ? "▲" : "▼"}</span>
+              </button>
+
+              {showSetupGuide && (
+                <div className="mt-2.5 space-y-2 rounded-xl bg-[#171A20] p-3 text-[11px] text-zinc-400">
+                  <p className="font-semibold text-zinc-300">To enable production Google OAuth:</p>
+                  <ol className="list-decimal pl-4 space-y-1">
+                    <li>Go to <strong className="text-white">console.cloud.google.com</strong> &gt; APIs &amp; Services &gt; Credentials.</li>
+                    <li>Create an <strong>OAuth 2.0 Client ID</strong> (Web application).</li>
+                    <li>Add Authorized JavaScript Origin: <code className="text-red-400 font-mono">http://localhost:5173</code></li>
+                    <li>Add Authorized Redirect URI: <code className="text-red-400 font-mono">http://localhost:5173/login</code></li>
+                    <li>Update <code className="text-white font-mono">GOOGLE_CLIENT_ID</code> in <code className="text-white font-mono">.env</code> with your Client ID.</li>
+                  </ol>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
