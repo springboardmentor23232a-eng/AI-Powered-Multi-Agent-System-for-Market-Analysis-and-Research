@@ -415,7 +415,7 @@ export default function StockResearchPage() {
           </div>
 
           {/* Historical Price Chart */}
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 space-y-4">
             <PriceChart
               rows={priceRows}
               range={chartRange}
@@ -423,6 +423,49 @@ export default function StockResearchPage() {
               loading={chartLoading}
               ticker={ticker}
             />
+            {priceRows.length > 0 && (
+              <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-5 shadow-xl space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Recent Daily OHLCV</h3>
+                    <p className="text-xs text-zinc-400">
+                      Last 10 completed sessions · Close prices are unadjusted daily closes.
+                    </p>
+                  </div>
+                  {priceSource?.retrieved_at_local && (
+                    <span className="text-[11px] font-mono text-zinc-400">
+                      Retrieved: {priceSource.retrieved_at_local}
+                    </span>
+                  )}
+                </div>
+                <div className="overflow-x-auto rounded-xl border border-[#282D36]">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead>
+                      <tr className="border-b border-[#282D36] bg-[#171A20] text-zinc-400 font-sans">
+                        <th className="py-2 px-3 font-semibold">Date</th>
+                        <th className="py-2 px-3 font-semibold text-right">Open</th>
+                        <th className="py-2 px-3 font-semibold text-right">High</th>
+                        <th className="py-2 px-3 font-semibold text-right">Low</th>
+                        <th className="py-2 px-3 font-semibold text-right">Close (Unadj.)</th>
+                        <th className="py-2 px-3 font-semibold text-right">Volume</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1F232B] text-zinc-200">
+                      {priceRows.slice(-10).reverse().map((r) => (
+                        <tr key={r.date} className="hover:bg-[#171A20]/60">
+                          <td className="py-2 px-3 text-zinc-300">{r.date}</td>
+                          <td className="py-2 px-3 text-right">{r.open.toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right">{r.high.toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right">{r.low.toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right font-semibold text-white">{r.close.toFixed(2)}</td>
+                          <td className="py-2 px-3 text-right text-zinc-400">{r.volume.toLocaleString("en-IN")}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Data Quality & Session Validation */}
@@ -465,14 +508,24 @@ export default function StockResearchPage() {
                 </p>
               </div>
               <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
-                <span className="text-xs text-zinc-400">Data Provider</span>
+                <span className="text-xs text-zinc-400">Data Provider &amp; Timestamp</span>
                 <p className="mt-1 font-bold text-white">
                   {priceSource?.provider || "yfinance (Yahoo)"}
                 </p>
-                {priceSourceUrl && (
-                  <span className="text-[10px] text-zinc-500 font-mono truncate block max-w-full">
-                    {priceSourceUrl}
+                {priceSource?.retrieved_at_local && (
+                  <span className="text-[11px] text-zinc-400 font-mono block">
+                    {priceSource.retrieved_at_local}
                   </span>
+                )}
+                {priceSourceUrl && (
+                  <a
+                    href={priceSourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-[#E50914] hover:underline font-mono truncate block max-w-full"
+                  >
+                    {priceSourceUrl}
+                  </a>
                 )}
               </div>
             </div>
@@ -536,14 +589,21 @@ export default function StockResearchPage() {
                       </p>
                     </div>
                     {financials.url && (
-                      <a
-                        href={financials.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-semibold text-[#E50914] hover:underline"
-                      >
-                        Source Filings URL ↗
-                      </a>
+                      <div className="flex flex-col items-end gap-0.5">
+                        <a
+                          href={financials.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-semibold text-[#E50914] hover:underline"
+                        >
+                          Yahoo Finance Financials ↗
+                        </a>
+                        {financials.source?.retrieved_at_local && (
+                          <span className="text-[11px] font-mono text-zinc-400">
+                            Retrieved: {financials.source.retrieved_at_local}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -621,6 +681,14 @@ export default function StockResearchPage() {
                           ))}
                         </tr>
                         <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Gross Profit</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
+                              {row.gross_profit != null ? currency(row.gross_profit) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Income</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
@@ -643,6 +711,22 @@ export default function StockResearchPage() {
                           </td>
                         </tr>
                         <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Assets</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
+                              {row.total_assets != null ? currency(row.total_assets) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Liabilities</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
+                              {row.total_liabilities != null ? currency(row.total_liabilities) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Debt</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
@@ -655,6 +739,44 @@ export default function StockResearchPage() {
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
                               {row.total_equity != null ? currency(row.total_equity) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Cash &amp; Equivalents</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
+                              {row.cash != null ? currency(row.cash) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+
+                        <tr className="bg-[#171A20]/60 font-sans">
+                          <td colSpan={financials.data.annual.length + 1} className="py-2 px-4 font-bold uppercase tracking-wider text-[#E50914] text-[10px]">
+                            Cash Flow Line Items
+                          </td>
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Cash Flow</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
+                              {row.operating_cash_flow != null ? currency(row.operating_cash_flow) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Capital Expenditure</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
+                              {row.capital_expenditure != null ? currency(row.capital_expenditure) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                        <tr>
+                          <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Free Cash Flow</td>
+                          {financials.data.annual.map((row) => (
+                            <td key={row.year} className="py-2.5 px-4 text-right font-bold text-white">
+                              {row.free_cash_flow != null ? currency(row.free_cash_flow) : "—"}
                             </td>
                           ))}
                         </tr>

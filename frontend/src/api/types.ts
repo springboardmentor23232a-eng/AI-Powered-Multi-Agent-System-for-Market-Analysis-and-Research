@@ -185,6 +185,8 @@ export interface ValidationReport {
 export interface MarketSource {
   provider: string;
   retrieved_at: string;
+  retrieved_at_local?: string | null;
+  timezone?: string;
   content_hash?: string;
   from_cache?: boolean;
 }
@@ -228,11 +230,13 @@ export interface CompanyFinancialsResponse {
   ticker: string;
   market: string;
   symbol: string;
+  as_of?: string | null;
   data: {
     profile?: {
       longName?: string;
       sector?: string;
       industry?: string;
+      exchange?: string;
       marketCap?: number;
       currency?: string;
       sharesOutstanding?: number;
