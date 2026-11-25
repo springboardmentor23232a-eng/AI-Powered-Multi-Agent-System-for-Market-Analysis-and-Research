@@ -48,11 +48,25 @@ export interface FundamentalData {
   criteria?: FundamentalCriterion[];
   fiscal_year?: number | null;
   peer_comparisons?: Record<string, number>;
+  peer_ranks?: Record<string, { rank: number; total: number }>;
   multi_year_cagr?: Record<string, {
     value: number | null;
     start_year: number | null;
     end_year: number | null;
   }>;
+  historical_rows?: {
+    year: number;
+    revenue: number | null;
+    net_income: number | null;
+    revenue_yoy: number | null;
+    net_income_yoy: number | null;
+    net_margin: number | null;
+  }[];
+  best_net_margin_year?: number | null;
+  worst_net_margin_year?: number | null;
+  sections_summary?: Record<string, string>;
+  valuation_basis?: string | null;
+  data_quality_issues?: string[];
   trend: Record<string, number[]>;
   signal: Signal;
   summary: string;

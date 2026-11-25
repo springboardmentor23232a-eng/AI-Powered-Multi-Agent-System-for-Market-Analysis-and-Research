@@ -81,7 +81,10 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
               <span className="text-xs font-semibold text-slate-500">ROE</span>
               <div className="mt-1 text-2xl font-black text-navy-900 tracking-tight">{pct(data.metrics.roe)}</div>
               {data.peer_comparisons?.roe != null && (
-                <div className="mt-1 text-[11px] text-slate-400">vs peer: {formatPeerMetric("roe", data.peer_comparisons.roe)}</div>
+                <div className="mt-1 text-[11px] text-slate-400">
+                  vs peer: {formatPeerMetric("roe", data.peer_comparisons.roe)}
+                  {data.peer_ranks?.roe ? ` · Rank ${data.peer_ranks.roe.rank} of ${data.peer_ranks.roe.total}` : ""}
+                </div>
               )}
             </div>
 
@@ -89,10 +92,41 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
               <span className="text-xs font-semibold text-slate-500">Debt-to-Equity</span>
               <div className="mt-1 text-2xl font-black text-navy-900 tracking-tight">{num(data.metrics.debt_to_equity)}</div>
               {data.peer_comparisons?.debt_to_equity != null && (
-                <div className="mt-1 text-[11px] text-slate-400">vs peer: {formatPeerMetric("debt_to_equity", data.peer_comparisons.debt_to_equity)}</div>
+                <div className="mt-1 text-[11px] text-slate-400">
+                  vs peer: {formatPeerMetric("debt_to_equity", data.peer_comparisons.debt_to_equity)}
+                  {data.peer_ranks?.debt_to_equity ? ` · Rank ${data.peer_ranks.debt_to_equity.rank} of ${data.peer_ranks.debt_to_equity.total}` : ""}
+                </div>
               )}
             </div>
           </div>
+
+          {/* Extended M3 Ratios & Valuation Basis */}
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+              <span className="text-[11px] font-semibold text-slate-500">P/S Ratio</span>
+              <div className="mt-0.5 text-lg font-bold text-navy-900">{num(data.metrics.ps ?? null)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+              <span className="text-[11px] font-semibold text-slate-500">ROA</span>
+              <div className="mt-0.5 text-lg font-bold text-navy-900">{pct(data.metrics.roa ?? null)}</div>
+              {data.peer_ranks?.roa && (
+                <div className="text-[11px] text-slate-400">Rank {data.peer_ranks.roa.rank} of {data.peer_ranks.roa.total}</div>
+              )}
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+              <span className="text-[11px] font-semibold text-slate-500">Current Ratio</span>
+              <div className="mt-0.5 text-lg font-bold text-navy-900">{num(data.metrics.current_ratio ?? null)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+              <span className="text-[11px] font-semibold text-slate-500">Cash Conversion</span>
+              <div className="mt-0.5 text-lg font-bold text-navy-900">{num(data.metrics.cash_conversion ?? null)}</div>
+            </div>
+          </div>
+          {data.valuation_basis && (
+            <p className="mt-2 text-[11px] text-slate-500">
+              Valuation basis: {data.valuation_basis}
+            </p>
+          )}
         </div>
 
         {/* Two Columns: Financial Highlights & Rule-Based Health Checklist */}
@@ -119,9 +153,20 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
               </li>
             </ul>
 
-            <p className="mt-3 text-xs leading-relaxed text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
-              {data.summary}
-            </p>
+            {data.sections_summary && Object.keys(data.sections_summary).length > 0 ? (
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {Object.entries(data.sections_summary).map(([part, text]) => (
+                  <div key={part} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-navy-900">{part}</div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{text}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs leading-relaxed text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                {data.summary}
+              </p>
+            )}
           </div>
 
           {/* Rule-Based Financial Health Checklist (5 cols) */}
@@ -182,6 +227,71 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
           <div className="mt-6 pt-4 border-t border-slate-100">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Revenue & Net Income Trend</h3>
             <TrendChart trend={data.trend} />
+          </div>
+        )}
+
+        {/* Multi-Year Historical Comparison Table (M3-5) */}
+        {data.historical_rows && data.historical_rows.length > 0 && (
+          <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Multi-Year Historical Comparison</h3>
+              <div className="flex items-center gap-2 text-[11px]">
+                {data.best_net_margin_year && (
+                  <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+                    Best margin: FY{data.best_net_margin_year}
+                  </span>
+                )}
+                {data.worst_net_margin_year && (
+                  <span className="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-700">
+                    Lowest margin: FY{data.worst_net_margin_year}
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th className="py-2 px-3 font-semibold">Metric</th>
+                    {data.historical_rows.map((r) => (
+                      <th key={r.year} className="py-2 px-3 font-semibold text-right">FY{r.year}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  <tr>
+                    <td className="py-2 px-3 font-medium">Revenue YoY</td>
+                    {data.historical_rows.map((r) => (
+                      <td key={r.year} className="py-2 px-3 text-right">{pct(r.revenue_yoy)}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 font-medium">Net Income YoY</td>
+                    {data.historical_rows.map((r) => (
+                      <td key={r.year} className="py-2 px-3 text-right">{pct(r.net_income_yoy)}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2 px-3 font-medium">Net Margin</td>
+                    {data.historical_rows.map((r) => (
+                      <td key={r.year} className="py-2 px-3 text-right">{pct(r.net_margin)}</td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* Data Quality Observations (M3-7) */}
+        {data.data_quality_issues && data.data_quality_issues.length > 0 && (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Statement Data-Quality Observations</span>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-amber-800">
+              {data.data_quality_issues.map((iss, i) => (
+                <li key={i}>{iss}</li>
+              ))}
+            </ul>
           </div>
         )}
 
