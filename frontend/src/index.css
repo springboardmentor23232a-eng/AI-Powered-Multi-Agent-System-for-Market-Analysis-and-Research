@@ -406,6 +406,116 @@ table tr:hover {
   background: #3b4352;
 }
 
+/* ==========================================================================
+   DUAL COLOR MODE (LIGHT THEME OVERRIDES)
+   ========================================================================== */
+html[data-theme="light"] {
+  background-color: #f4f7fd;
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background-color: #f4f7fd !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .bg-\[\#08090B\],
+html[data-theme="light"] .bg-\[\#08090b\],
+html[data-theme="light"] .bg-black {
+  background-color: #f4f7fd !important;
+}
+
+html[data-theme="light"] .bg-\[\#111318\],
+html[data-theme="light"] .bg-\[\#09090b\],
+html[data-theme="light"] .bg-\[\#050505\] {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .bg-\[\#171A20\],
+html[data-theme="light"] .bg-\[\#1C2028\],
+html[data-theme="light"] .bg-\[\#121215\],
+html[data-theme="light"] .bg-\[\#0c0c0e\] {
+  background-color: #f8fafc !important;
+}
+
+html[data-theme="light"] .border-\[\#282D36\],
+html[data-theme="light"] .border-\[\#1F232B\],
+html[data-theme="light"] .border-zinc-900,
+html[data-theme="light"] .border-zinc-800,
+html[data-theme="light"] .border-zinc-800\/80 {
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-\[\#F5F5F6\],
+html[data-theme="light"] .text-zinc-100 {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-zinc-200,
+html[data-theme="light"] .text-zinc-300 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-zinc-400,
+html[data-theme="light"] .text-zinc-500 {
+  color: #64748b !important;
+}
+
+html[data-theme="light"] .shell-sidebar {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .shell-nav-link {
+  color: #475569 !important;
+}
+
+html[data-theme="light"] .shell-nav-link:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .shell-nav-link-active {
+  background: #eff6ff !important;
+  color: #0f172a !important;
+  box-shadow: inset 3px 0 0 #e50914 !important;
+}
+
+html[data-theme="light"] .report {
+  background-color: #ffffff !important;
+  color: #1e293b !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .report h1,
+html[data-theme="light"] .report h2,
+html[data-theme="light"] .report h3 {
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .report p,
+html[data-theme="light"] .report li,
+html[data-theme="light"] .report td {
+  color: #334155 !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] .report th {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #f4f7fd;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
+
 /* Print Styles */
 @media print {
   @page {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api/client";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { ThemeProvider } from "./theme/ThemeContext";
 import Layout from "./components/Layout";
 import Icon from "./components/Icon";
 import HistoryPage from "./pages/HistoryPage";
@@ -103,8 +104,9 @@ function HomeOrLanding() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
         <SyntheticDemoBanner />
         <Routes>
           <Route path="/login" element={<LoginPage initialMode="login" />} />
@@ -124,5 +126,6 @@ export default function App() {
         </Routes>
       </AuthProvider>
     </BrowserRouter>
+    </ThemeProvider>
   );
 }

@@ -156,14 +156,14 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
             {data.sections_summary && Object.keys(data.sections_summary).length > 0 ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {Object.entries(data.sections_summary).map(([part, text]) => (
-                  <div key={part} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-navy-900">{part}</div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{text}</p>
+                  <div key={part} className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#E50914]">{part}</div>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-300">{text}</p>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="mt-3 text-xs leading-relaxed text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
+              <p className="mt-3 text-xs leading-relaxed text-zinc-300 bg-[#171A20] p-3 rounded-xl border border-[#282D36]">
                 {data.summary}
               </p>
             )}
@@ -232,25 +232,25 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
 
         {/* Multi-Year Historical Comparison Table (M3-5) */}
         {data.historical_rows && data.historical_rows.length > 0 && (
-          <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+          <div className="mt-6 pt-4 border-t border-[#282D36] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">Multi-Year Historical Comparison</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-400">Multi-Year Historical Comparison</h3>
               <div className="flex items-center gap-2 text-[11px]">
                 {data.best_net_margin_year && (
-                  <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+                  <span className="rounded bg-emerald-950/50 border border-emerald-800/50 px-2 py-0.5 font-semibold text-emerald-400">
                     Best margin: FY{data.best_net_margin_year}
                   </span>
                 )}
                 {data.worst_net_margin_year && (
-                  <span className="rounded bg-amber-50 px-2 py-0.5 font-semibold text-amber-700">
+                  <span className="rounded bg-amber-950/50 border border-amber-800/50 px-2 py-0.5 font-semibold text-amber-400">
                     Lowest margin: FY{data.worst_net_margin_year}
                   </span>
                 )}
               </div>
             </div>
-            <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <div className="overflow-x-auto rounded-xl border border-[#282D36]">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500">
+                <thead className="bg-[#171A20] text-zinc-400">
                   <tr>
                     <th className="py-2 px-3 font-semibold">Metric</th>
                     {data.historical_rows.map((r) => (
@@ -258,21 +258,21 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-[#1F232B] text-zinc-200 font-mono">
                   <tr>
-                    <td className="py-2 px-3 font-medium">Revenue YoY</td>
+                    <td className="py-2 px-3 font-sans font-medium text-zinc-300">Revenue YoY</td>
                     {data.historical_rows.map((r) => (
                       <td key={r.year} className="py-2 px-3 text-right">{pct(r.revenue_yoy)}</td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="py-2 px-3 font-medium">Net Income YoY</td>
+                    <td className="py-2 px-3 font-sans font-medium text-zinc-300">Net Income YoY</td>
                     {data.historical_rows.map((r) => (
                       <td key={r.year} className="py-2 px-3 text-right">{pct(r.net_income_yoy)}</td>
                     ))}
                   </tr>
                   <tr>
-                    <td className="py-2 px-3 font-medium">Net Margin</td>
+                    <td className="py-2 px-3 font-sans font-medium text-zinc-300">Net Margin</td>
                     {data.historical_rows.map((r) => (
                       <td key={r.year} className="py-2 px-3 text-right">{pct(r.net_margin)}</td>
                     ))}
@@ -285,9 +285,9 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
 
         {/* Data Quality Observations (M3-7) */}
         {data.data_quality_issues && data.data_quality_issues.length > 0 && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">Statement Data-Quality Observations</span>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-amber-800">
+          <div className="mt-4 rounded-xl border border-amber-800/50 bg-amber-950/20 p-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">Statement Data-Quality Observations</span>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-amber-300">
               {data.data_quality_issues.map((iss, i) => (
                 <li key={i}>{iss}</li>
               ))}
@@ -405,14 +405,14 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
         )}
 
         {/* Technical Insight Callout Box */}
-        <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
+        <div className="mt-6 rounded-xl border border-[#282D36] bg-[#171A20] p-4 space-y-3">
           <div className="flex items-start gap-2.5">
-            <span className="text-primary font-bold text-sm">💡</span>
+            <span className="text-[#E50914] font-bold text-sm">◆</span>
             <div className="flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-primary">Technical Insight</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-white">Technical Insight</h4>
                 {applicableConds.length > 0 && (
-                  <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-blue-100">
+                  <span className="rounded-full bg-[#111318] px-2.5 py-0.5 text-[11px] font-semibold text-zinc-200 border border-[#282D36]">
                     {upwardConds.length} of {applicableConds.length} conditions point upward
                   </span>
                 )}
@@ -420,21 +420,27 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
               {data.sections_summary && Object.keys(data.sections_summary).length > 0 ? (
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
                   {Object.entries(data.sections_summary).map(([part, text]) => (
-                    <div key={part} className="rounded-lg border border-blue-100 bg-white p-2.5">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-navy-900">{part}</div>
-                      <p className="mt-0.5 text-xs text-slate-700">{text}</p>
+                    <div key={part} className="rounded-lg border border-[#282D36] bg-[#111318] p-3">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#E50914]">{part}</div>
+                      <p className="mt-1 text-xs text-zinc-300">{text}</p>
                     </div>
                   ))}
                 </div>
               ) : (
-                <p className="mt-1 text-sm font-medium text-slate-800">{data.summary}</p>
+                <p className="mt-1 text-sm font-medium text-zinc-200">{data.summary}</p>
               )}
               {condResults.length > 0 ? (
-                <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
                   {condResults.map((c) => (
-                    <li key={c.id} className="flex items-center justify-between rounded bg-white/80 px-2.5 py-1 text-xs text-slate-700 border border-slate-100">
-                      <span>{c.label}</span>
-                      <span className={`font-semibold ${c.status === "true" ? "text-emerald-700" : c.status === "false" ? "text-slate-500" : "text-amber-700"}`}>
+                    <li key={c.id} className="flex items-center justify-between rounded-lg bg-[#111318] px-3 py-2 text-xs text-zinc-200 border border-[#282D36]">
+                      <span className="truncate pr-2">{c.label}</span>
+                      <span className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-bold ${
+                        c.status === "true"
+                          ? "bg-emerald-950/50 text-emerald-400 border border-emerald-800/50"
+                          : c.status === "false"
+                          ? "bg-zinc-900 text-zinc-400 border border-zinc-700/60"
+                          : "bg-amber-950/50 text-amber-400 border border-amber-800/50"
+                      }`}>
                         {c.status === "true" ? "True" : c.status === "false" ? "False" : "N/A"}
                       </span>
                     </li>
@@ -443,8 +449,8 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
               ) : data.conditions.length > 0 && (
                 <ul className="mt-2 space-y-1">
                   {data.conditions.map((c, i) => (
-                    <li key={i} className="flex items-center gap-2 text-xs text-slate-700">
-                      <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    <li key={i} className="flex items-center gap-2 text-xs text-zinc-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#E50914]" />
                       <span>{c}</span>
                     </li>
                   ))}
@@ -452,7 +458,7 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
               )}
             </div>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-zinc-400">
             {data.disclaimer || "Technical indicators describe historical market conditions and are not predictions."}
           </p>
         </div>

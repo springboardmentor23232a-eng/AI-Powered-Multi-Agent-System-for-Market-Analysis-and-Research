@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { getUserInitials } from "../auth/navigation";
 import type { SearchHit } from "../api/types";
+import { useTheme } from "../theme/ThemeContext";
 import Icon from "./Icon";
 
 const navigation = [
@@ -16,6 +17,7 @@ const navigation = [
 
 export default function Layout({ children }: { children?: ReactNode } = {}) {
   const { profile, profileError, signOut } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -204,8 +206,27 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
               )}
             </form>
 
-            {/* User Account / Profile */}
+            {/* Theme Toggle & User Account */}
             <div className="flex shrink-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+                title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#282D36] bg-[#171A20] px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white transition"
+              >
+                {theme === "dark" ? (
+                  <svg className="size-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+                  </svg>
+                ) : (
+                  <svg className="size-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                )}
+                <span className="hidden sm:inline">{theme === "dark" ? "Light" : "Dark"}</span>
+              </button>
               <span className="hidden max-w-36 truncate text-xs font-semibold text-zinc-300 md:inline">
                 {profile?.full_name || profile?.email?.split("@")[0] || ""}
               </span>
