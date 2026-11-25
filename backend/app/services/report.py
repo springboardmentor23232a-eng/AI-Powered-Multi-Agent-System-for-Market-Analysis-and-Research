@@ -24,7 +24,16 @@ IST = ZoneInfo("Asia/Kolkata")
 
 def format_calc(function: str, result) -> str:
     if isinstance(result, dict):
-        return ", ".join(f"{k} {v:,.3f}" for k, v in result.items() if v is not None)
+        if function == "condition_check":
+            status = result.get("status", "unavailable")
+            cross = result.get("crossover_date")
+            return f"{status} (crossover {cross})" if cross else str(status)
+        if function == "peer_rank" and "rank" in result and "total" in result:
+            return f"Rank {result['rank']} of {result['total']}"
+        return ", ".join(
+            f"{k} {v:,.3f}" if isinstance(v, float) else f"{k} {v}"
+            for k, v in result.items() if v is not None
+        )
     if result is None:
         return "n/a"
     return f"{result * 100:.2f}%" if function in PCT_FUNCS else f"{result:,.2f}"

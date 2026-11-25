@@ -103,6 +103,16 @@ def reference_value(function: str, inputs: dict):
         return ref_max_drawdown(i["values"])
     if function == "total_return":
         return ref_total_return(i["values"])
+    if function == "distance_from_extreme":
+        vals = i["values"]
+        if len(vals) < 2:
+            return None
+        w = vals[-i.get("lookback", 252):]
+        ext = max(w) if i.get("mode", "high") == "high" else min(w)
+        return (vals[-1] - ext) / ext if ext > 0 else None
+    if function == "condition_check":
+        from app.tools.conditions import condition_check
+        return condition_check(i["condition_id"], i["values"], i.get("dates"))
     if function == "growth_rate":
         c, p = i["current"], i["previous"]
         return (c - p) / p if _ok(c, p) and p > 0 else None

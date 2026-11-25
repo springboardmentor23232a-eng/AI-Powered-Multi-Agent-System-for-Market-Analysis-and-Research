@@ -19,6 +19,8 @@ def _close(a, b, rel=1e-9, abs_=1e-12) -> bool:
         return a is b
     if isinstance(a, dict) or isinstance(b, dict):
         return isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys() and all(_close(a[k], b[k]) for k in a)
+    if isinstance(a, str) or isinstance(b, str):
+        return isinstance(a, str) and isinstance(b, str) and a == b
     return math.isclose(float(a), float(b), rel_tol=rel, abs_tol=abs_)
 
 

@@ -4,12 +4,15 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from app.tools import conditions as cond
 from app.tools import fundamentals as f
 from app.tools import indicators as ind
 from app.tools import risk as r
 
 TOOLS = {
     "sma": ind.sma, "ema": ind.ema, "rsi": ind.rsi, "macd": ind.macd,
+    "distance_from_extreme": ind.distance_from_extreme,
+    "condition_check": cond.condition_check,
     "historical_volatility": r.historical_volatility, "max_drawdown": r.max_drawdown,
     "total_return": r.total_return,
     "growth_rate": f.growth_rate, "cagr": f.cagr, "margin": f.margin,

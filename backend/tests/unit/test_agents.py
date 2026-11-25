@@ -1242,3 +1242,28 @@ def test_m3_stage3_extended_metrics_history_consistency_and_four_part_summary(db
     assert any("total debt exceeds total assets" in i for i in issues)
     assert any("more than 18 months old" in i for i in issues)
 
+
+def test_m4_technical_conditions_four_part_summary_and_replay_parity(db):
+    from datetime import date
+    from app.agents.technical import TechnicalAgent
+
+    df = make_ohlcv(260, end="2026-10-30")
+    as_of = date(2026, 9, 15)
+    replay_res = TechnicalAgent().run(ctx_for(db, market=FakeProvider(df=df), as_of=as_of))
+    assert replay_res.status == AgentStatus.success
+    d = replay_res.data
+    assert d["trend_label"] in ("Upward", "Mixed", "Downward")
+    assert set(d["sections_summary"]) == {"Trend", "Momentum", "Volatility", "Conditions"}
+    assert len(d["condition_results"]) == 12
+    assert d["disclaimer"] == "Technical indicators describe historical market conditions and are not predictions."
+    assert len(d["chart"]["rolling_vol20"]) == len(d["chart"]["close"])
+
+    # Replay parity: indicators computed with as_of equal indicators computed on truncated df
+    truncated = df[df["date"] <= pd.Timestamp(as_of)].copy()
+    direct_res = TechnicalAgent().run(ctx_for(db, market=FakeProvider(df=truncated)))
+    for k in ("sma20", "ema20", "sma50", "ema50", "rsi14", "macd", "volatility"):
+        if direct_res.data["indicators"][k] is None:
+            assert d["indicators"][k] is None
+        else:
+            assert d["indicators"][k] == pytest.approx(direct_res.data["indicators"][k])
+

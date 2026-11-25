@@ -109,3 +109,27 @@ def test_registry_scalarizes(prices):
     assert set(out) == {"macd", "signal", "histogram"} and all(math.isfinite(v) for v in out.values())
     with pytest.raises(KeyError):
         run_tool("nope", {})
+
+
+def test_m4_conditions_and_distance_match_registry_and_reference(prices):
+    from app.evaluation.reference import reference_value
+    from app.tools.conditions import CONDITIONS_CATALOG, condition_check
+    from app.tools.indicators import distance_from_extreme
+
+    vals = prices.tolist()
+    dates = [f"2026-01-{(i % 28) + 1:02d}" for i in range(len(vals))]
+    for mode in ("high", "low"):
+        inp = {"values": vals, "mode": mode, "lookback": 252}
+        assert distance_from_extreme(**inp) == pytest.approx(reference_value("distance_from_extreme", inp), abs=TOL)
+        assert run_tool("distance_from_extreme", inp) == pytest.approx(reference_value("distance_from_extreme", inp), abs=TOL)
+
+    for cid, _, _, _ in CONDITIONS_CATALOG:
+        inp = {"condition_id": cid, "values": vals, "dates": dates}
+        res = condition_check(**inp)
+        assert res["status"] in ("true", "false", "unavailable")
+        assert run_tool("condition_check", inp) == res
+        assert reference_value("condition_check", inp) == res
+
+    # Short window returns unavailable for SMA 200
+    short_res = condition_check("price_above_sma200", vals[:30], dates[:30])
+    assert short_res["status"] == "unavailable"

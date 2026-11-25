@@ -6,6 +6,8 @@ from app.agents.base import AgentContext, ClaimBuilder, num, pct
 from app.schemas.agents import AgentResult, AgentStatus, Signal, TechnicalOutput
 from app.services import market_data as md
 from app.tools import ema, macd, rsi, sma
+from app.tools.conditions import CONDITIONS_CATALOG
+from app.tools.risk import historical_volatility
 
 FLAT_BAND = 1e-4  # |MACD histogram| below this fraction of price counts as flat
 HISTORY = 260  # trading sessions used for indicators (covers the 200-day SMA with warm-up)
@@ -33,14 +35,21 @@ class TechnicalAgent:
                md.last_close_line(last["date"], last["close"]), url=prices.url, key="price_fact",
                source_document_id=prices.source.source_document_id)
         v = {"values": closes}
+        dates = [r["date"] for r in rows]
+        ind["sma20"] = b.calc("20-day simple moving average", "sma", {**v, "window": 20}, "sma20")
         ind["ema20"] = b.calc("20-day exponential moving average", "ema", {**v, "window": 20}, "ema20")
         ind["sma50"] = b.calc("50-day simple moving average", "sma", {**v, "window": 50}, "sma50")
+        ind["ema50"] = b.calc("50-day exponential moving average", "ema", {**v, "window": 50}, "ema50")
         ind["sma200"] = b.calc("200-day simple moving average", "sma", {**v, "window": 200}, "sma200")
         ind["rsi14"] = b.calc("14-day RSI", "rsi", {**v, "period": 14}, "rsi14")
         mac = b.calc("MACD (12, 26, 9)", "macd", {**v, "fast": 12, "slow": 26, "signal": 9}, "macd")
         ind["macd"], ind["macd_signal"], ind["macd_histogram"] = (
             (mac["macd"], mac["signal"], mac["histogram"]) if mac else (None, None, None))
         ind["volatility"] = b.calc("Annualised historical volatility", "historical_volatility", v, "volatility")
+        if len(closes) < 252:
+            limitations.append(f"Historical volatility computed over {len(closes)} available sessions (< 252)")
+        ind["dist_52w_high"] = b.calc("Distance from 52-week high", "distance_from_extreme", {**v, "mode": "high", "lookback": 252}, "dist_52w_high")
+        ind["dist_52w_low"] = b.calc("Distance from 52-week low", "distance_from_extreme", {**v, "mode": "low", "lookback": 252}, "dist_52w_low")
 
         for sessions, key, label in [
             (21, "return_1m", "1-month total return"),
@@ -75,12 +84,32 @@ class TechnicalAgent:
         if r is not None:
             conditions.append("RSI above 70 (overbought)" if r > 70 else "RSI below 30 (oversold)" if r < 30
                               else "RSI between 30 and 70 (no extreme)")
-        for name, label in (("ema20", "20-day EMA"), ("sma50", "50-day SMA"), ("sma200", "200-day SMA"), ("rsi14", "RSI"), ("macd", "MACD")):
+        for name, label in (("sma20", "20-day SMA"), ("ema20", "20-day EMA"), ("sma50", "50-day SMA"),
+                            ("ema50", "50-day EMA"), ("sma200", "200-day SMA"), ("rsi14", "RSI"), ("macd", "MACD")):
             if ind.get(name) is None and not (name == "macd" and mac):
                 limitations.append(f"{label} not computed: unavailable: insufficient history")
-        limitations.append("Indicators describe historical conditions and are not predictions")
+        disclaimer = "Technical indicators describe historical market conditions and are not predictions."
+        limitations.append(disclaimer)
 
         signal = Signal.bullish if score >= 2 else Signal.bearish if score <= -2 else Signal.neutral
+        trend_label = "Upward" if signal == Signal.bullish else "Downward" if signal == Signal.bearish else "Mixed"
+
+        # M4-6: 12 deterministic conditions as CALCULATED claims
+        condition_results = []
+        for cid, clabel, _min_w, direction in CONDITIONS_CATALOG:
+            res = b.calc(clabel, "condition_check", {"condition_id": cid, "values": closes, "dates": dates}, f"cond_{cid}")
+            status = res.get("status", "unavailable") if isinstance(res, dict) else "unavailable"
+            condition_results.append({
+                "id": cid,
+                "label": clabel,
+                "status": status,
+                "direction": direction,
+                "crossover_date": res.get("crossover_date") if isinstance(res, dict) else None,
+            })
+
+        applicable_conds = [c for c in condition_results if c["status"] != "unavailable"]
+        upward_conds = [c for c in applicable_conds if c["direction"] == "upward" and c["status"] == "true"]
+
         facts = {
             "RSI": num(r),
             "20-day EMA": num(e20),
@@ -97,19 +126,47 @@ class TechnicalAgent:
             summary += " " + "; ".join(conditions) + "."
         b.interpret(summary, key="summary")
 
+        # M4-7: four-part labelled INTERPRETATION claims
+        sections_summary = {
+            "Trend": f"Trend ({trend_label}): 1M return {pct(ind.get('return_1m')) if ind.get('return_1m') is not None else 'N/A'}, 1Y return {pct(ind.get('return_1y')) if ind.get('return_1y') is not None else 'N/A'}.",
+            "Momentum": f"Momentum: RSI(14) {num(r) if r is not None else 'N/A'}, MACD histogram {num(hist, 3) if hist is not None else 'N/A'}.",
+            "Volatility": f"Volatility: annualised historical volatility {pct(ind['volatility']) if ind.get('volatility') is not None else 'N/A'}.",
+            "Conditions": f"Conditions: {len(upward_conds)} of {len(applicable_conds)} evaluated conditions point upward.",
+        }
+        b.interpret(sections_summary["Trend"], key="summary_trend", supports=[k for k in ("return_1m", "return_1y", "sma50", "sma200") if k in b.index])
+        b.interpret(sections_summary["Momentum"], key="summary_momentum", supports=[k for k in ("rsi14", "macd") if k in b.index])
+        b.interpret(sections_summary["Volatility"], key="summary_volatility", supports=[k for k in ("volatility",) if k in b.index])
+        b.interpret(sections_summary["Conditions"], key="summary_conditions")
+
         ser = pd.Series(closes)
         mac_df = macd(ser)
+        rolling_vol = [
+            None if idx < 19 else (lambda v: round(float(v), 4) if v is not None else None)(historical_volatility(closes[idx - 19 : idx + 1]))
+            for idx in range(len(closes))
+        ]
         chart = {
-            "dates": [r["date"] for r in rows],
+            "dates": dates,
+            "open": [float(row["open"]) for row in rows],
+            "high": [float(row["high"]) for row in rows],
+            "low": [float(row["low"]) for row in rows],
             "close": closes,
+            "volume": [float(row["volume"]) for row in rows],
+            "sma20": _clean(sma(ser, 20)),
             "ema20": _clean(ema(ser, 20)),
             "sma50": _clean(sma(ser, 50)),
+            "ema50": _clean(ema(ser, 50)),
             "sma200": _clean(sma(ser, 200)),
             "rsi14": _clean(rsi(ser, 14)),
             "macd": _clean(mac_df["macd"]),
             "macd_signal": _clean(mac_df["signal"]),
+            "macd_histogram": _clean(mac_df["histogram"]),
+            "rolling_vol20": rolling_vol,
         }
-        out = TechnicalOutput(indicators=ind, conditions=conditions, signal=signal, summary=summary, chart=chart)
+        out = TechnicalOutput(
+            indicators=ind, conditions=conditions, signal=signal, summary=summary, chart=chart,
+            trend_label=trend_label, sections_summary=sections_summary,
+            condition_results=condition_results, disclaimer=disclaimer,
+        )
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "claim_ids": b.index}, claims=b.claims,
                            limitations=limitations)

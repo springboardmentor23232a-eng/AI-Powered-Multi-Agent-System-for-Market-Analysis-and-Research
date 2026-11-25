@@ -69,3 +69,15 @@ def macd(values, fast: int = 12, slow: int = 26, signal: int = 9) -> pd.DataFram
     line = fast_ema - ema(s, slow)
     sig = ema(line.dropna(), signal).reindex(s.index)
     return pd.DataFrame({"macd": line, "signal": sig, "histogram": line - sig})
+
+
+def distance_from_extreme(values, mode: str = "high", lookback: int = 252) -> float | None:
+    """Fractional distance of latest close from the lookback high or low."""
+    s = as_series(values).dropna()
+    if len(s) < 2:
+        return None
+    window = s.iloc[-lookback:]
+    ext = float(window.max()) if mode == "high" else float(window.min())
+    if ext <= 0:
+        return None
+    return (float(s.iloc[-1]) - ext) / ext

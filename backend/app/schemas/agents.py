@@ -53,6 +53,10 @@ class TechnicalOutput(BaseModel):
     signal: Signal
     summary: str
     chart: dict = Field(default_factory=dict)
+    trend_label: str | None = None
+    sections_summary: dict[str, str] = Field(default_factory=dict)
+    condition_results: list[dict] = Field(default_factory=list)
+    disclaimer: str | None = None
 
 
 class NewsItem(BaseModel):
