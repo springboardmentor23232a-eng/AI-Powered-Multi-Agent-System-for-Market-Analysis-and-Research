@@ -137,8 +137,12 @@ def test_bse_market_endpoints_and_disabled_us_market(client):
         assert r_prices.status_code == 200
         assert r_prices.json()["symbol"] == "TCS.BO"
 
-        # Disabled US market returns 422 with clear message
+        # Enabled NASDAQ market returns 200
         r_us = client.get("/stocks/AAPL/prices?market=NASDAQ", headers=h)
-        assert r_us.status_code == 422
+        assert r_us.status_code == 200
+        assert r_us.json()["symbol"] == "AAPL"
+
+        # Unsupported market returns 422
+        assert client.get("/stocks/AAPL/prices?market=LSE", headers=h).status_code == 422
     finally:
         app.dependency_overrides.pop(get_provider, None)
