@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type {
   AgentOutput,
@@ -24,6 +24,8 @@ type TabKey = "overview" | "financials" | "analysis" | "reports";
 
 export default function StockResearchPage() {
   const { ticker: rawTicker } = useParams<{ ticker: string }>();
+  const [searchParams] = useSearchParams();
+  const market = (searchParams.get("market") || "NSE").toUpperCase();
   const ticker = (rawTicker || "").toUpperCase();
   const navigate = useNavigate();
 
@@ -71,13 +73,13 @@ export default function StockResearchPage() {
 
     try {
       setFinancialsLoading(true);
-      api.financials(ticker)
+      api.financials(ticker, market)
         .then((res) => setFinancials(res))
         .catch(() => setFinancials(null))
         .finally(() => setFinancialsLoading(false));
 
       const [ovData, wlData, histData] = await Promise.allSettled([
-        api.overview(ticker),
+        api.overview(ticker, market),
         api.watchlist(),
         api.history(),
       ]);
@@ -124,7 +126,7 @@ export default function StockResearchPage() {
     } finally {
       setLoading(false);
     }
-  }, [ticker]);
+  }, [ticker, market]);
 
   useEffect(() => {
     loadData();
@@ -134,7 +136,7 @@ export default function StockResearchPage() {
   useEffect(() => {
     if (!ticker) return;
     setChartLoading(true);
-    api.prices(ticker, "2y")
+    api.prices(ticker, "2y", undefined, market)
       .then((res) => {
         setPriceRows(res.rows || []);
         if (res.validation) setPriceValidation(res.validation);
@@ -145,7 +147,7 @@ export default function StockResearchPage() {
         setPriceRows([]);
       })
       .finally(() => setChartLoading(false));
-  }, [ticker]);
+  }, [ticker, market]);
 
   async function handleToggleWatch() {
     try {
@@ -165,7 +167,7 @@ export default function StockResearchPage() {
     try {
       setStartingResearch(true);
       setError(null);
-      const res = await api.startResearch(ticker, asOfReplay || undefined);
+      const res = await api.startResearch(ticker, asOfReplay || undefined, market);
       navigate(`/research/${res.task_id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to start research");

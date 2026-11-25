@@ -68,10 +68,11 @@ def create_research(body: ResearchRequest, background: BackgroundTasks, db: Sess
         raise HTTPException(422, f"Market '{market_code}' is not supported. Supported markets: {', '.join(supported)}.")
     univ = get_market_universe(market_code)
     if ticker not in univ:
-        raise HTTPException(
-            404,
-            f"'{body.ticker}' is not supported on {market_code}. Veritas currently supports {len(univ)} liquid {market_code} companies, for example {', '.join(list(univ)[:3])}.",
-        )
+        if not (hasattr(market, "verify_symbol") and market.verify_symbol(market_data.provider_symbol(ticker, market_code))):
+            raise HTTPException(
+                404,
+                f"'{body.ticker}' was not found on {market_code}.",
+            )
     if body.as_of_date_in_future():
         raise HTTPException(422, "as_of must be a past date")
     _enforce_quotas(db, user)

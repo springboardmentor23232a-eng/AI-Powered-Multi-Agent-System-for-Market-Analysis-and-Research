@@ -114,7 +114,7 @@ export default function HomePage() {
 
   const startResearch = (ticker: string) =>
     runAction(async () => {
-      const res = await api.startResearch(ticker, asOf || undefined);
+      const res = await api.startResearch(ticker, asOf || undefined, selectedMarket);
       navigate(`/research/${res.task_id}`);
     });
 
@@ -229,7 +229,7 @@ export default function HomePage() {
         </div>
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
           <p className="text-[11px] text-zinc-400">
-            Supported universe: 20 liquid NSE large caps. Daily session data as of 15:30 IST.
+            Search any listed company on {selectedMarket} (NSE, BSE, NASDAQ, NYSE supported).
           </p>
           <button
             type="button"
@@ -311,7 +311,7 @@ export default function HomePage() {
           <div>
             <h2 className="text-sm font-bold text-white">Supported Market Universe</h2>
             <p className="text-xs text-zinc-400">
-              Validated {selectedMarket} companies with historical daily session data.
+              Featured {selectedMarket} equities · Use the search bar above for any listed company on {selectedMarket}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -339,7 +339,7 @@ export default function HomePage() {
           {universeItems.map((item) => (
             <Link
               key={item.ticker}
-              to={`/stocks/${item.ticker}`}
+              to={`/stocks/${item.ticker}?market=${selectedMarket}`}
               className="flex items-center justify-between rounded-xl border border-[#282D36] bg-[#171A20] p-3 transition hover:border-zinc-600 hover:bg-[#1C2028] group"
             >
               <div>

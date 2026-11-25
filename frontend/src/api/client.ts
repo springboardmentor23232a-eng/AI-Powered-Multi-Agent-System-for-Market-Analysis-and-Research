@@ -92,8 +92,12 @@ export const api = {
     request<{ market: string; items: { ticker: string; name: string; sector: string; market: string }[] }>(
       `/stocks/universe?market=${encodeURIComponent(market)}`
     ),
-  startResearch: (ticker: string, asOf?: string) =>
-    post<TaskSummary>("/research", { ticker, ...(asOf ? { as_of: asOf } : {}) }),
+  startResearch: (ticker: string, asOf?: string, market?: string) =>
+    post<TaskSummary>("/research", {
+      ticker,
+      ...(asOf ? { as_of: asOf } : {}),
+      ...(market ? { market } : {}),
+    }),
   history: () => request<TaskSummary[]>("/research"),
   detail: (id: string) => request<TaskDetail>(`/research/${id}`),
   agent: <T,>(id: string, name: AgentName) => request<AgentOutput<T>>(`/research/${id}/agents/${name}`),
@@ -127,15 +131,20 @@ export const api = {
     }),
   preferences: () => request<Preferences>("/preferences"),
   setPreferences: (p: Preferences) => request<Preferences>("/preferences", { method: "PUT", body: JSON.stringify(p) }),
-  overview: (ticker: string) => request<StockOverview>(`/stocks/${encodeURIComponent(ticker)}/overview`),
+  overview: (ticker: string, market?: string) =>
+    request<StockOverview>(
+      `/stocks/${encodeURIComponent(ticker)}/overview${market ? `?market=${encodeURIComponent(market)}` : ""}`
+    ),
   health: () => request<{ status: string; provider?: string; synthetic?: boolean }>("/health?detail=true"),
   markets: () => request<{ markets: MarketItem[] }>("/markets"),
   authProviders: () => request<AuthProvidersResponse>("/auth/providers"),
-  financials: (ticker: string) =>
-    request<import("./types").CompanyFinancialsResponse>(`/stocks/${encodeURIComponent(ticker)}/financials`),
-  prices: (ticker: string, period = "2y", as_of?: string) =>
+  financials: (ticker: string, market?: string) =>
+    request<import("./types").CompanyFinancialsResponse>(
+      `/stocks/${encodeURIComponent(ticker)}/financials${market ? `?market=${encodeURIComponent(market)}` : ""}`
+    ),
+  prices: (ticker: string, period = "2y", as_of?: string, market?: string) =>
     request<import("./types").PricesResponse>(
-      `/stocks/${encodeURIComponent(ticker)}/prices?period=${period}${as_of ? `&as_of=${encodeURIComponent(as_of)}` : ""}`
+      `/stocks/${encodeURIComponent(ticker)}/prices?period=${period}${as_of ? `&as_of=${encodeURIComponent(as_of)}` : ""}${market ? `&market=${encodeURIComponent(market)}` : ""}`
     ),
 };
 

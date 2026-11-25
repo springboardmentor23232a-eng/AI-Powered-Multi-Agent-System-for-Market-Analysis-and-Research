@@ -36,7 +36,7 @@ def get_provider():
     return YahooProvider()
 
 
-def _check(ticker: str, market: str = "NSE") -> tuple[str, str]:
+def _check(ticker: str, market: str = "NSE", provider=None) -> tuple[str, str]:
     mkt_code = market.upper()
     mkt = get_market(mkt_code)
     if not mkt or mkt["status"] != "supported":
@@ -44,22 +44,28 @@ def _check(ticker: str, market: str = "NSE") -> tuple[str, str]:
         raise HTTPException(422, f"Market '{market}' is not supported. Supported markets: {supported}.")
     t = market_data.normalize_ticker(ticker)
     univ = get_market_universe(mkt_code)
-    if t not in univ:
-        raise HTTPException(
-            404,
-            f"'{ticker}' is not supported on {mkt_code}. Veritas currently supports {len(univ)} liquid {mkt_code} companies, for example {', '.join(list(univ)[:3])}.",
-        )
-    return t, mkt_code
+    if t in univ:
+        return t, mkt_code
+    if provider is not None and hasattr(provider, "verify_symbol"):
+        sym = market_data.provider_symbol(t, mkt_code)
+        if provider.verify_symbol(sym):
+            return t, mkt_code
+    raise HTTPException(
+        404,
+        f"'{ticker}' was not found on {mkt_code}.",
+    )
 
 
 @router.get("/search")
-def search(q: str = Query(min_length=1), market: str = Query(default="NSE"), _: User = Depends(current_user)):
+def search(q: str = Query(min_length=1), market: str = Query(default="NSE"),
+           provider=Depends(get_provider), _: User = Depends(current_user)):
     mkt_code = market.upper()
     results = search_market_universe(q, market=mkt_code)
+    if not results and hasattr(provider, "search"):
+        results = provider.search(q, market=mkt_code, limit=10)
     out: dict = {"results": results}
     if not results:
-        univ = get_market_universe(mkt_code)
-        out["message"] = f"No matches for '{q}' in {mkt_code} ({len(univ)} supported companies)."
+        out["message"] = f"No matches for '{q}' on {mkt_code}."
     return out
 
 
@@ -82,9 +88,10 @@ def universe(market: str = Query(default="NSE"), _: User = Depends(current_user)
 
 
 @router.get("/{ticker}/overview", response_model=StockOverview)
-def stock_overview(ticker: str, market: str = Query(default="NSE"), db: Session = Depends(get_db), _: User = Depends(current_user)):
+def stock_overview(ticker: str, market: str = Query(default="NSE"), db: Session = Depends(get_db),
+                   provider=Depends(get_provider), _: User = Depends(current_user)):
     """Cached stock overview with last completed session close, change, sector and industry."""
-    t, mkt_code = _check(ticker, market)
+    t, mkt_code = _check(ticker, market, provider)
     symbol = market_data.provider_symbol(t, mkt_code)
     price_snap = db.scalar(
         select(MarketSnapshot).where(
@@ -134,7 +141,7 @@ def stock_overview(ticker: str, market: str = Query(default="NSE"), db: Session 
 @router.get("/{ticker}/prices")
 def prices(ticker: str, period: str = "2y", market: str = "NSE", as_of: date | None = None, db: Session = Depends(get_db),
            provider=Depends(get_provider), _: User = Depends(current_user)):
-    t, mkt_code = _check(ticker, market)
+    t, mkt_code = _check(ticker, market, provider)
     try:
         return market_data.get_prices(db, provider, t, mkt_code, period, as_of)
     except ProviderError as exc:
@@ -144,7 +151,7 @@ def prices(ticker: str, period: str = "2y", market: str = "NSE", as_of: date | N
 @router.get("/{ticker}/financials")
 def financials(ticker: str, market: str = "NSE", db: Session = Depends(get_db), provider=Depends(get_provider),
                _: User = Depends(current_user)):
-    t, mkt_code = _check(ticker, market)
+    t, mkt_code = _check(ticker, market, provider)
     try:
         return market_data.get_financials(db, provider, t, mkt_code)
     except ProviderError as exc:

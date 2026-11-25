@@ -92,7 +92,7 @@ def build_graph(deps: Deps):
 
     def plan(state: ResearchState):
         univ = get_market_universe(state.get("market", "NSE"))
-        if state["ticker"].upper() not in univ:
+        if state["ticker"].upper() not in univ and not hasattr(deps.market, "verify_symbol"):
             raise ValueError(f"{state['ticker']} is outside the supported universe for {state.get('market', 'NSE')}")
         agents = ["fundamental", "technical"] + ([] if state.get("as_of") else ["news"])
         try:  # warm the cache once so parallel agents share one fetch and one source record

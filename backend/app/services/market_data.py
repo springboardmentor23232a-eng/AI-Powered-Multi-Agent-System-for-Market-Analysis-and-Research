@@ -104,6 +104,46 @@ class YahooProvider:
             raise ProviderError(f"No financial data returned for {symbol}")
         return {"profile": profile, "annual": annual}
 
+    _EXCHANGES = {
+        "NSE": {"NSI"},
+        "BSE": {"BSE"},
+        "NASDAQ": {"NMS", "NGM", "NCM"},
+        "NYSE": {"NYQ"},
+    }
+
+    def search(self, query: str, market: str = "NSE", limit: int = 10) -> list[dict]:
+        import yfinance as yf
+
+        mkt = market.upper()
+        allowed = self._EXCHANGES.get(mkt, set())
+        try:
+            quotes = yf.Search(query, max_results=25).quotes or []
+        except Exception:
+            return []
+        out = []
+        for q in quotes:
+            sym = str(q.get("symbol") or "").upper()
+            exch = str(q.get("exchange") or "").upper()
+            if not sym or (allowed and exch not in allowed):
+                continue
+            clean = normalize_ticker(sym)
+            if not clean or "-" in clean:
+                continue
+            name = q.get("shortname") or q.get("longname") or clean
+            out.append({"ticker": clean, "name": name, "market": mkt, "exchange": mkt})
+            if len(out) >= limit:
+                break
+        return out
+
+    def verify_symbol(self, symbol: str) -> bool:
+        import yfinance as yf
+
+        try:
+            df = yf.Ticker(symbol).history(period="5d", auto_adjust=False)
+            return df is not None and not df.empty
+        except Exception:
+            return False
+
 
 def normalize_ticker(ticker: str) -> str:
     t = ticker.strip().upper()
