@@ -138,17 +138,6 @@ const FEATURE_DEFINITIONS: FeatureItem[] = [
   },
 ];
 
-const TICKER_SAMPLES = [
-  { symbol: "RELIANCE", name: "Reliance Industries", price: "₹2,942.50", change: "+0.8%" },
-  { symbol: "TCS", name: "Tata Consultancy Services", price: "₹3,980.50", change: "+1.2%" },
-  { symbol: "HDFCBANK", name: "HDFC Bank Ltd", price: "₹1,684.20", change: "-0.3%" },
-  { symbol: "BAJFINANCE", name: "Bajaj Finance Ltd", price: "₹7,140.00", change: "+2.1%" },
-  { symbol: "INFY", name: "Infosys Ltd", price: "₹1,822.40", change: "+1.5%" },
-  { symbol: "ICICIBANK", name: "ICICI Bank Ltd", price: "₹1,248.60", change: "+0.6%" },
-  { symbol: "ITC", name: "ITC Ltd", price: "₹488.20", change: "+0.4%" },
-  { symbol: "BHARTIARTL", name: "Bharti Airtel Ltd", price: "₹1,560.00", change: "+1.1%" },
-];
-
 export default function LandingPage() {
   const [markets, setMarkets] = useState<MarketItem[]>(DEFAULT_MARKETS);
   const [authProviders, setAuthProviders] = useState<AuthProvidersResponse>({
@@ -318,7 +307,7 @@ export default function LandingPage() {
                 {/* Sub-text Trust Badges */}
                 <div className="mt-8 flex flex-wrap items-center gap-6 text-xs font-semibold text-zinc-400">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-red-500 font-bold" aria-hidden="true">✓</span> Zero unverified opinions
+                    <span className="text-red-500 font-bold" aria-hidden="true">✓</span> Source-checked FACT excerpts
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="text-red-500 font-bold" aria-hidden="true">✓</span> Typed FACT · CALC · AI claims
@@ -427,29 +416,6 @@ export default function LandingPage() {
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Live 20 NSE Large-Caps Ticker Ribbon */}
-            <div className="mt-14 border-t border-zinc-900 pt-6">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-3 text-center sm:text-left">
-                Tracked NSE 20 Large Caps · Asia/Kolkata 15:30 IST Session Closes
-              </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
-                {TICKER_SAMPLES.map((item) => (
-                  <div
-                    key={item.symbol}
-                    className="flex flex-col rounded-xl border border-zinc-800/80 bg-[#09090b] p-2.5 transition hover:border-red-600/50 hover:shadow-[0_0_15px_rgba(220,38,38,0.2)]"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-white">{item.symbol}</span>
-                      <span className={`text-[10px] font-bold ${item.change.startsWith("+") ? "text-emerald-400" : "text-rose-400"}`}>
-                        {item.change}
-                      </span>
-                    </div>
-                    <span className="mt-1 text-xs font-medium text-zinc-400">{item.price}</span>
-                  </div>
-                ))}
               </div>
             </div>
           </div>
