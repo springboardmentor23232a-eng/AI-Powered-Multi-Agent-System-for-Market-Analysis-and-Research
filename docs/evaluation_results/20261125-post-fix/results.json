@@ -1,0 +1,265 @@
+{
+  "meta": {
+    "provider": "yfinance",
+    "news": "google-news-rss",
+    "tickers": [
+      "RELIANCE",
+      "TCS",
+      "HDFCBANK",
+      "INFY",
+      "ICICIBANK",
+      "HINDUNILVR",
+      "ITC",
+      "SBIN",
+      "BHARTIARTL",
+      "KOTAKBANK",
+      "LT",
+      "AXISBANK",
+      "ASIANPAINT",
+      "MARUTI",
+      "SUNPHARMA",
+      "TITAN",
+      "BAJFINANCE",
+      "NESTLEIND",
+      "WIPRO",
+      "ULTRACEMCO"
+    ],
+    "generated_at": "2026-11-25T16:41:51.668072+00:00",
+    "synthetic": false,
+    "wall_seconds": 125.9
+  },
+  "calculation_accuracy": {
+    "claims_checked": 1085,
+    "agreement_percent": 100.0,
+    "max_abs_error": 1.3322676295501878e-15,
+    "unreferenced": 0,
+    "tolerance": 1e-06,
+    "mismatches": [],
+    "by_function": {
+      "book_value_per_share": {
+        "agreed": 20,
+        "total": 20
+      },
+      "cagr": {
+        "agreed": 40,
+        "total": 40
+      },
+      "cash_conversion": {
+        "agreed": 20,
+        "total": 20
+      },
+      "condition_check": {
+        "agreed": 240,
+        "total": 240
+      },
+      "current_ratio": {
+        "agreed": 14,
+        "total": 14
+      },
+      "debt_to_assets": {
+        "agreed": 20,
+        "total": 20
+      },
+      "debt_to_equity": {
+        "agreed": 20,
+        "total": 20
+      },
+      "distance_from_extreme": {
+        "agreed": 40,
+        "total": 40
+      },
+      "ema": {
+        "agreed": 40,
+        "total": 40
+      },
+      "eps": {
+        "agreed": 39,
+        "total": 39
+      },
+      "growth_rate": {
+        "agreed": 57,
+        "total": 57
+      },
+      "historical_volatility": {
+        "agreed": 40,
+        "total": 40
+      },
+      "interest_coverage": {
+        "agreed": 14,
+        "total": 14
+      },
+      "macd": {
+        "agreed": 20,
+        "total": 20
+      },
+      "margin": {
+        "agreed": 113,
+        "total": 113
+      },
+      "max_drawdown": {
+        "agreed": 20,
+        "total": 20
+      },
+      "net_debt": {
+        "agreed": 20,
+        "total": 20
+      },
+      "pb_ratio": {
+        "agreed": 20,
+        "total": 20
+      },
+      "pe_ratio": {
+        "agreed": 20,
+        "total": 20
+      },
+      "peer_median": {
+        "agreed": 24,
+        "total": 24
+      },
+      "peer_rank": {
+        "agreed": 24,
+        "total": 24
+      },
+      "ps_ratio": {
+        "agreed": 20,
+        "total": 20
+      },
+      "roa": {
+        "agreed": 20,
+        "total": 20
+      },
+      "roe": {
+        "agreed": 20,
+        "total": 20
+      },
+      "rsi": {
+        "agreed": 20,
+        "total": 20
+      },
+      "sma": {
+        "agreed": 60,
+        "total": 60
+      },
+      "total_return": {
+        "agreed": 80,
+        "total": 80
+      }
+    }
+  },
+  "citations": {
+    "claims_total": 1645,
+    "claims_verified": 1645,
+    "verified_percent": 100.0,
+    "fact_claims": 281,
+    "citation_coverage_percent": 100.0,
+    "citation_correctness_automated_percent": 100.0,
+    "source_documents": 147,
+    "source_documents_with_url": 147,
+    "source_url_coverage_percent": 100.0,
+    "blocked_claims": 0,
+    "by_type": {
+      "FACT": {
+        "verified": 281,
+        "total": 281
+      },
+      "CALCULATED": {
+        "verified": 1085,
+        "total": 1085
+      },
+      "INTERPRETATION": {
+        "verified": 279,
+        "total": 279
+      }
+    }
+  },
+  "completion_latency": {
+    "tasks": 20,
+    "status_counts": {
+      "completed": 17,
+      "partial": 3
+    },
+    "task_completion_rate_percent": 85.0,
+    "usable_report_rate_percent": 100.0,
+    "agent_success_percent": {
+      "fundamental": 100.0,
+      "news": 85.0,
+      "risk": 100.0,
+      "technical": 100.0
+    },
+    "retries_total": 2,
+    "latency_ms": {
+      "p50": 3564.0,
+      "p95": 10414.200000000003,
+      "max": 12983
+    },
+    "agent_latency_p50_ms": {
+      "fundamental": 169.0,
+      "news": 1175.5,
+      "risk": 11.0,
+      "technical": 152.0
+    }
+  },
+  "cost": {
+    "tokens_total": 0,
+    "tokens_per_report": 0.0,
+    "usd_per_mtok_assumed": 0.0,
+    "estimated_usd_per_report": 0.0
+  },
+  "completeness": {
+    "reports": 20,
+    "complete_percent": 100.0,
+    "required_sections": [
+      "## Summary",
+      "## Company Overview",
+      "## Fundamental Analysis",
+      "## Technical Analysis",
+      "## News and Sentiment",
+      "## Risk Assessment",
+      "## Conflicting Findings",
+      "## Data Limitations and Uncertainty",
+      "## Sources"
+    ]
+  },
+  "audit_rows": 40,
+  "drills": [
+    {
+      "name": "News API down for the whole run",
+      "passed": true,
+      "detail": "task=partial, news=unavailable after 3 attempts, news claims=0"
+    },
+    {
+      "name": "News API fails once, then recovers",
+      "passed": true,
+      "detail": "news=success, attempts=2"
+    },
+    {
+      "name": "Market data down, stale snapshot available",
+      "passed": true,
+      "detail": "task=completed, stale-cache warning in report=True"
+    },
+    {
+      "name": "Total outage with no cache",
+      "passed": true,
+      "detail": "task=failed, report produced=False"
+    },
+    {
+      "name": "Dirty price data (duplicates, null price)",
+      "passed": true,
+      "detail": "technical=success, issues reported in limitations=True"
+    }
+  ],
+  "replay": {
+    "signal": "technical",
+    "horizon_days": 30,
+    "windows": 60,
+    "directional_calls": 20,
+    "hits": 11,
+    "hit_rate_percent": 55.0,
+    "hit_rate_ci95": [
+      34.2,
+      74.2
+    ],
+    "base_rate_up_percent": 41.7,
+    "note": "Fundamental signal not scored: financial statements are not point-in-time."
+  }
+}
