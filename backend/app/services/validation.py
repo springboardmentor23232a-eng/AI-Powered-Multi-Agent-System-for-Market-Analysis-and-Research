@@ -52,6 +52,15 @@ def validate_ohlcv(
         add("invalid_date", "warning", "Rows with unparseable dates dropped", n)
         d = d.dropna(subset=["date"])
 
+    if len(d) > 1 and not d["date"].is_monotonic_increasing:
+        add("non_monotonic_dates", "warning", "Dates were not monotonically increasing; sorted ascending")
+
+    if reference_date is not None and not d.empty:
+        future = d["date"].dt.date > reference_date
+        if future.any():
+            add("future_dates", "warning", f"Rows dated after {reference_date} dropped", int(future.sum()))
+            d = d[~future]
+
     n = int(d.duplicated(subset="date", keep="last").sum())
     if n:
         add("duplicate_dates", "warning", "Duplicate dates dropped (kept last)", n)
@@ -96,6 +105,14 @@ def validate_ohlcv(
         if n:
             add("date_gap", "warning", f"Gaps longer than {max_gap_days} calendar days", n)
 
+    if not d.empty:
+        zero_mask = d["volume"] == 0
+        if zero_mask.any():
+            runs = zero_mask.groupby((~zero_mask).cumsum()).sum()
+            max_zero_run = int(runs.max()) if not runs.empty else 0
+            if max_zero_run >= 5:
+                add("zero_volume_run", "warning", f"Consecutive zero-volume run of {max_zero_run} sessions detected", max_zero_run)
+
     if len(d) == 0 or len(d) < MIN_ROWS:
         add("insufficient_history", "error", f"{len(d)} usable rows; at least {MIN_ROWS} required")
     elif reference_date is not None:
@@ -107,13 +124,27 @@ def validate_ohlcv(
     return d, ValidationReport(rows_in=rows_in, rows_out=len(d), issues=issues, is_usable=usable)
 
 
-def validate_financials(payload: dict) -> list[Issue]:
+def validate_financials(payload: dict, expected_currency: str | None = None) -> list[Issue]:
     """Flag missing or inconsistent financial statement fields."""
     issues: list[Issue] = []
+    profile = payload.get("profile") or {}
+    if expected_currency and profile.get("currency"):
+        actual = str(profile["currency"]).upper()
+        if actual != expected_currency.upper():
+            issues.append(Issue(
+                code="currency_mismatch",
+                severity="warning",
+                message=f"Profile currency {actual} does not match expected {expected_currency.upper()}",
+            ))
     annual = payload.get("annual") or []
     if not annual:
-        return [Issue(code="no_financials", severity="error", message="No annual financial statements available")]
-    for field in ("revenue", "net_income", "operating_income", "total_debt", "total_equity"):
+        issues.append(Issue(code="no_financials", severity="error", message="No annual financial statements available"))
+        return issues
+    for field in (
+        "revenue", "gross_profit", "operating_income", "net_income",
+        "total_assets", "total_liabilities", "total_debt", "total_equity", "cash",
+        "operating_cash_flow", "capital_expenditure", "free_cash_flow",
+    ):
         n = sum(1 for y in annual if y.get(field) is None)
         if n:
             issues.append(Issue(code=f"missing_{field}", severity="warning",

@@ -49,3 +49,27 @@ def test_financial_issues():
     iss = validate_financials({"annual": [{"year": 2025, "revenue": 1, "net_income": 1, "total_equity": -5}]})
     assert {"missing_total_debt", "non_positive_equity"} <= {i.code for i in iss}
     assert validate_financials({"annual": []})[0].code == "no_financials"
+
+
+def test_m2_6_ohlcv_future_non_monotonic_and_zero_volume_run():
+    df = make_ohlcv(30, end="2026-10-30")
+    # Make dates non-monotonic by swapping two rows
+    swapped = df.iloc[[0, 2, 1, *range(3, len(df))]].copy()
+    # Add a future-dated row relative to reference_date=2026-10-30
+    future_row = df.iloc[[-1]].copy()
+    future_row["date"] = pd.Timestamp("2026-11-05")
+    swapped = pd.concat([swapped, future_row], ignore_index=True)
+    # Create a 6-day zero-volume run
+    swapped.loc[5:10, "volume"] = 0
+    clean, rep = validate_ohlcv(swapped, reference_date=date(2026, 10, 30))
+    assert {"non_monotonic_dates", "future_dates", "zero_volume_run"} <= codes(rep)
+    assert clean["date"].is_monotonic_increasing
+    assert clean["date"].dt.date.max() <= date(2026, 10, 30)
+
+
+def test_m2_6_financials_currency_mismatch():
+    iss = validate_financials(
+        {"profile": {"currency": "USD"}, "annual": [{"year": 2025, "revenue": 10.0}]},
+        expected_currency="INR",
+    )
+    assert "currency_mismatch" in {i.code for i in iss}
