@@ -1,8 +1,12 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(str(_ROOT_ENV), ".env"), extra="ignore")
 
     database_url: str = "sqlite:///./veritas_dev.db"
     jwt_secret: str = "dev-only-secret-change-me"
