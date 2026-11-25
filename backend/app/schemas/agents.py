@@ -42,6 +42,9 @@ class FundamentalOutput(BaseModel):
     signal: Signal
     summary: str
     criteria: list[FundamentalCriterion] = Field(default_factory=list)
+    sections_summary: dict[str, str] = Field(default_factory=dict)
+    valuation_basis: str | None = None
+    data_quality_issues: list[str] = Field(default_factory=list)
 
 
 class TechnicalOutput(BaseModel):

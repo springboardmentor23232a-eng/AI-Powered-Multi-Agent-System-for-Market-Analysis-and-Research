@@ -1196,3 +1196,49 @@ def test_fundamental_score_exact_baseline_parity():
         for s in ("Technology", "Financial Services", None):
             assert score_fundamentals(d, s) == original_baseline(d, s)
 
+
+def test_m3_stage3_extended_metrics_history_consistency_and_four_part_summary(db):
+    from datetime import date
+    from app.agents.fundamental import _check_fundamental_consistency
+
+    fin = {
+        "profile": {"longName": "Tech Corp", "sector": "Technology", "sharesOutstanding": 10.0},
+        "annual": [
+            {"year": 2025, "revenue": 200.0, "gross_profit": 100.0, "ebit": 50.0, "operating_income": 50.0,
+             "interest_expense": -5.0, "net_income": 40.0, "total_assets": 400.0, "total_liabilities": 200.0,
+             "current_assets": 150.0, "current_liabilities": 75.0, "total_debt": 80.0, "total_equity": 200.0,
+             "cash": 30.0, "operating_cash_flow": 60.0, "capital_expenditure": -10.0, "free_cash_flow": 50.0},
+            {"year": 2024, "revenue": 150.0, "gross_profit": 70.0, "ebit": 35.0, "operating_income": 35.0,
+             "interest_expense": -5.0, "net_income": 21.0, "total_assets": 360.0, "total_liabilities": 180.0,
+             "current_assets": 120.0, "current_liabilities": 60.0, "total_debt": 70.0, "total_equity": 180.0,
+             "cash": 20.0, "operating_cash_flow": 30.0, "capital_expenditure": -8.0, "free_cash_flow": 22.0},
+            {"year": 2023, "revenue": 120.0, "gross_profit": 55.0, "ebit": 25.0, "operating_income": 25.0,
+             "interest_expense": -4.0, "net_income": 12.0, "total_assets": 320.0, "total_liabilities": 160.0,
+             "current_assets": 100.0, "current_liabilities": 50.0, "total_debt": 60.0, "total_equity": 160.0,
+             "cash": 15.0, "operating_cash_flow": 18.0, "capital_expenditure": -6.0, "free_cash_flow": 12.0},
+        ],
+    }
+    res = FundamentalAgent().run(ctx_for(db, market=FakeProvider(df=make_ohlcv(120), financials=fin)))
+    assert res.status == AgentStatus.success
+    d = res.data
+    assert set(d["sections_summary"]) == {"Growth", "Profitability", "Leverage and stability", "Valuation"}
+    assert "not TTM" in d["valuation_basis"]
+    assert d["best_net_margin_year"] == 2025
+    assert d["worst_net_margin_year"] == 2023
+    assert len(d["historical_rows"]) == 3
+    assert d["metrics"]["roa"] is not None and d["metrics"]["ps"] is not None
+
+    bad_annual = [
+        {"year": 2022, "revenue": -10.0, "net_income": 5.0, "total_assets": 100.0,
+         "total_liabilities": 40.0, "total_equity": 40.0, "total_debt": 120.0},
+        {"year": 2022, "revenue": 100.0, "net_income": 150.0, "total_assets": 100.0,
+         "total_liabilities": 50.0, "total_equity": 50.0, "total_debt": 10.0},
+    ]
+    issues = _check_fundamental_consistency(bad_annual, date(2026, 11, 25))
+    assert any("Duplicate fiscal year" in i for i in issues)
+    assert any("negative revenue" in i for i in issues)
+    assert any("exceeds +/-100%" in i for i in issues)
+    assert any("balance sheet identity" in i for i in issues)
+    assert any("total debt exceeds total assets" in i for i in issues)
+    assert any("more than 18 months old" in i for i in issues)
+
