@@ -132,7 +132,30 @@ def reference_value(function: str, inputs: dict):
     if function == "pb_ratio":
         p, b = i["price"], i["book_value_ps"]
         return p / b if _ok(p, b) and b > 0 else None
-    if function == "peer_median":
+    if function == "ps_ratio":
+        p, r, s = i["price"], i["revenue"], i["shares"]
+        return p / (r / s) if _ok(p, r, s) and p >= 0 and r > 0 and s > 0 else None
+    if function == "roa":
+        n, a, b = i["net_income"], i["assets_end"], i.get("assets_begin")
+        if b is not None:
+            return n / ((a + b) / 2) if _ok(n, a, b) and (a + b) > 0 else None
+        return n / a if _ok(n, a) and a > 0 else None
+    if function == "net_debt":
+        d, c = i["total_debt"], i["cash"]
+        return d - c if _ok(d, c) else None
+    if function == "debt_to_assets":
+        d, a = i["total_debt"], i["total_assets"]
+        return d / a if _ok(d, a) and a > 0 else None
+    if function == "interest_coverage":
+        ebit, ie = i["ebit"], i["interest_expense"]
+        return ebit / abs(ie) if _ok(ebit, ie) and abs(ie) > 0 else None
+    if function == "current_ratio":
+        ca, cl = i["current_assets"], i["current_liabilities"]
+        return ca / cl if _ok(ca, cl) and cl > 0 else None
+    if function == "cash_conversion":
+        ocf, ni = i["operating_cash_flow"], i["net_income"]
+        return ocf / ni if _ok(ocf, ni) and ni > 0 else None
+    if function in ("peer_median", "peer_rank"):
         metric, peers, fiscal_year = i["metric"], i["peers"], i["fiscal_year"]
         values = []
         for peer in peers:
@@ -141,6 +164,12 @@ def reference_value(function: str, inputs: dict):
             if metric == "net_margin":
                 n, r = peer.get("net_income"), peer.get("revenue")
                 value = n / r if _ok(n, r) and r > 0 else None
+            elif metric == "gross_margin":
+                g, r = peer.get("gross_profit"), peer.get("revenue")
+                value = g / r if _ok(g, r) and r > 0 else None
+            elif metric == "operating_margin":
+                o, r = peer.get("operating_income"), peer.get("revenue")
+                value = o / r if _ok(o, r) and r > 0 else None
             elif metric == "roe":
                 n, e, b = peer.get("net_income"), peer.get("total_equity"), peer.get("equity_begin")
                 basis = peer.get("roe_basis")
@@ -155,15 +184,32 @@ def reference_value(function: str, inputs: dict):
                     value = n / e if _ok(n, e) and e > 0 else None
                 else:
                     raise ValueError(f"Unsupported ROE basis: {basis}")
+            elif metric == "roa":
+                n, a, b = peer.get("net_income"), peer.get("total_assets"), peer.get("assets_begin")
+                if b is not None:
+                    base = (a + b) / 2 if _ok(a, b) else None
+                    value = n / base if _ok(n, base) and base > 0 else None
+                else:
+                    value = n / a if _ok(n, a) and a > 0 else None
             elif metric == "debt_to_equity":
                 d, e = peer.get("total_debt"), peer.get("total_equity")
                 value = d / e if _ok(d, e) and e > 0 else None
+            elif metric == "debt_to_assets":
+                d, a = peer.get("total_debt"), peer.get("total_assets")
+                value = d / a if _ok(d, a) and a > 0 else None
             else:
                 raise ValueError(f"Unsupported peer metric: {metric}")
             if value is not None:
                 values.append(value)
         if len(values) < 2:
             return None
+        if function == "peer_rank":
+            tv = i.get("target_value")
+            if not _ok(tv):
+                return None
+            all_v = values + [float(tv)]
+            ordered = sorted(all_v, reverse=(metric not in ("debt_to_equity", "debt_to_assets")))
+            return {"rank": ordered.index(float(tv)) + 1, "total": len(all_v)}
         values.sort()
         middle = len(values) // 2
         return values[middle] if len(values) % 2 else (values[middle - 1] + values[middle]) / 2

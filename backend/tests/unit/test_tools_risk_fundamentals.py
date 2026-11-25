@@ -3,8 +3,10 @@ import math
 import numpy as np
 import pytest
 
-from app.tools import (book_value_per_share, cagr, debt_to_equity, eps, growth_rate, historical_volatility,
-                       margin, max_drawdown, pb_ratio, peer_median, pe_ratio, roe, run_tool, total_return)
+from app.tools import (book_value_per_share, cagr, cash_conversion, current_ratio, debt_to_assets,
+                       debt_to_equity, eps, growth_rate, historical_volatility, interest_coverage,
+                       margin, max_drawdown, net_debt, pb_ratio, peer_median, peer_rank, pe_ratio,
+                       ps_ratio, roa, roe, run_tool, total_return)
 from app.evaluation.reference import reference_value
 
 TOL = 1e-9
@@ -128,3 +130,47 @@ def test_peer_median_excludes_zero_negative_and_missing_denominators():
     assert peer_median("net_margin", invalid_only, 2025) is None
     assert peer_median("roe", invalid_only, 2025) is None
     assert peer_median("debt_to_equity", invalid_only, 2025) is None
+
+
+def test_m3_extended_ratios_match_registry_and_independent_reference():
+    cases = [
+        ("ps_ratio", ps_ratio, {"price": 100.0, "revenue": 500.0, "shares": 10.0}, 2.0),
+        ("roa", roa, {"net_income": 30.0, "assets_end": 220.0, "assets_begin": 180.0}, 0.15),
+        ("net_debt", net_debt, {"total_debt": 80.0, "cash": 25.0}, 55.0),
+        ("debt_to_assets", debt_to_assets, {"total_debt": 80.0, "total_assets": 200.0}, 0.4),
+        ("interest_coverage", interest_coverage, {"ebit": 60.0, "interest_expense": -15.0}, 4.0),
+        ("current_ratio", current_ratio, {"current_assets": 150.0, "current_liabilities": 75.0}, 2.0),
+        ("cash_conversion", cash_conversion, {"operating_cash_flow": 45.0, "net_income": 30.0}, 1.5),
+    ]
+    for name, fn, inputs, expected in cases:
+        assert fn(**inputs) == pytest.approx(expected, abs=TOL)
+        assert run_tool(name, inputs) == pytest.approx(expected, abs=TOL)
+        assert reference_value(name, inputs) == pytest.approx(expected, abs=TOL)
+
+    # Edge-case guards return None
+    assert ps_ratio(100, 0, 10) is None
+    assert roa(10, 0) is None
+    assert debt_to_assets(10, 0) is None
+    assert interest_coverage(50, 0) is None
+    assert current_ratio(50, 0) is None
+    assert cash_conversion(50, -10) is None
+
+
+def test_m3_peer_rank_and_extended_peer_median():
+    peers = [
+        {"fiscal_year": 2025, "net_income": 10.0, "revenue": 100.0, "gross_profit": 40.0,
+         "operating_income": 15.0, "total_assets": 200.0, "total_debt": 40.0, "total_equity": 100.0},
+        {"fiscal_year": 2025, "net_income": 30.0, "revenue": 100.0, "gross_profit": 60.0,
+         "operating_income": 35.0, "total_assets": 200.0, "total_debt": 20.0, "total_equity": 100.0},
+    ]
+    assert peer_median("gross_margin", peers, 2025) == pytest.approx(0.5)
+    assert reference_value("peer_median", {"metric": "gross_margin", "peers": peers, "fiscal_year": 2025}) == pytest.approx(0.5)
+    assert peer_median("roa", peers, 2025) == pytest.approx(0.10)
+    # Higher is better for net_margin: target 0.25 ranks 2 of 3 (behind 0.30, ahead of 0.10)
+    rank_nm = {"metric": "net_margin", "target_value": 0.25, "peers": peers, "fiscal_year": 2025}
+    assert peer_rank(**rank_nm) == {"rank": 2, "total": 3}
+    assert run_tool("peer_rank", rank_nm) == {"rank": 2, "total": 3}
+    assert reference_value("peer_rank", rank_nm) == {"rank": 2, "total": 3}
+    # Lower is better for debt_to_assets: target 0.05 ranks 1 of 3
+    rank_da = {"metric": "debt_to_assets", "target_value": 0.05, "peers": peers, "fiscal_year": 2025}
+    assert peer_rank(**rank_da) == {"rank": 1, "total": 3}

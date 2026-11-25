@@ -77,10 +77,15 @@ class YahooProvider:
                     "year": int(pd.Timestamp(col).year),
                     "revenue": row(fin, ["Total Revenue"], col),
                     "gross_profit": row(fin, ["Gross Profit"], col),
+                    "ebit": row(fin, ["EBIT", "Operating Income"], col),
                     "operating_income": row(fin, ["Operating Income"], col),
+                    "interest_expense": row(fin, ["Interest Expense", "Interest Expense Non Operating"], col),
                     "net_income": row(fin, ["Net Income"], col),
+                    "diluted_eps": row(fin, ["Diluted EPS"], col),
                     "total_assets": row(bs, ["Total Assets"], col) if in_bs else None,
                     "total_liabilities": row(bs, ["Total Liabilities Net Minority Interest", "Total Liab"], col) if in_bs else None,
+                    "current_assets": row(bs, ["Current Assets"], col) if in_bs else None,
+                    "current_liabilities": row(bs, ["Current Liabilities"], col) if in_bs else None,
                     "total_debt": row(bs, ["Total Debt"], col) if in_bs else None,
                     "total_equity": row(bs, ["Stockholders Equity", "Total Equity Gross Minority Interest"], col)
                     if in_bs else None,
@@ -154,8 +159,9 @@ def profile_line(field: str, value) -> str:
 
 def financials_excerpt(annual: list[dict], profile: dict | None = None) -> str:
     fields = (
-        "revenue", "gross_profit", "operating_income", "net_income",
-        "total_assets", "total_liabilities", "total_debt", "total_equity", "cash",
+        "revenue", "gross_profit", "ebit", "operating_income", "interest_expense", "net_income", "diluted_eps",
+        "total_assets", "total_liabilities", "current_assets", "current_liabilities",
+        "total_debt", "total_equity", "cash",
         "operating_cash_flow", "capital_expenditure", "free_cash_flow",
     )
     profile = profile or {}

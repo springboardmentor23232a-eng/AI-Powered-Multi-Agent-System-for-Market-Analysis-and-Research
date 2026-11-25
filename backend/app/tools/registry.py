@@ -15,7 +15,9 @@ TOOLS = {
     "growth_rate": f.growth_rate, "cagr": f.cagr, "margin": f.margin,
     "debt_to_equity": f.debt_to_equity, "roe": f.roe, "eps": f.eps,
     "book_value_per_share": f.book_value_per_share, "pe_ratio": f.pe_ratio, "pb_ratio": f.pb_ratio,
-    "peer_median": f.peer_median,
+    "ps_ratio": f.ps_ratio, "roa": f.roa, "net_debt": f.net_debt, "debt_to_assets": f.debt_to_assets,
+    "interest_coverage": f.interest_coverage, "current_ratio": f.current_ratio,
+    "cash_conversion": f.cash_conversion, "peer_median": f.peer_median, "peer_rank": f.peer_rank,
 }
 
 
@@ -25,11 +27,13 @@ def _last(s: pd.Series) -> float | None:
 
 
 def scalarize(result: Any) -> float | dict | None:
-    """Latest value of a series, or a dict of latest values for MACD."""
+    """Latest value of a series, or a dict of latest values for MACD / peer_rank."""
     if isinstance(result, pd.DataFrame):
         return {c: _last(result[c]) for c in result.columns}
     if isinstance(result, pd.Series):
         return _last(result)
+    if isinstance(result, dict):
+        return result
     if result is None:
         return None
     return float(result) if np.isfinite(result) else None
