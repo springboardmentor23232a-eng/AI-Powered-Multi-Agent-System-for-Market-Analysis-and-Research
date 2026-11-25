@@ -105,34 +105,54 @@ class YahooProvider:
         return {"profile": profile, "annual": annual}
 
     _EXCHANGES = {
-        "NSE": {"NSI"},
-        "BSE": {"BSE"},
-        "NASDAQ": {"NMS", "NGM", "NCM"},
-        "NYSE": {"NYQ"},
+        "NSE": {"NSI", "NSE"},
+        "BSE": {"BSE", "BOM"},
+        "NASDAQ": {"NMS", "NGM", "NCM", "NAS"},
+        "NYSE": {"NYQ", "NYS"},
+    }
+    _EXCHANGE_TO_MARKET = {
+        "NSI": "NSE", "NSE": "NSE",
+        "BSE": "BSE", "BOM": "BSE",
+        "NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NAS": "NASDAQ",
+        "NYQ": "NYSE", "NYS": "NYSE",
     }
 
     def search(self, query: str, market: str = "NSE", limit: int = 10) -> list[dict]:
         import yfinance as yf
 
         mkt = market.upper()
-        allowed = self._EXCHANGES.get(mkt, set())
+        allowed = None if mkt == "ALL" else self._EXCHANGES.get(mkt, set())
         try:
             quotes = yf.Search(query, max_results=25).quotes or []
         except Exception:
-            return []
+            quotes = []
         out = []
         for q in quotes:
+            if str(q.get("quoteType") or "").upper() not in ("", "EQUITY"):
+                continue
             sym = str(q.get("symbol") or "").upper()
             exch = str(q.get("exchange") or "").upper()
-            if not sym or (allowed and exch not in allowed):
+            if not sym or (allowed is not None and exch not in allowed):
+                continue
+            resolved_mkt = self._EXCHANGE_TO_MARKET.get(exch, mkt if mkt != "ALL" else "")
+            if not resolved_mkt:
                 continue
             clean = normalize_ticker(sym)
             if not clean or "-" in clean:
                 continue
             name = q.get("shortname") or q.get("longname") or clean
-            out.append({"ticker": clean, "name": name, "market": mkt, "exchange": mkt})
+            out.append({"ticker": clean, "name": name, "market": resolved_mkt, "exchange": resolved_mkt})
             if len(out) >= limit:
                 break
+        # Direct ticker fallback when yf.Search returns no matches (e.g. exact symbol)
+        if not out and " " not in query.strip() and 1 <= len(query.strip()) <= 15:
+            clean_q = normalize_ticker(query)
+            check_markets = ("NSE", "BSE", "NASDAQ", "NYSE") if mkt == "ALL" else (mkt,)
+            for cm in check_markets:
+                if self.verify_symbol(provider_symbol(clean_q, cm)):
+                    out.append({"ticker": clean_q, "name": clean_q, "market": cm, "exchange": cm})
+                    if len(out) >= limit:
+                        break
         return out
 
     def verify_symbol(self, symbol: str) -> bool:

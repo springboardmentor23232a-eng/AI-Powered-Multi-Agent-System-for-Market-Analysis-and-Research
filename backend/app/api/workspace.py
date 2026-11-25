@@ -8,6 +8,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import current_user
 from app.core.database import get_db
+from app.api.stocks import get_provider
 from app.data.markets import get_market_universe, supported_market_codes
 from app.data.universe import UNIVERSE
 from app.models import MarketSnapshot, SavedStock, User
@@ -244,13 +245,20 @@ def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user:
 
 
 @router.post("/watchlist", status_code=201)
-def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db),
+                     provider=Depends(get_provider), user: User = Depends(current_user)):
     t = normalize_ticker(body.ticker)
-    if t not in UNIVERSE:
-        raise HTTPException(
-            404,
-            f"'{body.ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
-        )
+    preferred_market = (user.preferences or {}).get("market", "NSE")
+    univ = get_market_universe(preferred_market)
+    display_name = univ.get(t) or UNIVERSE.get(t)
+    if t not in univ and t not in UNIVERSE:
+        if hasattr(provider, "verify_symbol") and provider.verify_symbol(provider_symbol(t, preferred_market)):
+            display_name = t
+        else:
+            raise HTTPException(
+                404,
+                f"'{body.ticker}' was not found on {preferred_market}.",
+            )
     watchlists, active = _get_user_watchlists(user, db)
     sheet_name = body.sheet or active
     if sheet_name not in watchlists:
@@ -261,7 +269,7 @@ def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db), user: Us
 
     watchlists[sheet_name].append(t)
     _save_user_watchlists(user, db, watchlists, active)
-    return {"ticker": t, "name": UNIVERSE[t], "sheet": sheet_name}
+    return {"ticker": t, "name": display_name or t, "sheet": sheet_name}
 
 
 @router.delete("/watchlist/{ticker}", status_code=204)

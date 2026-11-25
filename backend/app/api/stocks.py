@@ -60,10 +60,22 @@ def _check(ticker: str, market: str = "NSE", provider=None) -> tuple[str, str]:
 def search(q: str = Query(min_length=1), market: str = Query(default="NSE"),
            provider=Depends(get_provider), _: User = Depends(current_user)):
     mkt_code = market.upper()
-    results = search_market_universe(q, market=mkt_code)
-    if not results and hasattr(provider, "search"):
-        results = provider.search(q, market=mkt_code, limit=10)
-    out: dict = {"results": results}
+    if mkt_code == "ALL":
+        results = []
+        seen: set[tuple[str, str]] = set()
+        for code in supported_market_codes():
+            for hit in search_market_universe(q, market=code):
+                key = (hit["ticker"], hit["market"])
+                if key not in seen:
+                    results.append(hit)
+                    seen.add(key)
+        if not results and hasattr(provider, "search"):
+            results = provider.search(q, market="ALL", limit=10)
+    else:
+        results = search_market_universe(q, market=mkt_code)
+        if not results and hasattr(provider, "search"):
+            results = provider.search(q, market=mkt_code, limit=10)
+    out: dict = {"results": results[:10]}
     if not results:
         out["message"] = f"No matches for '{q}' on {mkt_code}."
     return out

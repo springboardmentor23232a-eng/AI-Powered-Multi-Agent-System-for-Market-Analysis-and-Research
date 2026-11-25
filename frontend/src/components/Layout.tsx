@@ -34,7 +34,7 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
     }
     let active = true;
     const timer = window.setTimeout(() => {
-      api.search(query.trim())
+      api.search(query.trim(), "ALL")
         .then((result) => {
           if (active) {
             setHits(result.results);
@@ -60,7 +60,7 @@ export default function Layout({ children }: { children?: ReactNode } = {}) {
   }, [location.pathname]);
 
   function chooseCompany(hit: SearchHit) {
-    navigate(`/stocks/${encodeURIComponent(hit.ticker)}`);
+    navigate(`/stocks/${encodeURIComponent(hit.ticker)}?market=${encodeURIComponent(hit.market || "NSE")}`);
     setQuery("");
     setHits([]);
     setMenuOpen(false);
