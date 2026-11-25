@@ -452,6 +452,64 @@ html[data-theme="light"] .text-zinc-100 {
   color: #0f172a !important;
 }
 
+/* Preserve white text on solid accent/gradient buttons & brand badges in light mode */
+html[data-theme="light"] .bg-\[\#E50914\],
+html[data-theme="light"] .bg-\[\#E50914\] *,
+html[data-theme="light"] .bg-red-600,
+html[data-theme="light"] .bg-red-700,
+html[data-theme="light"] .bg-primary,
+html[data-theme="light"] .bg-gradient-to-r.text-white,
+html[data-theme="light"] .bg-gradient-to-br.text-white {
+  color: #ffffff !important;
+}
+
+/* Optimized institutional crimson for both modes (>= 4.8:1 contrast) */
+html:not([data-theme="light"]) .text-\[\#E50914\],
+html:not([data-theme="light"]) .text-red-500 {
+  color: #f87171 !important;
+}
+
+html:not([data-theme="light"]) .bg-\[\#E50914\] {
+  background-color: #dc2626 !important;
+}
+
+html:not([data-theme="light"]) .hover\:bg-\[\#c40812\]:hover {
+  background-color: #b91c1c !important;
+}
+
+html[data-theme="light"] .text-\[\#E50914\],
+html[data-theme="light"] .text-red-500 {
+  color: #b91c1c !important;
+}
+
+html[data-theme="light"] .bg-\[\#E50914\] {
+  background-color: #c81e1e !important;
+}
+
+html[data-theme="light"] .hover\:bg-\[\#c40812\]:hover {
+  background-color: #991b1b !important;
+}
+
+html[data-theme="light"] .bg-zinc-900,
+html[data-theme="light"] .bg-zinc-800 {
+  background-color: #f1f5f9 !important;
+}
+
+html[data-theme="light"] .border-zinc-700,
+html[data-theme="light"] .border-zinc-700\/60,
+html[data-theme="light"] .border-zinc-600 {
+  border-color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] .hover\:text-white:hover {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .bg-\[\#E50914\].hover\:text-white:hover,
+html[data-theme="light"] .bg-gradient-to-r.hover\:text-white:hover {
+  color: #ffffff !important;
+}
+
 html[data-theme="light"] .text-zinc-200,
 html[data-theme="light"] .text-zinc-300 {
   color: #334155 !important;
