@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import current_user
 from app.core.config import settings
 from app.core.database import get_db
-from app.data.markets import get_market, get_market_universe, search_market_universe, supported_market_codes
+from app.data.markets import get_market, get_market_sectors, get_market_universe, search_market_universe, supported_market_codes
 from app.models import MarketSnapshot, User
 from app.services import market_data
 from app.services.market_data import ProviderError, YahooProvider, extract_last_completed_price
@@ -61,6 +61,24 @@ def search(q: str = Query(min_length=1), market: str = Query(default="NSE"), _: 
         univ = get_market_universe(mkt_code)
         out["message"] = f"No matches for '{q}' in {mkt_code} ({len(univ)} supported companies)."
     return out
+
+
+@router.get("/universe")
+def universe(market: str = Query(default="NSE"), _: User = Depends(current_user)):
+    mkt_code = market.upper()
+    mkt = get_market(mkt_code)
+    if not mkt or mkt["status"] != "supported":
+        supported = ", ".join(supported_market_codes())
+        raise HTTPException(422, f"Market '{market}' is not supported. Supported markets: {supported}.")
+    univ = get_market_universe(mkt_code)
+    sectors = get_market_sectors(mkt_code)
+    return {
+        "market": mkt_code,
+        "items": [
+            {"ticker": t, "name": n, "sector": sectors.get(t, "Equities"), "market": mkt_code}
+            for t, n in univ.items()
+        ],
+    }
 
 
 @router.get("/{ticker}/overview", response_model=StockOverview)

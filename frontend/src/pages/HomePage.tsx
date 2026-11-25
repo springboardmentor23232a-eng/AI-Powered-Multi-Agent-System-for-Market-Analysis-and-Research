@@ -43,16 +43,28 @@ export default function HomePage() {
 
   const [history, setHistory] = useState<TaskSummary[]>([]);
   const [watch, setWatch] = useState<WatchItem[]>([]);
+  const [selectedMarket, setSelectedMarket] = useState("NSE");
+  const [supportedMarkets, setSupportedMarkets] = useState<string[]>(["NSE", "BSE", "NASDAQ", "NYSE"]);
+  const [universeItems, setUniverseItems] = useState<{ ticker: string; name: string; sector: string }[]>(UNIVERSE_TICKERS);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [h, w] = await Promise.allSettled([
+      const [h, w, m, p] = await Promise.allSettled([
         api.history(),
         api.watchlist(),
+        api.markets(),
+        api.preferences(),
       ]);
       if (h.status === "fulfilled") setHistory(h.value);
       if (w.status === "fulfilled") setWatch(w.value);
+      if (m.status === "fulfilled") {
+        const codes = m.value.markets.filter((x) => x.status === "supported").map((x) => x.code);
+        if (codes.length) setSupportedMarkets(codes);
+      }
+      if (p.status === "fulfilled" && p.value.market) {
+        setSelectedMarket(p.value.market);
+      }
     } catch {
       setError("Could not load your workspace data");
     }
@@ -63,6 +75,12 @@ export default function HomePage() {
   }, [refresh]);
 
   useEffect(() => {
+    api.universe(selectedMarket)
+      .then((res) => setUniverseItems(res.items))
+      .catch(() => {});
+  }, [selectedMarket]);
+
+  useEffect(() => {
     if (!query.trim()) {
       setHits([]);
       setSearching(false);
@@ -70,7 +88,7 @@ export default function HomePage() {
     }
     setSearching(true);
     const t = setTimeout(() => {
-      api.search(query.trim())
+      api.search(query.trim(), selectedMarket)
         .then((r) => {
           setHits(r.results);
           setSearching(false);
@@ -81,7 +99,7 @@ export default function HomePage() {
         });
     }, 250);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, selectedMarket]);
 
   const watching = new Set(watch.map((w) => w.ticker));
 
@@ -293,16 +311,32 @@ export default function HomePage() {
           <div>
             <h2 className="text-sm font-bold text-white">Supported Market Universe</h2>
             <p className="text-xs text-zinc-400">
-              Fixed 20 liquid NSE companies with verified historical daily data.
+              Validated {selectedMarket} companies with historical daily session data.
             </p>
           </div>
-          <span className="rounded-full bg-[#171A20] px-3 py-1 text-xs font-semibold text-zinc-300 border border-[#282D36]">
-            NSE · 20 Equities
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {supportedMarkets.map((mkt) => (
+              <button
+                key={mkt}
+                type="button"
+                onClick={() => setSelectedMarket(mkt)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold border transition ${
+                  selectedMarket === mkt
+                    ? "bg-[#E50914] text-white border-[#E50914]"
+                    : "bg-[#171A20] text-zinc-300 border-[#282D36] hover:border-zinc-500"
+                }`}
+              >
+                {mkt}
+              </button>
+            ))}
+            <span className="rounded-full bg-[#171A20] px-3 py-1 text-xs font-semibold text-zinc-300 border border-[#282D36]">
+              {selectedMarket} · {universeItems.length} Equities
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-5 text-xs">
-          {UNIVERSE_TICKERS.map((item) => (
+          {universeItems.map((item) => (
             <Link
               key={item.ticker}
               to={`/stocks/${item.ticker}`}

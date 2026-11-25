@@ -86,7 +86,12 @@ export const api = {
   },
   logout: () => post<{ status: string }>("/auth/logout", {}),
   me: () => request<UserProfile>("/auth/me"),
-  search: (q: string) => request<{ results: SearchHit[] }>(`/stocks/search?q=${encodeURIComponent(q)}`),
+  search: (q: string, market?: string) =>
+    request<{ results: SearchHit[] }>(`/stocks/search?q=${encodeURIComponent(q)}${market ? `&market=${encodeURIComponent(market)}` : ""}`),
+  universe: (market = "NSE") =>
+    request<{ market: string; items: { ticker: string; name: string; sector: string; market: string }[] }>(
+      `/stocks/universe?market=${encodeURIComponent(market)}`
+    ),
   startResearch: (ticker: string, asOf?: string) =>
     post<TaskSummary>("/research", { ticker, ...(asOf ? { as_of: asOf } : {}) }),
   history: () => request<TaskSummary[]>("/research"),
