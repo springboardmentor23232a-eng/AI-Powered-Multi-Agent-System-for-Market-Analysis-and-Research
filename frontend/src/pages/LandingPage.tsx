@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { AuthProvidersResponse, MarketItem } from "../api/types";
+import { useTheme } from "../theme/ThemeContext";
 
 const DEFAULT_MARKETS: MarketItem[] = [
   {
@@ -139,6 +140,7 @@ const FEATURE_DEFINITIONS: FeatureItem[] = [
 ];
 
 export default function LandingPage() {
+  const { theme, toggleTheme } = useTheme();
   const [markets, setMarkets] = useState<MarketItem[]>(DEFAULT_MARKETS);
   const [authProviders, setAuthProviders] = useState<AuthProvidersResponse>({
     google: false,
@@ -226,6 +228,14 @@ export default function LandingPage() {
 
           {/* Action CTAs */}
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              className="focus-ring inline-flex h-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#09090b] px-3 text-xs font-bold text-zinc-300 shadow-sm transition hover:text-white"
+            >
+              {theme === "dark" ? "Light" : "Dark"}
+            </button>
             <Link
               to="/login"
               className="focus-ring inline-flex h-10 items-center justify-center rounded-xl border border-zinc-800 bg-[#09090b] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-zinc-900 hover:border-zinc-700"
