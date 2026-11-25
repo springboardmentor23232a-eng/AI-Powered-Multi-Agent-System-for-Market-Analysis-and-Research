@@ -569,10 +569,10 @@ class FundamentalAgent:
             "Leverage and stability": lev_text,
             "Valuation": val_text,
         }
-        b.interpret(growth_text, key="summary_growth", supports=[k for k in ("revenue_growth", "net_income_growth") if k in b.index])
-        b.interpret(prof_text, key="summary_profitability", supports=[k for k in ("net_margin", "roe", "roa") if k in b.index])
-        b.interpret(lev_text, key="summary_leverage", supports=[k for k in ("debt_to_equity", "debt_to_assets", "cash_conversion") if k in b.index])
-        b.interpret(val_text, key="summary_valuation", supports=[k for k in ("pe", "pb", "ps") if k in b.index])
+        b.interpret(growth_text, key="summary_growth", supports=[b.index[k] for k in ("revenue_growth", "net_income_growth") if k in b.index])
+        b.interpret(prof_text, key="summary_profitability", supports=[b.index[k] for k in ("net_margin", "roe", "roa") if k in b.index])
+        b.interpret(lev_text, key="summary_leverage", supports=[b.index[k] for k in ("debt_to_equity", "debt_to_assets", "cash_conversion") if k in b.index])
+        b.interpret(val_text, key="summary_valuation", supports=[b.index[k] for k in ("pe", "pb", "ps") if k in b.index])
 
         out = FundamentalOutput(
             metrics={k: v for k, v in m.items()},

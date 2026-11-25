@@ -53,7 +53,8 @@ def test_full_research_flow(api):
 def test_validation_and_isolation(api):
     h1, h2 = login(api, "a@b.com"), login(api, "c@d.com")
     assert api.post("/research", json={"ticker": "NOPE"}, headers=h1).status_code == 404
-    assert api.post("/research", json={"ticker": "TCS", "market": "NYSE"}, headers=h1).status_code == 422
+    assert api.post("/research", json={"ticker": "TCS", "market": "LSE"}, headers=h1).status_code == 422
+    assert api.post("/research", json={"ticker": "TCS", "market": "NYSE"}, headers=h1).status_code == 404
     assert api.post("/research", json={"ticker": "TCS", "period": "forever"}, headers=h1).status_code == 422
     assert api.post("/research", json={"ticker": "TCS", "as_of": "2999-01-01"}, headers=h1).status_code == 422
     assert api.post("/research", json={"ticker": "TCS"}).status_code == 401
@@ -86,8 +87,9 @@ def test_watchlist_and_preferences(api):
     bse_res = api.put("/preferences", json={"market": "BSE", "analysis_period": "6mo"}, headers=h)
     assert bse_res.status_code == 200
     assert bse_res.json()["market"] == "BSE"
-    assert api.put("/preferences", json={"market": "NASDAQ", "analysis_period": "1y"}, headers=h).status_code == 422
-    assert api.put("/preferences", json={"market": "NYSE", "analysis_period": "1y"}, headers=h).status_code == 422
+    assert api.put("/preferences", json={"market": "LSE", "analysis_period": "1y"}, headers=h).status_code == 422
+    assert api.put("/preferences", json={"market": "NYSE", "analysis_period": "1y"}, headers=h).status_code == 200
+    assert api.put("/preferences", json={"market": "BSE", "analysis_period": "6mo"}, headers=h).status_code == 200
     tid = api.post("/research", json={"ticker": "TCS"}, headers=h).json()["task_id"]
     t_info = api.get(f"/research/{tid}", headers=h).json()
     assert t_info["period"] == "6mo"      # preference applied
@@ -95,7 +97,7 @@ def test_watchlist_and_preferences(api):
     hist = api.get("/research", headers=h).json()
     assert len(hist) > 0 and hist[0]["company_name"] == "Tata Consultancy Services"
     assert hist[0]["requested_period"] == "6mo"
-    assert api.put("/preferences", json={"market": "NYSE"}, headers=h).status_code == 422
+    assert api.put("/preferences", json={"market": "LSE"}, headers=h).status_code == 422
 
 
 def test_stale_task_recovery(file_session_factory):

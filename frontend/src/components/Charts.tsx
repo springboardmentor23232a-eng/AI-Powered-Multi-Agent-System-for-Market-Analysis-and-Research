@@ -1,36 +1,113 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import type { ChartSeries } from "../api/types";
 
 const PlotlyChart = lazy(() => import("./PlotlyChart"));
 const fallback = <div className="h-64 animate-pulse rounded bg-slate-100" />;
 
+const RANGES: { id: "1W" | "1M" | "3M" | "6M" | "1Y" | "5Y"; sessions: number }[] = [
+  { id: "1W", sessions: 5 },
+  { id: "1M", sessions: 21 },
+  { id: "3M", sessions: 63 },
+  { id: "6M", sessions: 126 },
+  { id: "1Y", sessions: 252 },
+  { id: "5Y", sessions: 260 },
+];
+
 export function TechnicalCharts({ chart }: { chart: ChartSeries }) {
-  const x = chart.dates;
+  const [range, setRange] = useState<"1W" | "1M" | "3M" | "6M" | "1Y" | "5Y">("1Y");
+  const [chartMode, setChartMode] = useState<"line" | "candlestick">("line");
+  const [overlays, setOverlays] = useState({ sma20: false, ema20: true, sma50: true, ema50: false, sma200: true });
+
+  const limit = RANGES.find((r) => r.id === range)?.sessions ?? 260;
+  const start = Math.max(0, chart.dates.length - limit);
+  const sl = <T,>(arr?: T[]): T[] => (arr ? arr.slice(start) : []);
+  const x = sl(chart.dates);
+  const hasOhlc = Boolean(chart.open?.length && chart.high?.length && chart.low?.length);
+
+  if (!x.length) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+        No historical price series available for charting.
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-1">
+          {RANGES.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => setRange(r.id)}
+              className={`rounded px-2.5 py-1 text-xs font-semibold ${range === r.id ? "bg-primary text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+            >
+              {r.id}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {hasOhlc && (
+            <button
+              type="button"
+              onClick={() => setChartMode((m) => (m === "line" ? "candlestick" : "line"))}
+              className="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              {chartMode === "line" ? "Candlestick View" : "Line View"}
+            </button>
+          )}
+          {(["sma20", "ema20", "sma50", "ema50", "sma200"] as const).map((k) => (
+            <label key={k} className="inline-flex items-center gap-1 text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={overlays[k]}
+                onChange={() => setOverlays((o) => ({ ...o, [k]: !o[k] }))}
+              />
+              <span className="uppercase">{k}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
       <Suspense fallback={fallback}>
         <Block title="Price and moving averages">
           <PlotlyChart height={320} data={[
-            { x, y: chart.close, type: "scatter", mode: "lines", name: "Close", line: { color: "#0f172a", width: 1.5 } },
-            ...(chart.ema20 ? [{ x, y: chart.ema20, type: "scatter" as const, mode: "lines" as const, name: "EMA 20", line: { color: "#10b981", width: 1.2 } }] : []),
-            { x, y: chart.sma50, type: "scatter", mode: "lines", name: "SMA 50", line: { color: "#2563eb", width: 1 } },
-            { x, y: chart.sma200, type: "scatter", mode: "lines", name: "SMA 200", line: { color: "#dc2626", width: 1 } },
+            chartMode === "candlestick" && hasOhlc
+              ? { x, open: sl(chart.open), high: sl(chart.high), low: sl(chart.low), close: sl(chart.close), type: "candlestick", name: "OHLC" }
+              : { x, y: sl(chart.close), type: "scatter", mode: "lines", name: "Close", line: { color: "#0f172a", width: 1.5 } },
+            ...(overlays.sma20 && chart.sma20 ? [{ x, y: sl(chart.sma20), type: "scatter" as const, mode: "lines" as const, name: "SMA 20", line: { color: "#06b6d4", width: 1 } }] : []),
+            ...(overlays.ema20 && chart.ema20 ? [{ x, y: sl(chart.ema20), type: "scatter" as const, mode: "lines" as const, name: "EMA 20", line: { color: "#10b981", width: 1.2 } }] : []),
+            ...(overlays.sma50 ? [{ x, y: sl(chart.sma50), type: "scatter" as const, mode: "lines" as const, name: "SMA 50", line: { color: "#2563eb", width: 1 } }] : []),
+            ...(overlays.ema50 && chart.ema50 ? [{ x, y: sl(chart.ema50), type: "scatter" as const, mode: "lines" as const, name: "EMA 50", line: { color: "#f97316", width: 1 } }] : []),
+            ...(overlays.sma200 ? [{ x, y: sl(chart.sma200), type: "scatter" as const, mode: "lines" as const, name: "SMA 200", line: { color: "#dc2626", width: 1 } }] : []),
           ]} />
         </Block>
+        {chart.volume && chart.volume.length > 0 && (
+          <Block title="Volume">
+            <PlotlyChart height={150} data={[{ x, y: sl(chart.volume), type: "bar", name: "Volume", marker: { color: "#94a3b8" } }]} />
+          </Block>
+        )}
         <Block title="RSI (14)">
           <PlotlyChart height={200} layout={{ yaxis: { range: [0, 100], gridcolor: "#e2e8f0" }, shapes: [
             { type: "line", xref: "paper", x0: 0, x1: 1, y0: 70, y1: 70, line: { color: "#dc2626", dash: "dot", width: 1 } },
             { type: "line", xref: "paper", x0: 0, x1: 1, y0: 30, y1: 30, line: { color: "#059669", dash: "dot", width: 1 } },
-          ] }} data={[{ x, y: chart.rsi14, type: "scatter", mode: "lines", name: "RSI", line: { color: "#7c3aed", width: 1.5 } }]} />
+          ] }} data={[{ x, y: sl(chart.rsi14), type: "scatter", mode: "lines", name: "RSI", line: { color: "#7c3aed", width: 1.5 } }]} />
         </Block>
         <Block title="MACD (12, 26, 9)">
           <PlotlyChart height={220} data={[
-            { x, y: chart.macd, type: "scatter", mode: "lines", name: "MACD", line: { color: "#2563eb", width: 1.2 } },
-            { x, y: chart.macd_signal, type: "scatter", mode: "lines", name: "Signal", line: { color: "#f59e0b", width: 1.2 } },
+            { x, y: sl(chart.macd), type: "scatter", mode: "lines", name: "MACD", line: { color: "#2563eb", width: 1.2 } },
+            { x, y: sl(chart.macd_signal), type: "scatter", mode: "lines", name: "Signal", line: { color: "#f59e0b", width: 1.2 } },
+            ...(chart.macd_histogram ? [{ x, y: sl(chart.macd_histogram), type: "bar" as const, name: "Histogram", marker: { color: "#94a3b8" } }] : []),
           ]} />
         </Block>
+        {chart.rolling_vol20 && chart.rolling_vol20.some((v) => v != null) && (
+          <Block title="Rolling 20-Session Annualised Volatility">
+            <PlotlyChart height={180} data={[{ x, y: sl(chart.rolling_vol20), type: "scatter", mode: "lines", name: "Vol (20d)", line: { color: "#0f172a", width: 1.2 } }]} />
+          </Block>
+        )}
       </Suspense>
-      <p className="text-xs text-slate-500">Indicators describe historical conditions and are not predictions.</p>
+      <p className="text-xs text-slate-500">Technical indicators describe historical market conditions and are not predictions.</p>
     </div>
   );
 }

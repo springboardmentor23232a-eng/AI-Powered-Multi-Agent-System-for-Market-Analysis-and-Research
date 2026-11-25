@@ -6,6 +6,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 DOC_PATHS = [
     REPO_ROOT / "docs" / "MODULE1_TRACEABILITY.md",
     REPO_ROOT / "docs" / "MODULE3_TRACEABILITY.md",
+    REPO_ROOT / "docs" / "MODULE4_TRACEABILITY.md",
 ]
 
 

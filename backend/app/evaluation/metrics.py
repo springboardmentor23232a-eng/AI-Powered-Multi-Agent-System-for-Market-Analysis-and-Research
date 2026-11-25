@@ -27,6 +27,8 @@ def _agree(a, b, tol=TOL) -> bool:
         return a is None and b is None
     if isinstance(a, dict) or isinstance(b, dict):
         return isinstance(a, dict) and isinstance(b, dict) and a.keys() == b.keys() and all(_agree(a[k], b[k], tol) for k in a)
+    if isinstance(a, str) or isinstance(b, str):
+        return isinstance(a, str) and isinstance(b, str) and a == b
     return math.isfinite(a) and math.isfinite(b) and abs(a - b) <= tol
 
 
@@ -47,7 +49,7 @@ def calculation_accuracy(db: Session, task_ids) -> dict:
         got, exp = (ev["result"], ref)
         for k in (got if isinstance(got, dict) else {"v": None}):
             g, e = (got[k], exp[k]) if isinstance(got, dict) else (got, exp)
-            if g is not None and e is not None:
+            if g is not None and e is not None and isinstance(g, (int, float)) and isinstance(e, (int, float)):
                 worst = max(worst, abs(g - e))
         if not ok:
             mismatches.append({"claim": c.ref, "function": ev["function"], "stored": ev["result"], "reference": ref})

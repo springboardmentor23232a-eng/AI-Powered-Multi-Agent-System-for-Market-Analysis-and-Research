@@ -142,11 +142,16 @@ def test_full_module1_registration_to_history_flow(api):
     assert p_bse.status_code == 200
     assert p_bse.json()["market"] == "BSE"
 
+    # Supported US markets (enabled in M2 Stage 4)
+    for us_mkt in ["NASDAQ", "NYSE"]:
+        ok_mkt = api.put("/preferences", json={"market": us_mkt, "analysis_period": "1y"}, headers=headers)
+        assert ok_mkt.status_code == 200
+    assert api.put("/preferences", json={"market": "BSE", "analysis_period": "1y"}, headers=headers).status_code == 200
+
     # Unsupported markets rejected
-    for unsupported in ["NASDAQ", "NYSE"]:
-        bad_mkt = api.put("/preferences", json={"market": unsupported, "analysis_period": "1y"}, headers=headers)
-        assert bad_mkt.status_code == 422
-        assert "Supported exchanges: NSE, BSE" in bad_mkt.json()["detail"]
+    bad_mkt = api.put("/preferences", json={"market": "LSE", "analysis_period": "1y"}, headers=headers)
+    assert bad_mkt.status_code == 422
+    assert "Supported exchanges:" in bad_mkt.json()["detail"]
 
     # --- Step 19-24, 50: Research Execution & History ---
     # Start research (applies user preference "1y")

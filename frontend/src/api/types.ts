@@ -74,18 +74,38 @@ export interface FundamentalData {
 
 export interface ChartSeries {
   dates: string[];
+  open?: number[];
+  high?: number[];
+  low?: number[];
   close: number[];
+  volume?: number[];
+  sma20?: (number | null)[];
   ema20?: (number | null)[];
   sma50: (number | null)[];
+  ema50?: (number | null)[];
   sma200: (number | null)[];
   rsi14: (number | null)[];
   macd: (number | null)[];
   macd_signal: (number | null)[];
+  macd_histogram?: (number | null)[];
+  rolling_vol20?: (number | null)[];
+}
+
+export interface TechnicalConditionResult {
+  id: string;
+  label: string;
+  status: "true" | "false" | "unavailable";
+  direction: "upward" | "downward" | "neutral";
+  crossover_date?: string | null;
 }
 
 export interface TechnicalData {
   indicators: Record<string, number | null>;
   conditions: string[];
+  condition_results?: TechnicalConditionResult[];
+  trend_label?: "Upward" | "Mixed" | "Downward" | string;
+  sections_summary?: Record<string, string>;
+  disclaimer?: string;
   signal: Signal;
   summary: string;
   chart: ChartSeries;

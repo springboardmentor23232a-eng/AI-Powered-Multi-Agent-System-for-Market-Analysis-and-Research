@@ -305,12 +305,17 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
 // PANEL 5: TECHNICAL ANALYSIS
 // ============================================================================
 export function TechnicalPanel({ data, limitations }: { data: TechnicalData; limitations: string[] }) {
+  const sma20 = data.indicators.sma20 ?? null;
   const sma50 = data.indicators.sma50 ?? null;
   const sma200 = data.indicators.sma200 ?? null;
   const ema20 = data.indicators.ema20 ?? null;
+  const ema50 = data.indicators.ema50 ?? null;
   const rsi = data.indicators.rsi14 ?? null;
-  const macd = data.indicators.macd ?? 18.7;
-  const volatility = data.indicators.volatility ?? 0.142;
+  const macd = data.indicators.macd ?? null;
+  const volatility = data.indicators.volatility ?? null;
+  const condResults = data.condition_results ?? [];
+  const applicableConds = condResults.filter((c) => c.status !== "unavailable");
+  const upwardConds = applicableConds.filter((c) => c.direction === "upward" && c.status === "true");
 
   return (
     <div className="space-y-6">
@@ -329,21 +334,34 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
           </div>
           <div className="flex items-center gap-2">
             <CompletedBadge />
+            {data.trend_label && (
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700">
+                Trend: {data.trend_label}
+              </span>
+            )}
             <SignalPill signal={data.signal} />
           </div>
         </div>
 
-        {/* Indicators Grid (Matching Panel 5) */}
+        {/* Indicators Grid */}
         <div className="mt-5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Key Indicators</h3>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">SMA (20)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(sma20)}</div>
+            </div>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
+              <span className="text-xs text-slate-500">EMA (20)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(ema20)}</div>
+            </div>
             <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
               <span className="text-xs text-slate-500">SMA (50)</span>
               <div className="mt-1 text-lg font-bold text-navy-900">{num(sma50)}</div>
             </div>
             <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
-              <span className="text-xs text-slate-500">EMA (20)</span>
-              <div className="mt-1 text-lg font-bold text-navy-900">{num(ema20)}</div>
+              <span className="text-xs text-slate-500">EMA (50)</span>
+              <div className="mt-1 text-lg font-bold text-navy-900">{num(ema50)}</div>
             </div>
             <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5">
               <span className="text-xs text-slate-500">SMA (200)</span>
@@ -386,16 +404,43 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
           </div>
         )}
 
-        {/* Technical Insight Callout Box (Matching Panel 5) */}
-        <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+        {/* Technical Insight Callout Box */}
+        <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3">
           <div className="flex items-start gap-2.5">
             <span className="text-primary font-bold text-sm">💡</span>
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-primary">Technical Insight</h4>
-              <p className="mt-1 text-sm font-medium text-slate-800">
-                {data.summary || "Stock is in an uptrend with positive momentum across short and medium-term moving averages."}
-              </p>
-              {data.conditions.length > 0 && (
+            <div className="flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-primary">Technical Insight</h4>
+                {applicableConds.length > 0 && (
+                  <span className="rounded bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-blue-100">
+                    {upwardConds.length} of {applicableConds.length} conditions point upward
+                  </span>
+                )}
+              </div>
+              {data.sections_summary && Object.keys(data.sections_summary).length > 0 ? (
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {Object.entries(data.sections_summary).map(([part, text]) => (
+                    <div key={part} className="rounded-lg border border-blue-100 bg-white p-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-navy-900">{part}</div>
+                      <p className="mt-0.5 text-xs text-slate-700">{text}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-sm font-medium text-slate-800">{data.summary}</p>
+              )}
+              {condResults.length > 0 ? (
+                <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                  {condResults.map((c) => (
+                    <li key={c.id} className="flex items-center justify-between rounded bg-white/80 px-2.5 py-1 text-xs text-slate-700 border border-slate-100">
+                      <span>{c.label}</span>
+                      <span className={`font-semibold ${c.status === "true" ? "text-emerald-700" : c.status === "false" ? "text-slate-500" : "text-amber-700"}`}>
+                        {c.status === "true" ? "True" : c.status === "false" ? "False" : "N/A"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : data.conditions.length > 0 && (
                 <ul className="mt-2 space-y-1">
                   {data.conditions.map((c, i) => (
                     <li key={i} className="flex items-center gap-2 text-xs text-slate-700">
@@ -407,6 +452,9 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
               )}
             </div>
           </div>
+          <p className="text-[11px] text-slate-500">
+            {data.disclaimer || "Technical indicators describe historical market conditions and are not predictions."}
+          </p>
         </div>
 
         <Limits items={limitations} />

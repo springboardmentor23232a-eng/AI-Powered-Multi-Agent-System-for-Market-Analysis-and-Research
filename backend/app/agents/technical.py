@@ -133,10 +133,10 @@ class TechnicalAgent:
             "Volatility": f"Volatility: annualised historical volatility {pct(ind['volatility']) if ind.get('volatility') is not None else 'N/A'}.",
             "Conditions": f"Conditions: {len(upward_conds)} of {len(applicable_conds)} evaluated conditions point upward.",
         }
-        b.interpret(sections_summary["Trend"], key="summary_trend", supports=[k for k in ("return_1m", "return_1y", "sma50", "sma200") if k in b.index])
-        b.interpret(sections_summary["Momentum"], key="summary_momentum", supports=[k for k in ("rsi14", "macd") if k in b.index])
-        b.interpret(sections_summary["Volatility"], key="summary_volatility", supports=[k for k in ("volatility",) if k in b.index])
-        b.interpret(sections_summary["Conditions"], key="summary_conditions")
+        b.interpret(sections_summary["Trend"], key="summary_trend", supports=[b.index[k] for k in ("return_1m", "return_1y", "sma50", "sma200") if k in b.index])
+        b.interpret(sections_summary["Momentum"], key="summary_momentum", supports=[b.index[k] for k in ("rsi14", "macd") if k in b.index])
+        b.interpret(sections_summary["Volatility"], key="summary_volatility", supports=[b.index[k] for k in ("volatility",) if k in b.index])
+        b.interpret(sections_summary["Conditions"], key="summary_conditions", supports=[b.index[f"cond_{cid}"] for cid, _, _, _ in CONDITIONS_CATALOG if f"cond_{cid}" in b.index])
 
         ser = pd.Series(closes)
         mac_df = macd(ser)
