@@ -425,9 +425,9 @@ export default function LandingPage() {
         <section id="features" aria-labelledby="features-heading" className="border-t border-zinc-900 bg-[#050505] py-20 sm:py-28">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-500">Comprehensive Capability Matrix</p>
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-red-500">Capabilities</p>
               <h2 id="features-heading" className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
-                Modules 1, 2 & Core Platform Capabilities
+                Platform Capabilities
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-base text-zinc-400">
                 Every feature status dynamically follows the API registry. Transparent, tested, and evidence-grounded.
