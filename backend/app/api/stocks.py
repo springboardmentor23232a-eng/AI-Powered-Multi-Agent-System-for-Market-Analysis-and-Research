@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import current_user
 from app.core.config import settings
 from app.core.database import get_db
-from app.data.universe import UNIVERSE, search_universe
+from app.data.markets import get_market, get_market_universe, search_market_universe, supported_market_codes
 from app.models import MarketSnapshot, User
 from app.services import market_data
 from app.services.market_data import ProviderError, YahooProvider, extract_last_completed_price
@@ -36,26 +36,38 @@ def get_provider():
     return YahooProvider()
 
 
-def _check(ticker: str) -> str:
+def _check(ticker: str, market: str = "NSE") -> tuple[str, str]:
+    mkt_code = market.upper()
+    mkt = get_market(mkt_code)
+    if not mkt or mkt["status"] != "supported":
+        supported = ", ".join(supported_market_codes())
+        raise HTTPException(422, f"Market '{market}' is not supported. Supported markets: {supported}.")
     t = market_data.normalize_ticker(ticker)
-    if t not in UNIVERSE:
+    univ = get_market_universe(mkt_code)
+    if t not in univ:
         raise HTTPException(
             404,
-            f"'{ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
+            f"'{ticker}' is not supported on {mkt_code}. Veritas currently supports {len(univ)} liquid {mkt_code} companies, for example {', '.join(list(univ)[:3])}.",
         )
-    return t
+    return t, mkt_code
 
 
 @router.get("/search")
-def search(q: str = Query(min_length=1), _: User = Depends(current_user)):
-    return {"results": search_universe(q)}
+def search(q: str = Query(min_length=1), market: str = Query(default="NSE"), _: User = Depends(current_user)):
+    mkt_code = market.upper()
+    results = search_market_universe(q, market=mkt_code)
+    out: dict = {"results": results}
+    if not results:
+        univ = get_market_universe(mkt_code)
+        out["message"] = f"No matches for '{q}' in {mkt_code} ({len(univ)} supported companies)."
+    return out
 
 
 @router.get("/{ticker}/overview", response_model=StockOverview)
-def stock_overview(ticker: str, db: Session = Depends(get_db), _: User = Depends(current_user)):
+def stock_overview(ticker: str, market: str = Query(default="NSE"), db: Session = Depends(get_db), _: User = Depends(current_user)):
     """Cached stock overview with last completed session close, change, sector and industry."""
-    t = _check(ticker)
-    symbol = market_data.provider_symbol(t, "NSE")
+    t, mkt_code = _check(ticker, market)
+    symbol = market_data.provider_symbol(t, mkt_code)
     price_snap = db.scalar(
         select(MarketSnapshot).where(
             MarketSnapshot.symbol == symbol,
@@ -65,7 +77,7 @@ def stock_overview(ticker: str, db: Session = Depends(get_db), _: User = Depends
     if not price_snap:
         raise HTTPException(404, f"No cached market snapshot available for {t}")
 
-    calc = extract_last_completed_price(price_snap)
+    calc = extract_last_completed_price(price_snap, market=mkt_code)
     fin_snap = db.scalar(
         select(MarketSnapshot).where(
             MarketSnapshot.symbol == symbol,
@@ -78,7 +90,8 @@ def stock_overview(ticker: str, db: Session = Depends(get_db), _: User = Depends
         profile = fin_snap.payload.get("profile", {})
         sector = profile.get("sector")
         industry = profile.get("industry")
-    name = UNIVERSE.get(t) or (fin_snap.payload.get("profile", {}).get("longName") if fin_snap and isinstance(fin_snap.payload, dict) else None) or t
+    univ = get_market_universe(mkt_code)
+    name = univ.get(t) or (fin_snap.payload.get("profile", {}).get("longName") if fin_snap and isinstance(fin_snap.payload, dict) else None) or t
 
     retrieval_iso = (
         price_snap.retrieved_at.isoformat()
@@ -101,18 +114,20 @@ def stock_overview(ticker: str, db: Session = Depends(get_db), _: User = Depends
 
 
 @router.get("/{ticker}/prices")
-def prices(ticker: str, period: str = "2y", as_of: date | None = None, db: Session = Depends(get_db),
+def prices(ticker: str, period: str = "2y", market: str = "NSE", as_of: date | None = None, db: Session = Depends(get_db),
            provider=Depends(get_provider), _: User = Depends(current_user)):
+    t, mkt_code = _check(ticker, market)
     try:
-        return market_data.get_prices(db, provider, _check(ticker), "NSE", period, as_of)
+        return market_data.get_prices(db, provider, t, mkt_code, period, as_of)
     except ProviderError as exc:
         raise HTTPException(502, f"Market data unavailable: {exc}")
 
 
 @router.get("/{ticker}/financials")
-def financials(ticker: str, db: Session = Depends(get_db), provider=Depends(get_provider),
+def financials(ticker: str, market: str = "NSE", db: Session = Depends(get_db), provider=Depends(get_provider),
                _: User = Depends(current_user)):
+    t, mkt_code = _check(ticker, market)
     try:
-        return market_data.get_financials(db, provider, _check(ticker), "NSE")
+        return market_data.get_financials(db, provider, t, mkt_code)
     except ProviderError as exc:
         raise HTTPException(502, f"Financial data unavailable: {exc}")

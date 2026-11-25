@@ -106,7 +106,19 @@ def normalize_ticker(ticker: str) -> str:
 
 
 def provider_symbol(ticker: str, market: str) -> str:
-    return normalize_ticker(ticker) + SUFFIX.get(market.upper(), "")
+    mkt = get_market(market)
+    suffix = mkt["yahoo_suffix"] if mkt else SUFFIX.get(market.upper(), "")
+    return normalize_ticker(ticker) + suffix
+
+
+def _market_close_cutoff(market: str) -> tuple[ZoneInfo, time]:
+    mkt = get_market(market)
+    if not mkt:
+        return IST, time(16, 0)
+    tz = ZoneInfo(mkt["timezone"])
+    hh, mm = (int(x) for x in mkt["close_time"].split(":"))
+    close_dt = datetime.combine(date(2000, 1, 1), time(hh, mm)) + timedelta(minutes=int(mkt["close_buffer_minutes"]))
+    return tz, close_dt.time()
 
 
 def content_hash(payload: dict) -> str:
@@ -156,7 +168,7 @@ def last_close_line(date_str: str, close: float) -> str:
     return f"last_close={date_str}:{close!r}"
 
 
-def extract_last_completed_price(snap: MarketSnapshot | None) -> dict:
+def extract_last_completed_price(snap: MarketSnapshot | None, market: str = "NSE") -> dict:
     """Extract last completed close, previous close, change, change percentage, and as-of date from cached snapshot."""
     if not snap or not snap.payload or "rows" not in snap.payload:
         return {"last_close": None, "prev_close": None, "change": None, "change_pct": None, "as_of": None}
@@ -164,11 +176,12 @@ def extract_last_completed_price(snap: MarketSnapshot | None) -> dict:
     if not rows:
         return {"last_close": None, "prev_close": None, "change": None, "change_pct": None, "as_of": None}
 
-    # A same-day bar retrieved before 16:00 IST is unfinished
+    # A same-day bar retrieved before the market's close + buffer is unfinished
+    tz, cutoff = _market_close_cutoff(market)
     retrieved_at = _aware(snap.retrieved_at)
-    retrieved_ist = retrieved_at.astimezone(IST)
-    if (len(rows) > 0 and rows[-1].get("date") == str(retrieved_ist.date())
-            and retrieved_ist.time() < time(16, 0)):
+    retrieved_local = retrieved_at.astimezone(tz)
+    if (len(rows) > 0 and rows[-1].get("date") == str(retrieved_local.date())
+            and retrieved_local.time() < cutoff):
         rows = rows[:-1]
 
     if not rows:
@@ -214,17 +227,18 @@ def _attach_local_time(src: Source, market: str) -> None:
 
 def _cached(db: Session, provider, symbol: str, kind: str, period: str,
             fetch: Callable[[], dict], now: datetime, ttl: timedelta,
-            expire_preclose_prices: bool = False) -> tuple[dict, Source]:
+            expire_preclose_prices: bool = False, market: str = "NSE") -> tuple[dict, Source]:
     snap = db.scalar(select(MarketSnapshot).where(
         MarketSnapshot.symbol == symbol, MarketSnapshot.kind == kind, MarketSnapshot.period == period))
     preclose_snapshot_expired = False
     if snap and kind == "prices" and expire_preclose_prices:
+        tz, cutoff = _market_close_cutoff(market)
         retrieved_at = _aware(snap.retrieved_at)
-        retrieved_ist = retrieved_at.astimezone(IST)
-        close_at = datetime.combine(retrieved_ist.date(), time(16, 0), tzinfo=IST)
+        retrieved_local = retrieved_at.astimezone(tz)
+        close_at = datetime.combine(retrieved_local.date(), cutoff, tzinfo=tz)
         preclose_snapshot_expired = (
-            retrieved_ist.time() < time(16, 0)
-            and _aware(now).astimezone(IST) >= close_at
+            retrieved_local.time() < cutoff
+            and _aware(now).astimezone(tz) >= close_at
         )
     if snap and now - _aware(snap.retrieved_at) < ttl and not preclose_snapshot_expired:
         return snap.payload, Source(provider=snap.provider, retrieved_at=_aware(snap.retrieved_at),
@@ -328,7 +342,7 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
         return {"rows": df.to_dict("records")}
 
     payload, src = _cached(db, provider, symbol, "prices", fetch_period, fetch, now, ttl,
-                           expire_preclose_prices=as_of is None)
+                           expire_preclose_prices=as_of is None, market=market)
     df = pd.DataFrame(payload["rows"])
     ref = as_of or now.date()
     if as_of:  # replay: drop everything after as_of, then trim to requested lookback
@@ -338,18 +352,20 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
             df = df[pd.to_datetime(df["date"]) >= pd.Timestamp(as_of) - pd.Timedelta(days=days)]
     clean, report = validate_ohlcv(df, reference_date=ref)
 
-    # A same-day Yahoo bar retrieved before the close is still in progress.
+    # A same-day bar retrieved before the market's close + buffer is still in progress.
     if as_of is None and not clean.empty:
-        retrieved_ist = src.retrieved_at.astimezone(IST)
+        tz, cutoff = _market_close_cutoff(market)
+        retrieved_local = src.retrieved_at.astimezone(tz)
         latest_bar_date = pd.to_datetime(clean["date"].iloc[-1]).date()
-        if (latest_bar_date == retrieved_ist.date()
-                and retrieved_ist.time() < time(16, 0)):
+        if (latest_bar_date == retrieved_local.date()
+                and retrieved_local.time() < cutoff):
             clean = clean.iloc[:-1].copy()
+            tz_label = retrieved_local.tzname() or str(tz)
             report.issues.append(Issue(
                 code="unfinished_session_dropped",
                 severity="warning",
                 message=(
-                    f"Prices retrieved before 16:00 IST ({retrieved_ist.strftime('%H:%M')} IST); "
+                    f"Prices retrieved before {cutoff.strftime('%H:%M')} {tz_label} ({retrieved_local.strftime('%H:%M')} {tz_label}); "
                     f"dropped unfinished intraday bar for {latest_bar_date}"
                 )
             ))

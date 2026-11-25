@@ -211,3 +211,16 @@ def test_m2_4_extended_statements_excerpt_and_m2_5_local_timestamp(db):
     assert 'profile.exchange="NSI"' in excerpt
     assert "FY2025 gross_profit=45.0" in excerpt
     assert "FY2025 free_cash_flow=17.0" in excerpt
+
+
+def test_m2_7_us_market_close_cutoff_america_new_york(db):
+    from tests.fakes import make_ohlcv
+    ny_tz = ZoneInfo("America/New_York")
+    # 15:50 ET is before 16:30 ET close+buffer -> same-day bar dropped
+    pre_close_ny = datetime(2026, 11, 2, 15, 50, tzinfo=ny_tz).astimezone(timezone.utc)
+    same_day = make_ohlcv(n=120, end="2026-11-02")
+    res = md.get_prices(db, FakeProvider(df=same_day), "AAPL", market="NASDAQ", now=pre_close_ny)
+    assert res.symbol == "AAPL"
+    assert res.rows[-1]["date"] == "2026-10-30"
+    assert "unfinished_session_dropped" in {i.code for i in res.validation.issues}
+    assert res.source.timezone == "America/New_York"

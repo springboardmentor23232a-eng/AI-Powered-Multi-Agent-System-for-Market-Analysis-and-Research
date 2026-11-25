@@ -2,7 +2,7 @@ import math
 import logging
 
 from app.agents.base import AgentContext, ClaimBuilder, num, pct
-from app.data.universe import SECTOR_BY_TICKER, UNIVERSE
+from app.data.markets import get_market_sectors, get_market_universe
 from app.schemas.agents import AgentResult, AgentStatus, FundamentalCriterion, FundamentalOutput, Signal
 from app.services import market_data as md
 from app.services.market_data import ProviderError
@@ -120,10 +120,12 @@ def _peer_inputs(
     )
     target_sector = sector.strip().casefold()
     target_ticker = md.normalize_ticker(ctx.ticker)
-    for ticker in UNIVERSE:
+    univ = get_market_universe(ctx.market_code)
+    sectors = get_market_sectors(ctx.market_code)
+    for ticker in univ:
         if ticker == target_ticker:
             continue
-        if SECTOR_BY_TICKER.get(ticker, "").strip().casefold() != target_sector:
+        if sectors.get(ticker, "").strip().casefold() != target_sector:
             continue
         try:
             candidate = md.get_financials(

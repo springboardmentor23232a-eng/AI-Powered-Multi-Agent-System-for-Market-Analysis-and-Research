@@ -30,8 +30,8 @@ class GoogleNewsRssProvider:
 
     name = "google-news-rss"
 
-    def fetch(self, query: str, limit: int = 15) -> list[Article]:
-        url = f"https://news.google.com/rss/search?q={quote_plus(query)}&hl=en-IN&gl=IN&ceid=IN:en"
+    def fetch(self, query: str, limit: int = 15, hl: str = "en-IN", gl: str = "IN", ceid: str = "IN:en") -> list[Article]:
+        url = f"https://news.google.com/rss/search?q={quote_plus(query)}&hl={hl}&gl={gl}&ceid={ceid}"
         try:
             r = httpx.get(url, timeout=20, follow_redirects=True)
             r.raise_for_status()

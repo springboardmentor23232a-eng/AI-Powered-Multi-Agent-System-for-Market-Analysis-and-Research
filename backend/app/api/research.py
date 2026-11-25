@@ -10,7 +10,7 @@ from app.api.deps import current_user
 from app.api.stocks import get_provider
 from app.core.config import settings
 from app.core.database import SessionLocal, get_db
-from app.data.universe import UNIVERSE
+from app.data.markets import get_market_universe, supported_market_codes
 from app.graph.workflow import Deps
 from app.models import (AgentResult, Claim, Contradiction, ResearchReport, ResearchTask, TaskStatus, User)
 from app.schemas.research import ResearchRequest, ResearchTaskOut
@@ -62,14 +62,16 @@ def create_research(body: ResearchRequest, background: BackgroundTasks, db: Sess
                     user: User = Depends(current_user), market=Depends(get_provider),
                     news=Depends(get_news_provider), llm=Depends(get_llm), factory=Depends(get_session_factory)):
     ticker = market_data.normalize_ticker(body.ticker)
-    if ticker not in UNIVERSE:
+    market_code = (body.market or (user.preferences or {}).get("market") or "NSE").upper()
+    supported = supported_market_codes()
+    if market_code not in supported:
+        raise HTTPException(422, f"Market '{market_code}' is not supported. Supported markets: {', '.join(supported)}.")
+    univ = get_market_universe(market_code)
+    if ticker not in univ:
         raise HTTPException(
             404,
-            f"'{body.ticker}' is not supported. Veritas currently supports 20 liquid NSE companies, for example TCS, INFY, RELIANCE.",
+            f"'{body.ticker}' is not supported on {market_code}. Veritas currently supports {len(univ)} liquid {market_code} companies, for example {', '.join(list(univ)[:3])}.",
         )
-    market_code = (body.market or (user.preferences or {}).get("market") or "NSE").upper()
-    if market_code not in ("NSE", "BSE"):
-        raise HTTPException(422, f"Market '{market_code}' is not supported. Supported markets: NSE, BSE.")
     if body.as_of_date_in_future():
         raise HTTPException(422, "as_of must be a past date")
     _enforce_quotas(db, user)
@@ -83,7 +85,7 @@ def create_research(body: ResearchRequest, background: BackgroundTasks, db: Sess
     return ResearchTaskOut(
         task_id=task.task_id,
         ticker=task.ticker,
-        company_name=UNIVERSE.get(task.ticker),
+        company_name=univ.get(task.ticker),
         market=task.market,
         requested_period=task.requested_period,
         status=task.status.value if hasattr(task.status, "value") else str(task.status),
@@ -124,7 +126,7 @@ def history(limit: int = Query(50, le=200), db: Session = Depends(get_db), user:
             ResearchTaskOut(
                 task_id=t.task_id,
                 ticker=t.ticker,
-                company_name=UNIVERSE.get(t.ticker),
+                company_name=get_market_universe(t.market).get(t.ticker),
                 market=t.market,
                 requested_period=t.requested_period,
                 status=t.status.value if hasattr(t.status, "value") else str(t.status),

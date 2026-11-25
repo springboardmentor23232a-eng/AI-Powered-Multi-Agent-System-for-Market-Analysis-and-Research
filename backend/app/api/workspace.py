@@ -8,6 +8,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import current_user
 from app.core.database import get_db
+from app.data.markets import get_market_universe, supported_market_codes
 from app.data.universe import UNIVERSE
 from app.models import MarketSnapshot, SavedStock, User
 from app.schemas.research import ALLOWED_PERIODS
@@ -197,6 +198,7 @@ def set_active_watchlist_sheet(body: SheetActive, db: Session = Depends(get_db),
 def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)):
     watchlists, active = _get_user_watchlists(user, db)
     preferred_market = (user.preferences or {}).get("market", "NSE")
+    univ = get_market_universe(preferred_market)
 
     target_sheet = sheet if sheet is not None else active
     if target_sheet.lower() == "all":
@@ -227,10 +229,10 @@ def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user:
                     MarketSnapshot.kind == "prices",
                 ).order_by(MarketSnapshot.retrieved_at.desc()).limit(1)
             )
-        calc = extract_last_completed_price(snap)
+        calc = extract_last_completed_price(snap, market=preferred_market)
         result.append({
             "ticker": t,
-            "name": UNIVERSE.get(t),
+            "name": univ.get(t) or UNIVERSE.get(t),
             "sheet": target_sheet,
             "added_at": None,
             "last_close": calc["last_close"],
@@ -297,8 +299,9 @@ def get_preferences(user: User = Depends(current_user)):
 @router.put("/preferences")
 def put_preferences(body: Preferences, db: Session = Depends(get_db), user: User = Depends(current_user)):
     market = body.market.upper()
-    if market not in ("NSE", "BSE"):
-        raise HTTPException(422, f"Market '{market}' is not supported. Supported exchanges: NSE, BSE.")
+    supported = supported_market_codes()
+    if market not in supported:
+        raise HTTPException(422, f"Market '{market}' is not supported. Supported exchanges: {', '.join(supported)}.")
     if body.analysis_period not in ALLOWED_PERIODS:
         raise HTTPException(422, f"Analysis period '{body.analysis_period}' is not supported. Supported periods: {', '.join(ALLOWED_PERIODS)}")
     user.preferences = {"market": market, "analysis_period": body.analysis_period}

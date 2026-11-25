@@ -2,8 +2,10 @@ import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
+import inspect
+
 from app.agents.base import AgentContext, ClaimBuilder
-from app.data.universe import UNIVERSE
+from app.data.markets import get_market, get_market_universe
 from app.models import SourceDocument
 from app.schemas.agents import AgentResult, AgentStatus, NewsItem, NewsOutput, Signal
 from app.services.market_data import normalize_ticker
@@ -163,8 +165,15 @@ class NewsAgent:
                                limitations=["News is not point-in-time and is skipped in replay mode"])
         now = ctx.now or datetime.now(timezone.utc)
         ticker = normalize_ticker(ctx.ticker)
-        company = UNIVERSE.get(ticker, ticker)
-        articles = ctx.news.fetch(f"{company} {ticker} NSE stock", limit=15)  # ProviderError propagates (supervisor retries)
+        mkt = get_market(ctx.market_code)
+        locale = (mkt or {}).get("news_locale", {"hl": "en-IN", "gl": "IN", "ceid": "IN:en", "query_label": "NSE stock"})
+        company = get_market_universe(ctx.market_code).get(ticker, ticker)
+        query = f"{company} {ticker} {locale['query_label']}"
+        sig = inspect.signature(ctx.news.fetch)
+        if "hl" in sig.parameters:
+            articles = ctx.news.fetch(query, limit=15, hl=locale["hl"], gl=locale["gl"], ceid=locale["ceid"])
+        else:
+            articles = ctx.news.fetch(query, limit=15)  # ProviderError propagates (supervisor retries)
 
         seen, kept, excluded_non_articles = set(), [], 0
         for a in articles:
