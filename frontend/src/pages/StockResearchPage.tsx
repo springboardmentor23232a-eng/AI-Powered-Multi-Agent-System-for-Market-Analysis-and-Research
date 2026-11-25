@@ -138,10 +138,32 @@ export default function StockResearchPage() {
     setChartLoading(true);
     api.prices(ticker, "2y", undefined, market)
       .then((res) => {
-        setPriceRows(res.rows || []);
+        const rows = res.rows || [];
+        setPriceRows(rows);
         if (res.validation) setPriceValidation(res.validation);
         if (res.source) setPriceSource(res.source);
         if (res.url) setPriceSourceUrl(res.url);
+        if (rows.length >= 1) {
+          const last = rows[rows.length - 1];
+          const prev = rows.length >= 2 ? rows[rows.length - 2] : null;
+          const chg = prev ? Number((last.close - prev.close).toFixed(2)) : null;
+          const chgPct = prev && prev.close ? Number((((last.close - prev.close) / prev.close) * 100).toFixed(2)) : null;
+          setOverview((cur) => {
+            if (cur && cur.last_close != null) return cur;
+            return {
+              ticker,
+              name: cur?.name || ticker,
+              sector: cur?.sector ?? null,
+              industry: cur?.industry ?? null,
+              last_close: last.close,
+              prev_close: prev ? prev.close : null,
+              change: chg,
+              change_pct: chgPct,
+              as_of: last.date,
+              retrieval_time: res.source?.retrieved_at ?? null,
+            };
+          });
+        }
       })
       .catch(() => {
         setPriceRows([]);
@@ -154,7 +176,7 @@ export default function StockResearchPage() {
       if (isWatched) {
         await api.unwatch(ticker);
       } else {
-        await api.watch(ticker);
+        await api.watch(ticker, undefined, market);
       }
       const updated = await api.watchlist();
       setWatchlist(updated);
@@ -206,7 +228,7 @@ export default function StockResearchPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-3xl font-black tracking-tight text-white">{ticker}</h1>
               <span className="rounded-md bg-[#171A20] px-2 py-0.5 text-xs font-bold text-zinc-300 border border-[#282D36]">
-                NSE
+                {market}
               </span>
               {overview?.sector && (
                 <span className="rounded-md bg-[#171A20] px-2 py-0.5 text-xs font-semibold text-zinc-300 border border-[#282D36]">
@@ -397,7 +419,7 @@ export default function StockResearchPage() {
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between border-b border-[#282D36] pb-2">
                 <dt className="text-zinc-400">Exchange</dt>
-                <dd className="font-semibold text-white">NSE (National Stock Exchange)</dd>
+                <dd className="font-semibold text-white">{market}</dd>
               </div>
               <div className="flex justify-between border-b border-[#282D36] pb-2">
                 <dt className="text-zinc-400">Sector</dt>
@@ -506,7 +528,7 @@ export default function StockResearchPage() {
               <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
                 <span className="text-xs text-zinc-400">Session Close Rule</span>
                 <p className="mt-1 font-bold text-white font-mono">
-                  15:30 IST + Buffer
+                  {market === "NASDAQ" || market === "NYSE" ? "16:00 EST + Buffer" : "15:30 IST + Buffer"}
                 </p>
               </div>
               <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">

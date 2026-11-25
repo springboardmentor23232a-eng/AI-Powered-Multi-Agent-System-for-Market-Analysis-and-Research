@@ -106,8 +106,8 @@ export const api = {
   report: (id: string) => request<{ content: string; summary: string }>(`/research/${id}/report`),
   watchlist: (sheet?: string) =>
     request<WatchItem[]>(sheet ? `/watchlist?sheet=${encodeURIComponent(sheet)}` : "/watchlist"),
-  watch: (ticker: string, sheet?: string) =>
-    post<WatchItem>("/watchlist", { ticker, ...(sheet ? { sheet } : {}) }),
+  watch: (ticker: string, sheet?: string, market?: string) =>
+    post<WatchItem>("/watchlist", { ticker, ...(sheet ? { sheet } : {}), ...(market ? { market } : {}) }),
   unwatch: (ticker: string, sheet?: string) =>
     request<void>(
       sheet

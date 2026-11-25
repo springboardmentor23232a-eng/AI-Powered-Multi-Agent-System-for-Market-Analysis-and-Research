@@ -21,6 +21,7 @@ router = APIRouter(tags=["workspace"])
 class WatchlistAdd(BaseModel):
     ticker: str = Field(min_length=1, max_length=32)
     sheet: str | None = None
+    market: str | None = None
 
 
 class SheetCreate(BaseModel):
@@ -248,7 +249,7 @@ def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user:
 def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db),
                      provider=Depends(get_provider), user: User = Depends(current_user)):
     t = normalize_ticker(body.ticker)
-    preferred_market = (user.preferences or {}).get("market", "NSE")
+    preferred_market = (body.market or (user.preferences or {}).get("market") or "NSE").upper()
     univ = get_market_universe(preferred_market)
     display_name = univ.get(t) or UNIVERSE.get(t)
     if t not in univ and t not in UNIVERSE:
