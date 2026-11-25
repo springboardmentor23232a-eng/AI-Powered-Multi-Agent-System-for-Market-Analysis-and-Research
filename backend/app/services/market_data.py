@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.data.markets import get_market
 from app.models import MarketSnapshot, SourceDocument
 from app.services.validation import Issue, ValidationReport, validate_financials, validate_ohlcv
 
@@ -56,7 +57,7 @@ class YahooProvider:
 
         try:
             t = yf.Ticker(symbol)
-            info, fin, bs = t.info or {}, t.financials, t.balance_sheet
+            info, fin, bs, cf = t.info or {}, t.financials, t.balance_sheet, t.cashflow
         except Exception as exc:
             raise ProviderError(str(exc)) from exc
 
@@ -70,17 +71,29 @@ class YahooProvider:
         annual = []
         if fin is not None and not fin.empty:
             for col in fin.columns:
+                in_bs = bs is not None and col in bs.columns
+                in_cf = cf is not None and col in cf.columns
                 annual.append({
                     "year": int(pd.Timestamp(col).year),
                     "revenue": row(fin, ["Total Revenue"], col),
+                    "gross_profit": row(fin, ["Gross Profit"], col),
                     "operating_income": row(fin, ["Operating Income"], col),
                     "net_income": row(fin, ["Net Income"], col),
-                    "total_debt": row(bs, ["Total Debt"], col) if bs is not None and col in bs.columns else None,
+                    "total_assets": row(bs, ["Total Assets"], col) if in_bs else None,
+                    "total_liabilities": row(bs, ["Total Liabilities Net Minority Interest", "Total Liab"], col) if in_bs else None,
+                    "total_debt": row(bs, ["Total Debt"], col) if in_bs else None,
                     "total_equity": row(bs, ["Stockholders Equity", "Total Equity Gross Minority Interest"], col)
-                    if bs is not None and col in bs.columns else None,
+                    if in_bs else None,
+                    "cash": row(bs, ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"], col)
+                    if in_bs else None,
+                    "operating_cash_flow": row(cf, ["Operating Cash Flow", "Total Cash From Operating Activities"], col)
+                    if in_cf else None,
+                    "capital_expenditure": row(cf, ["Capital Expenditure", "Capital Expenditures"], col)
+                    if in_cf else None,
+                    "free_cash_flow": row(cf, ["Free Cash Flow"], col) if in_cf else None,
                 })
         profile = {k: info.get(k) for k in (
-            "longName", "sector", "industry", "marketCap", "currency", "sharesOutstanding",
+            "longName", "sector", "industry", "exchange", "marketCap", "currency", "sharesOutstanding",
             "trailingPE", "priceToBook", "returnOnEquity")}
         if not annual and not profile.get("longName"):
             raise ProviderError(f"No financial data returned for {symbol}")
@@ -116,7 +129,7 @@ def fact_line(year: int, field: str, value: float) -> str:
     return f"FY{year} {field}={value!r}"
 
 
-PROFILE_FIELDS = ("longName", "sector", "industry", "marketCap", "currency")
+PROFILE_FIELDS = ("longName", "sector", "industry", "exchange", "marketCap", "currency")
 
 
 def profile_line(field: str, value) -> str:
@@ -128,7 +141,11 @@ def profile_line(field: str, value) -> str:
 
 
 def financials_excerpt(annual: list[dict], profile: dict | None = None) -> str:
-    fields = ("revenue", "operating_income", "net_income", "total_debt", "total_equity")
+    fields = (
+        "revenue", "gross_profit", "operating_income", "net_income",
+        "total_assets", "total_liabilities", "total_debt", "total_equity", "cash",
+        "operating_cash_flow", "capital_expenditure", "free_cash_flow",
+    )
     profile = profile or {}
     lines = [profile_line(field, profile.get(field)) for field in PROFILE_FIELDS]
     lines.extend(fact_line(y["year"], f, y[f]) for y in annual for f in fields if y.get(f) is not None)
@@ -180,10 +197,19 @@ def extract_last_completed_price(snap: MarketSnapshot | None) -> dict:
 class Source(BaseModel):
     provider: str
     retrieved_at: datetime
+    retrieved_at_local: str | None = None
+    timezone: str = "Asia/Kolkata"
     content_hash: str
     from_cache: bool
     source_document_id: UUID | None = None
     stale_cache: bool = False
+
+
+def _attach_local_time(src: Source, market: str) -> None:
+    mkt = get_market(market)
+    tz_name = mkt["timezone"] if mkt else "Asia/Kolkata"
+    src.timezone = tz_name
+    src.retrieved_at_local = _aware(src.retrieved_at).astimezone(ZoneInfo(tz_name)).strftime("%Y-%m-%d %H:%M %Z")
 
 
 def _cached(db: Session, provider, symbol: str, kind: str, period: str,
@@ -280,6 +306,7 @@ class FinancialsResult(BaseModel):
     ticker: str
     market: str
     symbol: str
+    as_of: date | None = None
     data: dict
     issues: list[Issue]
     source: Source
@@ -332,6 +359,7 @@ def get_prices(db: Session, provider: MarketDataProvider, ticker: str, market: s
                                    message="Live fetch failed; serving cached snapshot"))
     rows = clean.assign(date=clean["date"].dt.strftime("%Y-%m-%d")).to_dict("records")
     url = canonical_url(symbol, "quote")
+    _attach_local_time(src, market)
     if rows:
         src.source_document_id = _log_source(
             db, task_id, "price", f"{symbol} OHLCV {period} via {src.provider}", src,
@@ -347,13 +375,17 @@ def get_financials(db: Session, provider: MarketDataProvider, ticker: str, marke
     now = now or datetime.now(timezone.utc)
     symbol = provider_symbol(ticker, market)
     payload, src = _cached(db, provider, symbol, "financials", "", lambda: provider.get_financials(symbol), now, ttl)
-    issues = validate_financials(payload)
+    mkt = get_market(market)
+    expected_currency = mkt["currency"] if mkt else None
+    issues = validate_financials(payload, expected_currency=expected_currency)
     if src.stale_cache:
         issues.append(Issue(code="provider_unavailable", severity="warning",
                             message="Live fetch failed; serving cached snapshot"))
+    _attach_local_time(src, market)
+    fin_as_of = _aware(src.retrieved_at).astimezone(ZoneInfo(src.timezone)).date()
     url = canonical_url(symbol, "financials")
     src.source_document_id = _log_source(
         db, task_id, source_type, f"{symbol} financial statements via {src.provider}", src,
         financials_excerpt(payload.get("annual", []), payload.get("profile")), url=url)
     return FinancialsResult(ticker=normalize_ticker(ticker), market=market.upper(), symbol=symbol,
-                            data=payload, issues=issues, source=src, url=url)
+                            as_of=fin_as_of, data=payload, issues=issues, source=src, url=url)

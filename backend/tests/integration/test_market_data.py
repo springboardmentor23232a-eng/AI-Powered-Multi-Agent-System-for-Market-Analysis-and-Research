@@ -187,3 +187,27 @@ def test_replay_does_not_apply_live_unfinished_bar_filter(db):
 
     assert res.rows[-1]["date"] == "2026-11-02"
     assert "unfinished_session_dropped" not in {i.code for i in res.validation.issues}
+
+
+def test_m2_4_extended_statements_excerpt_and_m2_5_local_timestamp(db):
+    ext_fin = {
+        "profile": {"longName": "Test Co", "exchange": "NSI", "currency": "INR"},
+        "annual": [{
+            "year": 2025, "revenue": 100.0, "gross_profit": 45.0, "operating_income": 20.0,
+            "net_income": 15.0, "total_assets": 200.0, "total_liabilities": 120.0,
+            "total_debt": 30.0, "total_equity": 80.0, "cash": 25.0,
+            "operating_cash_flow": 22.0, "capital_expenditure": -5.0, "free_cash_flow": 17.0,
+        }],
+    }
+    p = FakeProvider(financials=ext_fin)
+    prices = md.get_prices(db, p, "TCS", market="NSE", now=NOW)
+    fin = md.get_financials(db, p, "TCS", market="NSE", now=NOW)
+    assert prices.source.timezone == "Asia/Kolkata"
+    assert prices.source.retrieved_at_local and "IST" in prices.source.retrieved_at_local
+    assert fin.source.timezone == "Asia/Kolkata"
+    assert fin.source.retrieved_at_local and "IST" in fin.source.retrieved_at_local
+    assert fin.as_of == date(2026, 11, 2)
+    excerpt = md.financials_excerpt(ext_fin["annual"], ext_fin["profile"])
+    assert 'profile.exchange="NSI"' in excerpt
+    assert "FY2025 gross_profit=45.0" in excerpt
+    assert "FY2025 free_cash_flow=17.0" in excerpt
