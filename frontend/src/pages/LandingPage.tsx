@@ -188,6 +188,13 @@ export default function LandingPage() {
 
   const nseMarket = getMarketInfo("NSE");
   const supportedCount = nseMarket?.tickers_count ?? 20;
+  const supportedMarkets = markets.filter((m) => m.status === "supported");
+  const supportedMarketsLabel = supportedMarkets.length
+    ? supportedMarkets.map((m) => m.code).join(", ")
+    : "NSE";
+  const totalSupportedTickers = supportedMarkets.length
+    ? supportedMarkets.reduce((sum, m) => sum + (m.tickers_count ?? 0), 0)
+    : supportedCount;
 
   return (
     <div className="min-h-screen bg-black text-zinc-100 antialiased selection:bg-red-600 selection:text-white">
@@ -262,7 +269,7 @@ export default function LandingPage() {
                 {/* Active Universe Status Pill */}
                 <div className="inline-flex items-center gap-2 rounded-full border border-red-900/60 bg-red-950/40 px-3.5 py-1.5 text-xs font-semibold text-red-400 shadow-[0_0_20px_rgba(220,38,38,0.25)]">
                   <span className="flex size-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-                  <span>{supportedCount} Liquid NSE Equities Supported · Daily Session Closes</span>
+                  <span>{totalSupportedTickers} Equities Supported ({supportedMarketsLabel}) · Daily Session Closes</span>
                 </div>
 
                 {/* Single H1 Tag */}
@@ -275,7 +282,7 @@ export default function LandingPage() {
 
                 {/* Value Statement */}
                 <p className="mt-6 text-base leading-7 text-zinc-300 sm:text-lg sm:leading-8 max-w-2xl">
-                  An evidence-first equity research platform for Indian large-cap equities where every report line is a typed, auditable claim backed by stored source excerpts and mathematical formulas.
+                  An evidence-first equity research platform across {supportedMarketsLabel} where every report line is a typed, auditable claim backed by stored source excerpts and mathematical formulas.
                 </p>
 
                 {/* Hero CTAs */}
@@ -655,7 +662,7 @@ export default function LandingPage() {
                 Supported Scope & Compliance Notice
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-base text-zinc-400">
-                Veritas operates over a fixed universe of {supportedCount} liquid Indian equities across major economic sectors.
+                Veritas operates over validated equity universes across {supportedMarketsLabel} ({totalSupportedTickers} total listings), including the {supportedCount} primary NSE large-cap equities below.
               </p>
             </div>
 
