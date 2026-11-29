@@ -72,6 +72,26 @@ CREATE TABLE user_preferences (
 );
 
 
+CREATE TABLE fundamental_analyses (
+	analysis_id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	collection_id INTEGER NOT NULL, 
+	ticker VARCHAR(20) NOT NULL, 
+	company_name VARCHAR(200) NOT NULL, 
+	market VARCHAR(10) NOT NULL, 
+	source VARCHAR(80) NOT NULL, 
+	fiscal_year VARCHAR(10) NOT NULL, 
+	issue_count INTEGER NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	result JSON NOT NULL, 
+	PRIMARY KEY (analysis_id), 
+	FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE, 
+	FOREIGN KEY(collection_id) REFERENCES data_collections (collection_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_fundamental_analyses_user_id ON fundamental_analyses (user_id);
+CREATE INDEX ix_fundamental_analyses_collection_id ON fundamental_analyses (collection_id);
+
 CREATE TABLE price_bars (
 	bar_id SERIAL NOT NULL, 
 	collection_id INTEGER NOT NULL, 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, periodLabel } from '../api.js'
 import { compact, fmtDate, fmtDateTime, money, whole } from '../format.js'
 import Page from '../components/Page.jsx'
@@ -61,6 +61,19 @@ export default function CollectionDetail() {
   const [bars, setBars] = useState(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState('Prices')
+  const navigate = useNavigate()
+  const [running, setRunning] = useState(false)
+
+  async function runAnalysis() {
+    setRunning(true)
+    try {
+      const a = await api.analyze({ collection_id: Number(id) })
+      navigate(`/dashboard/fundamental/${a.analysis_id}`)
+    } catch (e) {
+      setError(e.message)
+      setRunning(false)
+    }
+  }
 
   useEffect(() => {
     Promise.all([api.collection(id), api.prices(id)])
@@ -68,7 +81,7 @@ export default function CollectionDetail() {
       .catch((e) => setError(e.message))
   }, [id])
 
-  if (error) return <Page><p className="text-loss">{error}</p><Link to="/dashboard/market-data" className="mt-4 inline-block text-cobalt underline underline-offset-4">Back to market data</Link></Page>
+  if (error && !col) return <Page><p className="text-loss">{error}</p><Link to="/dashboard/market-data" className="mt-4 inline-block text-cobalt underline underline-offset-4">Back to market data</Link></Page>
   if (!col || !bars) return <Page><p className="text-mute">Loading…</p></Page>
 
   const m = col.market
@@ -88,6 +101,7 @@ export default function CollectionDetail() {
         <div className="text-sm">
           <p className="font-medium">{col.source}</p>
           <p className="num text-mute">Retrieved {fmtDateTime(col.retrieved_at)}</p>
+          <button className="btn-cobalt btn-sm mt-3" onClick={runAnalysis} disabled={running}>{running ? 'Analysing…' : 'Run fundamental analysis'}</button>
         </div>
       </div>
 

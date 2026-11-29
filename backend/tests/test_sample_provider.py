@@ -1,10 +1,13 @@
+import json
+
 import pandas as pd
 import pytest
 
 from app.marketdata.providers.base import SymbolNotFound
-from app.marketdata.providers.sample import SampleProvider
+from app.marketdata.providers.sample import DATA_DIR, SampleProvider
 
 p = SampleProvider()
+PLANTED = json.loads((DATA_DIR / "financial_defects.json").read_text())  # statements broken on purpose
 
 
 def span_days(df):
@@ -35,6 +38,8 @@ def test_profile_and_statements_exist_for_every_symbol():
 
 def test_statements_add_up():
     for s in p.symbols():
+        if s["symbol"] in PLANTED:
+            continue
         fin = p.financials(s["symbol"])
         for fy, inc in fin["income_statement"].items():
             assert abs(inc["Total Revenue"] - inc["Cost Of Revenue"] - inc["Gross Profit"]) <= 2

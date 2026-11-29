@@ -102,8 +102,15 @@ def statements(co, rng):
     india = country == "India"
     years = [f"{y}-03-31" if india else f"{y}-12-31" for y in (2022, 2023, 2024, 2025)]
     growth = 0.09 if sector != "Consumer Defensive" else 0.04
-    cogs_r = {"Technology": 0.58, "Energy": 0.78, "Consumer Defensive": 0.42}.get(sector, 0.45)
-    opex_r = {"Technology": 0.17, "Energy": 0.08, "Consumer Defensive": 0.28}.get(sector, 0.22)
+    cogs_r = {"Technology": 0.58, "Energy": 0.78, "Consumer Defensive": 0.42, "Financial Services": 0.55}.get(sector, 0.45)
+    opex_r = {"Technology": 0.17, "Energy": 0.08, "Consumer Defensive": 0.28, "Financial Services": 0.25}.get(sector, 0.22)
+    bank = sector == "Financial Services"
+    asset_mult, liab_ratio, debt_share = (8.0, 0.90, 0.10) if bank else (1.35, 0.58, 0.35)
+    cj = np.random.default_rng(zlib.crc32(("co" + key).encode()))  # differences between companies, fixed per company
+    cogs_r *= 1 + cj.normal(0, 0.05)
+    opex_r *= 1 + cj.normal(0, 0.15)
+    debt_share *= 1 + cj.normal(0, 0.30)
+    growth += cj.normal(0, 0.025)
     out = {"income_statement": {}, "balance_sheet": {}, "cash_flow": {}}
     for i, fy in enumerate(years):
         rev = revenue / (1 + growth) ** (3 - i) * (1 + rng.normal(0, 0.015))
@@ -115,8 +122,8 @@ def statements(co, rng):
         pretax = op - interest
         tax = max(pretax, 0) * 0.24
         net = pretax - tax
-        assets = rev * 1.35 * (1 + rng.normal(0, 0.02))
-        liab = assets * 0.58
+        assets = rev * asset_mult * (1 + rng.normal(0, 0.02))
+        liab = assets * liab_ratio
         out["income_statement"][fy] = {
             "Total Revenue": round(rev), "Cost Of Revenue": round(cogs), "Gross Profit": round(gross),
             "Operating Expense": round(opex), "Operating Income": round(op), "Interest Expense": round(interest),
@@ -125,7 +132,7 @@ def statements(co, rng):
         }
         out["balance_sheet"][fy] = {
             "Total Assets": round(assets), "Total Liabilities": round(liab), "Stockholders Equity": round(assets - liab),
-            "Cash And Cash Equivalents": round(assets * 0.09), "Total Debt": round(liab * 0.35),
+            "Cash And Cash Equivalents": round(assets * 0.09), "Total Debt": round(liab * debt_share * (1 + cj.normal(0, 0.06))),
         }
         ocf = net * (1.18 + rng.normal(0, 0.03))
         capex = -rev * 0.055
@@ -137,13 +144,44 @@ def statements(co, rng):
     return out
 
 
+# Financial statement defects planted for testing the fundamental analysis. Keyed by company.
+FIN_DEFECTS = {
+    "INFY": [{"code": "missing_item", "item": "Total Debt", "year": "2023-03-31"}],
+    "HDFCBANK": [{"code": "inconsistent_gross_profit", "item": None, "year": "2024-03-31"}],
+    "KO": [{"code": "inconsistent_balance", "item": None, "year": "2024-12-31"}],
+    "XOM": [{"code": "missing_item", "item": "Basic EPS", "year": "2025-12-31"}],
+}
+
+
+def plant_financial_defects(key, stm):
+    if key == "INFY":
+        del stm["balance_sheet"]["2023-03-31"]["Total Debt"]
+    elif key == "HDFCBANK":
+        inc = stm["income_statement"]["2024-03-31"]
+        inc["Gross Profit"] = round(inc["Gross Profit"] + inc["Total Revenue"] * 0.08)
+    elif key == "KO":
+        bs = stm["balance_sheet"]["2024-12-31"]
+        bs["Total Assets"] = round(bs["Total Assets"] * 1.06)
+    elif key == "XOM":
+        del stm["income_statement"]["2025-12-31"]["Basic EPS"]
+
+
+# Price/earnings multiple each company's synthetic price series is scaled to end near.
+TARGET_PE = {"RELIANCE": 24, "TCS": 28, "INFY": 24, "HDFCBANK": 18, "ICICIBANK": 17, "AAPL": 30,
+             "MSFT": 34, "GOOGL": 24, "JPM": 12, "KO": 24, "XOM": 14}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    frames, profiles, financials, manifest = [], {}, {}, {}
+    frames, profiles, financials, manifest, fin_manifest = [], {}, {}, {}, {}
     for co in COMPANIES:
         key, name, sector, industry, country, currency, p0, drift, vol, bv, revenue, shares, listings = co
-        series = base_series(key, p0, drift, vol, bv)
         stm = statements(co, np.random.default_rng(zlib.crc32(("fin" + key).encode())))
+        o_, c_, hp, lp, vv = base_series(key, p0, drift, vol, bv)
+        eps_latest = stm["income_statement"][max(stm["income_statement"])]["Basic EPS"]
+        k = TARGET_PE[key] * eps_latest / c_[-1]  # keeps price and earnings on the same scale
+        series = (o_ * k, c_ * k, hp, lp, vv)
+        plant_financial_defects(key, stm)
         for n, (symbol, market) in enumerate(listings):
             df, expected = inject(listing_frame(symbol, key, series, primary=(n == 0)), symbol)
             frames.append(df)
@@ -151,11 +189,14 @@ def main():
                 manifest[symbol] = expected
             profiles[symbol] = {"name": name, "exchange": market, "market": market, "currency": currency, "country": country, "sector": sector, "industry": industry}
             financials[symbol] = stm
+            if key in FIN_DEFECTS:
+                fin_manifest[symbol] = FIN_DEFECTS[key]
     prices = pd.concat(frames, ignore_index=True)
     prices.to_csv(OUT / "prices.csv", index=False, float_format="%.2f")
     (OUT / "profiles.json").write_text(json.dumps(profiles, indent=1))
     (OUT / "financials.json").write_text(json.dumps(financials, indent=1))
     (OUT / "defects.json").write_text(json.dumps(manifest, indent=1))
+    (OUT / "financial_defects.json").write_text(json.dumps(fin_manifest, indent=1))
     print(f"{len(profiles)} symbols, {len(prices)} price rows, defects in: {', '.join(manifest)}")
 
 

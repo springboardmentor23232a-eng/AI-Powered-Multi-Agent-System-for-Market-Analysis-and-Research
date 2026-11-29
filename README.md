@@ -2,7 +2,7 @@
 
 <p align="center">
   Multi-agent stock research system<br>
-  <sub>Module 1: accounts and research workspace | Module 2: stock search and market data collection</sub>
+  <sub>Accounts and workspace | Market data collection | Fundamental analysis</sub>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 
 ## Overview
 
-ORIONNEX is a multi-agent stock research system. This repository currently contains two modules that the later analysis modules build on.
+ORIONNEX is a multi-agent stock research system. This repository currently contains three modules that the later analysis modules build on.
 
 **Module 1: accounts and research workspace**
 
@@ -47,6 +47,15 @@ ORIONNEX is a multi-agent stock research system. This repository currently conta
 - The data source and retrieval time recorded for every collection
 - Validation and cleaning of missing values, duplicate dates and inconsistent prices, with a report of what was found
 - Support for NSE, BSE, NASDAQ and NYSE
+
+**Module 3: fundamental analysis agent**
+
+- Takes a company, retrieves its financial statements through the market data module, and explains the result in plain language
+- Revenue and earnings analysis, profitability analysis, and debt and financial stability analysis
+- P/E, P/B and ROE, plus other ratios, calculated only when the required figures are available
+- Comparison with the company's own history, and with peers where comparable data is available
+- Detection of missing or inconsistent figures in the statements
+- Runs from its own **Fundamental analysis** page in the dashboard
 
 > [!NOTE]
 > New research tasks are stored with the status `Pending`. The agents that process tasks and produce reports are outside this module. They will update the status and report columns that already exist in the database.
@@ -70,9 +79,17 @@ ORIONNEX is a multi-agent stock research system. This repository currently conta
     <td width="50%"><img src="docs/screenshots/market-detail.png" alt="Collected data"><br><sub>Collected prices with source and retrieval time</sub></td>
     <td width="50%"><img src="docs/screenshots/data-quality.png" alt="Data quality report"><br><sub>Data quality report</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fundamental.png" alt="Fundamental analysis page"><br><sub>Fundamental analysis page</sub></td>
+    <td width="50%"><img src="docs/screenshots/fundamental-summary.png" alt="Analysis summary"><br><sub>Analysis summary</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fundamental-peers.png" alt="Peer comparison"><br><sub>Peer comparison</sub></td>
+    <td width="50%"><img src="docs/screenshots/fundamental-issues.png" alt="Missing figures found"><br><sub>Missing or inconsistent figures</sub></td>
+  </tr>
 </table>
 
-<sub>Screenshots were taken with sample data. The market data screens show the synthetic sample dataset.</sub>
+<sub>Screenshots were taken with sample data. The market data and analysis screens show the synthetic sample dataset.</sub>
 
 ## Architecture
 
@@ -111,11 +128,16 @@ backend/
     security.py      password hashing and token handling
     deps.py          current-user and CSRF dependencies
     market.py        yfinance search and ticker validation
+    fundamental/     fundamental analysis agent (module 3)
+      metrics.py     ratios from the statements
+      checks.py      missing and inconsistent figures
+      agent.py       explanation, signals and peer comparison
+      service.py     runs the agent and finds peers
     marketdata/      data collection (module 2)
       providers/     sample dataset and yfinance sources
       validation.py  checks and cleaning for OHLCV data
       collector.py   retrieves, validates and stores a collection
-    routers/         auth, preferences, watchlist, research, marketdata
+    routers/         auth, preferences, watchlist, research, marketdata, fundamental
   data/sample/       model dataset used for market data and tests
   scripts/           generate_sample_data.py rebuilds the model dataset
   tests/             automated tests
@@ -183,7 +205,7 @@ With PostgreSQL running, create the database and tables:
 python init_db.py
 ```
 
-Successful output ends with `Tables ready:` followed by the table names (users, user_preferences, saved_stocks, research_tasks, data_collections, price_bars).
+Successful output ends with `Tables ready:` followed by the table names (users, user_preferences, saved_stocks, research_tasks, data_collections, price_bars, fundamental_analyses).
 
 ### 3. Frontend
 
@@ -217,7 +239,8 @@ Open http://localhost:5173. The development server proxies `/api` to port 8000, 
 3. Change the market or period under Preferences and save.
 4. Start research from a saved stock and confirm a `Pending` entry appears in the history.
 5. Open Market data, pick a ticker (for example `TCS.BO` with BSE) and select Collect. Check the prices, profile and financials, then the Data quality tab.
-6. Register a second account and confirm it sees none of the first account's data.
+6. Open Fundamental analysis, run `TCS.BO`, then run `INFY.BO` and run `TCS.BO` again. The second run compares TCS with INFY on the Peers tab.
+7. Register a second account and confirm it sees none of the first account's data.
 
 Stored records can be inspected with `psql` or pgAdmin, for example `SELECT user_id, email FROM users;`.
 
@@ -258,7 +281,30 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-They cover each validation check, the exact defects planted in the model dataset, the sample provider, and the collection API, including login, CSRF and separation between users.
+They cover each validation check, the defects planted in the model dataset, the sample provider, the ratio calculations against hand-worked figures, each missing and inconsistent figure check, peer comparison, and the collection and analysis APIs, including login, CSRF and separation between users.
+
+## Fundamental analysis
+
+Open **Fundamental analysis**, choose a ticker and select **Run analysis**. The agent collects the company's data if needed (it appears under Market data too), then works out the figures below from the latest fiscal year and the trend across the years available. Each run is saved with the figures, the written explanation and the data it used. An analysis can also be started from a collection with **Run fundamental analysis** on the Market data page.
+
+| Area | What it calculates |
+|---|---|
+| Revenue and earnings | Revenue and net income, year-on-year growth, compound annual growth over the years available |
+| Profitability | Gross, operating and net margin, return on equity, return on assets |
+| Debt and stability | Debt to equity, net debt or net cash, interest cover, current ratio, free cash flow |
+| Valuation | P/E from earnings per share, and P/B from book value per share. The share count is estimated as net income divided by earnings per share. |
+| History | Every ratio for every fiscal year, with the trend over the period |
+| Peers | The same figures for other companies in the same sector that you have collected data for, with the peer median and whether the company is above, below or in line |
+
+A figure is left out, and the reason given, when the data it needs is missing or not meaningful, for example P/E when earnings are negative or earnings per share is missing.
+
+**Missing and inconsistent figures.** The agent reports a core line item that is missing, fewer than two fiscal years, a missing statement or profile, gross profit that does not equal revenue less cost of revenue, a balance sheet where assets differ from liabilities plus equity by more than 2%, free cash flow that does not match cash flow less capital expenditure, earnings per share whose sign disagrees with net income, and very large year-on-year swings or negative equity as notes.
+
+**Peers.** Peers are the companies in the same sector (taken from the profile) that your account has already collected data for. The same company listed on another exchange is not counted as a peer. When there are none, the page lists same-sector companies from the active data source that you could collect.
+
+**How the explanation is written.** The text is produced by fixed rules over the calculated figures. It is not generated by a language model. Words such as high, moderate or low use fixed thresholds that are not adjusted for the company's sector. For example, net margin below 5% is described as thin and debt to equity above 1.5 as high. The analysis describes reported figures and does not recommend buying or selling.
+
+The sample dataset includes planted defects in the statements of `INFY`, `HDFCBANK`, `KO` and `XOM` (a missing debt figure, a gross profit that does not add up, a balance sheet that does not balance, and a missing earnings per share). They are listed in `data/sample/financial_defects.json`. The sample prices were scaled to the sample earnings so that valuation ratios are plausible, but the figures remain synthetic.
 
 ## API
 
@@ -281,6 +327,9 @@ All routes are under `/api`. Everything except registration and login requires a
 | GET | `/market-data` | List your collections |
 | GET | `/market-data/{id}` | One collection with its profile, financials and validation report |
 | GET | `/market-data/{id}/prices` | Cleaned daily prices for a collection |
+| POST | `/fundamental/analyze` | Run the agent for a ticker and market, or for an existing collection |
+| GET | `/fundamental` | List your analyses |
+| GET | `/fundamental/{id}` | One analysis with its figures, explanation, peers and data issues |
 
 ## Security
 

@@ -39,6 +39,9 @@ export const api = {
   collect: (b) => request('/market-data/collect', { method: 'POST', body: b }),
   collection: (id) => request(`/market-data/${id}`),
   prices: (id) => request(`/market-data/${id}/prices`),
+  analyze: (b) => request('/fundamental/analyze', { method: 'POST', body: b }),
+  analyses: () => request('/fundamental'),
+  analysis: (id) => request(`/fundamental/${id}`),
 }
 
 export const MARKETS = [

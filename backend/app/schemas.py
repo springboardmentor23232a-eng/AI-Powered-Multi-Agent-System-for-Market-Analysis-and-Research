@@ -138,9 +138,41 @@ class SymbolInfo(BaseModel):
     symbol: str
     name: str
     market: Market
+    sector: str | None = None
 
 
 class SourceInfo(BaseModel):
     name: str
     kind: str
     symbols: list[SymbolInfo] | None = None
+
+
+class AnalyzeIn(BaseModel):
+    """Either a ticker and market (the agent collects the data), or the id of an existing collection."""
+    collection_id: int | None = None
+    ticker: str | None = Field(default=None, max_length=20)
+    market: Market | None = None
+    company_name: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def one_mode(self):
+        if self.collection_id is None and not (self.ticker and self.market):
+            raise ValueError("Provide a ticker and market, or a collection id")
+        return self
+
+
+class AnalysisOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    analysis_id: int
+    collection_id: int
+    ticker: str
+    company_name: str
+    market: Market
+    source: str
+    fiscal_year: str
+    issue_count: int
+    created_at: datetime
+
+
+class AnalysisDetail(AnalysisOut):
+    result: dict

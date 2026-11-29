@@ -16,3 +16,15 @@ export const money = (v, market) =>
 export const whole = (v) => (v == null ? '-' : Number(v).toLocaleString('en-US'))
 export const compact = (v) =>
   v == null ? '-' : Math.abs(v) >= 1e5 ? new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 }).format(v) : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
+
+export const pct = (v) => (v == null ? '-' : `${(v * 100).toFixed(1)}%`)
+export const ratio = (v) => (v == null ? '-' : v.toFixed(2))
+export const mult = (v) => (v == null ? '-' : v.toFixed(1))
+const CUR = { INR: '₹', USD: '$' }
+export const currencyMoney = (v, cur) => {
+  if (v == null) return '-'
+  const sym = CUR[cur] ?? `${cur} `
+  const a = Math.abs(v)
+  const [n, s] = a >= 1e12 ? [a / 1e12, 'T'] : a >= 1e9 ? [a / 1e9, 'B'] : a >= 1e6 ? [a / 1e6, 'M'] : a >= 1e3 ? [a / 1e3, 'K'] : [a, '']
+  return `${v < 0 ? '-' : ''}${sym}${n.toFixed(s ? 2 : 2)}${s}`
+}

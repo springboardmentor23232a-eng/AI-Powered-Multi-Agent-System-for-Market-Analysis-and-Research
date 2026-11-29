@@ -46,4 +46,4 @@ class SampleProvider(MarketDataProvider):
         return _json("financials.json").get(symbol, {})
 
     def symbols(self):
-        return [{"symbol": s, "name": p["name"], "market": p["market"]} for s, p in _json("profiles.json").items()]
+        return [{"symbol": s, "name": p["name"], "market": p["market"], "sector": p.get("sector")} for s, p in _json("profiles.json").items()]

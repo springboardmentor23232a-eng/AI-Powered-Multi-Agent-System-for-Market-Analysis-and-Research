@@ -89,3 +89,20 @@ class PriceBar(Base):
     low: Mapped[float] = mapped_column(Float)
     close: Mapped[float] = mapped_column(Float)
     volume: Mapped[int] = mapped_column(BigInteger)
+
+
+class FundamentalAnalysis(Base):
+    """The output of one run of the fundamental analysis agent."""
+    __tablename__ = "fundamental_analyses"
+
+    analysis_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    collection_id: Mapped[int] = mapped_column(ForeignKey("data_collections.collection_id", ondelete="CASCADE"), index=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    company_name: Mapped[str] = mapped_column(String(200))
+    market: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(80))
+    fiscal_year: Mapped[str] = mapped_column(String(10))   # latest fiscal year end analysed
+    issue_count: Mapped[int] = mapped_column(Integer)      # missing or inconsistent figures found
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
+    result: Mapped[dict] = mapped_column(JSON)
