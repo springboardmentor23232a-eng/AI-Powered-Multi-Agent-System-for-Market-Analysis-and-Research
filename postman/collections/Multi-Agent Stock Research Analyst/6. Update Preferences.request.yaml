@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/workspace/preferences"
+method: PUT
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{token}}
+body:
+  type: text
+  content: |-
+    {
+      "market": "NSE",
+      "analysis_period": "1Y"
+    }
+order: 6000

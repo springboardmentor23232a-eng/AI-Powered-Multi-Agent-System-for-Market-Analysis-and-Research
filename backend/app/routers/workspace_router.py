@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user
@@ -32,6 +32,7 @@ from app.services.market_data import (
     fetch_stock_history,
     search_companies,
 )
+from app.services.fundamental_agent import run_fundamental_analysis
 from app.services.research_graph import run_stock_research
 
 router = APIRouter(prefix="/api/workspace", tags=["Research Workspace"])
@@ -420,6 +421,104 @@ def place_order(
     db.commit()
     db.refresh(order)
     return order
+
+
+
+@router.post("/agents/fundamental")
+def run_fundamental_agent_endpoint(
+    payload: ResearchRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return run_fundamental_analysis(ticker=payload.ticker, market=payload.market or "NSE")
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+
+def _safe_ascii(text: str) -> str:
+    return (
+        (text or "")
+        .replace("—", "-")
+        .replace("–", "-")
+        .replace("²", "^2")
+        .replace("·", "|")
+        .encode("latin-1", "replace")
+        .decode("latin-1")
+    )
+
+
+@router.get("/research/{task_id}/pdf")
+def download_research_pdf(
+    task_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from fpdf import FPDF
+
+    task = (
+        db.query(ResearchTask)
+        .filter(ResearchTask.task_id == task_id, ResearchTask.user_id == current_user.user_id)
+        .first()
+    )
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Research task not found.")
+
+    rd = json.loads(task.report_json) if task.report_json else {}
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 10, _safe_ascii(f"{task.company_name or task.ticker} ({task.ticker}) - Stock Research Report"), ln=True)
+
+    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 6, _safe_ascii(f"Market: {task.market} | Analysis Period: {task.analysis_period} | Status: {task.status}"), ln=True)
+    pdf.cell(0, 6, _safe_ascii(f"Source: {rd.get('data_source', 'Yahoo Finance (yfinance)')} | Retrieved: {rd.get('retrieved_at', '')}"), ln=True)
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.cell(0, 8, "Company Profile & Quantitative Summary", ln=True)
+    pdf.set_font("Helvetica", "", 10)
+    pdf.multi_cell(0, 6, _safe_ascii(task.summary_markdown or "No summary available."))
+    pdf.ln(3)
+
+    if rd.get("series") and rd["series"].get("dates"):
+        s = rd["series"]
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.cell(0, 8, "Recent Historical OHLCV Data (Last 10 Trading Days)", ln=True)
+        pdf.set_font("Helvetica", "B", 9)
+        pdf.cell(28, 6, "Date", 1)
+        pdf.cell(25, 6, "Open", 1)
+        pdf.cell(25, 6, "High", 1)
+        pdf.cell(25, 6, "Low", 1)
+        pdf.cell(25, 6, "Close", 1)
+        pdf.cell(35, 6, "Volume", 1, ln=True)
+        pdf.set_font("Helvetica", "", 9)
+        total = len(s["dates"])
+        for idx in range(max(0, total - 10), total):
+            pdf.cell(28, 6, str(s["dates"][idx]), 1)
+            pdf.cell(25, 6, str(s["open"][idx]), 1)
+            pdf.cell(25, 6, str(s["high"][idx]), 1)
+            pdf.cell(25, 6, str(s["low"][idx]), 1)
+            pdf.cell(25, 6, str(s["close"][idx]), 1)
+            pdf.cell(35, 6, f"{int(s['volume'][idx]):,}", 1, ln=True)
+
+    pdf_bytes = bytes(pdf.output())
+    filename = f"{task.ticker}_{task.market}_{task.analysis_period}_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/agents/fundamental/train")
+def train_fundamental_ai_models(current_user: User = Depends(get_current_user)):
+    try:
+        from train_fundamental_models import train_and_evaluate  # type: ignore
+        return train_and_evaluate()
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
 
 
 @router.get("/sources")

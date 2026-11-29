@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/workspace/stocks/ohlcv?ticker=TCS&market=NSE&period=1Y"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+queryParams:
+  ticker: TCS
+  market: NSE
+  period: 1Y
+order: 4000

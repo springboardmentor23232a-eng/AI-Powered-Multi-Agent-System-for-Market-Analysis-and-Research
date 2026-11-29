@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/workspace/stocks/fundamentals?ticker=TCS&market=NSE"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+queryParams:
+  ticker: TCS
+  market: NSE
+order: 5000

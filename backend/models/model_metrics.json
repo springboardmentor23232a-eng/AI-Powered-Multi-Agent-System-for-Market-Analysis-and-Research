@@ -1,0 +1,50 @@
+{
+  "total_rows": 133,
+  "train_rows_80pct": 102,
+  "test_rows_20pct": 26,
+  "unseen_rows": 5,
+  "classes": [
+    "Developing",
+    "Moderate",
+    "Strong"
+  ],
+  "models": {
+    "KNN": {
+      "test_accuracy_pct": 92.31,
+      "test_f1_pct": 91.99,
+      "unseen_accuracy_pct": 100.0
+    },
+    "RandomForest": {
+      "test_accuracy_pct": 100.0,
+      "test_f1_pct": 100.0,
+      "unseen_accuracy_pct": 100.0
+    },
+    "GradientBoosting": {
+      "test_accuracy_pct": 92.31,
+      "test_f1_pct": 92.34,
+      "unseen_accuracy_pct": 100.0
+    },
+    "ExtraTrees": {
+      "test_accuracy_pct": 100.0,
+      "test_f1_pct": 100.0,
+      "unseen_accuracy_pct": 100.0
+    },
+    "SVM": {
+      "test_accuracy_pct": 96.15,
+      "test_f1_pct": 96.36,
+      "unseen_accuracy_pct": 100.0
+    },
+    "LogisticRegression": {
+      "test_accuracy_pct": 88.46,
+      "test_f1_pct": 89.21,
+      "unseen_accuracy_pct": 100.0
+    },
+    "Keras_DNN (.keras)": {
+      "test_accuracy_pct": 92.31,
+      "test_f1_pct": 92.24,
+      "unseen_accuracy_pct": 100.0,
+      "post_unseen_adapt_acc_pct": 0.0,
+      "model_file": "fundamental_nn.keras"
+    }
+  }
+}

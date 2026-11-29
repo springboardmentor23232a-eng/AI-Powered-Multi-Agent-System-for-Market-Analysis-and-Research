@@ -1,0 +1,9 @@
+$kind: http-request
+url: "{{baseUrl}}/api/workspace/stocks/search?query=Tata%20Consultancy&market=NSE"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+queryParams:
+  query: Tata%20Consultancy
+  market: NSE
+order: 3000

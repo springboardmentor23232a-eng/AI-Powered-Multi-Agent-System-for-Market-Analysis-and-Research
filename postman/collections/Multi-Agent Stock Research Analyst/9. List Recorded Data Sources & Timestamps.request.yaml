@@ -1,0 +1,6 @@
+$kind: http-request
+url: "{{baseUrl}}/api/workspace/sources"
+method: GET
+headers:
+  Authorization: Bearer {{token}}
+order: 9000

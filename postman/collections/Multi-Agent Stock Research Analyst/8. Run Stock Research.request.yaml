@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/api/workspace/research"
+method: POST
+headers:
+  Content-Type: application/json
+  Authorization: Bearer {{token}}
+body:
+  type: text
+  content: |-
+    {
+      "ticker": "TCS",
+      "market": "NSE",
+      "analysis_period": "1Y"
+    }
+order: 8000
