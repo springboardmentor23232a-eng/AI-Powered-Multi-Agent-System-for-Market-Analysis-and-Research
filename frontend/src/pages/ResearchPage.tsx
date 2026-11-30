@@ -147,7 +147,7 @@ export default function ResearchPage() {
           <span>/</span>
           <Link to="/research" className="hover:text-white transition font-medium">Research Hub</Link>
           <span>/</span>
-          <Link to={`/stocks/${detail.ticker}`} className="hover:text-white transition font-medium">{detail.ticker}</Link>
+          <Link to={`/stocks/${detail.ticker}?market=${encodeURIComponent(detail.market || "NSE")}`} className="hover:text-white transition font-medium">{detail.ticker}</Link>
           <span>/</span>
           <span className="font-semibold text-zinc-200">Dossier</span>
         </nav>

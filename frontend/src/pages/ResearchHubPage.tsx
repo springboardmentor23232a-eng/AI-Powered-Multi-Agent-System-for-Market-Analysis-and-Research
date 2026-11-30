@@ -272,13 +272,13 @@ export default function ResearchHubPage() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <Link to={`/stocks/${t.ticker}`} className="font-bold text-xs sm:text-sm text-white hover:text-[#E50914] transition">
+                      <Link to={`/stocks/${t.ticker}?market=${encodeURIComponent(t.market || "NSE")}`} className="font-bold text-xs sm:text-sm text-white hover:text-[#E50914] transition">
                         {t.company_name ? `${t.company_name} (${t.ticker})` : t.ticker}
                       </Link>
                       <StatusPill status={t.status} />
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-                      <span>NSE</span>
+                      <span>{t.market || "NSE"}</span>
                       <span>·</span>
                       <span>{t.requested_period || "2y"}</span>
                       <span>·</span>

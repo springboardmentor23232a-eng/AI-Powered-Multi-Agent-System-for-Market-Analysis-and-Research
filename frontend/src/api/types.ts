@@ -170,6 +170,7 @@ export interface SearchHit {
 export interface WatchItem {
   ticker: string;
   name: string | null;
+  market?: string;
   added_at?: string;
   last_close?: number | null;
   change?: number | null;

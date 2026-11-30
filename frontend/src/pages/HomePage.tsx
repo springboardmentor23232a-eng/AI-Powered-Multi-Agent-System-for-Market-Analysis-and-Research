@@ -266,7 +266,7 @@ export default function HomePage() {
                 className="flex items-center justify-between rounded-lg px-3.5 py-2.5 hover:bg-[#1C2028] transition text-sm"
               >
                 <Link
-                  to={`/stocks/${h.ticker}`}
+                  to={`/stocks/${h.ticker}?market=${encodeURIComponent(h.market || "NSE")}`}
                   className="flex flex-col hover:text-[#E50914] transition"
                 >
                   <span className="font-bold text-white">{h.ticker}</span>
@@ -387,7 +387,7 @@ export default function HomePage() {
                     </div>
                     <div>
                       <Link
-                        to={`/stocks/${t.ticker}`}
+                        to={`/stocks/${t.ticker}?market=${encodeURIComponent(t.market || "NSE")}`}
                         className="font-bold text-xs sm:text-sm text-white hover:text-[#E50914] transition"
                       >
                         {t.company_name ? `${t.company_name} (${t.ticker})` : t.ticker}
@@ -433,14 +433,14 @@ export default function HomePage() {
                 return (
                   <Link
                     key={w.ticker}
-                    to={`/stocks/${w.ticker}`}
+                    to={`/stocks/${w.ticker}?market=${encodeURIComponent(w.market || "NSE")}`}
                     className="flex items-center justify-between rounded-lg p-2.5 hover:bg-[#171A20] transition border border-transparent hover:border-[#282D36]"
                   >
                     <div>
                       <span className="font-bold text-xs sm:text-sm text-white">
                         {w.ticker}
                       </span>
-                      <span className="block text-[10px] text-zinc-500">NSE · Equities</span>
+                      <span className="block text-[10px] text-zinc-500">{w.market || "NSE"} · Equities</span>
                     </div>
                     <div className="text-right">
                       <span className="font-semibold text-xs sm:text-sm text-zinc-200 font-mono">

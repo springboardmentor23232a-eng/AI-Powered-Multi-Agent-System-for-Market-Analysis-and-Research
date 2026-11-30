@@ -71,7 +71,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   useEffect(() => {
     api.authProviders()
       .then((res) => setAuthProviders(res))
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Handle OAuth 2.0 redirect or popup hash fragments (#id_token=... or #access_token=...)
@@ -305,7 +305,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
                 mode === "login"
                   ? "bg-[#282D36] text-[#F5F5F6] shadow-sm"
                   : "text-[#71717A] hover:text-[#A1A1AA]"
-              }`}
+                }`}
             >
               Sign In
             </button>
@@ -316,7 +316,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
                 mode === "register"
                   ? "bg-[#282D36] text-[#F5F5F6] shadow-sm"
                   : "text-[#71717A] hover:text-[#A1A1AA]"
-              }`}
+                }`}
             >
               Create Account
             </button>

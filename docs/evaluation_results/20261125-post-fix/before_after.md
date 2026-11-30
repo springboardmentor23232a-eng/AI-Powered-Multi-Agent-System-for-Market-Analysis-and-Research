@@ -17,3 +17,4 @@ Post-fix: `docs/evaluation_results/20261125-post-fix/` (2026-11-25, after Phase 
 | **Replay calibration (30d technical)** | 43.5% hit rate (23 calls) | 55.0% hit rate (20 calls, 95% CI 34.2–74.2%) | Base rate: 41.7% |
 | **Cost per report (real LLM)** | Not measured (0 tokens) | Not measured (0 tokens) | `TemplateLLM` used; `LLM_API_KEY` not set |
 | **Manual citation audit** | Pending user's 6 CSV notes | Fresh 40-row sample in `backend/eval_output_postfix/citation_audit_sample.csv` | Requires human labelling |
+

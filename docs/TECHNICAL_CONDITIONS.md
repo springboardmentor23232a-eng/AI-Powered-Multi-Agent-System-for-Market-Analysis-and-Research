@@ -16,3 +16,4 @@ Deterministic, reproducible technical conditions implemented in `backend/app/too
 | `macd_above_signal` | MACD(12,26,9) line > signal line, plus latest crossover date | `values`, `dates` | 34 sessions |
 | `macd_histogram_positive` | MACD(12,26,9) histogram > 0 | `values` | 34 sessions |
 | `new_52w_high_5d` | 5-session max close equals 252-session high | `values` | 6 sessions |
+

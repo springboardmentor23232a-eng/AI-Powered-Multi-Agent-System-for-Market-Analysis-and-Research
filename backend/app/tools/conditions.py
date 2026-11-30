@@ -94,3 +94,4 @@ def condition_check(condition_id: str, values: list[float], dates: list[str] | N
         recent_hi = max(window[-5:])
         return {"id": condition_id, "status": "true" if recent_hi >= hi else "false"}
     raise KeyError(f"Unknown condition_id: {condition_id}")
+

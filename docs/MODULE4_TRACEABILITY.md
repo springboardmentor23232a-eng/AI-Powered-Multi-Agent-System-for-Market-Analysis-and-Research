@@ -13,3 +13,4 @@
 | **M4-7** Four-part labelled explanation (Trend, Momentum, Volatility, Conditions) | `backend/app/agents/technical.py`<br>`frontend/src/components/Panels.tsx` | `test_agents.py::test_m4_technical_conditions_four_part_summary_and_replay_parity` | **DONE** |
 | **M4-8** Historical-conditions disclaimer | `backend/app/agents/technical.py`<br>`frontend/src/components/Panels.tsx` | `test_agents.py::test_m4_technical_conditions_four_part_summary_and_replay_parity` | **DONE** |
 | **M4-9** Validation, short-window periods & replay parity | `backend/app/evaluation/reference.py` | `test_periods.py::test_research_period_1mo`<br>`test_agents.py::test_m4_technical_conditions_four_part_summary_and_replay_parity` | **DONE** |
+

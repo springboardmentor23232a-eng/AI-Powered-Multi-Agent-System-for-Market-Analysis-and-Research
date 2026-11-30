@@ -18,7 +18,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.core.database import Base
-from app.data.universe import UNIVERSE
+from app.data.markets import get_market_universe, supported_market_codes
 from app.evaluation import metrics as M
 from app.evaluation.drills import run_drills
 from app.evaluation.replay import forward_return, score_calls, technical_signal
@@ -44,12 +44,25 @@ def _providers(args):
     return market, news
 
 
-def _make_task(factory, user_id, ticker, as_of=None) -> object:
+def _make_task(factory, user_id, ticker, as_of=None, market: str = "NSE") -> object:
     with factory() as db:
-        t = ResearchTask(user_id=user_id, ticker=ticker, requested_period="2y",
+        t = ResearchTask(user_id=user_id, ticker=ticker, market=market, requested_period="2y",
                          as_of_date=datetime.combine(as_of, datetime.min.time(), tzinfo=timezone.utc) if as_of else None)
         db.add(t); db.commit()
         return t.task_id
+
+
+def _resolve_targets(markets_arg: str, tickers_arg: str) -> tuple[list[str], list[tuple[str, str]]]:
+    if markets_arg.strip().lower() == "all":
+        market_list = list(supported_market_codes())
+    else:
+        market_list = [m.strip().upper() for m in markets_arg.split(",") if m.strip()]
+    if tickers_arg.strip().lower() == "all":
+        pairs = [(mkt, t) for mkt in market_list for t in get_market_universe(mkt)]
+    else:
+        explicit = [t.strip().upper() for t in tickers_arg.split(",") if t.strip()]
+        pairs = [(mkt, t) for mkt in market_list for t in explicit]
+    return market_list, pairs
 
 
 def run_evaluation(args) -> dict:
@@ -60,7 +73,8 @@ def run_evaluation(args) -> dict:
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     market, news = _providers(args)
-    tickers = list(UNIVERSE) if args.tickers == "all" else [t.strip().upper() for t in args.tickers.split(",")]
+    market_list, ticker_pairs = _resolve_targets(getattr(args, "markets", "NSE"), args.tickers)
+    tickers = [f"{mkt}:{t}" for mkt, t in ticker_pairs]
 
     with factory() as db:
         user = User(email="evaluation@veritas.local", password_hash="x"); db.add(user); db.commit()
@@ -71,16 +85,17 @@ def run_evaluation(args) -> dict:
                     max_retries=args.max_retries, backoff_seconds=args.backoff)
 
     task_ids, wall0 = [], time.perf_counter()
-    for i, t in enumerate(tickers, 1):
-        tid = _make_task(factory, uid, t)
+    for i, (mkt, t) in enumerate(ticker_pairs, 1):
+        tid = _make_task(factory, uid, t, market=mkt)
         execute_task(tid, deps())
         task_ids.append(tid)
-        print(f"[{i}/{len(tickers)}] {t} done", flush=True)
+        print(f"[{i}/{len(ticker_pairs)}] {mkt}:{t} done", flush=True)
         time.sleep(args.pause)
 
     with factory() as db:
         results = {
-            "meta": {"provider": market.name, "news": news.name, "tickers": tickers, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "meta": {"provider": market.name, "news": news.name, "markets": market_list, "tickers": tickers,
+                     "generated_at": datetime.now(timezone.utc).isoformat(),
                      "synthetic": args.provider == "synthetic", "wall_seconds": round(time.perf_counter() - wall0, 1)},
             "calculation_accuracy": M.calculation_accuracy(db, task_ids),
             "citations": M.citation_metrics(db, task_ids),
@@ -91,8 +106,8 @@ def run_evaluation(args) -> dict:
         results["audit_rows"] = M.audit_sample(db, task_ids, args.audit_size, out / "citation_audit_sample.csv")
 
     print("running failure drills...", flush=True)
-    results["drills"] = [d.__dict__ for d in run_drills(market, news, tickers[0])]
-    results["replay"] = _replay(args, factory, uid, market, deps, tickers)
+    results["drills"] = [d.__dict__ for d in run_drills(market, news, ticker_pairs[0][1])]
+    results["replay"] = _replay(args, factory, uid, market, deps, ticker_pairs)
 
     with factory() as db:
         db.add(EvaluationRun(metrics={k: v for k, v in results.items() if k != "drills"}, notes=f"{market.name}/{news.name}"))
@@ -103,12 +118,12 @@ def run_evaluation(args) -> dict:
     return results
 
 
-def _replay(args, factory, uid, market, deps, tickers) -> dict:
+def _replay(args, factory, uid, market, deps, ticker_pairs) -> dict:
     if args.replay_points <= 0:
         return {"skipped": True}
     calls = []
-    for t in tickers:
-        sym = provider_symbol(t, "NSE")
+    for mkt, t in ticker_pairs:
+        sym = provider_symbol(t, mkt)
         df = market.get_ohlcv(sym, "max")
         closes = pd.Series(df["close"].to_numpy(), index=pd.to_datetime(df["date"]))
         last = closes.index[-1].date()
@@ -117,7 +132,7 @@ def _replay(args, factory, uid, market, deps, tickers) -> dict:
             ret = forward_return(closes, as_of, args.horizon)
             if ret is None:
                 continue
-            tid = _make_task(factory, uid, t, as_of)
+            tid = _make_task(factory, uid, t, as_of, market=mkt)
             execute_task(tid, deps())
             with factory() as db:
                 sig = technical_signal(db, tid)
@@ -187,6 +202,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description="Veritas evaluation harness")
     p.add_argument("--provider", choices=["yahoo", "synthetic"], default="yahoo")
     p.add_argument("--news", choices=["google", "synthetic", "none"], default="google")
+    p.add_argument("--markets", default="NSE", help="comma-separated market codes or 'all'")
     p.add_argument("--tickers", default="all")
     p.add_argument("--out", default="eval_output")
     p.add_argument("--audit-size", type=int, default=40)

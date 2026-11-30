@@ -4,4 +4,4 @@ __pycache__/
 .pytest_cache/
 node_modules/
 *.db
-eval_output/
+eval_output*/

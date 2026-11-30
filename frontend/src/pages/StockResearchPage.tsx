@@ -87,6 +87,31 @@ export default function StockResearchPage() {
       if (ovData.status === "fulfilled") {
         setOverview(ovData.value);
       } else {
+        const histMatch = histData.status === "fulfilled"
+          ? histData.value.find((t) => t.ticker === ticker && t.market && t.market.toUpperCase() !== market)
+          : undefined;
+        if (histMatch?.market) {
+          navigate(`/stocks/${encodeURIComponent(ticker)}?market=${encodeURIComponent(histMatch.market.toUpperCase())}`, {
+            replace: true,
+          });
+          return;
+        }
+        if (!searchParams.get("market") || market === "NSE") {
+          try {
+            const searchRes = await api.search(ticker, "ALL");
+            const exact = searchRes.results.find(
+              (hit) => hit.ticker.toUpperCase() === ticker && hit.market && hit.market.toUpperCase() !== market,
+            );
+            if (exact) {
+              navigate(`/stocks/${encodeURIComponent(ticker)}?market=${encodeURIComponent(exact.market.toUpperCase())}`, {
+                replace: true,
+              });
+              return;
+            }
+          } catch {
+            // Fall through to placeholder overview
+          }
+        }
         setOverview({
           ticker,
           name: ticker,

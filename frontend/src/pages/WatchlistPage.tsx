@@ -464,7 +464,7 @@ export default function WatchlistPage() {
                       <tr key={item.ticker} className="hover:bg-[#171A20]/50 transition font-sans">
                         <td className="px-6 py-4">
                           <Link
-                            to={`/stocks/${item.ticker}`}
+                            to={`/stocks/${item.ticker}?market=${encodeURIComponent(item.market || "NSE")}`}
                             className="font-bold text-white hover:text-[#E50914] transition text-sm"
                           >
                             {item.ticker}
@@ -502,7 +502,7 @@ export default function WatchlistPage() {
                           <div className="flex items-center justify-end gap-2">
                             <button
                               type="button"
-                              onClick={() => navigate(`/stocks/${item.ticker}`)}
+                              onClick={() => navigate(`/stocks/${item.ticker}?market=${encodeURIComponent(item.market || "NSE")}`)}
                               className="rounded-lg border border-[#282D36] bg-[#171A20] px-3 py-1.5 text-xs font-semibold text-zinc-200 hover:bg-[#1C2028] transition"
                             >
                               Research
@@ -534,7 +534,7 @@ export default function WatchlistPage() {
                     <div className="flex items-start justify-between">
                       <div>
                         <Link
-                          to={`/stocks/${item.ticker}`}
+                          to={`/stocks/${item.ticker}?market=${encodeURIComponent(item.market || "NSE")}`}
                           className="font-bold text-base text-white hover:text-[#E50914] transition"
                         >
                           {item.ticker}
@@ -560,7 +560,7 @@ export default function WatchlistPage() {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => navigate(`/stocks/${item.ticker}`)}
+                          onClick={() => navigate(`/stocks/${item.ticker}?market=${encodeURIComponent(item.market || "NSE")}`)}
                           className="rounded-lg border border-[#282D36] bg-[#171A20] px-3 py-1 text-xs font-semibold text-zinc-200"
                         >
                           Research
