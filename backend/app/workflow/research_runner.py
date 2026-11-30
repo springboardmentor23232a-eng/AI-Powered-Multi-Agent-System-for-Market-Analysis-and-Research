@@ -1,0 +1,156 @@
+"""Runs one research task end to end and records every step in the database.
+
+Current steps (Modules 2-3):
+  1. market_data           - price history + validation
+  2. fundamental_analysis  - Fundamental Analysis Agent
+  3. report                - Markdown report from the results above
+
+Module 7 replaces this sequence with the LangGraph Supervisor Agent; the
+database records it writes stay the same.
+"""
+
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
+from app import database
+from app.agents.fundamental_agent import AGENT_NAME as FUNDAMENTAL_AGENT
+from app.agents.fundamental_agent import FundamentalAgentError, FundamentalAnalysisAgent
+from app.agents.llm import StructuredLLM, get_llm
+from app.config import get_settings
+from app.market_data.base import MarketDataProvider, ProviderError, SourceInfo, content_hash
+from app.market_data.markets import AnalysisPeriod, Market
+from app.market_data.provider import get_market_data_provider
+from app.market_data.validation import summarize_prices, validate_price_history
+from app.models import AgentResult, ResearchReport, ResearchTask, SourceDocument, TaskStatus
+from app.workflow.report import build_report
+
+log = logging.getLogger(__name__)
+MARKET_DATA_AGENT = "market_data"
+_USE_DEFAULT = object()
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _add_source(db, task: ResearchTask, src: SourceInfo, seen: set[tuple]) -> None:
+    key = (src.source_type, src.url, src.title)
+    if key in seen:
+        return
+    seen.add(key)
+    db.add(
+        SourceDocument(
+            task_id=task.task_id,
+            source_type=src.source_type,
+            title=src.title[:500],
+            source_url=src.url,
+            published_at=None,
+            retrieved_at=src.retrieved_at,
+            content_hash=src.content_hash or content_hash(src.model_dump(mode="json")),
+        )
+    )
+
+
+def run_research_task(
+    task_id: int,
+    provider: MarketDataProvider | None = None,
+    llm: StructuredLLM | None | object = _USE_DEFAULT,
+) -> None:
+    provider = provider or get_market_data_provider()
+    llm = get_llm() if llm is _USE_DEFAULT else llm
+    db = database.new_session()
+    try:
+        task = db.get(ResearchTask, task_id)
+        if task is None or task.status != TaskStatus.PENDING:
+            return
+        task.status = TaskStatus.PROCESSING
+        task.started_at = _now()
+        db.commit()
+
+        market = Market(task.market)
+        period = AnalysisPeriod(task.requested_period)
+        seen_sources: set[tuple] = set()
+        failures: dict[str, str] = {}
+
+        # ---- Step 1: market data ----
+        market_output: dict[str, Any] | None = None
+        try:
+            history = provider.get_price_history(task.ticker, market, period)
+            cleaned, report = validate_price_history(history)
+            if not cleaned.bars:
+                raise ProviderError("No valid price rows after validation")
+            market_output = {
+                "ticker": cleaned.ticker,
+                "market": market.value,
+                "period": period.value,
+                "currency": cleaned.currency,
+                "summary": summarize_prices(cleaned),
+                "validation": report.model_dump(),
+                "bars": [b.model_dump() for b in cleaned.bars],
+                "source": cleaned.source.model_dump(mode="json"),
+            }
+            db.add(AgentResult(task_id=task.task_id, agent_name=MARKET_DATA_AGENT, status="completed", output_json=market_output))
+            _add_source(db, task, cleaned.source, seen_sources)
+        except ProviderError as exc:
+            failures[MARKET_DATA_AGENT] = str(exc)
+            db.add(AgentResult(task_id=task.task_id, agent_name=MARKET_DATA_AGENT, status="failed", error_message=str(exc)))
+            task.status = TaskStatus.FAILED
+            task.error_message = f"Market data unavailable for {task.ticker} on {market.value}: {exc}"
+            task.completed_at = _now()
+            db.commit()
+            return
+        db.commit()
+
+        # ---- Step 2: fundamental analysis ----
+        fundamental_output: dict[str, Any] | None = None
+        try:
+            agent = FundamentalAnalysisAgent(provider, llm, max_peers=get_settings().max_peers)
+            result = agent.run(task.ticker, market, task.peers)
+            fundamental_output = result.model_dump(mode="json")
+            task.company_name = result.company_name
+            db.add(
+                AgentResult(
+                    task_id=task.task_id, agent_name=FUNDAMENTAL_AGENT, status="completed", output_json=fundamental_output
+                )
+            )
+            for src in result.sources:
+                _add_source(db, task, src, seen_sources)
+        except FundamentalAgentError as exc:
+            failures[FUNDAMENTAL_AGENT] = str(exc)
+            db.add(AgentResult(task_id=task.task_id, agent_name=FUNDAMENTAL_AGENT, status="failed", error_message=str(exc)))
+        except Exception as exc:  # an agent bug must not leave the task stuck in Processing
+            log.exception("Fundamental agent crashed for task %s", task_id)
+            failures[FUNDAMENTAL_AGENT] = f"Unexpected error: {exc}"
+            db.add(
+                AgentResult(task_id=task.task_id, agent_name=FUNDAMENTAL_AGENT, status="failed", error_message=failures[FUNDAMENTAL_AGENT])
+            )
+        db.commit()
+
+        # ---- Step 3: report ----
+        db.refresh(task)
+        sources = [
+            {"title": s.title, "source_url": s.source_url, "retrieved_at": s.retrieved_at.isoformat()}
+            for s in task.source_documents
+        ]
+        markdown, summary, limitations = build_report(
+            task.ticker, task.market, task.requested_period, task.company_name,
+            market_output, fundamental_output, failures, sources,
+        )
+        db.add(ResearchReport(task_id=task.task_id, report_content=markdown, summary=summary, limitations=limitations))
+        task.status = TaskStatus.COMPLETED
+        task.completed_at = _now()
+        if failures:
+            task.error_message = "; ".join(f"{k}: {v}" for k, v in failures.items())
+        db.commit()
+    except Exception as exc:
+        log.exception("Research task %s failed", task_id)
+        db.rollback()
+        task = db.get(ResearchTask, task_id)
+        if task is not None:
+            task.status = TaskStatus.FAILED
+            task.error_message = f"Unexpected error: {exc}"
+            task.completed_at = _now()
+            db.commit()
+    finally:
+        db.close()

@@ -1,0 +1,101 @@
+// Small fetch wrapper. The JWT lives in an HTTP-only cookie the browser sends
+// automatically; for requests that change data we echo the CSRF cookie in a header.
+
+const BASE = import.meta.env.VITE_API_URL || ''
+
+function getCookie(name) {
+  const match = document.cookie.split('; ').find((c) => c.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.split('=')[1]) : null
+}
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+function errorMessage(body, status) {
+  if (!body) return `Request failed (${status})`
+  if (typeof body.detail === 'string') return body.detail
+  if (Array.isArray(body.detail)) {
+    // FastAPI/Pydantic validation errors
+    return body.detail.map((d) => d.msg?.replace(/^Value error, /, '') || 'Invalid input').join('. ')
+  }
+  return `Request failed (${status})`
+}
+
+let onUnauthorized = () => {}
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn
+}
+
+export async function api(path, { method = 'GET', body, raw = false } = {}) {
+  const headers = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf = getCookie('csrf_token')
+    if (csrf) headers['X-CSRF-Token'] = csrf
+  }
+  const res = await fetch(BASE + path, {
+    method,
+    headers,
+    credentials: 'include',
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+  if (res.status === 401 && !path.startsWith('/api/auth/login')) onUnauthorized()
+  if (!res.ok) {
+    let data = null
+    try {
+      data = await res.json()
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, errorMessage(data, res.status))
+  }
+  if (raw) return res
+  if (res.status === 204) return null
+  return res.json()
+}
+
+export const Auth = {
+  register: (data) => api('/api/auth/register', { method: 'POST', body: data }),
+  login: (data) => api('/api/auth/login', { method: 'POST', body: data }),
+  logout: () => api('/api/auth/logout', { method: 'POST' }),
+  me: () => api('/api/auth/me'),
+}
+
+export const Preferences = {
+  get: () => api('/api/preferences'),
+  options: () => api('/api/preferences/options'),
+  update: (data) => api('/api/preferences', { method: 'PUT', body: data }),
+}
+
+export const Watchlist = {
+  list: () => api('/api/watchlist'),
+  add: (data) => api('/api/watchlist', { method: 'POST', body: data }),
+  remove: (id) => api(`/api/watchlist/${id}`, { method: 'DELETE' }),
+}
+
+export const Market = {
+  search: (q, market) => api(`/api/market/search?${new URLSearchParams({ q, ...(market ? { market } : {}) })}`),
+  prices: (ticker, market, period) =>
+    api(`/api/market/${encodeURIComponent(ticker)}/prices?${new URLSearchParams({ market, period })}`),
+  profile: (ticker, market) => api(`/api/market/${encodeURIComponent(ticker)}/profile?market=${market}`),
+}
+
+export const Research = {
+  start: (data) => api('/api/research', { method: 'POST', body: data }),
+  list: () => api('/api/research'),
+  get: (id) => api(`/api/research/${id}`),
+  remove: (id) => api(`/api/research/${id}`, { method: 'DELETE' }),
+  downloadMarkdown: async (id) => {
+    const res = await api(`/api/research/${id}/report.md`, { raw: true })
+    const blob = await res.blob()
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `report_${id}.md`
+    const url = URL.createObjectURL(blob)
+    const a = Object.assign(document.createElement('a'), { href: url, download: name })
+    a.click()
+    URL.revokeObjectURL(url)
+  },
+}

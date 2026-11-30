@@ -1,0 +1,203 @@
+"""Builds the Markdown research report from the agents' results.
+
+Later modules (technical, news, risk, supervisor) add their own sections here.
+The report keeps three kinds of content apart: reported data, calculated
+metrics, and generated interpretation.
+"""
+
+from datetime import datetime, timezone
+from typing import Any
+
+from app.market_data.markets import MARKET_LABELS, PERIOD_LABELS, AnalysisPeriod, Market
+
+PENDING_MODULES = (
+    "Technical analysis (Module 4), news and sentiment (Module 5) and risk analysis (Module 6) "
+    "are not part of this workflow yet."
+)
+
+
+METRIC_NAMES = {
+    "pe_ratio": "P/E", "pb_ratio": "P/B", "roe": "ROE", "net_margin": "Net margin",
+    "debt_to_equity": "Debt-to-equity", "revenue_growth": "Revenue growth",
+}
+
+
+def _pct(v: float | None) -> str:
+    return "n/a" if v is None else f"{v * 100:.1f}%"
+
+
+def _x(v: float | None) -> str:
+    return "n/a" if v is None else f"{v:.2f}x"
+
+
+def _num(v: float | None, digits: int = 2) -> str:
+    return "n/a" if v is None else f"{v:,.{digits}f}"
+
+
+def _big(v: float | None) -> str:
+    if v is None:
+        return "n/a"
+    a, sign = abs(v), "-" if v < 0 else ""
+    for scale, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M")):
+        if a >= scale:
+            return f"{sign}{a / scale:,.2f}{suffix}"
+    return f"{sign}{a:,.0f}"
+
+
+def build_report(
+    ticker: str,
+    market: str,
+    period: str,
+    company_name: str | None,
+    market_data: dict[str, Any] | None,
+    fundamental: dict[str, Any] | None,
+    failures: dict[str, str],
+    sources: list[dict[str, Any]],
+) -> tuple[str, str, str]:
+    """Return (markdown, summary, limitations)."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    name = company_name or ticker
+    lines: list[str] = [
+        f"# {name} ({ticker}) - Stock Research Report",
+        "",
+        f"- **Market:** {MARKET_LABELS.get(Market(market), market)}",
+        f"- **Analysis period:** {PERIOD_LABELS.get(AnalysisPeriod(period), period)}",
+        f"- **Generated:** {now}",
+        "",
+    ]
+    limitations: list[str] = []
+
+    # --- Company overview ---
+    if fundamental:
+        m = fundamental["metrics"]
+        lines += ["## Company overview", ""]
+        lines.append(f"- **Sector / industry:** {m.get('sector') or 'n/a'} / {m.get('industry') or 'n/a'}")
+        lines.append(f"- **Statement currency:** {m.get('currency') or 'n/a'}")
+        lines.append(f"- **Latest fiscal year:** {m.get('latest_period') or 'n/a'}")
+        lines.append("")
+
+    # --- Price data ---
+    lines += ["## Price data (reported)", ""]
+    if market_data:
+        s, v = market_data["summary"], market_data["validation"]
+        cur = s.get("currency") or ""
+        lines += [
+            f"- **Range:** {s.get('first_date')} to {s.get('last_date')} ({s.get('observations')} trading days)",
+            f"- **Last close:** {_num(s.get('last_close'))} {cur}",
+            f"- **Period return (calculated):** {_pct(s.get('period_return'))}",
+            f"- **Period high / low:** {_num(s.get('period_high'))} / {_num(s.get('period_low'))} {cur}",
+            f"- **Data checks:** {v['output_rows']} of {v['input_rows']} rows kept; {len(v['issues'])} issue(s) found",
+            "",
+        ]
+        for issue in v["issues"]:
+            if issue["severity"] == "error" or issue["check"] == "coverage":
+                limitations.append(f"Price data: {issue['message']}" + (f" ({issue['date']})" if issue.get("date") else ""))
+    else:
+        lines += [f"Price data unavailable: {failures.get('market_data', 'unknown error')}", ""]
+        limitations.append("Price data could not be retrieved.")
+
+    # --- Fundamentals ---
+    summary = ""
+    lines += ["## Fundamental analysis", ""]
+    if fundamental:
+        m, i, val = fundamental["metrics"], fundamental["interpretation"], fundamental["metrics"]["valuation"]
+        years = m["years"]
+        lines += ["### Calculated metrics (latest fiscal years)", ""]
+        if years:
+            shown = years[-4:]
+            lines.append("| Metric | " + " | ".join(f"FY {y['period_end']}" for y in shown) + " |")
+            lines.append("|---|" + "---|" * len(shown))
+            rows = [
+                ("Revenue", "revenue", _big),
+                ("Net income", "net_income", _big),
+                ("Revenue growth", "revenue_growth", _pct),
+                ("Gross margin", "gross_margin", _pct),
+                ("Operating margin", "operating_margin", _pct),
+                ("Net margin", "net_margin", _pct),
+                ("ROE", "roe", _pct),
+                ("ROA", "roa", _pct),
+                ("Debt-to-equity", "debt_to_equity", _x),
+                ("Current ratio", "current_ratio", _x),
+                ("Interest coverage", "interest_coverage", _x),
+                ("EPS", "eps", _num),
+                ("Free cash flow", "free_cash_flow", _big),
+            ]
+            for label, key, fmt in rows:
+                lines.append(f"| {label} | " + " | ".join(fmt(y.get(key)) for y in shown) + " |")
+            lines.append("")
+        lines += [
+            f"- **P/E:** {_x(val.get('pe_ratio'))}  ",
+            f"- **P/B:** {_x(val.get('pb_ratio'))}  ",
+            f"- **EPS basis:** {val.get('eps_basis') or 'n/a'}",
+            "",
+        ]
+
+        pc = fundamental.get("peer_comparison")
+        if pc and pc.get("peers"):
+            lines += ["### Peer comparison (calculated)", ""]
+            lines.append("| Metric | Company | Peer median | Position |")
+            lines.append("|---|---|---|---|")
+            for c in pc["comparisons"]:
+                fmt = _x if c["metric"] in ("pe_ratio", "pb_ratio", "debt_to_equity") else _pct
+                lines.append(
+                    f"| {METRIC_NAMES.get(c['metric'], c['metric'])} | {fmt(c['company_value'])} | {fmt(c['peer_median'])} | "
+                    f"{c['position'].replace('_', ' ')} |"
+                )
+            lines += ["", f"Peers: {', '.join(p['ticker'] for p in pc['peers'])}. {pc['note']}", ""]
+
+        by = fundamental.get("generated_by", "rule-based")
+        lines += [f"### Interpretation (generated by {by})", ""]
+        for title, key in (
+            ("Summary", "summary"),
+            ("Revenue and earnings", "revenue_and_earnings"),
+            ("Profitability", "profitability"),
+            ("Financial stability", "financial_stability"),
+            ("Valuation", "valuation"),
+            ("Historical performance", "historical_performance"),
+            ("Peer comparison", "peer_comparison"),
+        ):
+            lines += [f"**{title}.** {i[key]}", ""]
+        if i.get("strengths"):
+            lines += ["**Strengths**", ""] + [f"- {s}" for s in i["strengths"]] + [""]
+        if i.get("concerns"):
+            lines += ["**Concerns**", ""] + [f"- {s}" for s in i["concerns"]] + [""]
+        lines += [
+            f"**Overall assessment:** {i['overall_assessment'].replace('_', ' ')} (confidence: {i['confidence']})",
+            "",
+        ]
+        summary = i["summary"]
+        limitations.extend(i.get("data_gaps", []))
+        if fundamental.get("ungrounded_numbers"):
+            limitations.append(
+                "The generated text contains numbers that do not match any calculated metric: "
+                + ", ".join(fundamental["ungrounded_numbers"])
+                + ". Rely on the tables above."
+            )
+        if fundamental.get("llm_error"):
+            limitations.append("The LLM interpretation failed, so a rule-based explanation was used.")
+    else:
+        lines += [f"Fundamental analysis unavailable: {failures.get('fundamental_analysis', 'unknown error')}", ""]
+        limitations.append("Fundamental analysis could not be completed.")
+
+    if not summary and market_data:
+        s = market_data["summary"]
+        summary = (
+            f"{name} closed at {_num(s.get('last_close'))} on {s.get('last_date')}, "
+            f"a {_pct(s.get('period_return'))} change over the analysis period."
+        )
+
+    limitations.append(PENDING_MODULES)
+
+    lines += ["## Data limitations and uncertainty", ""] + [f"- {item}" for item in limitations] + [""]
+
+    lines += ["## Sources", ""]
+    for src in sources:
+        url = f" - {src['source_url']}" if src.get("source_url") else ""
+        lines.append(f"- {src['title']}{url} (retrieved {src['retrieved_at']})")
+    lines += [
+        "",
+        "---",
+        "_Generated automatically for research and education. Not investment advice. "
+        "Calculated metrics come from provider data; interpretations are model-generated._",
+    ]
+    return "\n".join(lines), summary, "\n".join(f"- {item}" for item in limitations)

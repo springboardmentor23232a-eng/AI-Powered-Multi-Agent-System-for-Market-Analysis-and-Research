@@ -1,0 +1,48 @@
+"""SQLAlchemy engine and session management."""
+
+from collections.abc import Iterator
+
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.config import get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+engine: Engine | None = None
+SessionLocal: sessionmaker[Session] | None = None
+
+
+def init_engine(database_url: str | None = None) -> Engine:
+    """(Re)create the engine and session factory. Tests call this with a SQLite URL."""
+    global engine, SessionLocal
+    url = database_url or get_settings().database_url
+    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+    engine = create_engine(url, pool_pre_ping=True, connect_args=connect_args)
+    SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    return engine
+
+
+def create_tables() -> None:
+    # Import models so they register with Base.metadata
+    from app import models  # noqa: F401
+
+    assert engine is not None, "init_engine() must be called first"
+    Base.metadata.create_all(bind=engine)
+
+
+def new_session() -> Session:
+    assert SessionLocal is not None, "init_engine() must be called first"
+    return SessionLocal()
+
+
+def get_db() -> Iterator[Session]:
+    db = new_session()
+    try:
+        yield db
+    finally:
+        db.close()
