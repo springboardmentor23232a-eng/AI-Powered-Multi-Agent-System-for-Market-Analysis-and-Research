@@ -68,9 +68,13 @@ def article(title, days_ago=1, url=None, now=None):
 FIN = {
     "profile": {"longName": "Test Co", "sharesOutstanding": 5.0},
     "annual": [
-        {"year": 2025, "revenue": 100.0, "operating_income": 20.0, "net_income": 15.0,
-         "total_debt": 30.0, "total_equity": 80.0},
-        {"year": 2024, "revenue": 90.0, "operating_income": 18.0, "net_income": 13.0,
-         "total_debt": 25.0, "total_equity": 70.0},
+        {"year": 2025, "revenue": 100.0, "gross_profit": 45.0, "operating_income": 20.0, "net_income": 15.0,
+         "total_assets": 150.0, "total_liabilities": 70.0, "total_debt": 30.0, "total_equity": 80.0,
+         "cash": 25.0, "interest_expense": 2.0, "current_assets": 60.0, "current_liabilities": 30.0,
+         "operating_cash_flow": 18.0, "capital_expenditure": 4.0, "free_cash_flow": 14.0},
+        {"year": 2024, "revenue": 90.0, "gross_profit": 40.0, "operating_income": 18.0, "net_income": 13.0,
+         "total_assets": 135.0, "total_liabilities": 65.0, "total_debt": 25.0, "total_equity": 70.0,
+         "cash": 20.0, "interest_expense": 2.0, "current_assets": 55.0, "current_liabilities": 28.0,
+         "operating_cash_flow": 16.0, "capital_expenditure": 4.0, "free_cash_flow": 12.0},
     ],
 }

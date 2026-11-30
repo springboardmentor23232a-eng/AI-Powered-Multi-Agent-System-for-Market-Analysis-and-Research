@@ -121,7 +121,7 @@ class TechnicalAgent:
             "1Y return": pct(ind.get("return_1y")),
         }
         facts = {k: v for k, v in facts.items() if v != "n/a"}
-        summary = ctx.llm.summarize(self.name, facts)
+        summary = f"{trend_label} trend. " + ctx.llm.summarize(self.name, facts)
         if conditions:
             summary += " " + "; ".join(conditions) + "."
         b.interpret(summary, key="summary")

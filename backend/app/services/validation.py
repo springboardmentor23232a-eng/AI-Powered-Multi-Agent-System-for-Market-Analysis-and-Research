@@ -153,4 +153,16 @@ def validate_financials(payload: dict, expected_currency: str | None = None) -> 
     if n:
         issues.append(Issue(code="non_positive_equity", severity="warning",
                             message="Non-positive equity makes ROE and P/B unreliable", count=n))
+    n_neg_rev = sum(1 for y in annual if (y.get("revenue") is not None and y["revenue"] < 0))
+    if n_neg_rev:
+        issues.append(Issue(code="negative_revenue", severity="warning",
+                            message="Negative revenue reported in annual statement", count=n_neg_rev))
+    n_ni_gt_rev = sum(
+        1 for y in annual
+        if y.get("revenue") is not None and y.get("net_income") is not None
+        and ((y["revenue"] > 0 and y["net_income"] > y["revenue"]) or (y["revenue"] <= 0 and y["net_income"] > 0))
+    )
+    if n_ni_gt_rev:
+        issues.append(Issue(code="net_income_exceeds_revenue", severity="warning",
+                            message="Net income exceeds revenue in annual statement", count=n_ni_gt_rev))
     return issues
