@@ -11,6 +11,7 @@ import WatchlistPage from './pages/WatchlistPage';
 import PreferencesPage from './pages/PreferencesPage';
 import ProfilePage from './pages/ProfilePage';
 import StockExplorerPage from './pages/StockExplorerPage';
+import AgentRunnerPage from './pages/AgentRunnerPage';
 
 // Protected Route Component
 const ProtectedRoute = ({ children }) => {
@@ -82,6 +83,11 @@ export default function App() {
           >
             <Route path="/dashboard" element={<DashboardOverviewPage />} />
             <Route path="/explorer" element={<StockExplorerPage />} />
+            <Route path="/agents/market-data" element={<AgentRunnerPage agentType="market-data" />} />
+            <Route path="/agents/fundamental" element={<AgentRunnerPage agentType="fundamental" />} />
+            <Route path="/agents/technical" element={<AgentRunnerPage agentType="technical" />} />
+            <Route path="/agents/news" element={<AgentRunnerPage agentType="news" />} />
+            <Route path="/agents/risk" element={<AgentRunnerPage agentType="risk" />} />
             <Route path="/history" element={<ResearchHistoryPage />} />
             <Route path="/history/:taskId/report" element={<ReportViewPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />
