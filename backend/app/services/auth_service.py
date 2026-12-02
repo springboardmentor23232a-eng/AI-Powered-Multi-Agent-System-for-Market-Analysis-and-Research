@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.rate_limiter import login_rate_limiter
@@ -72,10 +73,15 @@ class AuthService:
     ) -> dict:
         """Verify user credentials, rate limit failures, generate JWT and set secure cookie."""
         # Check brute force rate limit by client IP and email
-        rate_key = f"{client_ip}:{login_data.email.lower().strip()}"
+        identifier = login_data.email.lower().strip()
+        rate_key = f"{client_ip}:{identifier}"
         login_rate_limiter.check_rate_limit(rate_key)
 
-        user = db.query(User).filter(User.email == login_data.email.lower().strip()).first()
+        user = (
+            db.query(User)
+            .filter(or_(func.lower(User.email) == identifier, func.lower(User.full_name) == identifier))
+            .first()
+        )
         if not user or not verify_password(login_data.password, user.password_hash):
             login_rate_limiter.record_failure(rate_key)
             raise HTTPException(

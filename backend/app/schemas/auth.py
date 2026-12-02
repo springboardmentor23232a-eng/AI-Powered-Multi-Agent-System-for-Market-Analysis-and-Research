@@ -16,7 +16,7 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr = Field(..., description="User email address")
+    email: str = Field(..., min_length=1, description="User email address or full name")
     password: str = Field(..., min_length=1, description="Account password")
 
 

@@ -247,6 +247,18 @@ def evaluate_technical_conditions(df_ind: pd.DataFrame) -> Dict[str, Any]:
             "description": f"Close ({close}) is {'above' if above else 'below'} SMA-50 ({sma50}).",
         })
 
+    # 2b. Price vs SMA-200 (Long-Term Trend)
+    if close is not None and sma200 is not None:
+        above_200 = close > sma200
+        conditions.append({
+            "id": "price_vs_sma200",
+            "name": "Long-Term Trend (Price vs SMA-200)",
+            "category": "Moving Average",
+            "signal": "Bullish" if above_200 else "Bearish",
+            "triggered": True,
+            "description": f"Close ({close}) is {'above' if above_200 else 'below'} SMA-200 ({sma200}).",
+        })
+
     # 3. Golden Cross / Death Cross (SMA-50 vs SMA-200)
     if sma50 is not None and sma200 is not None:
         golden = sma50 > sma200
@@ -352,6 +364,20 @@ def evaluate_technical_conditions(df_ind: pd.DataFrame) -> Dict[str, Any]:
                 "triggered": True,
                 "description": f"Latest volume ({int(vol):,}) is {ratio}x the 20-day average ({int(vol_avg):,}).",
             })
+
+    # 8. Volatility Regime Condition
+    vol_metrics = compute_volatility_metrics(df_ind)
+    ann_vol = vol_metrics.get("annualized_volatility_pct")
+    if ann_vol is not None:
+        regime = vol_metrics.get("volatility_regime", "Moderate")
+        conditions.append({
+            "id": "volatility_regime",
+            "name": f"Historical Volatility Regime ({regime})",
+            "category": "Volatility",
+            "signal": "Neutral",
+            "triggered": True,
+            "description": f"Annualized historical volatility is {ann_vol}% ({regime} regime; max drawdown {vol_metrics.get('max_drawdown_pct')}%).",
+        })
 
     bullish_count = sum(1 for c in conditions if c["signal"] == "Bullish")
     bearish_count = sum(1 for c in conditions if c["signal"] == "Bearish")

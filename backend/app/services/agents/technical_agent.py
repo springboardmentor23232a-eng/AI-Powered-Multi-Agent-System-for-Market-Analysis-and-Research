@@ -132,6 +132,7 @@ class TechnicalAnalysisAgent(BaseResearchAgent):
                 "sma_200": _opt_round(row.get("sma_200"), 2),
                 "ema_12": _opt_round(row.get("ema_12"), 2),
                 "ema_26": _opt_round(row.get("ema_26"), 2),
+                "ema_50": _opt_round(row.get("ema_50"), 2),
                 "rsi_14": _opt_round(row.get("rsi_14"), 2),
                 "macd": _opt_round(row.get("macd"), 4),
                 "macd_signal": _opt_round(row.get("macd_signal"), 4),

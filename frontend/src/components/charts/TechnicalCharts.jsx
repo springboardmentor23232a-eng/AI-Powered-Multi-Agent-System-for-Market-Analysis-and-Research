@@ -47,6 +47,7 @@ export default function TechnicalCharts({ chartSeries = [], ticker = '', currenc
     sma200: true,
     ema12: false,
     ema26: false,
+    ema50: false,
   });
 
   if (!chartSeries || chartSeries.length === 0) {
@@ -68,6 +69,7 @@ export default function TechnicalCharts({ chartSeries = [], ticker = '', currenc
   const sma200 = chartSeries.map((d) => d.sma_200);
   const ema12 = chartSeries.map((d) => d.ema_12);
   const ema26 = chartSeries.map((d) => d.ema_26);
+  const ema50 = chartSeries.map((d) => d.ema_50);
   const rsi14 = chartSeries.map((d) => d.rsi_14);
   const macd = chartSeries.map((d) => d.macd);
   const macdSig = chartSeries.map((d) => d.macd_signal);
@@ -155,6 +157,17 @@ export default function TechnicalCharts({ chartSeries = [], ticker = '', currenc
       y: ema26,
       name: 'EMA 26',
       line: { color: '#4F46E5', width: 1.4, dash: 'dash' },
+      yaxis: 'y',
+    });
+  }
+  if (overlays.ema50 && ema50.some((v) => v !== null)) {
+    priceTraces.push({
+      type: 'scatter',
+      mode: 'lines',
+      x: dates,
+      y: ema50,
+      name: 'EMA 50',
+      line: { color: '#0F766E', width: 1.5, dash: 'dashdot' },
       yaxis: 'y',
     });
   }
@@ -329,6 +342,7 @@ export default function TechnicalCharts({ chartSeries = [], ticker = '', currenc
             { key: 'sma200', label: 'SMA 200', color: 'text-pink-800 bg-pink-50 border-pink-200' },
             { key: 'ema12', label: 'EMA 12', color: 'text-sky-800 bg-sky-50 border-sky-200' },
             { key: 'ema26', label: 'EMA 26', color: 'text-violet-800 bg-violet-50 border-violet-200' },
+            { key: 'ema50', label: 'EMA 50', color: 'text-teal-800 bg-teal-50 border-teal-200' },
           ].map((item) => (
             <button
               key={item.key}

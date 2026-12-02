@@ -167,16 +167,16 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-[11px] font-mono font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
-                Email Address
+                Email Address or Name
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                 <input
-                  type="email"
+                  type="text"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="analyst@quantagent.com"
+                  placeholder="Sasvanthu G or sasvanthu.g.2006@gmail.com"
                   className="w-full pl-10 pr-4 py-2.5 bg-[#FAF9F5] border border-[#DCD8CD] rounded-xl text-slate-900 placeholder:text-slate-400 text-sm focus:bg-white focus:outline-none focus:border-[#0A624C]"
                 />
               </div>
