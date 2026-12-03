@@ -12,17 +12,18 @@ export function Card({ title, actions, children, className = '', id }) {
   )
 }
 
+// Colours come from the glass utilities in index.css
 const variants = {
-  primary: 'bg-orange-500 font-semibold text-ink-950 hover:bg-orange-400 disabled:bg-orange-500/30 disabled:text-ink-950/60',
-  secondary: 'border border-ink-600 bg-ink-900 text-beige-200 hover:bg-ink-800 disabled:text-beige-500',
-  danger: 'text-rose-400 hover:bg-rose-500/10',
-  ghost: 'text-beige-300 hover:bg-ink-800',
+  primary: 'glass glass-orange',
+  secondary: 'glass glass-dark',
+  danger: 'glass glass-danger',
+  ghost: 'glass glass-ghost',
 }
 
 export function Button({ variant = 'primary', className = '', ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium ${variants[variant]} ${className}`}
       {...props}
     />
   )

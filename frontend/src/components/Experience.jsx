@@ -14,13 +14,13 @@ export function useDetailed() {
 
 export function ViewToggle({ detailed, onChange }) {
   const btn = (on, text) =>
-    `rounded-md px-3 py-1 text-xs font-medium transition ${on ? 'bg-orange-500 text-ink-950' : 'text-beige-300 hover:text-beige-50'}`
+    `glass rounded-md px-3 py-1 text-xs font-medium ${on ? 'glass-orange' : 'glass-ghost'}`
   return (
-    <div className="inline-flex rounded-lg border border-ink-600 bg-ink-900 p-0.5" role="group" aria-label="Detail level">
-      <button className={btn(!detailed)} onClick={() => onChange(false)}>
+    <div className="inline-flex gap-1 rounded-lg border border-white/10 bg-white/[0.03] p-1 backdrop-blur" role="group" aria-label="Detail level">
+      <button className={btn(!detailed)} aria-pressed={!detailed} onClick={() => onChange(false)}>
         Simple
       </button>
-      <button className={btn(detailed)} onClick={() => onChange(true)}>
+      <button className={btn(detailed)} aria-pressed={detailed} onClick={() => onChange(true)}>
         Detailed
       </button>
     </div>

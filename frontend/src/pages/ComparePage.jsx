@@ -98,7 +98,7 @@ export default function ComparePage() {
             />
             <div className="mt-3 flex flex-wrap gap-2">
               {tickers.map((t, i) => (
-                <span key={t} className="inline-flex items-center gap-2 rounded-full border border-ink-600 bg-ink-850 py-1 pl-3 pr-1.5 text-sm">
+                <span key={t} className="glass glass-dark inline-flex cursor-default items-center gap-2 rounded-full py-1 pl-3 pr-1.5 text-sm">
                   <span className="h-2 w-2 rounded-full" style={{ background: LINE_COLORS[i % LINE_COLORS.length] }} />
                   {t}
                   <button

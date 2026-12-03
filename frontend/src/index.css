@@ -1,26 +1,87 @@
 @import "tailwindcss";
 
-/* Black / orange / beige theme.
+/* Black / white / lime theme.
    ink   = warm blacks for backgrounds and borders
    beige = text and soft highlights
-   orange (Tailwind's own scale) = accent and actions */
+   orange = the accent scale, remapped to lime (keeps existing class names working) */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  --color-ink-950: #0a0908;
-  --color-ink-900: #131110;
-  --color-ink-850: #1a1714;
-  --color-ink-800: #221e1a;
-  --color-ink-700: #2f2a24;
-  --color-ink-600: #443c33;
+  --color-ink-950: #0a0a0a;
+  --color-ink-900: #111111;
+  --color-ink-850: #141414;
+  --color-ink-800: #1c1c1c;
+  --color-ink-700: #2a2a2a;
+  --color-ink-600: #3d3d3d;
 
-  --color-beige-50: #fbf7ef;
-  --color-beige-100: #f3ead9;
-  --color-beige-200: #e6d8bd;
-  --color-beige-300: #d2bf9c;
-  --color-beige-400: #b3a07f;
-  --color-beige-500: #8c7b60;
+  --color-beige-50: #fafafa;
+  --color-beige-100: #f2f2f0;
+  --color-beige-200: #e0e0dc;
+  --color-beige-300: #c4c4bf;
+  --color-beige-400: #9a9a95;
+  --color-beige-500: #6f6f6b;
+
+  /* Accent: the whole app uses lime wherever it used orange */
+  --color-orange-50: #fafde8;
+  --color-orange-100: #f4fbc4;
+  --color-orange-200: #eefa9e;
+  --color-orange-300: #e9f77e;
+  --color-orange-400: #e0f55f;
+  --color-orange-500: #d7f25a;
+  --color-orange-600: #bdd84a;
+  --color-orange-700: #98ae3a;
+  --color-orange-800: #74852d;
+  --color-orange-900: #4f5a20;
+  --color-orange-950: #1f2410;
+
+  /* Public pages (landing + auth): white / lime / black.
+     lime is a FILL colour with black text - never use it as text on white. */
+  --color-lime: #d7f25a;
+  --color-lime-hover: #e4f77e;
+  --color-jet: #0a0a0a;
+  --color-jet-card: #141414;
+  --color-paper: #f5f5f0;
+  --color-mute: #6b6b6b;
+  --color-up: #4caf50;
+  --color-down: #e0592a;
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-float-slow: float 9s ease-in-out -3s infinite;
+  --animate-drift: drift 40s linear infinite;
+  --animate-flow: flow 14s ease-in-out infinite alternate;
 }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-200px, 0, 0); }
+}
+@keyframes flow {
+  from { transform: translate3d(-3%, 2%, 0); }
+  to { transform: translate3d(3%, -2%, 0); }
+}
+
+/* Scroll-in animation (see useReveal in pages/Landing.jsx) */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+  *, *::before, *::after { animation: none !important; }
+  html { scroll-behavior: auto; }
+}
+html { scroll-behavior: smooth; }
 
 html {
   color-scheme: dark;
@@ -28,11 +89,118 @@ html {
 
 body {
   @apply bg-ink-950 text-beige-100 antialiased;
-  background-image: radial-gradient(ellipse 80% 40% at 50% -10%, rgb(249 115 22 / 0.10), transparent 70%);
+  background-image: radial-gradient(ellipse 80% 40% at 50% -10%, rgb(215 242 90 / 0.10), transparent 70%);
   background-attachment: fixed;
   min-height: 100vh;
 }
 
 ::selection {
-  background: rgb(249 115 22 / 0.35);
+  background: rgb(215 242 90 / 0.35);
+}
+
+/* Auth background: the candle group slides along its own trend line, so the loop is seamless. */
+@keyframes candle-scroll {
+  to { transform: translate(var(--dx), var(--dy)); }
+}
+
+/* ---------- Glass buttons ----------
+   `glass` is the shared shape (blur, thin light border, inner top highlight, soft shadow,
+   hover lift, press state, focus ring, disabled look). A tint class sets the colours:
+   app:     glass-orange (primary) · glass-dark (secondary) · glass-tint · glass-danger · glass-ghost
+   public:  glass-lime · glass-jet · glass-outline */
+@utility glass {
+  background-color: var(--g-bg);
+  color: var(--g-fg);
+  border: 1px solid var(--g-border, rgb(255 255 255 / 0.14));
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
+  backdrop-filter: blur(12px) saturate(150%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 4px 14px var(--g-shadow, rgb(0 0 0 / 0.28));
+  transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  cursor: pointer;
+
+  &:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: var(--g-bg-hover, var(--g-bg));
+    transform: translateY(-1px);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 20px var(--g-shadow, rgb(0 0 0 / 0.32));
+  }
+  &:active:not(:disabled):not([aria-disabled='true']) {
+    transform: translateY(0) scale(0.98);
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.25), 0 1px 4px var(--g-shadow, rgb(0 0 0 / 0.25));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--g-ring, var(--color-orange-300));
+    outline-offset: 2px;
+  }
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.45;
+    filter: saturate(0.4);
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+@utility glass-orange {
+  --g-bg: rgb(215 242 90 / 0.85);
+  --g-bg-hover: rgb(228 247 126 / 0.95);
+  --g-fg: var(--color-ink-950);
+  --g-ring: var(--color-orange-300);
+  font-weight: 600;
+}
+@utility glass-dark {
+  --g-bg: rgb(255 255 255 / 0.06);
+  --g-bg-hover: rgb(255 255 255 / 0.12);
+  --g-fg: var(--color-beige-200);
+  --g-border: rgb(255 255 255 / 0.12);
+  --g-ring: var(--color-orange-300);
+}
+@utility glass-tint {
+  --g-bg: rgb(215 242 90 / 0.14);
+  --g-bg-hover: rgb(215 242 90 / 0.26);
+  --g-fg: var(--color-orange-200);
+  --g-border: rgb(215 242 90 / 0.35);
+  --g-ring: var(--color-orange-300);
+}
+@utility glass-danger {
+  --g-bg: rgb(244 63 94 / 0.1);
+  --g-bg-hover: rgb(244 63 94 / 0.2);
+  --g-fg: var(--color-rose-300);
+  --g-border: rgb(244 63 94 / 0.25);
+  --g-ring: var(--color-rose-300);
+}
+@utility glass-ghost {
+  --g-bg: rgb(255 255 255 / 0.02);
+  --g-bg-hover: rgb(255 255 255 / 0.08);
+  --g-fg: var(--color-beige-300);
+  --g-border: rgb(255 255 255 / 0.08);
+  --g-ring: var(--color-orange-300);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+/* Public pages */
+@utility glass-lime {
+  --g-bg: rgb(215 242 90 / 0.85);
+  --g-bg-hover: rgb(228 247 126 / 0.95);
+  --g-fg: var(--color-jet);
+  --g-border: rgb(255 255 255 / 0.35);
+  --g-shadow: rgb(120 140 20 / 0.28);
+  --g-ring: var(--color-lime);
+  font-weight: 600;
+}
+@utility glass-jet {
+  --g-bg: rgb(10 10 10 / 0.92);
+  --g-bg-hover: rgb(30 30 30 / 0.95);
+  --g-fg: #fff;
+  --g-border: rgb(255 255 255 / 0.15);
+  --g-shadow: rgb(0 0 0 / 0.22);
+  --g-ring: var(--color-jet);
+  font-weight: 600;
+}
+@utility glass-outline {
+  --g-bg: rgb(255 255 255 / 0.6);
+  --g-bg-hover: rgb(255 255 255 / 0.95);
+  --g-fg: var(--color-jet);
+  --g-border: rgb(10 10 10 / 0.18);
+  --g-shadow: rgb(0 0 0 / 0.08);
+  --g-ring: var(--color-jet);
 }

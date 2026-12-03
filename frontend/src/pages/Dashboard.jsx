@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Preferences, Research, Watchlist } from '../api'
+import { History, Preferences, Research, Watchlist } from '../api'
 import { useAuth } from '../auth'
 import StockSearch from '../components/StockSearch'
 import { RecentComparisons, RecentlyViewed } from '../components/History'
 import { Alert, Button, Card, Empty, Select, Spinner, StatusBadge } from '../components/ui'
-import { dateTime } from '../format'
+import { dateTime, timeAgo } from '../format'
 
 const AGENTS = [
   { module: 1, name: 'Workspace', text: 'Account, history, watchlist', live: true },
@@ -29,6 +29,42 @@ const SECTORS = {
   NYSE: [['Banks', ['JPM', 'BAC', 'WFC', 'GS']], ['Energy', ['XOM', 'CVX', 'COP']]],
 }
 
+// Empty-state helper: the user's own recently viewed stocks, each with one action button.
+function RecentStockList({ recent, actionLabel, onAction, busyKey }) {
+  if (recent === null) return <Spinner />
+  if (recent.length === 0) {
+    return (
+      <p className="mt-3 text-sm text-beige-400">
+        You haven't viewed any stocks yet. Pick one of the <a href="#popular" className="text-orange-400 hover:underline">Popular</a> chips above to get started.
+      </p>
+    )
+  }
+  return (
+    <div className="mt-4">
+      <p className="text-xs uppercase tracking-wide text-beige-500">Recently viewed</p>
+      <ul className="mt-1 divide-y divide-ink-800">
+        {recent.map((s) => {
+          const key = `${s.ticker}:${s.market}`
+          return (
+            <li key={s.search_id} className="flex items-center justify-between gap-2 py-2">
+              <Link to={`/stock/${s.market}/${encodeURIComponent(s.ticker)}`} className="min-w-0">
+                <p className="font-semibold text-beige-50">{s.ticker}</p>
+                <p className="truncate text-xs text-beige-400">
+                  {s.company_name ? `${s.company_name} · ` : ''}
+                  {s.market} · {timeAgo(s.last_viewed_at)}
+                </p>
+              </Link>
+              <Button variant="secondary" className="shrink-0 px-2.5 py-1 text-xs" disabled={busyKey === key} onClick={() => onAction(s)}>
+                {actionLabel}
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -38,6 +74,8 @@ export default function Dashboard() {
   const [prefMsg, setPrefMsg] = useState(null)
   const [watchlist, setWatchlist] = useState([])
   const [history, setHistory] = useState(null)
+  const [recent, setRecent] = useState(null)
+  const [busyKey, setBusyKey] = useState('')
   const [error, setError] = useState('')
 
   const loadHistory = useCallback(() => Research.list().then(setHistory).catch((e) => setError(e.message)), [])
@@ -53,6 +91,9 @@ export default function Dashboard() {
       .catch((e) => setError(e.message))
     loadWatchlist()
     loadHistory()
+    History.searches(6)
+      .then(setRecent)
+      .catch(() => setRecent([]))
   }, [loadHistory, loadWatchlist])
 
   // Refresh history while any task is still running
@@ -80,6 +121,25 @@ export default function Dashboard() {
     } catch (e) {
       setError(e.message)
     }
+  }
+
+  const addToWatchlist = async (s) => {
+    setBusyKey(`${s.ticker}:${s.market}`)
+    setError('')
+    try {
+      await Watchlist.add({ ticker: s.ticker, market: s.market })
+      await loadWatchlist()
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusyKey('')
+    }
+  }
+
+  const researchRecent = async (s) => {
+    setBusyKey(`${s.ticker}:${s.market}`)
+    await startResearch(s.ticker, s.market)
+    setBusyKey('')
   }
 
   const removeSaved = async (id) => {
@@ -111,10 +171,10 @@ export default function Dashboard() {
           {options.periods.find((p) => p.value === prefs.analysis_period)?.label.toLowerCase()} by default.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link to="/compare" className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-orange-400">
+          <Link to="/compare" className="glass glass-orange rounded-lg px-4 py-2 text-sm">
             Compare stocks
           </Link>
-          <a href="#search" className="rounded-lg border border-ink-600 px-4 py-2 text-sm font-medium text-beige-200 hover:border-orange-500/60">
+          <a href="#search" className="glass glass-dark rounded-lg px-4 py-2 text-sm font-medium">
             Research a stock
           </a>
         </div>
@@ -145,13 +205,13 @@ export default function Dashboard() {
           <div className="mt-5">
             <RecentlyViewed />
           </div>
-          <p className="mt-5 text-xs uppercase tracking-wide text-beige-500">Popular on {prefs.market}</p>
+          <p id="popular" className="mt-5 text-xs uppercase tracking-wide text-beige-500">Popular on {prefs.market}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {(POPULAR[prefs.market] || []).map((t) => (
               <Link
                 key={t}
                 to={`/stock/${prefs.market}/${encodeURIComponent(t)}`}
-                className="rounded-full border border-ink-600 bg-ink-850 px-3 py-1 text-sm text-beige-200 hover:border-orange-500/60 hover:text-orange-300"
+                className="glass glass-dark rounded-full px-3 py-1 text-sm"
               >
                 {t}
               </Link>
@@ -163,7 +223,7 @@ export default function Dashboard() {
               <Link
                 key={name}
                 to={`/compare?${new URLSearchParams({ tickers: list.join(','), market: prefs.market, period: prefs.analysis_period })}`}
-                className="rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-sm text-orange-200 hover:bg-orange-500/20"
+                className="glass glass-tint rounded-lg px-3 py-1.5 text-sm"
               >
                 {name} →
               </Link>
@@ -197,7 +257,10 @@ export default function Dashboard() {
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title={`Watchlist (${watchlist.length})`}>
           {watchlist.length === 0 ? (
-            <Empty>Save stocks from a stock page to find them here.</Empty>
+            <div>
+              <Empty>No stocks saved yet. Open a stock and click ☆ Add to watchlist.</Empty>
+              <RecentStockList recent={recent} actionLabel="Add to watchlist" onAction={addToWatchlist} busyKey={busyKey} />
+            </div>
           ) : (
             <ul className="divide-y divide-ink-800">
               {watchlist.map((s) => (
@@ -226,7 +289,10 @@ export default function Dashboard() {
           {history === null ? (
             <Spinner />
           ) : history.length === 0 ? (
-            <Empty>No research yet. Search for a stock to start.</Empty>
+            <div>
+              <Empty>No research yet. Open a stock and click Research to create a report.</Empty>
+              <RecentStockList recent={recent} actionLabel="Research →" onAction={researchRecent} busyKey={busyKey} />
+            </div>
           ) : (
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full text-sm">

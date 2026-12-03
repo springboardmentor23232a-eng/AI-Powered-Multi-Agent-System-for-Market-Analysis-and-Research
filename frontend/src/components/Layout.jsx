@@ -1,12 +1,12 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 
-export default function Layout() {
+export default function Layout({ children }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const signOut = async () => {
+    navigate('/', { replace: true })
     await logout()
-    navigate('/login')
   }
   const navClass = ({ isActive }) =>
     `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-ink-800 text-beige-50' : 'text-beige-300 hover:text-beige-50'}`
@@ -27,14 +27,14 @@ export default function Layout() {
               Compare
             </NavLink>
             <span className="mx-2 hidden text-sm text-beige-400 sm:inline">{user?.full_name}</span>
-            <button onClick={signOut} className="rounded-md px-3 py-1.5 text-sm text-beige-300 hover:bg-ink-800">
+            <button onClick={signOut} className="glass glass-ghost rounded-md px-3 py-1.5 text-sm">
               Sign out
             </button>
           </nav>
         </div>
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </div>
   )

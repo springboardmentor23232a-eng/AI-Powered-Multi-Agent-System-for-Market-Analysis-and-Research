@@ -3,7 +3,7 @@ import { trendColor } from './Badges'
 import { C, axis, baseLayout, loadPlotly, purgeChart } from './plotly'
 
 // One line per stock, rebased to 100 at the start of the period, labelled with the trend model's verdict
-export const LINE_COLORS = ['#f97316', '#e6d8bd', '#fdba74', '#c2410c', '#a8a29e', '#fb923c']
+export const LINE_COLORS = ['#D7F25A', '#FFFFFF', '#8FA63A', '#9a9a95', '#ECFA9E', '#6f6f6b']
 
 export default function CompareChart({ stocks, height = 460 }) {
   const el = useRef(null)
@@ -38,7 +38,7 @@ export default function CompareChart({ stocks, height = 460 }) {
       margin: { l: 50, r: 90, t: 30, b: 36 },
       xaxis: axis({ type: 'date' }),
       yaxis: axis({ title: { text: 'Rebased to 100', font: { color: C.axis } } }),
-      shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 100, y1: 100, line: { color: '#8c7b60', width: 1, dash: 'dot' } }],
+      shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 100, y1: 100, line: { color: '#6f6f6b', width: 1, dash: 'dot' } }],
       annotations,
     })
     loadPlotly().then((Plotly) => {

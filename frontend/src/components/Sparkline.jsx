@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
 // Tiny inline SVG line chart (no Plotly needed for small cards)
-export default function Sparkline({ values, color = '#f97316', width = 140, height = 40 }) {
+export default function Sparkline({ values, color = '#D7F25A', width = 140, height = 40 }) {
   const id = `sg${useId().replace(/:/g, '')}`
   const v = (values || []).filter((x) => x != null)
   if (v.length < 2) return <div style={{ width, height }} />

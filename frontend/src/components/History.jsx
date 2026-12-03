@@ -46,7 +46,7 @@ export function RecentComparisons({ limit = 6, refreshKey = 0, title = 'Previous
                           className="inline-flex items-center gap-1.5 rounded-full border border-ink-600 bg-ink-850 px-2.5 py-0.5 text-xs text-beige-100"
                           title={r?.label ? `${r.label}${r.period_return != null ? `, ${pct(r.period_return)}` : ''} when compared` : ''}
                         >
-                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: trendColor[r?.label] || '#8c7b60' }} />
+                          <span className="h-1.5 w-1.5 rounded-full" style={{ background: trendColor[r?.label] || '#6f6f6b' }} />
                           {t}
                         </span>
                       )
@@ -60,7 +60,7 @@ export function RecentComparisons({ limit = 6, refreshKey = 0, title = 'Previous
                 <div className="flex items-center gap-1">
                   <Link
                     to={compareUrl(c)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-ink-950 hover:bg-orange-400"
+                    className="glass glass-orange inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
                   >
                     Compare again <span aria-hidden>→</span>
                   </Link>

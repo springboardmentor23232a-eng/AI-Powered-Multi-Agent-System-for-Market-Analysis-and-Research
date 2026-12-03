@@ -59,7 +59,7 @@ export default function SimilarCompanies({ ticker, market, period }) {
                 <TrendBadge trend={s.ml_trend} showConfidence={false} />
               </div>
               <div className="mt-2">
-                <Sparkline values={s.series.map((p) => p.close)} color={trendColor[s.ml_trend?.label] || '#f97316'} width={200} />
+                <Sparkline values={s.series.map((p) => p.close)} color={trendColor[s.ml_trend?.label] || '#D7F25A'} width={200} />
               </div>
               <div className="mt-1 flex justify-between text-xs">
                 <span className="text-beige-400">{period} change</span>

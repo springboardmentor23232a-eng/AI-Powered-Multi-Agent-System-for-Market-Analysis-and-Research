@@ -1,0 +1,326 @@
+import { useEffect, useRef } from 'react'
+import { Link } from 'react-router-dom'
+
+// Adds the "in" class once the element scrolls into view (CSS handles the transition).
+function Reveal({ as: Tag = 'div', delay = 0, className = '', children, ...rest }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (typeof IntersectionObserver === 'undefined') {
+      el.classList.add('in')
+      return
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          el.classList.add('in')
+          io.disconnect()
+        }
+      },
+      { threshold: 0.12 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <Tag ref={ref} className={`reveal ${className}`} style={{ '--reveal-delay': `${delay}ms` }} {...rest}>
+      {children}
+    </Tag>
+  )
+}
+
+const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-jet'
+
+function Logo() {
+  return (
+    <Link to="/" className={`flex items-center gap-2 rounded-full ${focus}`}>
+      <span className="grid h-8 w-8 place-items-center rounded-full bg-lime" aria-hidden>
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="#0A0A0A">
+          <rect x="3" y="13" width="4" height="8" rx="1" />
+          <rect x="10" y="8" width="4" height="13" rx="1" />
+          <rect x="17" y="3" width="4" height="18" rx="1" />
+        </svg>
+      </span>
+      <span className="text-sm font-semibold tracking-tight text-jet sm:text-base">Multi-Agent Stock Research</span>
+    </Link>
+  )
+}
+
+function Navbar() {
+  const link = `rounded-full px-3 py-1.5 text-sm text-mute transition hover:text-jet ${focus}`
+  return (
+    <header className="sticky top-0 z-30 border-b border-black/5 bg-white/80 backdrop-blur">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <Logo />
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Sections">
+          <a href="#features" className={link}>Features</a>
+          <a href="#how" className={link}>How it works</a>
+          <a href="#models" className={link}>Models</a>
+        </nav>
+        <div className="flex items-center gap-2">
+          <Link to="/login" className="glass glass-outline rounded-full px-4 py-2 text-sm font-medium">
+            Sign in
+          </Link>
+          <Link to="/register" className="glass glass-jet rounded-full px-4 py-2 text-sm">
+            Get started
+          </Link>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+const BADGE = {
+  Rising: 'bg-up/15 text-[#2e7d32]',
+  Stable: 'bg-amber-400/20 text-amber-800',
+  Dropping: 'bg-down/15 text-[#b8421a]',
+}
+
+// Decorative mock of the comparison page. Generic labels and shapes only, no real data.
+function MockCompare() {
+  const rows = [
+    { name: 'Stock A', label: 'Rising', color: '#4CAF50', d: 'M0 46 L20 42 L40 44 L60 34 L80 30 L100 20 L120 12' },
+    { name: 'Stock B', label: 'Stable', color: '#D9A400', d: 'M0 32 L20 34 L40 31 L60 33 L80 31 L100 32 L120 31' },
+    { name: 'Stock C', label: 'Dropping', color: '#E0592A', d: 'M0 14 L20 18 L40 22 L60 21 L80 32 L100 40 L120 48' },
+  ]
+  return (
+    <div className="w-full max-w-[19rem] rounded-3xl bg-white p-4 shadow-2xl shadow-black/15" aria-hidden>
+      <p className="text-xs font-semibold text-jet">Compare stocks</p>
+      <p className="text-[10px] text-mute">Each line starts at 100</p>
+      <svg viewBox="0 0 120 60" className="mt-2 h-24 w-full" preserveAspectRatio="none">
+        {[15, 30, 45].map((y) => (
+          <line key={y} x1="0" x2="120" y1={y} y2={y} stroke="#0A0A0A" strokeOpacity="0.07" />
+        ))}
+        {rows.map((r) => (
+          <path key={r.name} d={r.d} fill="none" stroke={r.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
+      <ul className="mt-2 space-y-1.5">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-2 text-jet">
+              <span className="h-2 w-2 rounded-full" style={{ background: r.color }} />
+              {r.name}
+            </span>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${BADGE[r.label]}`}>{r.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// [x, wick top, wick bottom, body top, body bottom, up?]
+const CANDLES = [
+  [10, 52, 78, 58, 72, 0], [24, 46, 74, 50, 68, 1], [38, 50, 70, 54, 64, 0], [52, 40, 66, 44, 60, 1],
+  [66, 34, 60, 38, 54, 1], [80, 38, 62, 42, 58, 0], [94, 26, 54, 30, 48, 1], [108, 18, 46, 22, 40, 1],
+  [122, 22, 44, 26, 38, 0], [136, 10, 36, 14, 30, 1],
+]
+
+function MockCandles() {
+  return (
+    <div className="w-full max-w-[16rem] rounded-3xl bg-jet-card p-4 text-white shadow-2xl shadow-black/30" aria-hidden>
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold">Stock A</p>
+        <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-semibold text-jet">Rising</span>
+      </div>
+      <svg viewBox="0 0 146 90" className="mt-2 h-24 w-full">
+        {CANDLES.map(([x, wt, wb, bt, bb, up]) => (
+          <g key={x} fill={up ? '#4CAF50' : '#E0592A'} stroke={up ? '#4CAF50' : '#E0592A'}>
+            <line x1={x} x2={x} y1={wt} y2={wb} strokeWidth="1.5" />
+            <rect x={x - 4} y={bt} width="8" height={bb - bt} rx="1.5" />
+          </g>
+        ))}
+      </svg>
+      <p className="mt-1 text-[10px] text-white/50">Trend model · last 20 trading days</p>
+    </div>
+  )
+}
+
+function Doodle() {
+  return (
+    <svg viewBox="0 0 220 160" className="pointer-events-none absolute -bottom-6 left-[58%] hidden h-24 w-40 text-jet lg:block" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M10 118 C 50 150, 150 140, 196 48" />
+      <path d="M196 48 L 176 60 M196 48 L 203 72" />
+    </svg>
+  )
+}
+
+function Hero() {
+  return (
+    <section className="mx-auto max-w-6xl px-4 pt-6 sm:pt-8">
+      <div className="relative overflow-hidden rounded-[2rem] bg-lime px-6 py-10 sm:px-12 sm:py-16 lg:rounded-[2.5rem]">
+        <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
+          <div className="relative">
+            <h1 className="text-4xl font-bold leading-[1.05] tracking-tight text-jet sm:text-6xl">
+              Research stocks with a team of AI agents <span aria-hidden>✦</span>
+            </h1>
+            <p className="mt-5 max-w-md text-base text-jet/80 sm:text-lg">
+              Market data, financial health and technical trends in one place, every number backed by a source.
+            </p>
+            <Link to="/register" className="glass glass-jet mt-8 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm">
+              Get started <span aria-hidden>→</span>
+            </Link>
+            <Doodle />
+          </div>
+          <div className="relative flex min-h-[19rem] items-center justify-center sm:min-h-[22rem]">
+            <div className="animate-float sm:-translate-x-10">
+              <MockCompare />
+            </div>
+            <div className="animate-float-slow absolute -bottom-4 right-0 hidden sm:block lg:right-[-1rem]">
+              <MockCandles />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const AGENTS = [
+  { name: 'Market Data', text: 'Prices, company profiles and data-quality checks.', state: 'Active' },
+  { name: 'Fundamental Analysis', text: 'Financial ratios plus a bankruptcy-risk model.', state: 'Active' },
+  { name: 'Technical Analysis', text: 'RSI, MACD, moving averages and a trend model.', state: 'Active', highlight: true },
+  { name: 'News & Sentiment', text: 'Headlines and tone for each company.', state: 'Coming soon' },
+  { name: 'Risk', text: 'Combined risk assessment across agents.', state: 'Coming soon' },
+]
+
+function HowItWorks() {
+  return (
+    <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:py-28">
+      <Reveal>
+        <h2 className="text-3xl font-bold tracking-tight text-jet sm:text-5xl">How it works</h2>
+        <p className="mt-3 max-w-xl text-mute">Each agent owns one part of the analysis. Together they write the report.</p>
+      </Reveal>
+      <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {AGENTS.map((a, i) => {
+          const soon = a.state === 'Coming soon'
+          return (
+            <Reveal
+              key={a.name}
+              delay={i * 80}
+              className={`rounded-[1.75rem] p-6 sm:p-7 ${a.highlight ? 'bg-lime text-jet' : soon ? 'border border-dashed border-black/15 bg-white text-jet/60' : 'bg-paper text-jet'}`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-jet/50">0{i + 1}</span>
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${a.highlight ? 'bg-jet text-white' : soon ? 'bg-black/5 text-mute' : 'bg-jet text-lime'}`}>
+                  {a.state}
+                </span>
+              </div>
+              <h3 className="mt-8 text-xl font-semibold">{a.name}</h3>
+              <p className={`mt-2 text-sm ${a.highlight ? 'text-jet/80' : 'text-mute'}`}>{a.text}</p>
+            </Reveal>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+const STATS = [
+  { value: '94.3%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
+  { value: '96.0%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
+  { value: '101', label: 'Automated tests', text: 'Backend checks run on every change.' },
+  { value: '100%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
+]
+
+function Validated() {
+  return (
+    <section id="models" className="scroll-mt-16 bg-jet py-20 text-white sm:py-28">
+      <div className="mx-auto max-w-6xl px-4">
+        <Reveal>
+          <p className="text-sm font-semibold text-lime">Models</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">Built on validated data</h2>
+          <p className="mt-3 max-w-xl text-white/60">Models are scored on held-out data, and the numbers you see are traceable.</p>
+        </Reveal>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STATS.map((s, i) => (
+            <Reveal key={s.label} delay={i * 80} className="rounded-[1.75rem] bg-jet-card p-6 ring-1 ring-white/10">
+              <p className="text-4xl font-bold tracking-tight text-lime sm:text-5xl">{s.value}</p>
+              <p className="mt-4 text-sm font-semibold text-white">{s.label}</p>
+              <p className="mt-1 text-sm text-white/60">{s.text}</p>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const FEATURES = [
+  { title: 'Multi-stock comparison', text: 'Put up to several stocks on one chart and see at a glance which are rising, stable or dropping.', tone: 'lime' },
+  { title: 'Similar companies', text: 'Open any stock and get suggestions for peers worth comparing it with.', tone: 'paper' },
+  { title: 'Research reports with sources', text: 'Agents write a report you can download, and every number points back to where it came from.', tone: 'paper' },
+  { title: 'Simple or detailed view', text: 'Plain-language explanations for new traders, full indicators and ratios for professionals.', tone: 'dark' },
+]
+const TONES = {
+  lime: 'bg-lime text-jet',
+  paper: 'bg-paper text-jet',
+  dark: 'bg-jet-card text-white',
+}
+
+function Features() {
+  return (
+    <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-20 sm:py-28">
+      <Reveal>
+        <h2 className="text-3xl font-bold tracking-tight text-jet sm:text-5xl">Everything you need to research a stock</h2>
+      </Reveal>
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        {FEATURES.map((f, i) => (
+          <Reveal key={f.title} delay={(i % 2) * 100} className={`flex min-h-52 flex-col justify-between rounded-[2rem] p-7 sm:p-9 ${TONES[f.tone]}`}>
+            <h3 className="text-2xl font-semibold tracking-tight">{f.title}</h3>
+            <p className={`mt-8 max-w-sm text-sm ${f.tone === 'dark' ? 'text-white/70' : 'text-jet/70'}`}>{f.text}</p>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const STACK = ['React', 'FastAPI', 'PostgreSQL', 'LangGraph', 'scikit-learn', 'Yahoo Finance data']
+
+function BuiltWith() {
+  return (
+    <section className="mx-auto max-w-6xl px-4 pb-20">
+      <Reveal className="text-center">
+        <p className="text-sm font-semibold uppercase tracking-widest text-mute">Built with</p>
+        <ul className="mt-5 flex flex-wrap justify-center gap-2.5">
+          {STACK.map((t) => (
+            <li key={t} className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-medium text-jet">{t}</li>
+          ))}
+        </ul>
+        <Link to="/register" className="glass glass-lime mt-10 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm">
+          Create your free account <span aria-hidden>→</span>
+        </Link>
+      </Reveal>
+    </section>
+  )
+}
+
+function Footer() {
+  return (
+    <footer className="border-t border-black/5 bg-paper">
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-mute sm:flex-row">
+        <Logo />
+        <p>For research and education. Not investment advice.</p>
+      </div>
+    </footer>
+  )
+}
+
+export default function Landing() {
+  return (
+    <div className="min-h-screen bg-white text-jet" style={{ colorScheme: 'light' }}>
+      <Navbar />
+      <main>
+        <Hero />
+        <HowItWorks />
+        <Validated />
+        <Features />
+        <BuiltWith />
+      </main>
+      <Footer />
+    </div>
+  )
+}
