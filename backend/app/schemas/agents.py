@@ -109,7 +109,56 @@ class FundamentalAnalysis(AgentOutputBase):
     peers: PeerComparison
 
 
-class AnalysisRequest(BaseModel):
-    """Query parameters shared by the agent endpoints."""
+# ---------- Technical Analysis Agent (Module 4) ----------
 
-    period: AnalysisPeriod = AnalysisPeriod.ONE_YEAR
+
+class IndicatorValue(BaseModel):
+    key: str
+    label: str
+    value: float | None
+    description: str
+
+
+class TechnicalCondition(BaseModel):
+    """One predefined rule, e.g. "price is above its 200-day average"."""
+
+    key: str
+    name: str
+    rule: str = Field(description="The exact rule that was checked")
+    triggered: bool
+    signal: Literal["bullish", "bearish", "neutral"]
+    detail: str = Field(description="The values behind the result")
+
+
+class ChartSeries(BaseModel):
+    """Indicator lines for the chart, aligned with `dates` (None where not yet defined)."""
+
+    dates: list[date]
+    close: list[float]
+    sma20: list[float | None]
+    sma50: list[float | None]
+    sma200: list[float | None]
+    ema20: list[float | None]
+    ema50: list[float | None]
+    rsi14: list[float | None]
+    macd: list[float | None]
+    macd_signal: list[float | None]
+    macd_histogram: list[float | None]
+    volatility20: list[float | None]
+
+
+class TechnicalAnalysis(AgentOutputBase):
+    period: AnalysisPeriod
+    as_of: date | None
+    currency: str
+    price: float | None
+    verdict: Literal["upward", "downward", "mixed", "insufficient_data"]
+    period_return: float | None
+    trend_slope: float | None = Field(description="Annualised slope of a straight-line fit through log prices")
+    trend_r2: float | None = Field(description="How closely prices followed that line (0-1)")
+    volatility: float | None = Field(description="Annualised historical volatility over the period")
+    period_high: float | None
+    period_low: float | None
+    indicators: list[IndicatorValue]
+    conditions: list[TechnicalCondition]
+    chart: ChartSeries
