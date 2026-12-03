@@ -8,7 +8,7 @@ LangGraph and scikit-learn.
 
 | Module | What it does | Machine learning |
 |---|---|---|
-| **1. Authentication & workspace** | Register/login (bcrypt + JWT in HTTP-only cookie, CSRF protection), research history, watchlist, preferences (market, period, new trader / professional) | - |
+| **1. Authentication & workspace** | Register/login (bcrypt + JWT in HTTP-only cookie, CSRF protection), research history, recently viewed stocks, saved comparisons with one-click "Compare again", watchlist, preferences (market, period, new trader / professional) | - |
 | **2. Stock search & market data** | Search by name or ticker, OHLCV history, company profiles, financial statements (Yahoo Finance via `yfinance`), NSE/BSE/NASDAQ/NYSE, data validation, sources with timestamps and hashes | Notebook 1 cleans the Kaggle NIFTY-50 dataset |
 | **3. Fundamental Analysis Agent** | Revenue & earnings, profitability, debt & stability, P/E, P/B, ROE and more, history, peer comparison (e.g. Infosys vs TCS, Wipro), missing/inconsistent data flags | Notebook 2: financial-stability classifier, **96.0%** test accuracy |
 | **4. Technical Analysis Agent** | SMA, EMA, RSI, MACD, volatility, trend, predefined conditions, indicator charts, **multi-stock comparison chart** and **similar-companies suggestions** | Notebook 3: Rising / Stable / Dropping classifier, **94.3%** test accuracy |
@@ -33,7 +33,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 97 tests
+cd backend && pytest                                   # 101 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -97,5 +97,7 @@ docs/             PROJECT_GUIDE.md
 | GET | `/api/market/{ticker}/similar?market=&period=` | Same-sector companies to suggest below an analysis |
 | POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history |
 | GET | `/api/research/{id}/report.md` | Markdown report download |
+| GET/POST/DELETE | `/api/history/searches` | Recently viewed stocks |
+| GET/POST | `/api/history/comparisons`, DELETE `/api/history/comparisons/{id}` | Saved comparisons ("Compare again") |
 
 Not investment advice. Indicators and model labels describe past data.

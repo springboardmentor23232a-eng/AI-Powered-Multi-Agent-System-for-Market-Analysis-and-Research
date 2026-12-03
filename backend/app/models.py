@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy.types import TypeDecorator
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -15,6 +16,29 @@ from app.database import Base
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class UTCDateTime(TypeDecorator):
+    """Timestamps always stored and returned in UTC.
+
+    PostgreSQL keeps the timezone, but SQLite drops it, which made browsers read UTC
+    times as local times (e.g. "5 h ago" in India for something just created).
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc)
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value
 
 
 class TaskStatus:
@@ -31,13 +55,15 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     preferences: Mapped["UserPreferences | None"] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
     saved_stocks: Mapped[list["SavedStock"]] = relationship(back_populates="user", cascade="all, delete-orphan")
     research_tasks: Mapped[list["ResearchTask"]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    search_history: Mapped[list["SearchHistory"]] = relationship(cascade="all, delete-orphan")
+    comparison_history: Mapped[list["ComparisonHistory"]] = relationship(cascade="all, delete-orphan")
 
 
 class UserPreferences(Base):
@@ -47,7 +73,7 @@ class UserPreferences(Base):
     market: Mapped[str] = mapped_column(String(16), default="NASDAQ")
     analysis_period: Mapped[str] = mapped_column(String(8), default="1Y")
     experience_level: Mapped[str] = mapped_column(String(16), default="beginner")  # beginner | professional
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, onupdate=utcnow)
 
     user: Mapped[User] = relationship(back_populates="preferences")
 
@@ -61,7 +87,7 @@ class SavedStock(Base):
     ticker: Mapped[str] = mapped_column(String(32))
     market: Mapped[str] = mapped_column(String(16))
     company_name: Mapped[str | None] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     user: Mapped[User] = relationship(back_populates="saved_stocks")
 
@@ -79,9 +105,9 @@ class ResearchTask(Base):
     peers: Mapped[list[str] | None] = mapped_column(JSON, default=None)
     status: Mapped[str] = mapped_column(String(16), default=TaskStatus.PENDING, index=True)
     error_message: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
     user: Mapped[User] = relationship(back_populates="research_tasks")
     agent_results: Mapped[list["AgentResult"]] = relationship(
@@ -104,7 +130,7 @@ class AgentResult(Base):
     status: Mapped[str] = mapped_column(String(16))  # "completed" | "failed"
     output_json: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     error_message: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     task: Mapped[ResearchTask] = relationship(back_populates="agent_results")
 
@@ -117,8 +143,8 @@ class SourceDocument(Base):
     source_type: Mapped[str] = mapped_column(String(32))  # price_history | company_profile | financial_statements | ...
     title: Mapped[str] = mapped_column(String(500))
     source_url: Mapped[str | None] = mapped_column(String(1000))
-    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    retrieved_at: Mapped[datetime] = mapped_column(UTCDateTime())
     content_hash: Mapped[str] = mapped_column(String(64))
 
     task: Mapped[ResearchTask] = relationship(back_populates="source_documents")
@@ -134,6 +160,39 @@ class ResearchReport(Base):
     report_content: Mapped[str] = mapped_column(Text)  # Markdown
     summary: Mapped[str] = mapped_column(Text)
     limitations: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     task: Mapped[ResearchTask] = relationship(back_populates="report")
+
+
+class SearchHistory(Base):
+    """Stocks a user has opened. One row per stock; revisiting updates the time and count."""
+
+    __tablename__ = "search_history"
+    __table_args__ = (UniqueConstraint("user_id", "ticker", "market", name="uq_search_user_ticker_market"),)
+
+    search_id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    ticker: Mapped[str] = mapped_column(String(32))
+    market: Mapped[str] = mapped_column(String(16))
+    company_name: Mapped[str | None] = mapped_column(String(255))
+    view_count: Mapped[int] = mapped_column(default=1)
+    last_viewed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+
+
+class ComparisonHistory(Base):
+    """Multi-stock comparisons a user has run, with the trend labels seen at the time."""
+
+    __tablename__ = "comparison_history"
+    __table_args__ = (UniqueConstraint("user_id", "market", "period", "tickers_key", name="uq_comparison_user_key"),)
+
+    comparison_id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    market: Mapped[str] = mapped_column(String(16))
+    period: Mapped[str] = mapped_column(String(8))
+    tickers: Mapped[list[str]] = mapped_column(JSON)  # in the order the user added them
+    tickers_key: Mapped[str] = mapped_column(String(255))  # sorted, comma-joined: same set = same comparison
+    results: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)  # [{ticker, name, label, period_return}]
+    view_count: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    last_viewed_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)

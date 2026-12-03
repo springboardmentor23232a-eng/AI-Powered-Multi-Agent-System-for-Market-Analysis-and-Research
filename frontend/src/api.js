@@ -105,3 +105,12 @@ export const Research = {
     URL.revokeObjectURL(url)
   },
 }
+
+export const History = {
+  searches: (limit = 10) => api(`/api/history/searches?limit=${limit}`),
+  recordSearch: (data) => api('/api/history/searches', { method: 'POST', body: data }),
+  clearSearches: () => api('/api/history/searches', { method: 'DELETE' }),
+  comparisons: (limit = 10) => api(`/api/history/comparisons?limit=${limit}`),
+  recordComparison: (data) => api('/api/history/comparisons', { method: 'POST', body: data }),
+  deleteComparison: (id) => api(`/api/history/comparisons/${id}`, { method: 'DELETE' }),
+}

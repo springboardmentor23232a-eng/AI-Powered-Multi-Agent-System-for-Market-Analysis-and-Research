@@ -191,3 +191,50 @@ class ResearchTaskDetail(ResearchTaskOut):
     agent_results: list[AgentResultOut] = []
     source_documents: list[SourceDocumentOut] = []
     report: ResearchReportOut | None = None
+
+
+# ---------- History (viewed stocks and comparisons) ----------
+
+
+class SearchHistoryCreate(BaseModel):
+    ticker: str = Field(min_length=1, max_length=32)
+    market: Market
+    company_name: str | None = Field(default=None, max_length=255)
+
+
+class SearchHistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    search_id: int
+    ticker: str
+    market: Market
+    company_name: str | None
+    view_count: int
+    last_viewed_at: datetime
+
+
+class ComparisonResult(BaseModel):
+    ticker: str = Field(min_length=1, max_length=32)
+    name: str | None = Field(default=None, max_length=255)
+    label: Literal["rising", "stable", "dropping"] | None = None
+    period_return: float | None = None
+
+
+class ComparisonHistoryCreate(BaseModel):
+    tickers: list[str] = Field(min_length=1, max_length=6)
+    market: Market
+    period: AnalysisPeriod
+    results: list[ComparisonResult] = Field(default=[], max_length=6)
+
+
+class ComparisonHistoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    comparison_id: int
+    market: Market
+    period: AnalysisPeriod
+    tickers: list[str]
+    results: list[ComparisonResult] | None
+    view_count: int
+    created_at: datetime
+    last_viewed_at: datetime

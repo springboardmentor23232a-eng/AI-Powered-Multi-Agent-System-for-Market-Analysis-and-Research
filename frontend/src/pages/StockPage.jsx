@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Market, Preferences, Research, Watchlist } from '../api'
+import { History, Market, Preferences, Research, Watchlist } from '../api'
 import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
 import { TrendBadge } from '../components/Badges'
@@ -40,6 +40,11 @@ export default function StockPage() {
       .then((items) => setSaved(items.find((s) => s.ticker === ticker.toUpperCase() && s.market === market) || null))
       .catch(() => {})
   }, [ticker, market])
+
+  // Save this stock in the user's "recently viewed" list
+  useEffect(() => {
+    if (profile) History.recordSearch({ ticker, market, company_name: profile.name }).catch(() => {})
+  }, [profile, ticker, market])
 
   useEffect(() => {
     if (!period) return

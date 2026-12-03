@@ -121,7 +121,7 @@ Never commit `backend/.env` (it holds your secret key) or the Kaggle data - both
 
 ```bash
 cd backend
-pytest              # 97 tests, about 15 seconds, no internet or API keys needed
+pytest              # 101 tests, about 15 seconds, no internet or API keys needed
 pytest -k ml        # only tests whose name contains "ml"
 pytest -x -q        # stop at first failure, quiet output
 ```
@@ -138,6 +138,7 @@ The tests use a fake data provider (`tests/fakes.py`), so they never call Yahoo 
 | `test_technical_agent.py` | Warm-up, conditions, overall signal rules, agent behaviour |
 | `test_ml.py` | Both models meet the accuracy targets and give sensible answers |
 | `test_comparison.py` | Multi-stock chart, similar companies, offline dataset provider, experience level |
+| `test_history.py` | Recently viewed stocks and saved comparisons: de-duplication, ordering, privacy, UTC timestamps |
 
 ### 2.3 Where things live
 
@@ -204,7 +205,8 @@ Jupyter notebooks -> trained models (joblib) -> loaded by app/ml/registry.py
 - Passwords are hashed with **bcrypt** (salted, slow by design). Registration rejects duplicate emails, weak passwords and mismatched confirmation.
 - Login issues a **JWT containing only the user ID and expiry**, stored in an **HTTP-only cookie** so JavaScript (and therefore an XSS attack) can't read it. Because browsers send cookies automatically, data-changing requests must also send a **CSRF token** (double-submit pattern).
 - Every protected endpoint gets the user from the verified token. Requests for another user's records return **404**, so record IDs can't even be probed.
-- Research tasks move through **Pending -> Processing -> Completed / Failed** and are listed per user. Watchlist entries are unique per user, ticker and market. Preferences hold market, analysis period and **experience level** (new trader / professional), which switches the UI between plain-language and detailed views.
+- Research tasks move through **Pending -> Processing -> Completed / Failed** and are listed per user. Opened stocks (**Recently viewed**) and comparisons (**Recent comparisons**, with a *Compare again* button) are saved per user too; reopening the same stocks updates the existing entry instead of duplicating it.
+- All timestamps are stored and returned in UTC, so each browser shows them in its own local time. Watchlist entries are unique per user, ticker and market. Preferences hold market, analysis period and **experience level** (new trader / professional), which switches the UI between plain-language and detailed views.
 
 **Evidence:** `test_auth.py` and `test_workspace.py` (expired and forged tokens rejected, CSRF enforced, cross-user access blocked).
 

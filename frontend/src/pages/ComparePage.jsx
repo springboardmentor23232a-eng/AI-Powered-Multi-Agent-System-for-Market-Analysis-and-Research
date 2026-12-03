@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Market, Preferences } from '../api'
+import { History, Market, Preferences } from '../api'
 import { TrendBadge } from '../components/Badges'
 import CompareChart, { LINE_COLORS } from '../components/CompareChart'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
+import { RecentComparisons } from '../components/History'
 import StockSearch from '../components/StockSearch'
-import { Alert, Card, Empty, Select, Spinner } from '../components/ui'
+import { Alert, Card, Select, Spinner } from '../components/ui'
 import { label, num, pct } from '../format'
 
 const PERIODS = [
@@ -25,6 +26,7 @@ export default function ComparePage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [detailed, setDetailed] = useDetailed()
+  const [saved, setSaved] = useState(0)
 
   useEffect(() => {
     Preferences.get()
@@ -49,7 +51,20 @@ export default function ComparePage() {
     setLoading(true)
     setError('')
     Market.compare(tickers, market, period)
-      .then(setData)
+      .then((res) => {
+        setData(res)
+        const ok = res.stocks.filter((s) => s.status === 'ok')
+        if (ok.length === 0) return
+        // Save to the user's comparison history (same stocks + period updates the existing entry)
+        History.recordComparison({
+          tickers: ok.map((s) => s.ticker),
+          market,
+          period,
+          results: ok.map((s) => ({ ticker: s.ticker, name: s.name, label: s.ml_trend?.label ?? null, period_return: s.period_return })),
+        })
+          .then(() => setSaved((n) => n + 1))
+          .catch(() => {})
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
   }, [tickers, market, period])
@@ -111,9 +126,12 @@ export default function ComparePage() {
       )}
 
       {tickers.length === 0 ? (
-        <Card>
-          <Empty>Add two or more stocks to compare them.</Empty>
-        </Card>
+        <RecentComparisons
+          limit={10}
+          refreshKey={saved}
+          title="Previous comparisons"
+          emptyText="Add two or more stocks above to compare them. Your comparisons are saved here."
+        />
       ) : loading && !data ? (
         <Card>
           <Spinner className="py-24" />
@@ -201,6 +219,8 @@ export default function ComparePage() {
                 </p>
               )}
             </Card>
+
+            <RecentComparisons limit={5} refreshKey={saved} title="Previous comparisons" />
 
             {!detailed && (
               <Card title="What these terms mean">

@@ -16,3 +16,13 @@ export function big(v) {
 export const dateTime = (iso) => (iso ? new Date(iso).toLocaleString() : '—')
 export const dateOnly = (iso) => (iso ? new Date(iso).toLocaleDateString() : '—')
 export const label = (s) => (s ? s.replace(/_/g, ' ') : '')
+
+export function timeAgo(iso) {
+  if (!iso) return ''
+  const s = (Date.now() - new Date(iso).getTime()) / 1000
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`
+  return new Date(iso).toLocaleDateString()
+}

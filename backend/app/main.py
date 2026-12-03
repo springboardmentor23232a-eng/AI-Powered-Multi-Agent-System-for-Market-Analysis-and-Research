@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app import database
 from app.config import get_settings
-from app.routers import auth, market, preferences, research, watchlist
+from app.routers import auth, history, market, preferences, research, watchlist
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -33,7 +33,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
     )
-    for r in (auth.router, preferences.router, watchlist.router, market.router, research.router):
+    for r in (auth.router, preferences.router, watchlist.router, market.router, research.router, history.router):
         app.include_router(r)
 
     @app.get("/api/health", tags=["health"])

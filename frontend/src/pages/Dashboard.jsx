@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Preferences, Research, Watchlist } from '../api'
 import { useAuth } from '../auth'
 import StockSearch from '../components/StockSearch'
+import { RecentComparisons, RecentlyViewed } from '../components/History'
 import { Alert, Button, Card, Empty, Select, Spinner, StatusBadge } from '../components/ui'
 import { dateTime } from '../format'
 
@@ -141,6 +142,9 @@ export default function Dashboard() {
             Search {prefs.market} by company name or ticker, then view prices or start a research task.
           </p>
           <StockSearch market={prefs.market} onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} />
+          <div className="mt-5">
+            <RecentlyViewed />
+          </div>
           <p className="mt-5 text-xs uppercase tracking-wide text-beige-500">Popular on {prefs.market}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {(POPULAR[prefs.market] || []).map((t) => (
@@ -262,6 +266,7 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+      <RecentComparisons limit={6} title="Recent comparisons" emptyText="Compare stocks to see them here, then reopen any comparison with one click." />
     </div>
   )
 }
