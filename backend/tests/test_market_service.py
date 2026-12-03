@@ -138,6 +138,15 @@ def test_alternative_row_names_are_used(service, provider):
     assert any(item.key == "total_revenue" for item in data.income_statement.items)
 
 
+def test_years_without_any_values_are_dropped(service, provider):
+    statements = provider.statements("AAPL")
+    statements["income"][pd.Timestamp("2022-03-31")] = float("nan")
+    provider.statements_override["AAPL"] = statements
+    data = service.get_financials("AAPL", Market.NASDAQ)
+    assert [p.year for p in data.income_statement.periods] == [2026, 2025, 2024, 2023]
+    assert all(len(item.values) == 4 for item in data.income_statement.items)
+
+
 def test_company_without_statements_is_not_found(service):
     with pytest.raises(SymbolNotFoundError):
         service.get_financials("NOSUCH", Market.NYSE)

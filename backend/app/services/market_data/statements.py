@@ -77,6 +77,14 @@ def normalise_statement(raw: pd.DataFrame | None, spec) -> tuple[FinancialStatem
             missing.append(label)
             continue
         items.append(StatementItem(key=key, label=label, values=values))
+
+    # Yahoo often adds an older year with almost nothing filled in; drop years where
+    # none of our items has a value.
+    keep = [i for i in range(len(periods)) if any(item.values[i] is not None for item in items)]
+    if len(keep) < len(periods):
+        periods = [periods[i] for i in keep]
+        for item in items:
+            item.values = [item.values[i] for i in keep]
     return FinancialStatement(periods=periods, items=items), missing
 
 
