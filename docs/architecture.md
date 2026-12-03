@@ -42,6 +42,27 @@ route (stocks.py) ──> MarketDataService ──> MarketDataProvider (YahooFin
                           └── DataSource(provider, url, retrieved_at) on every response
 ```
 
+## What Modules 3 and 4 added: the first two agents
+
+| Layer | Added |
+|---|---|
+| Frontend | Fundamentals and Technical tabs on the stock page (`components/analysis/`) |
+| API | `/agents/fundamental/{market}/{ticker}`, `/agents/technical/{market}/{ticker}?period=` |
+| Agents | `agents/fundamental/` (ratios, peers, agent) and `agents/technical/` (indicators, conditions, agent) |
+| Schemas | `schemas/agents.py`: `FundamentalAnalysis`, `TechnicalAnalysis` and their parts |
+
+```
+route (agents.py) ──> FundamentalAnalysisAgent ──┐
+                  └─> TechnicalAnalysisAgent ────┴──> MarketDataService (Module 2)
+```
+
+Both agents share one output pattern (`AgentOutputBase`): `status` (success / unavailable),
+`summary`, `findings` (each labelled fact / calculated / interpretation), `data_issues`,
+`limitations` and `sources`. This is what the Supervisor (Module 7) will check, store in
+`agent_results.output_json` and compare across agents. Agents never call the internet
+directly and never invent numbers: missing data gives `status = unavailable` or a `None`
+value with a note.
+
 ## Request flow example: adding a stock to the watchlist
 
 1. The React `WatchlistCard` calls `api.addToWatchlist(token, "RELIANCE", "NSE")`.

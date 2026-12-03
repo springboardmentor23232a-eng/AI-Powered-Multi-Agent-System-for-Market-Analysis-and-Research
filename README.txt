@@ -3,10 +3,11 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.3.0  (Modules 1-3 of 10 complete)
+Current version : 0.4.0  (Modules 1-4 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
                   Module 3 - Fundamental Analysis Agent                 - DONE
+                  Module 4 - Technical Analysis Agent                   - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -100,6 +101,28 @@ Formulas are tested by hand and against an independent dataset (Kaggle
 Details: docs/sprints/module-03.md
 
 -------------------------------------------------------------------------------
+2d. MODULE 4 - TECHNICAL ANALYSIS AGENT
+-------------------------------------------------------------------------------
+What works now (stock page -> Technical tab, or the API below):
+  - Indicators: SMA 20/50/200, EMA 20/50, RSI 14 (Wilder), MACD 12/26/9,
+    historical volatility (whole period and rolling 20 days).
+  - Trend: period return and a straight-line fit through log prices
+    (slope per year and R squared).
+  - 10 predefined technical conditions (price vs averages, golden / death
+    cross, short-term trend, RSI overbought / oversold, MACD crossovers,
+    52-week range, volatility regime), each with its rule and values.
+  - Verdict: upward trend, downward trend or mixed signals, by counting
+    bullish and bearish conditions.
+  - Charts: close price with switchable moving averages, RSI with the 30/70
+    lines, MACD with signal line and histogram.
+  - Indicators are computed with 300 extra days of history, so the 200-day
+    average is available from the first day of every chart.
+  - As the PDF requires, the agent states that indicators describe past
+    prices and are not predictions.
+Indicators are checked by hand, against a second implementation and against
+the open-source "ta" library. Details: docs/sprints/module-04.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -118,7 +141,8 @@ Database : PostgreSQL 16 (main), SQLite (optional for quick local runs and
            for tests)
 Frontend : React 19, Vite, JavaScript, Tailwind CSS, React Router,
            Plotly (plotly.js-finance-dist-min) for charts
-Testing  : pytest + FastAPI TestClient; Vitest + React Testing Library
+Testing  : pytest + FastAPI TestClient; Vitest + React Testing Library;
+           "ta" library as an outside reference for the indicator tests
 Tooling  : Docker Compose (database), GitHub Actions (CI), ESLint
 
 -------------------------------------------------------------------------------
@@ -135,10 +159,11 @@ stock-research-analyst/
         market_data/       Module 2: provider, symbols, validation, statements, service
     app/agents/
       fundamental/         Module 3: ratios.py, peers.py, agent.py
+      technical/           Module 4: indicators.py, conditions.py, agent.py
       api/deps.py          "who is the logged-in user?" dependency
       api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 168 automated backend tests (fake_market.py = offline data,
+    tests/                 196 automated backend tests (fake_market.py = offline data,
                            data/ = reference dataset for the ratio checks)
     alembic.ini
     pytest.ini
@@ -151,10 +176,10 @@ stock-research-analyst/
       auth/                login state, protected routes
       components/          Watchlist, Preferences, Research history, StockSearch,
                            AppHeader, charts/ (Plotly), stock/ (stock page cards),
-                           analysis/ (Fundamentals tab)
+                           analysis/ (Fundamentals and Technical tabs)
       hooks/               useApiData (loading data for a page)
       pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                25 automated frontend tests
+      test/                26 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
@@ -238,7 +263,8 @@ the watchlist, sign out and sign back in. Then type "infosys" in the search
 box, open INFY (NSE), switch between 1M and 5Y and look at the Data quality
 and Financial statements cards. Open RELIANCE on BSE to see a data quality
 warning for incomplete provider history. Finally open the Fundamentals tab
-of INFY and expand "How it is calculated" on any metric.
+of INFY and expand "How it is calculated" on any metric, and the Technical
+tab of AAPL (try 6M and 2Y, and switch the moving averages on and off).
 
 API endpoints (all under /api/v1):
   POST   /auth/register           create account
@@ -256,6 +282,7 @@ API endpoints (all under /api/v1):
   GET    /stocks/{market}/{ticker}/profile                     [token needed]
   GET    /stocks/{market}/{ticker}/financials                  [token needed]
   GET    /agents/fundamental/{market}/{ticker}                 [token needed]
+  GET    /agents/technical/{market}/{ticker}   ?period=1Y      [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -285,8 +312,8 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  168 passed
-  npm test       ->  Tests  25 passed (25)
+  pytest         ->  196 passed
+  npm test       ->  Tests  26 passed (26)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
@@ -299,7 +326,7 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [x] Module 1  User Authentication and Research Workspace
   [x] Module 2  Stock Search and Market Data Collection
   [x] Module 3  Fundamental Analysis Agent
-  [ ] Module 4  Technical Analysis Agent
+  [x] Module 4  Technical Analysis Agent
   [ ] Module 5  News and Sentiment Analysis Agent
   [ ] Module 6  Risk Analysis Agent
   [ ] Module 7  Supervisor Agent and Multi-Agent Orchestration
@@ -307,7 +334,7 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md to module-03.md
+Known issues: see docs/sprints/module-01.md to module-04.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
