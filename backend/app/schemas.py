@@ -3,6 +3,8 @@
 from datetime import datetime
 from typing import Any
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.market_data.markets import AnalysisPeriod, Market
@@ -78,17 +80,22 @@ class LoginResponse(BaseModel):
 # ---------- Preferences ----------
 
 
+ExperienceLevel = Literal["beginner", "professional"]
+
+
 class PreferencesOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     market: Market
     analysis_period: AnalysisPeriod
+    experience_level: ExperienceLevel = "beginner"
     updated_at: datetime | None = None
 
 
 class PreferencesUpdate(BaseModel):
     market: Market
     analysis_period: AnalysisPeriod
+    experience_level: ExperienceLevel = "beginner"
 
 
 class OptionOut(BaseModel):
@@ -99,6 +106,7 @@ class OptionOut(BaseModel):
 class PreferenceOptions(BaseModel):
     markets: list[OptionOut]
     periods: list[OptionOut]
+    experience_levels: list[OptionOut]
 
 
 # ---------- Watchlist ----------

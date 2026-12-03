@@ -20,3 +20,7 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+
+# Datasets: download from Kaggle (see data/README.md); regenerate processed data with notebook 1
+data/raw/
+data/processed/*.csv.gz

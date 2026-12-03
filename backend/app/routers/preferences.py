@@ -27,6 +27,10 @@ def options() -> PreferenceOptions:
     return PreferenceOptions(
         markets=[OptionOut(value=m.value, label=label) for m, label in MARKET_LABELS.items()],
         periods=[OptionOut(value=p.value, label=label) for p, label in PERIOD_LABELS.items()],
+        experience_levels=[
+            OptionOut(value="beginner", label="New trader - plain-language explanations"),
+            OptionOut(value="professional", label="Professional - full metrics and indicators"),
+        ],
     )
 
 
@@ -42,6 +46,7 @@ def update_preferences(
     prefs = get_or_create_preferences(db, user)
     prefs.market = body.market.value
     prefs.analysis_period = body.analysis_period.value
+    prefs.experience_level = body.experience_level
     db.commit()
     db.refresh(prefs)
     return prefs

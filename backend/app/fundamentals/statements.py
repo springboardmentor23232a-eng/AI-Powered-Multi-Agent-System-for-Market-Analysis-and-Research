@@ -32,6 +32,8 @@ BALANCE_FIELDS: dict[str, list[str]] = {
     "current_liabilities": ["Current Liabilities"],
     "cash": ["Cash And Cash Equivalents", "Cash Cash Equivalents And Short Term Investments"],
     "shares_outstanding": ["Ordinary Shares Number", "Share Issued"],
+    "inventory": ["Inventory"],
+    "net_ppe": ["Net PPE", "Gross PPE"],
 }
 
 CASH_FLOW_FIELDS: dict[str, list[str]] = {

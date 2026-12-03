@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-2.5-flash"
 
     # Market data
-    market_data_provider: str = "yfinance"
+    market_data_provider: str = "yfinance"  # "yfinance" (live) or "dataset" (offline NIFTY-50 data)
+    dataset_path: str = "../data/processed/nifty50_clean.csv.gz"
     market_data_cache_seconds: int = 900
     max_peers: int = 3
 

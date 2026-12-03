@@ -128,6 +128,18 @@ def _money(v: float | None, currency: str | None) -> str:
 # Rule-based interpretation (fallback and baseline)
 
 
+def _stability_sentence(m: FundamentalMetrics) -> str:
+    s = m.stability_model
+    if s is None:
+        return ""
+    if not s.available:
+        return f" The financial-stability model could not be applied: {s.reason}."
+    return (
+        f" The financial-stability model rates the balance sheet as {s.display.lower()} "
+        f"(distress-risk score {s.risk_probability * 100:.0f}%, flagged above {s.threshold * 100:.0f}%)."
+    )
+
+
 def rule_based_interpretation(m: FundamentalMetrics, peers: PeerComparison | None) -> FundamentalInterpretation:
     latest = m.latest
     cur = m.currency
@@ -233,6 +245,7 @@ def rule_based_interpretation(m: FundamentalMetrics, peers: PeerComparison | Non
         financial_stability=(
             f"Debt-to-equity {_x(latest.debt_to_equity)}, current ratio {_x(latest.current_ratio)}, "
             f"interest coverage {_x(latest.interest_coverage)}, free cash flow {_money(latest.free_cash_flow, cur)}."
+            + _stability_sentence(m)
         ),
         valuation=valuation_text,
         historical_performance="; ".join(hist_lines) if hist_lines else "Unavailable.",
@@ -258,7 +271,9 @@ Rules:
 - Separate facts (reported figures) from interpretation, and keep interpretation cautious.
 - Mention every data issue that limits the analysis in data_gaps.
 - Do not give buy/sell/hold recommendations or price targets.
-- overall_assessment must be "insufficient_data" if revenue or net income is unavailable."""
+- overall_assessment must be "insufficient_data" if revenue or net income is unavailable.
+- stability_model is a trained classifier comparing the balance sheet with companies that later went bankrupt;
+  mention its verdict and score in financial_stability, or why it was not applicable."""
 
 
 def _round_floats(obj: Any) -> Any:
@@ -280,6 +295,8 @@ def build_prompt(m: FundamentalMetrics, peers: PeerComparison | None) -> str:
         "valuation": m.valuation.model_dump(),
         "peer_comparison": peers.model_dump() if peers else None,
         "data_issues": [i.model_dump() for i in m.issues],
+        "stability_model": None if m.stability_model is None else m.stability_model.model_dump(
+            include={"available", "display", "risk_probability", "threshold", "reason"}),
     }
     return (
         "Analyse this company's fundamentals from the computed metrics below.\n\n"

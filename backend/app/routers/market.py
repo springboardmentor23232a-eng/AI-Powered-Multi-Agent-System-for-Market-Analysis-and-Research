@@ -8,6 +8,7 @@ from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, 
 from app.market_data.validation import summarize_prices, validate_price_history
 from app.models import User
 from app.technicals.analysis import WARMUP_FETCH, compute_technical_analysis
+from app.technicals.comparison import compare_stocks, similar_stocks
 
 router = APIRouter(prefix="/api/market", tags=["market data"])
 
@@ -32,6 +33,45 @@ def search(
     except ProviderError as exc:
         raise _handle(exc) from exc
     return {"query": q, "market": market, "results": [r.model_dump() for r in results]}
+
+
+@router.get("/compare")
+def compare(
+    tickers: str = Query(min_length=1, max_length=200, description="Comma-separated tickers, up to 6"),
+    market: Market = Market.NSE,
+    period: AnalysisPeriod = AnalysisPeriod.ONE_YEAR,
+    _: User = Depends(get_current_user),
+    provider: MarketDataProvider = Depends(get_provider),
+):
+    """Several stocks on one chart (rebased to 100), each labelled Rising / Stable / Dropping."""
+    items = compare_stocks(provider, tickers.split(","), market, period)
+    if not items:
+        raise HTTPException(status_code=422, detail="Give at least one ticker")
+    return {
+        "market": market,
+        "period": period,
+        "stocks": [i.model_dump(mode="json") for i in items],
+        "note": "Rebased: every line starts at 100, so the chart shows % change. Labels describe the last "
+        "20 trading days (trend model); they are not predictions.",
+    }
+
+
+@router.get("/{ticker}/similar")
+def similar(
+    ticker: str,
+    market: Market,
+    period: AnalysisPeriod = AnalysisPeriod.ONE_YEAR,
+    limit: int = Query(default=4, ge=1, le=6),
+    _: User = Depends(get_current_user),
+    provider: MarketDataProvider = Depends(get_provider),
+):
+    """Other companies in the same sector, to suggest below a company's analysis."""
+    try:
+        sector, items = similar_stocks(provider, ticker, market, period, limit)
+    except (InvalidTickerError, ProviderError) as exc:
+        raise _handle(exc) from exc
+    return {"ticker": ticker.upper(), "market": market, "sector": sector,
+            "stocks": [i.model_dump(mode="json") for i in items]}
 
 
 @router.get("/{ticker}/prices")

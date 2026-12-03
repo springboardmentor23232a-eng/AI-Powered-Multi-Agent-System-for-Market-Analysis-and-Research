@@ -1,0 +1,4 @@
+# For running the notebooks (python -m pip install -r notebooks/requirements.txt)
+-r ../backend/requirements.txt
+jupyter
+matplotlib

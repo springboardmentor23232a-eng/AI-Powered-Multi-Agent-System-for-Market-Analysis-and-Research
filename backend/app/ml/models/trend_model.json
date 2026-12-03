@@ -1,0 +1,71 @@
+{
+  "name": "Current-trend classifier (Rising / Stable / Dropping)",
+  "algorithm": "Logistic Regression",
+  "features": [
+    "rsi_14",
+    "macd_pct",
+    "macd_hist_pct",
+    "close_vs_ema12",
+    "ema12_vs_ema26",
+    "close_vs_sma20",
+    "close_vs_sma50",
+    "sma20_vs_sma50",
+    "roc_5",
+    "roc_10",
+    "stoch_k_14",
+    "volatility_20"
+  ],
+  "labels": [
+    "dropping",
+    "rising",
+    "stable"
+  ],
+  "window_days": 20,
+  "threshold": 0.03,
+  "label_definition": "Trend of the last 20 trading days: change implied by a least-squares line through log closing prices; rising > +3%, dropping < -3%, stable otherwise.",
+  "dataset": "NIFTY-50 Stock Market Data (2000-2021), Kaggle; cleaned in notebook 1",
+  "train_period": "2000-03-13 to 2016-12-30",
+  "test_period": "2017-01-31 to 2021-04-30",
+  "n_train": 180096,
+  "n_test": 51499,
+  "test_accuracy": 0.9430474378143265,
+  "test_macro_f1": 0.9411201163240985,
+  "per_stock_accuracy_min": 0.9257849666983825,
+  "all_results": {
+    "KNN": {
+      "train_accuracy": 1.0,
+      "test_accuracy": 0.8588,
+      "test_macro_f1": 0.8543
+    },
+    "Decision Tree": {
+      "train_accuracy": 0.8823,
+      "test_accuracy": 0.8631,
+      "test_macro_f1": 0.8589
+    },
+    "Random Forest": {
+      "train_accuracy": 0.9175,
+      "test_accuracy": 0.8947,
+      "test_macro_f1": 0.8911
+    },
+    "Gradient Boosting": {
+      "train_accuracy": 0.9699,
+      "test_accuracy": 0.9377,
+      "test_macro_f1": 0.9356
+    },
+    "Logistic Regression": {
+      "train_accuracy": 0.9433,
+      "test_accuracy": 0.943,
+      "test_macro_f1": 0.9411
+    },
+    "Ensemble (RF + GB + LR)": {
+      "train_accuracy": 0.957,
+      "test_accuracy": 0.9399,
+      "test_macro_f1": 0.9378
+    }
+  },
+  "forecast_baseline_accuracy": 0.384370236940557,
+  "caveats": [
+    "Describes the trend of the last 20 trading days; it is not a prediction of future prices.",
+    "Trained on large Indian (NIFTY-50) stocks; behaviour on small or illiquid stocks is untested."
+  ]
+}

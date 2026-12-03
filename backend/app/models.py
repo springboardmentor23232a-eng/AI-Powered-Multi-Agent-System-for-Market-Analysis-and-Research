@@ -46,6 +46,7 @@ class UserPreferences(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
     market: Mapped[str] = mapped_column(String(16), default="NASDAQ")
     analysis_period: Mapped[str] = mapped_column(String(8), default="1Y")
+    experience_level: Mapped[str] = mapped_column(String(16), default="beginner")  # beginner | professional
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     user: Mapped[User] = relationship(back_populates="preferences")

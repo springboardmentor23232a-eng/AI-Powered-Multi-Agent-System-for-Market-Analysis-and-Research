@@ -13,4 +13,8 @@ def get_market_data_provider() -> MarketDataProvider:
         from app.market_data.yfinance_provider import YFinanceProvider
 
         return YFinanceProvider(cache_seconds=settings.market_data_cache_seconds)
+    if settings.market_data_provider == "dataset":
+        from app.market_data.dataset_provider import get_dataset_provider
+
+        return get_dataset_provider(settings.dataset_path)
     raise RuntimeError(f"Unknown MARKET_DATA_PROVIDER: {settings.market_data_provider}")

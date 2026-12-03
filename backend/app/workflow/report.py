@@ -121,6 +121,16 @@ def build_report(
             f"| Max drawdown | {_pct(T['max_drawdown'])} |",
             f"| 52-week high / low | {_num(T['high_52w'])} / {_num(T['low_52w'])} |",
             "",
+        ]
+        ml = a.get("ml_trend")
+        if ml:
+            lines += [
+                f"**Trend model (machine learning):** {ml['display']} over the last {ml['window_days']} trading days "
+                f"({ml['confidence'] * 100:.0f}% confidence). Model: {ml['model']['algorithm']}, "
+                f"test accuracy {ml['model']['test_accuracy'] * 100:.1f}% on 2017-2021 data.",
+                "",
+            ]
+        lines += [
             "### Predefined conditions",
             "",
             "| Condition | Status | Suggests |",
@@ -183,6 +193,17 @@ def build_report(
             for label, key, fmt in rows:
                 lines.append(f"| {label} | " + " | ".join(fmt(y.get(key)) for y in shown) + " |")
             lines.append("")
+        sm = m.get("stability_model")
+        if sm and sm.get("available"):
+            lines += [
+                f"**Financial stability model (machine learning):** {sm['display']} - distress-risk score "
+                f"{sm['risk_probability'] * 100:.0f}% (flagged at {sm['threshold'] * 100:.0f}%). "
+                f"Model: {sm['model']['algorithm']}, test accuracy {sm['model']['test_accuracy'] * 100:.1f}%. "
+                "Trained on Taiwanese companies (1999-2009); indicative only.",
+                "",
+            ]
+        elif sm:
+            lines += [f"**Financial stability model:** not applied - {sm.get('reason')}.", ""]
         lines += [
             f"- **P/E:** {_x(val.get('pe_ratio'))}  ",
             f"- **P/B:** {_x(val.get('pb_ratio'))}  ",

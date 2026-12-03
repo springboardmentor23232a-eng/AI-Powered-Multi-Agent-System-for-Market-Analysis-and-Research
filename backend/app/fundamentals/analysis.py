@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app.fundamentals import ratios as r
 from app.fundamentals.statements import FiscalYear, standardize
 from app.market_data.base import CompanyProfile, FinancialStatements
+from app.ml.registry import StabilityPrediction, predict_stability
 
 _TREND_THRESHOLD = 0.02  # +/-2% counts as flat
 _STALE_DAYS = 15 * 31
@@ -81,6 +82,7 @@ class FundamentalMetrics(BaseModel):
     growth: GrowthSummary
     valuation: Valuation
     issues: list[DataIssue]
+    stability_model: StabilityPrediction | None = None  # trained distress-risk classifier (notebook 2)
 
     @property
     def latest(self) -> YearMetrics | None:
@@ -317,7 +319,13 @@ def compute_fundamental_metrics(
         valuation.pe_ratio = r.price_to_earnings(price, valuation.eps)
         valuation.pb_ratio = r.price_to_book(price, valuation.book_value_per_share)
 
+    try:
+        stability = predict_stability(years[-1].values) if years else None
+    except Exception as exc:  # a model problem must never break the analysis
+        stability = StabilityPrediction(available=False, reason=f"Model error: {exc}")
+
     return FundamentalMetrics(
+        stability_model=stability,
         ticker=profile.ticker,
         market=profile.market.value,
         company_name=profile.name,

@@ -162,6 +162,11 @@ def rule_based_interpretation(a: TechnicalAnalysis) -> TechnicalInterpretation:
         f"{a.ticker} closed at {_n(L.close)} {cur} on {L.date}, {_pct(T.period_return)} over the {period_label} window. "
         f"Technical signals {signal_word}: {len(S.bullish)} bullish and {len(S.bearish)} bearish conditions are met."
     )
+    if a.ml_trend is not None:
+        summary += (
+            f" The trend model classifies the last {a.ml_trend.window_days} trading days as "
+            f"{a.ml_trend.display} ({a.ml_trend.confidence * 100:.0f}% confidence)."
+        )
 
     confidence = (
         "low" if S.overall_signal == "insufficient_data" or a.bars_in_window < 20
@@ -193,6 +198,8 @@ Rules:
 - Never invent or recalculate numbers. Quote values as provided. Fractions are percentages
   (0.153 means 15.3%); RSI is already on a 0-100 scale.
 - overall_signal must equal the computed overall_signal you are given; explain why using the met conditions.
+- ml_trend_model is a trained classifier's label for the last 20 trading days (Rising/Stable/Dropping);
+  mention it in the summary with its confidence. It describes the recent trend, not the future.
 - RSI above {RSI_OVERBOUGHT} is overbought, below {RSI_OVERSOLD} oversold. Golden/death crosses are checked over the
   last {CROSS_LOOKBACK_MA} sessions, MACD crosses over the last {CROSS_LOOKBACK_MACD}.
 - If a value is null, say it is unavailable and why (see issues). List every issue in data_gaps.
@@ -211,6 +218,12 @@ def _llm_payload(a: TechnicalAnalysis) -> dict:
         "trend": a.trend.model_dump(),
         "conditions": [c.model_dump() for c in a.conditions],
         "computed_overall_signal": a.signals.overall_signal,
+        "ml_trend_model": None if a.ml_trend is None else {
+            "label": a.ml_trend.display,
+            "confidence": a.ml_trend.confidence,
+            "window_trading_days": a.ml_trend.window_days,
+            "model_test_accuracy": a.ml_trend.model.test_accuracy,
+        },
         "issues": a.issues,
     }
 
@@ -220,7 +233,7 @@ def build_prompt(a: TechnicalAnalysis) -> str:
 
 
 # Thresholds and window lengths the explanation may legitimately mention
-_ALLOWED_CONSTANTS = (14, 20, 26, 50, 52, 70, 30, 200, 252, 9, 12, 5, 1.5, 0.3, 365)
+_ALLOWED_CONSTANTS = (14, 20, 26, 50, 52, 70, 30, 200, 252, 9, 12, 5, 1.5, 0.3, 365, 3)
 
 
 # ---------------------------------------------------------------------------

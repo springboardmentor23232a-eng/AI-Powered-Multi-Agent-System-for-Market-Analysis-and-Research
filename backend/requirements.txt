@@ -11,3 +11,6 @@ pandas>=2.2
 numpy>=1.26
 google-genai>=1.0
 langgraph>=0.2
+# Pinned to the versions the models in app/ml/models were trained with
+scikit-learn==1.9.1
+joblib==1.6.0

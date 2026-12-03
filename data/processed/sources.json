@@ -1,0 +1,17 @@
+{
+  "dataset": "NIFTY-50 Stock Market Data (2000 - 2021)",
+  "author": "Rohan Rao (Kaggle)",
+  "url": "https://www.kaggle.com/datasets/rohanrao/nifty50-stock-market-data",
+  "coverage": "2000-01-03 to 2021-04-30",
+  "stocks": 49,
+  "rows": 234976,
+  "processed_on": "2026-12-03",
+  "processing": [
+    "dropped columns not part of OHLCV (Trades, Deliverable Volume, %Deliverble)",
+    "skipped empty files: INFRATEL",
+    "kept latest ticker for renamed companies",
+    "dropped rows before >180-day data gaps",
+    "back-adjusted 89 split/bonus events",
+    "validated with app.market_data.validation.validate_price_history"
+  ]
+}

@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.market_data.base import PriceBar
+from app.ml.registry import TrendPrediction, predict_trend_from_bars
 from app.market_data.markets import PERIOD_DAYS, AnalysisPeriod
 from app.technicals import indicators as ind
 
@@ -118,6 +119,7 @@ class TechnicalAnalysis(BaseModel):
     signals: SignalSummary
     series: list[IndicatorPoint]
     issues: list[str]
+    ml_trend: TrendPrediction | None = None  # trained Rising/Stable/Dropping classifier (notebook 3)
 
 
 def _r(v: float | None, digits: int = 4) -> float | None:
@@ -316,7 +318,16 @@ def compute_technical_analysis(
         for k, b in enumerate(bars)
         if k >= w0
     ]
+    try:
+        ml_trend = predict_trend_from_bars(bars)
+    except Exception as exc:  # a model problem must never break the analysis
+        ml_trend = None
+        issues.append(f"Trend model unavailable: {exc}")
+    if ml_trend is None and len(bars) >= 60:
+        issues.append("Trend model not loaded; run notebook 3 to create backend/app/ml/models/trend_model.joblib")
+
     return TechnicalAnalysis(
+        ml_trend=ml_trend,
         ticker=ticker,
         market=market,
         period=period.value,
