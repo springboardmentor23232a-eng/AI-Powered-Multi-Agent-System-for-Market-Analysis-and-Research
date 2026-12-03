@@ -26,6 +26,22 @@
 | Services | `user_service`, `watchlist_service`, `research_service` |
 | Database | All 7 tables created by the Alembic migration `0001_initial_schema` |
 
+## What Module 2 added
+
+| Layer | Added |
+|---|---|
+| Frontend | Header search box, `/stocks/:market/:ticker` page, Plotly price chart, data quality / profile / statements cards |
+| API | `/stocks/search`, `/stocks/{market}/{ticker}/history`, `/profile`, `/financials` |
+| Services | `services/market_data/`: `provider.py` (Yahoo via yfinance), `symbols.py`, `validation.py`, `statements.py`, `service.py` (cache + sources) |
+
+```
+route (stocks.py) ──> MarketDataService ──> MarketDataProvider (YahooFinanceProvider | FakeMarketProvider in tests)
+                          │
+                          ├── validation.validate_ohlcv()   clean + DataQualityReport
+                          ├── statements.normalise_statement()   fixed line items + missing list
+                          └── DataSource(provider, url, retrieved_at) on every response
+```
+
 ## Request flow example: adding a stock to the watchlist
 
 1. The React `WatchlistCard` calls `api.addToWatchlist(token, "RELIANCE", "NSE")`.

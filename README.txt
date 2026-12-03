@@ -3,8 +3,9 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.1.0  (Module 1 of 10 complete)
+Current version : 0.2.0  (Modules 1-2 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
+                  Module 2 - Stock Search and Market Data Collection    - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -46,10 +47,32 @@ What works now:
     Alembic migration.
 
 Limitations (planned for later modules):
-  - Ticker FORMAT is checked, but whether the company really exists is
-    checked only from Module 2 (market data).
+  - (Resolved in Module 2) The watchlist now also checks that the company
+    really exists on the chosen market.
   - Research history stays empty until Module 7 starts creating research
     tasks.
+
+-------------------------------------------------------------------------------
+2b. MODULE 2 - STOCK SEARCH AND MARKET DATA COLLECTION
+-------------------------------------------------------------------------------
+What works now:
+  - Search companies by name or ticker on NSE, BSE, NYSE and Nasdaq
+    (search box at the top of every page, optional market filter).
+  - Stock page (/stocks/NSE/RELIANCE): candlestick + volume chart (Plotly),
+    last close and change, period high/low, average volume.
+  - Daily OHLCV data for 1M, 3M, 6M, 1Y, 2Y or 5Y. The default period is the
+    one saved in the user's preferences.
+  - Company profile and annual income statement, balance sheet and cash flow
+    (up to 5 years).
+  - Every response says where the data came from and when it was retrieved.
+  - Price data is validated before use: missing values, duplicate dates,
+    impossible prices (high below low, zero or negative), future dates, zero
+    volume, long gaps, extreme one-day moves and incomplete history. Each
+    finding is shown in the Data quality card.
+  - The watchlist now checks that the stock really exists on the market.
+
+Data source: Yahoo Finance through the yfinance library (no API key needed).
+Details, design decisions and known issues: docs/sprints/module-02.md
 
 -------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
@@ -65,9 +88,11 @@ Limitations (planned for later modules):
 -------------------------------------------------------------------------------
 Backend  : Python 3.11+, FastAPI, Pydantic, SQLAlchemy 2, Alembic,
            PyJWT, pwdlib (Argon2id), Uvicorn
+Data     : yfinance (Yahoo Finance), pandas, NumPy
 Database : PostgreSQL 16 (main), SQLite (optional for quick local runs and
            for tests)
-Frontend : React 19, Vite, JavaScript, Tailwind CSS, React Router
+Frontend : React 19, Vite, JavaScript, Tailwind CSS, React Router,
+           Plotly (plotly.js-finance-dist-min) for charts
 Testing  : pytest + FastAPI TestClient; Vitest + React Testing Library
 Tooling  : Docker Compose (database), GitHub Actions (CI), ESLint
 
@@ -82,10 +107,11 @@ stock-research-analyst/
       models/              database tables (__init__.py) and allowed values (enums.py)
       schemas/             request/response shapes and validation
       services/            business logic (users, watchlist, research history)
+        market_data/       Module 2: provider, symbols, validation, statements, service
       api/deps.py          "who is the logged-in user?" dependency
-      api/routes/          auth.py, users.py, watchlist.py, research.py
+      api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 85 automated backend tests
+    tests/                 136 automated backend tests (fake_market.py = offline data)
     alembic.ini
     pytest.ini
     requirements.txt       runtime packages
@@ -95,17 +121,19 @@ stock-research-analyst/
     src/
       api/client.js        all calls to the backend
       auth/                login state, protected routes
-      components/          Watchlist, Preferences, Research history, UI parts
-      pages/               AuthPage (login/register), WorkspacePage
-      test/                15 automated frontend tests
+      components/          Watchlist, Preferences, Research history, StockSearch,
+                           AppHeader, charts/ (Plotly), stock/ (stock page cards)
+      hooks/               useApiData (loading data for a page)
+      pages/               AuthPage (login/register), WorkspacePage, StockPage
+      test/                23 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
   docs/
     architecture.md        how the system fits together
     database-schema.md     all tables and columns
-    sprints/module-01.md   backlog, task status, review, known issues
-    test-reports/module-01-test-report.md
+    sprints/module-0N.md   backlog, task status, review, known issues per module
+    test-reports/          test report per module
   .github/workflows/ci.yml automatic tests on every push
   docker-compose.yml       local PostgreSQL database
   .gitignore
@@ -177,7 +205,10 @@ Terminal 2 (frontend):
   -> Open http://localhost:5173 in your browser.
 
 Try it: create an account, change your preferences, add RELIANCE (NSE) to
-the watchlist, sign out and sign back in.
+the watchlist, sign out and sign back in. Then type "infosys" in the search
+box, open INFY (NSE), switch between 1M and 5Y and look at the Data quality
+and Financial statements cards. Open RELIANCE on BSE to see a data quality
+warning for incomplete provider history.
 
 API endpoints (all under /api/v1):
   POST   /auth/register           create account
@@ -190,6 +221,10 @@ API endpoints (all under /api/v1):
                                                                [token needed]
   DELETE /watchlist/{id}          remove a saved stock         [token needed]
   GET    /research/history        ?limit=20&offset=0           [token needed]
+  GET    /stocks/search           ?q=infosys&market=NSE        [token needed]
+  GET    /stocks/{market}/{ticker}/history  ?period=1Y         [token needed]
+  GET    /stocks/{market}/{ticker}/profile                     [token needed]
+  GET    /stocks/{market}/{ticker}/financials                  [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -219,8 +254,8 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  85 passed
-  npm test       ->  Tests  15 passed (15)
+  pytest         ->  136 passed
+  npm test       ->  Tests  23 passed (23)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
@@ -231,7 +266,7 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 11. CURRENT DEVELOPMENT STATUS
 -------------------------------------------------------------------------------
   [x] Module 1  User Authentication and Research Workspace
-  [ ] Module 2  Stock Search and Market Data Collection
+  [x] Module 2  Stock Search and Market Data Collection
   [ ] Module 3  Fundamental Analysis Agent
   [ ] Module 4  Technical Analysis Agent
   [ ] Module 5  News and Sentiment Analysis Agent
@@ -241,13 +276,13 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md
+Known issues: see docs/sprints/module-01.md and module-02.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
 -------------------------------------------------------------------------------
-  - Module 2 adds stock search and price-history endpoints. Watchlist tickers
-    will then also be checked against real market data.
+  - Module 2 (done) added stock search, price history, profiles and
+    statements. Agents read all market data through MarketDataService.
   - Modules 3-6 add the analysis agents. Their structured results are stored
     in the existing agent_results table.
   - Module 7 creates research_tasks. The history endpoint and the History card
