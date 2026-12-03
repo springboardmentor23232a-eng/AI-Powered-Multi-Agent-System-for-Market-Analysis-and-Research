@@ -137,6 +137,32 @@ describe('Stock page (overview)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Fundamental analysis is unavailable')
   })
 
+  it('shows the technical analysis for the selected period', async () => {
+    const { state } = installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    await user.click(await screen.findByRole('tab', { name: 'Technical' }))
+    expect(await screen.findByText('Mixed signals')).toBeInTheDocument()
+    expect(screen.getByText(/not a prediction/)).toBeInTheDocument()
+    expect(screen.getByText('-13.60%')).toBeInTheDocument()
+
+    const price = screen.getByRole('img', { name: 'Price with moving averages' })
+    expect(price).toHaveAttribute('data-traces', 'Close,SMA 50,SMA 200')
+    await user.click(screen.getByLabelText('EMA 20'))
+    expect(price).toHaveAttribute('data-traces', 'Close,SMA 50,SMA 200,EMA 20')
+    expect(screen.getByRole('img', { name: 'RSI chart' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'MACD chart' })).toHaveAttribute('data-traces', 'Histogram,MACD,Signal')
+
+    const conditions = screen.getByRole('table', { name: 'Technical conditions' })
+    expect(within(conditions).getAllByRole('row')).toHaveLength(4)
+    expect(conditions).toHaveTextContent('MACD below signal line')
+
+    // changing the period re-runs the agent for that period
+    await user.click(screen.getByRole('button', { name: '3M' }))
+    await waitFor(() => expect(state.requests.some((r) => r.kind === 'technical' && r.period === '3M')).toBe(true))
+  })
+
   it('links watchlist entries to their stock page', async () => {
     const { state } = installFakeBackend()
     state.watchlist.push({ saved_stock_id: 9, ticker: 'AAPL', market: 'NASDAQ', created_at: '2026-01-01T00:00:00Z' })

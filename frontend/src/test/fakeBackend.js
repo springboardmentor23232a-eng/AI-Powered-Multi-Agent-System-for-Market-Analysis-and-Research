@@ -87,6 +87,36 @@ function fundamentalResult(market, ticker) {
   }
 }
 
+function technicalResult(market, ticker, period) {
+  const dates = ['2026-12-01', '2026-12-02', '2026-12-03']
+  const line = (a, b, c) => [a, b, c]
+  return {
+    agent: 'technical_analysis', version: '1.0', ticker, market, status: 'success', generated_at: '2026-12-03T10:00:00Z',
+    period, as_of: '2026-12-03', currency: 'INR', price: 1335.7, verdict: 'mixed',
+    period_return: -0.136, trend_slope: -0.12, trend_r2: 0.41, volatility: 0.242, period_high: 1611.8, period_low: 1152.2,
+    summary: 'Of the predefined conditions, 3 are bullish and 3 bearish, which give mixed signals. These indicators describe past prices and are not a prediction.',
+    indicators: [
+      { key: 'rsi14', label: 'RSI 14', value: 52.7, description: "Wilder's RSI" },
+      { key: 'volatility20', label: 'Volatility (20 days)', value: 0.16, description: 'Annualised' },
+    ],
+    conditions: [
+      { key: 'price_vs_sma50', name: 'Price above 50-day average', rule: 'close > SMA(50) is bullish', triggered: true, signal: 'bullish', detail: 'Close 1,335.70 vs SMA 1,262.73 (+5.8%).' },
+      { key: 'macd_vs_signal', name: 'MACD below signal line', rule: 'MACD > signal is bullish', triggered: true, signal: 'bearish', detail: 'MACD 28.7 vs signal 34.9.' },
+      { key: 'rsi_level', name: 'RSI in normal range', rule: '30 <= RSI <= 70', triggered: false, signal: 'neutral', detail: 'RSI 52.7.' },
+    ],
+    chart: {
+      dates, close: line(1340, 1350, 1335.7), sma20: line(1300, 1310, 1320), sma50: line(1260, 1261, 1262.7),
+      sma200: line(1320, 1320, 1320.3), ema20: line(1330, 1335, 1339.9), ema50: line(1295, 1298, 1300),
+      rsi14: line(55, 58, 52.7), macd: line(35, 32, 28.7), macd_signal: line(33, 34, 34.9),
+      macd_histogram: line(2, -2, -6.2), volatility20: line(0.15, 0.16, 0.16),
+    },
+    findings: [{ category: 'Trend', text: 'The price changed by -13.6% over 1Y.', kind: 'calculated', signal: 'negative' }],
+    data_issues: [],
+    limitations: ['Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.'],
+    sources: [SOURCE],
+  }
+}
+
 // A tiny in-memory imitation of the backend, used by the frontend tests.
 // It answers fetch() calls the same way the real FastAPI endpoints do.
 export function installFakeBackend() {
@@ -159,6 +189,14 @@ export function installFakeBackend() {
     // ---- Module 3: fundamental analysis agent ----
     const fundamental = path.match(/^\/agents\/fundamental\/([A-Z]+)\/([^/]+)$/)
     if (fundamental) return json(200, fundamentalResult(fundamental[1], fundamental[2]))
+
+    // ---- Module 4: technical analysis agent ----
+    const technical = path.match(/^\/agents\/technical\/([A-Z]+)\/([^/]+)$/)
+    if (technical) {
+      const period = new URL(url).searchParams.get('period')
+      state.requests.push({ kind: 'technical', market: technical[1], ticker: technical[2], period })
+      return json(200, technicalResult(technical[1], technical[2], period))
+    }
     return json(404, { detail: 'Not Found' })
   })
 

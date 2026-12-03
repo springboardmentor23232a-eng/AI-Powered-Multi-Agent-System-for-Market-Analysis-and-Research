@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
 import FundamentalPanel from '../components/analysis/FundamentalPanel'
+import TechnicalPanel from '../components/analysis/TechnicalPanel'
 import AppHeader from '../components/AppHeader'
 import PriceChart from '../components/charts/PriceChart'
 import CompanyProfileCard from '../components/stock/CompanyProfileCard'
@@ -19,6 +20,7 @@ import { changeClass, formatLarge, formatPercent, formatPrice } from '../utils/f
 const TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'fundamentals', label: 'Fundamentals' },
+  { key: 'technical', label: 'Technical' },
 ]
 
 function periodStats(bars) {
@@ -165,6 +167,7 @@ export default function StockPage() {
           </div>
         )}
         {tab === 'fundamentals' && <FundamentalPanel market={market} ticker={ticker} />}
+        {tab === 'technical' && period && <TechnicalPanel market={market} ticker={ticker} period={period} />}
       </main>
     </div>
   )
