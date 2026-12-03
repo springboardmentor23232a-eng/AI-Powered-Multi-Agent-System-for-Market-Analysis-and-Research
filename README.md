@@ -37,7 +37,7 @@
 
 The **AI-Powered Multi Agent System for Market Analysis and Research** is an enterprise-grade financial intelligence platform. Designed as part of the **Infosys Springboard Virtual Internship 7.0 (Batch 5)**, the system is designed to coordinate multiple specialized autonomous AI agents (Fundamental Analysis, Technical Analysis, News Sentiment Analysis, and Risk Assessment) to conduct rigorous stock market research across global exchanges (NSE, BSE, NASDAQ, NYSE).
 
-**Core System Milestones (Modules 1, 2 & 3):**
+**Core System Milestones (Modules 1, 2, 3 & 4):**
 - **Authentication Engine:** Multi-factor authentication with bcrypt 12-round password hashing and OAuth 2.0 (Google & Apple) identity federation.
 - **Session Security:** Cryptographically signed JSON Web Tokens (JWT) transmitted inside tamper-proof, HTTP-only cookies with strict CORS protection.
 - **Relational Data Layer:** PostgreSQL schema with 9 relational tables linked via UUIDs, foreign keys, and cascade deletion rules (including Multi-Watchlist support via `watchlists` & `saved_stocks`).
