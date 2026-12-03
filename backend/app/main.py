@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import DbSession
-from app.api.routes import auth, research, stocks, users, watchlist
+from app.api.routes import agents, auth, research, stocks, users, watchlist
 from app.core.config import get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -26,8 +26,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
-        description="Modules 1-2: user workspace, stock search and market data.",
+        version="0.3.0",
+        description="Modules 1-3: user workspace, market data and the fundamental analysis agent.",
     )
     app.add_middleware(
         CORSMiddleware,
@@ -37,7 +37,7 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type"],
     )
 
-    for router in (auth.router, users.router, watchlist.router, research.router, stocks.router):
+    for router in (auth.router, users.router, watchlist.router, research.router, stocks.router, agents.router):
         app.include_router(router, prefix=settings.api_prefix)
 
     @app.get("/health", tags=["health"])
