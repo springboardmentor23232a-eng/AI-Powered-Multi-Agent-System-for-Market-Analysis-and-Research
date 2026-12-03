@@ -9,3 +9,7 @@ psycopg[binary]==3.3.9
 PyJWT==2.15.1
 pwdlib[argon2]==0.4.0
 python-multipart==0.0.33
+# Market data and analysis (Module 2 onwards)
+yfinance==1.8.0
+pandas==3.1.2
+numpy==2.4.6

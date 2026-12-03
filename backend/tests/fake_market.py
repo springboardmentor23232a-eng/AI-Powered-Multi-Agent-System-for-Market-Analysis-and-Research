@@ -1,0 +1,180 @@
+"""An offline stand-in for Yahoo Finance used by the tests.
+
+Prices are generated from a simple formula, so every test run sees exactly the
+same numbers and no test ever needs the internet.
+"""
+
+import math
+from datetime import date, timedelta
+
+import pandas as pd
+
+from app.services.market_data.provider import (
+    ProviderUnavailableError,
+    SearchMatch,
+    SymbolNotFoundError,
+)
+
+# symbol -> (name, exchange code, exchange name, base price, daily trend)
+KNOWN = {
+    "RELIANCE.NS": ("Reliance Industries Limited", "NSI", "NSE", 1400.0, 0.0006),
+    "RELIANCE.BO": ("Reliance Industries Limited", "BSE", "BSE", 1401.0, 0.0006),
+    "TCS.NS": ("Tata Consultancy Services Limited", "NSI", "NSE", 3500.0, -0.0004),
+    "INFY.NS": ("Infosys Limited", "NSI", "NSE", 1500.0, 0.0002),
+    "WIPRO.NS": ("Wipro Limited", "NSI", "NSE", 250.0, 0.0001),
+    "HCLTECH.NS": ("HCL Technologies Limited", "NSI", "NSE", 1600.0, 0.0003),
+    "AAPL": ("Apple Inc.", "NMS", "NASDAQ", 200.0, 0.0008),
+    "MSFT": ("Microsoft Corporation", "NMS", "NASDAQ", 420.0, 0.0005),
+    "JPM": ("JPMorgan Chase & Co.", "NYQ", "NYSE", 230.0, 0.0003),
+}
+
+PERIOD_TRADING_DAYS = {"1mo": 22, "3mo": 64, "6mo": 126, "1y": 252, "2y": 504, "5y": 1260, "10y": 2520}
+
+END_DATE = date(2026, 11, 27)  # a Friday; fixed so results never change
+
+
+def trading_days(count: int, end: date = END_DATE) -> list[date]:
+    days, current = [], end
+    while len(days) < count:
+        if current.weekday() < 5:
+            days.append(current)
+        current -= timedelta(days=1)
+    return list(reversed(days))
+
+
+def make_prices(base: float, trend: float, count: int) -> pd.DataFrame:
+    rows = []
+    for i, day in enumerate(trading_days(count)):
+        close = base * (1 + trend) ** i * (1 + 0.03 * math.sin(i / 7))
+        open_ = close * (1 - 0.004 * math.cos(i / 3))
+        high = max(open_, close) * 1.01
+        low = min(open_, close) * 0.99
+        rows.append((pd.Timestamp(day), open_, high, low, close, close * 0.98, 1_000_000 + 5_000 * (i % 20)))
+    frame = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "adj_close", "volume"])
+    return frame.set_index("date")
+
+
+def make_statements(scale: float, shares: float, growth: float = 0.1) -> dict[str, pd.DataFrame]:
+    """Four years of tidy statements, newest first."""
+    years = [pd.Timestamp(f"{y}-03-31") for y in (2026, 2025, 2024, 2023)]
+    revenue = [scale * (1 + growth) ** (3 - i) for i in range(4)]
+    income = pd.DataFrame(
+        {
+            year: {
+                "Total Revenue": rev,
+                "Cost Of Revenue": rev * 0.6,
+                "Gross Profit": rev * 0.4,
+                "Operating Income": rev * 0.2,
+                "EBITDA": rev * 0.25,
+                "Interest Expense": rev * 0.01,
+                "Pretax Income": rev * 0.18,
+                "Net Income": rev * 0.12,
+                "Diluted EPS": rev * 0.12 / shares,
+                "Diluted Average Shares": shares,
+            }
+            for year, rev in zip(years, revenue, strict=True)
+        }
+    )
+    balance = pd.DataFrame(
+        {
+            year: {
+                "Total Assets": rev * 2.0,
+                "Total Liabilities Net Minority Interest": rev * 1.0,
+                "Stockholders Equity": rev * 1.0,
+                "Total Debt": rev * 0.4,
+                "Cash And Cash Equivalents": rev * 0.15,
+                "Current Assets": rev * 0.6,
+                "Current Liabilities": rev * 0.4,
+                "Ordinary Shares Number": shares,
+            }
+            for year, rev in zip(years, revenue, strict=True)
+        }
+    )
+    cashflow = pd.DataFrame(
+        {
+            year: {
+                "Operating Cash Flow": rev * 0.15,
+                "Capital Expenditure": -rev * 0.05,
+                "Free Cash Flow": rev * 0.10,
+                "Cash Dividends Paid": -rev * 0.03,
+            }
+            for year, rev in zip(years, revenue, strict=True)
+        }
+    )
+    return {"income": income, "balance": balance, "cashflow": cashflow}
+
+
+class FakeMarketProvider:
+    name = "Fake provider (tests)"
+
+    def __init__(self):
+        self.calls: list[tuple[str, str]] = []
+        self.unavailable = False
+        # Tests can replace data for a symbol, e.g. to inject bad rows.
+        self.history_override: dict[str, pd.DataFrame] = {}
+        self.statements_override: dict[str, dict] = {}
+        self.info_override: dict[str, dict] = {}
+
+    def _check(self, kind, symbol):
+        self.calls.append((kind, symbol))
+        if self.unavailable:
+            raise ProviderUnavailableError("Provider is down (simulated)")
+
+    def search(self, query: str, limit: int) -> list[SearchMatch]:
+        self._check("search", query)
+        q = query.lower()
+        matches = [
+            SearchMatch(symbol=s, name=n, exchange_code=code, exchange_name=disp, quote_type="EQUITY")
+            for s, (n, code, disp, _b, _t) in KNOWN.items()
+            if q in s.lower() or q in n.lower()
+        ]
+        if "reliance" in q:  # Yahoo also returns non-equity results; the service must skip them
+            matches.append(SearchMatch("^RELI", "Reliance Index", "NSI", "NSE", "INDEX"))
+        return matches[:limit]
+
+    def history(self, symbol: str, period: str) -> pd.DataFrame:
+        self._check("history", symbol)
+        if symbol in self.history_override:
+            return self.history_override[symbol]
+        if symbol not in KNOWN:
+            raise SymbolNotFoundError(f"No price data found for {symbol}")
+        _n, _c, _d, base, trend = KNOWN[symbol]
+        return make_prices(base, trend, PERIOD_TRADING_DAYS[period])
+
+    def info(self, symbol: str) -> dict:
+        self._check("info", symbol)
+        if symbol in self.info_override:
+            return self.info_override[symbol]
+        if symbol not in KNOWN:
+            raise SymbolNotFoundError(f"No company information found for {symbol}")
+        name, _code, disp, base, _t = KNOWN[symbol]
+        indian = symbol.endswith((".NS", ".BO"))
+        return {
+            "longName": name,
+            "fullExchangeName": disp,
+            "sector": "Technology" if symbol.split(".")[0] in {"TCS", "INFY", "WIPRO", "HCLTECH", "AAPL", "MSFT"} else "Energy",
+            "industry": "Information Technology Services",
+            "country": "India" if indian else "United States",
+            "currency": "INR" if indian else "USD",
+            "financialCurrency": "INR" if indian else "USD",
+            "website": "https://example.com",
+            "longBusinessSummary": f"{name} is a test company.",
+            "fullTimeEmployees": 1000,
+            "marketCap": base * 1_000_000,
+            "trailingPE": 20.0,
+            "priceToBook": 3.0,
+            "returnOnEquity": 0.12,
+            "profitMargins": 0.12,
+            "debtToEquity": 40.0,
+            "revenueGrowth": 0.1,
+        }
+
+    def statements(self, symbol: str) -> dict[str, pd.DataFrame]:
+        self._check("statements", symbol)
+        if symbol in self.statements_override:
+            return self.statements_override[symbol]
+        if symbol not in KNOWN:
+            empty = pd.DataFrame()
+            return {"income": empty, "balance": empty, "cashflow": empty}
+        _n, _c, _d, base, _t = KNOWN[symbol]
+        return make_statements(scale=base * 1_000_000, shares=1_000_000)

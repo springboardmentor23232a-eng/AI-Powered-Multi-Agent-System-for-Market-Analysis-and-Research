@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     # Comma-separated list of frontend origins allowed to call the API.
     cors_origins: str = "http://localhost:5173"
 
+    # Market data (Module 2): fetched prices and statements are reused for this many seconds.
+    market_data_cache_seconds: int = Field(default=900, ge=0)
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_must_be_long_enough(cls, value: str) -> str:
