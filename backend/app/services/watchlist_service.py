@@ -1,7 +1,7 @@
 """Business logic for a user's saved stocks (watchlist).
 
-Module 1 validates the ticker *format* only. Checking that the company really
-exists on the chosen market needs market data, which arrives in Module 2.
+The ticker format is validated by the schema. Since Module 2, the route also
+checks with the market data service that the stock exists on the chosen market.
 """
 
 from sqlalchemy import func, select

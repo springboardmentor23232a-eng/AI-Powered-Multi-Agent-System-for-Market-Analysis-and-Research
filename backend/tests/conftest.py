@@ -20,6 +20,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, build_engine, get_db
 from app.main import app
+from app.services.market_data import MarketDataService, get_market_data_service
+from tests.fake_market import FakeMarketProvider
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 API = "/api/v1"
@@ -59,7 +61,13 @@ def db_session():
 
 
 @pytest.fixture()
-def client(db_session):
+def fake_market():
+    """Offline market data provider. Tests can change its data or simulate an outage."""
+    return FakeMarketProvider()
+
+
+@pytest.fixture()
+def client(db_session, fake_market):
     def _override_get_db():
         session = TestingSession()
         try:
@@ -67,7 +75,9 @@ def client(db_session):
         finally:
             session.close()
 
+    market_service = MarketDataService(fake_market, cache_seconds=0)
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_market_data_service] = lambda: market_service
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

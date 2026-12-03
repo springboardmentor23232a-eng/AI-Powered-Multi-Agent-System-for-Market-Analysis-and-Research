@@ -32,6 +32,18 @@ PERIOD_TRADING_DAYS = {"1mo": 22, "3mo": 64, "6mo": 126, "1y": 252, "2y": 504, "
 
 END_DATE = date(2026, 11, 27)  # a Friday; fixed so results never change
 
+# Symbols starting with this do not exist. Any other unknown symbol gets generic data,
+# so tests that only care about the watchlist can use any real-looking ticker.
+MISSING_PREFIX = "NOSUCH"
+
+
+def lookup(symbol: str):
+    if symbol in KNOWN:
+        return KNOWN[symbol]
+    if symbol.upper().startswith(MISSING_PREFIX):
+        return None
+    return (f"{symbol} Test Company", "NSI", "NSE", 100.0, 0.0002)
+
 
 def trading_days(count: int, end: date = END_DATE) -> list[date]:
     days, current = [], end
@@ -136,18 +148,20 @@ class FakeMarketProvider:
         self._check("history", symbol)
         if symbol in self.history_override:
             return self.history_override[symbol]
-        if symbol not in KNOWN:
+        known = lookup(symbol)
+        if known is None:
             raise SymbolNotFoundError(f"No price data found for {symbol}")
-        _n, _c, _d, base, trend = KNOWN[symbol]
+        _n, _c, _d, base, trend = known
         return make_prices(base, trend, PERIOD_TRADING_DAYS[period])
 
     def info(self, symbol: str) -> dict:
         self._check("info", symbol)
         if symbol in self.info_override:
             return self.info_override[symbol]
-        if symbol not in KNOWN:
+        known = lookup(symbol)
+        if known is None:
             raise SymbolNotFoundError(f"No company information found for {symbol}")
-        name, _code, disp, base, _t = KNOWN[symbol]
+        name, _code, disp, base, _t = known
         indian = symbol.endswith((".NS", ".BO"))
         return {
             "longName": name,
@@ -173,8 +187,9 @@ class FakeMarketProvider:
         self._check("statements", symbol)
         if symbol in self.statements_override:
             return self.statements_override[symbol]
-        if symbol not in KNOWN:
+        known = lookup(symbol)
+        if known is None:
             empty = pd.DataFrame()
             return {"income": empty, "balance": empty, "cashflow": empty}
-        _n, _c, _d, base, _t = KNOWN[symbol]
+        _n, _c, _d, base, _t = known
         return make_statements(scale=base * 1_000_000, shares=1_000_000)

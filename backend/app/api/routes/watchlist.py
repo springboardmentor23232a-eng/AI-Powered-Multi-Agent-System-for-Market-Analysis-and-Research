@@ -1,10 +1,15 @@
 """Saved stocks (watchlist) endpoints."""
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Response, status
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import CurrentUser, DbSession, MarketData
 from app.schemas import SavedStockCreate, SavedStockOut
 from app.services import watchlist_service
+from app.services.market_data import ProviderUnavailableError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
@@ -15,7 +20,21 @@ def list_watchlist(current_user: CurrentUser, db: DbSession):
 
 
 @router.post("", response_model=SavedStockOut, status_code=status.HTTP_201_CREATED)
-def add_to_watchlist(data: SavedStockCreate, current_user: CurrentUser, db: DbSession):
+def add_to_watchlist(data: SavedStockCreate, current_user: CurrentUser, db: DbSession, market_data: MarketData):
+    # Since Module 2 we also check that the stock really trades on the chosen market.
+    # If the provider is down we still save it: the format was already checked and
+    # the user should not be blocked by someone else's outage.
+    try:
+        exists = market_data.symbol_exists(data.ticker, data.market)
+    except ProviderUnavailableError:
+        logger.warning("Could not verify %s on %s; saving without the check", data.ticker, data.market)
+        exists = True
+    if not exists:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"{data.ticker} was not found on {data.market}",
+        )
+
     try:
         return watchlist_service.add_saved_stock(db, current_user, data)
     except watchlist_service.StockAlreadySavedError as exc:

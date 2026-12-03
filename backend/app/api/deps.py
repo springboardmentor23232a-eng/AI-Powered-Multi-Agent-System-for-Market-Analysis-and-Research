@@ -10,6 +10,12 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
+from app.services.market_data import (
+    MarketDataError,
+    MarketDataService,
+    SymbolNotFoundError,
+    get_market_data_service,
+)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{get_settings().api_prefix}/auth/login")
 
@@ -35,3 +41,15 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSessio
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+MarketData = Annotated[MarketDataService, Depends(get_market_data_service)]
+
+
+def market_data_errors(exc: MarketDataError) -> HTTPException:
+    """Translate market data problems into HTTP replies."""
+    if isinstance(exc, SymbolNotFoundError):
+        return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="The market data provider is not responding. Please try again in a minute.",
+    )
