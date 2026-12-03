@@ -95,10 +95,10 @@ export const Research = {
   list: () => api('/api/research'),
   get: (id) => api(`/api/research/${id}`),
   remove: (id) => api(`/api/research/${id}`, { method: 'DELETE' }),
-  downloadMarkdown: async (id) => {
-    const res = await api(`/api/research/${id}/report.md`, { raw: true })
+  downloadReport: async (id) => {
+    const res = await api(`/api/research/${id}/report.pdf`, { raw: true })
     const blob = await res.blob()
-    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `report_${id}.md`
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `report_${id}.pdf`
     const url = URL.createObjectURL(blob)
     const a = Object.assign(document.createElement('a'), { href: url, download: name })
     a.click()

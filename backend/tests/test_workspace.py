@@ -87,6 +87,10 @@ def test_research_uses_preferences_and_completes(auth_client, provider):
     md = auth_client.get(f"/api/research/{task['task_id']}/report.md")
     assert md.status_code == 200 and "attachment" in md.headers["content-disposition"]
 
+    pdf = auth_client.get(f"/api/research/{task['task_id']}/report.pdf")
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    assert pdf.content.startswith(b"%PDF") and ".pdf" in pdf.headers["content-disposition"]
+
 
 def test_research_unknown_ticker_fails_cleanly(auth_client):
     task = auth_client.post("/api/research", json={"ticker": "ZZZZ", "market": "NYSE"}, headers=csrf(auth_client)).json()

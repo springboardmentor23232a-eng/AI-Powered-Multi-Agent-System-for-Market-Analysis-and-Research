@@ -94,6 +94,7 @@ frontend/src/     React pages (dashboard, stock, compare, research) and componen
 | GET | `/api/market/compare?tickers=INFY,TCS&market=NSE&period=1Y` | Several stocks on one chart, each Rising / Stable / Dropping |
 | GET | `/api/market/{ticker}/similar?market=&period=` | Same-sector companies to suggest below an analysis |
 | POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history |
+| GET | `/api/research/{id}/report.pdf` | PDF report download |
 | GET | `/api/research/{id}/report.md` | Markdown report download |
 | GET/POST/DELETE | `/api/history/searches` | Recently viewed stocks |
 | GET/POST | `/api/history/comparisons`, DELETE `/api/history/comparisons/{id}` | Saved comparisons ("Compare again") |

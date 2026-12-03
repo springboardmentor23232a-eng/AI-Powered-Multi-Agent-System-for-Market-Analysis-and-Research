@@ -12,6 +12,7 @@ from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, 
 from app.models import ResearchTask, TaskStatus, User
 from app.routers.preferences import get_or_create_preferences
 from app.schemas import ResearchCreate, ResearchTaskDetail, ResearchTaskOut
+from app.workflow.pdf_report import build_pdf
 from app.workflow.research_runner import run_research_task
 
 router = APIRouter(prefix="/api/research", tags=["research"])
@@ -96,6 +97,19 @@ def download_report(task_id: int, user: User = Depends(get_current_user), db: Se
     return PlainTextResponse(
         task.report.report_content,
         media_type="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{task_id}/report.pdf")
+def download_report_pdf(task_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    task = _get_owned_task(db, user, task_id)
+    if task.report is None:
+        raise HTTPException(status_code=404, detail="Report not ready")
+    filename = f"{task.ticker}_{task.market}_{task.requested_period}_report_{task.task_id}.pdf"
+    return Response(
+        build_pdf(task.report.report_content, task.report.summary),
+        media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

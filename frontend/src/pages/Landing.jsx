@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 // Adds the "in" class once the element scrolls into view (CSS handles the transition).
@@ -27,6 +27,47 @@ function Reveal({ as: Tag = 'div', delay = 0, className = '', children, ...rest 
     <Tag ref={ref} className={`reveal ${className}`} style={{ '--reveal-delay': `${delay}ms` }} {...rest}>
       {children}
     </Tag>
+  )
+}
+
+// Counts up from 0 when scrolled into view. Screen readers get the final value straight away.
+function CountUp({ to, decimals = 0, suffix = '', duration = 1800 }) {
+  const ref = useRef(null)
+  const [val, setVal] = useState(0)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof IntersectionObserver === 'undefined') {
+      setVal(to)
+      return
+    }
+    let raf = 0
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        io.disconnect()
+        const start = performance.now()
+        const tick = (now) => {
+          const t = Math.min((now - start) / duration, 1)
+          setVal(to * (1 - Math.pow(1 - t, 3)))
+          if (t < 1) raf = requestAnimationFrame(tick)
+        }
+        raf = requestAnimationFrame(tick)
+      },
+      { threshold: 0.4 },
+    )
+    io.observe(el)
+    return () => {
+      io.disconnect()
+      cancelAnimationFrame(raf)
+    }
+  }, [to, duration])
+  const final = `${to.toFixed(decimals)}${suffix}`
+  return (
+    <span ref={ref}>
+      <span className="sr-only">{final}</span>
+      <span aria-hidden className="tabular-nums">{val.toFixed(decimals)}{suffix}</span>
+    </span>
   )
 }
 
@@ -219,10 +260,10 @@ function HowItWorks() {
 }
 
 const STATS = [
-  { value: '94.3%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
-  { value: '96.0%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
-  { value: '101', label: 'Automated tests', text: 'Backend checks run on every change.' },
-  { value: '100%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
+  { to: 94.3, decimals: 1, suffix: '%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
+  { to: 96, decimals: 1, suffix: '%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
+  { to: 101, label: 'Automated tests', text: 'Backend checks run on every change.' },
+  { to: 100, suffix: '%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
 ]
 
 function Validated() {
@@ -237,7 +278,7 @@ function Validated() {
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STATS.map((s, i) => (
             <Reveal key={s.label} delay={i * 80} className="rounded-[1.75rem] bg-jet-card p-6 ring-1 ring-white/10">
-              <p className="text-4xl font-bold tracking-tight text-lime sm:text-5xl">{s.value}</p>
+              <p className="text-4xl font-bold tracking-tight text-lime sm:text-5xl"><CountUp to={s.to} decimals={s.decimals} suffix={s.suffix} /></p>
               <p className="mt-4 text-sm font-semibold text-white">{s.label}</p>
               <p className="mt-1 text-sm text-white/60">{s.text}</p>
             </Reveal>
@@ -248,11 +289,140 @@ function Validated() {
   )
 }
 
+const dot = { Rising: 'bg-up', Stable: 'bg-amber-400', Dropping: 'bg-down' }
+
+function CompareDemo() {
+  const rows = [
+    { name: 'Stock A', label: 'Rising', color: '#4CAF50', d: 'M0 70 L30 62 L60 66 L90 48 L120 40 L150 26 L180 18 L210 8', delay: 0.1 },
+    { name: 'Stock B', label: 'Stable', color: '#D9A400', d: 'M0 44 L30 46 L60 42 L90 45 L120 43 L150 45 L180 44 L210 45', delay: 0.5 },
+    { name: 'Stock C', label: 'Dropping', color: '#E0592A', d: 'M0 20 L30 26 L60 34 L90 32 L120 48 L150 58 L180 66 L210 78', delay: 0.9 },
+  ]
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-lg shadow-black/10" aria-hidden>
+      <svg viewBox="0 0 210 86" className="h-auto w-full overflow-visible">
+        {[22, 44, 66].map((y) => <line key={y} x1="0" x2="210" y1={y} y2={y} stroke="#0A0A0A" strokeOpacity="0.07" />)}
+        {rows.map((r) => (
+          <path key={r.name} d={r.d} pathLength="1" className="draw" style={{ '--d': `${r.delay}s` }} fill="none" stroke={r.color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+      </svg>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {rows.map((r) => (
+          <span key={r.name} className={`pop inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${BADGE[r.label]}`} style={{ '--d': `${r.delay + 1.2}s` }}>
+            <span className={`h-1.5 w-1.5 animate-pulse rounded-full ${dot[r.label]}`} />
+            {r.name} · {r.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function SimilarDemo() {
+  // Peers sit around the centre stock; lines draw out, then the peers pop in with a match bar.
+  const peers = [
+    { x: 16, y: 20, pct: 92 },
+    { x: 84, y: 20, pct: 86 },
+    { x: 16, y: 80, pct: 79 },
+    { x: 84, y: 80, pct: 71 },
+  ]
+  return (
+    <div className="relative h-52 rounded-2xl bg-white p-4 shadow-lg shadow-black/10" aria-hidden>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+        {peers.map((p, i) => (
+          <line key={i} x1="50" y1="50" x2={p.x} y2={p.y} pathLength="1" className="draw" style={{ '--d': `${0.2 + i * 0.2}s` }} stroke="#0A0A0A" strokeOpacity="0.25" strokeWidth="1.2" strokeDasharray="0" vectorEffect="non-scaling-stroke" />
+        ))}
+      </svg>
+      <div className="pop absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-lime text-xs font-bold text-jet shadow-lg ring-4 ring-lime/40" style={{ '--d': '0s' }}>
+        Stock A
+      </div>
+      {peers.map((p, i) => (
+        <div key={i} className="bob absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${i * 0.7}s` }}>
+          <div className="pop w-[4.6rem] rounded-xl bg-paper px-2 py-1.5 text-center shadow" style={{ '--d': `${0.9 + i * 0.2}s` }}>
+            <p className="text-[10px] font-semibold text-jet">Peer {i + 1}</p>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-black/10">
+              <div className="bar h-full rounded-full bg-jet" style={{ width: `${p.pct}%`, '--d': `${1.2 + i * 0.2}s` }} />
+            </div>
+            <p className="mt-0.5 text-[9px] text-mute">{p.pct}% similar</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ReportDemo() {
+  const lines = [92, 100, 78, 96, 60]
+  return (
+    <div className="rounded-2xl bg-white p-4 shadow-lg shadow-black/10" aria-hidden>
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-jet">Research report</p>
+        <span className="pop rounded-full bg-up/15 px-2 py-0.5 text-[10px] font-semibold text-[#2e7d32]" style={{ '--d': '0.2s' }}>Completed</span>
+      </div>
+      <div className="mt-3 space-y-2">
+        {lines.map((w, i) => (
+          <div key={i} className="h-2 overflow-hidden rounded-full bg-black/5" style={{ width: `${w}%` }}>
+            <div className="bar h-full rounded-full bg-black/20" style={{ '--d': `${0.3 + i * 0.25}s` }} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {['[1] Price data', '[2] Financials', '[3] Model output'].map((t, i) => (
+          <span key={t} className="pop rounded-full border border-black/10 bg-paper px-2.5 py-1 text-[10px] font-medium text-jet" style={{ '--d': `${1.6 + i * 0.25}s` }}>{t}</span>
+        ))}
+        <span className="pop ml-auto inline-flex items-center gap-1 rounded-full bg-lime px-3 py-1 text-[10px] font-semibold text-jet" style={{ '--d': '2.5s' }}>
+          Download <span className="nudge" aria-hidden>↓</span>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function ViewDemo() {
+  const [detailed, setDetailed] = useState(false)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setInterval(() => setDetailed((d) => !d), 3200)
+    return () => clearInterval(t)
+  }, [])
+  const seg = (on) => `relative z-10 rounded-full px-4 py-1 text-xs font-semibold transition-colors duration-300 ${on ? 'text-jet' : 'text-white/60'}`
+  return (
+    <div className="rounded-2xl bg-black/40 p-4 ring-1 ring-white/10" aria-hidden>
+      <div className="relative inline-flex rounded-full bg-white/10 p-1">
+        <span className={`absolute bottom-1 top-1 w-[calc(50%-4px)] rounded-full bg-lime transition-transform duration-300 ${detailed ? 'translate-x-full' : 'translate-x-0'}`} />
+        <span className={seg(!detailed)}>Simple</span>
+        <span className={seg(detailed)}>Detailed</span>
+      </div>
+      <div key={String(detailed)} className="fade-in mt-4 min-h-[7.5rem]">
+        {detailed ? (
+          <div className="space-y-2.5">
+            {[['RSI', 62], ['MACD', 74], ['Volatility', 38], ['Debt / equity', 46]].map(([k, w], i) => (
+              <div key={k} className="flex items-center gap-3 text-xs">
+                <span className="w-24 text-white/70">{k}</span>
+                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                  <div className="grow-now h-full rounded-full bg-lime" style={{ width: `${w}%`, animationDelay: `${i * 0.12}s` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-up/20 text-2xl text-up">↗</span>
+            <div>
+              <p className="text-lg font-semibold text-white">Rising</p>
+              <p className="text-xs text-white/60">The price has been going up over the last month.</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 const FEATURES = [
-  { title: 'Multi-stock comparison', text: 'Put up to several stocks on one chart and see at a glance which are rising, stable or dropping.', tone: 'lime' },
-  { title: 'Similar companies', text: 'Open any stock and get suggestions for peers worth comparing it with.', tone: 'paper' },
-  { title: 'Research reports with sources', text: 'Agents write a report you can download, and every number points back to where it came from.', tone: 'paper' },
-  { title: 'Simple or detailed view', text: 'Plain-language explanations for new traders, full indicators and ratios for professionals.', tone: 'dark' },
+  { title: 'Multi-stock comparison', text: 'Put up to several stocks on one chart and see at a glance which are rising, stable or dropping.', tone: 'lime', demo: <CompareDemo /> },
+  { title: 'Similar companies', text: 'Open any stock and get suggestions for peers worth comparing it with.', tone: 'paper', demo: <SimilarDemo /> },
+  { title: 'Research reports with sources', text: 'Agents write a report you can download, and every number points back to where it came from.', tone: 'paper', demo: <ReportDemo /> },
+  { title: 'Simple or detailed view', text: 'Plain-language explanations for new traders, full indicators and ratios for professionals.', tone: 'dark', demo: <ViewDemo /> },
 ]
 const TONES = {
   lime: 'bg-lime text-jet',
@@ -268,9 +438,10 @@ function Features() {
       </Reveal>
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         {FEATURES.map((f, i) => (
-          <Reveal key={f.title} delay={(i % 2) * 100} className={`flex min-h-52 flex-col justify-between rounded-[2rem] p-7 sm:p-9 ${TONES[f.tone]}`}>
+          <Reveal key={f.title} delay={(i % 2) * 100} className={`demo flex flex-col rounded-[2rem] p-7 sm:p-9 ${TONES[f.tone]}`}>
             <h3 className="text-2xl font-semibold tracking-tight">{f.title}</h3>
-            <p className={`mt-8 max-w-sm text-sm ${f.tone === 'dark' ? 'text-white/70' : 'text-jet/70'}`}>{f.text}</p>
+            <p className={`mt-2 max-w-sm text-sm ${f.tone === 'dark' ? 'text-white/70' : 'text-jet/70'}`}>{f.text}</p>
+            <div className="mt-6 flex-1">{f.demo}</div>
           </Reveal>
         ))}
       </div>

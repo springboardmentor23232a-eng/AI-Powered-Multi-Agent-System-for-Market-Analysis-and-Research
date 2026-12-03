@@ -204,3 +204,28 @@ body {
   --g-shadow: rgb(0 0 0 / 0.08);
   --g-ring: var(--color-jet);
 }
+
+/* ---------- Landing feature demos (start when the card scrolls into view) ---------- */
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { to { opacity: 1; transform: scale(1); } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+
+.demo .draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.reveal.in .draw { animation: draw 1.6s ease forwards; animation-delay: var(--d, 0s); }
+.demo .pop { opacity: 0; transform: scale(0.7); }
+.reveal.in .pop { animation: pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; animation-delay: var(--d, 0s); }
+.demo .bar { transform: scaleX(0); transform-origin: left; }
+.reveal.in .bar { animation: grow 1.1s ease forwards; animation-delay: var(--d, 0s); }
+.grow-now { transform-origin: left; animation: grow 0.9s ease both; }
+.fade-in { animation: fade-in 0.45s ease both; }
+.nudge { animation: nudge 1.4s ease-in-out infinite; }
+.bob { animation: bob 4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .demo .draw { stroke-dashoffset: 0; }
+  .demo .pop { opacity: 1; transform: none; }
+  .demo .bar { transform: none; }
+}

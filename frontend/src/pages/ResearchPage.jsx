@@ -101,8 +101,8 @@ export default function ResearchPage() {
         <div className="flex flex-wrap items-center gap-2">
           <ViewToggle detailed={detailed} onChange={setDetailed} />
           {task.report && (
-            <Button variant="secondary" onClick={() => Research.downloadMarkdown(task.task_id).catch((e) => setError(e.message))}>
-              Download Markdown
+            <Button variant="secondary" onClick={() => Research.downloadReport(task.task_id).catch((e) => setError(e.message))}>
+              Download report
             </Button>
           )}
           {!running && (
