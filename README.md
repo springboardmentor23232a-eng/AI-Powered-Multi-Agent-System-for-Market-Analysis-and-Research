@@ -15,7 +15,6 @@ LangGraph and scikit-learn.
 | Dashboard | "Welcome to the Multi-Agent Platform", agent overview, black / orange / beige theme, simple vs detailed view | - |
 | 5-10 | News, risk, supervisor, reports, deployment | coming |
 
-Full guide - setup, daily workflow, and how every module was built: **[docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)**
 
 ## Quick start
 
@@ -79,7 +78,6 @@ backend/tests/    97 pytest tests (auth, access control, data checks, formulas v
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
-docs/             PROJECT_GUIDE.md
 ```
 
 ## API overview
