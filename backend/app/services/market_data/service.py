@@ -185,6 +185,24 @@ class MarketDataService:
             source=source,
         )
 
+    def get_fx_rate(self, from_currency: str, to_currency: str) -> tuple[float, DataSource]:
+        """Latest exchange rate: 1 unit of `from_currency` in `to_currency` (e.g. USD -> INR)."""
+        if from_currency == to_currency:
+            return 1.0, DataSource(provider=self.provider.name, retrieved_at=datetime.now(UTC), note="same currency")
+        symbol = f"{from_currency}{to_currency}=X"  # Yahoo's currency pair symbols, e.g. USDINR=X
+        raw, retrieved_at = self._download("history:1mo", symbol, lambda: self.provider.history(symbol, "1mo"))
+        closes = pd.to_numeric(raw["close"], errors="coerce").dropna()
+        closes = closes[closes > 0]
+        if closes.empty:
+            raise SymbolNotFoundError(f"No exchange rate found for {from_currency}/{to_currency}")
+        source = DataSource(
+            provider=self.provider.name,
+            url=f"https://finance.yahoo.com/quote/{symbol}",
+            retrieved_at=retrieved_at,
+            note=f"{from_currency}/{to_currency} exchange rate of {closes.index[-1].date()}",
+        )
+        return float(closes.iloc[-1]), source
+
     # ---------- company information ----------
 
     def get_info(self, ticker: str, market: Market) -> tuple[dict, datetime]:

@@ -154,13 +154,28 @@ class FundamentalAnalysisAgent:
 
         is_financial = sector in FINANCIAL_SECTORS
         price_currency = MARKET_CURRENCY[market]
-        same_currency = (financials.currency or price_currency) == price_currency
-        if not same_currency:
-            issues.append(DataIssue(
-                code="currency_mismatch", severity="warning",
-                message=f"Statements are in {financials.currency} but the share trades in {price_currency} "
-                        "(for example an ADR). Valuation ratios are not calculated to avoid mixing currencies.",
-            ))
+        statement_currency = financials.currency or price_currency
+        same_currency = True
+        valuation_price = price
+        if statement_currency != price_currency and price is not None:
+            # e.g. Infosys reports in USD but trades in INR on NSE. Convert the share
+            # price into the reporting currency so P/E and P/B compare like with like.
+            try:
+                rate, fx_source = self.market_data.get_fx_rate(statement_currency, price_currency)
+                valuation_price = price / rate
+                sources.append(fx_source)
+                issues.append(DataIssue(
+                    code="currency_converted", severity="info",
+                    message=f"Statements are in {statement_currency} but the share trades in {price_currency}. "
+                            f"For valuation the price was converted at 1 {statement_currency} = {rate:.4f} {price_currency}.",
+                ))
+            except MarketDataError:
+                same_currency = False
+                issues.append(DataIssue(
+                    code="currency_mismatch", severity="warning",
+                    message=f"Statements are in {statement_currency} but the share trades in {price_currency}, and no "
+                            "exchange rate was available. Valuation ratios are not calculated to avoid mixing currencies.",
+                ))
 
         inc, bal, cf = financials.income_statement, financials.balance_sheet, financials.cash_flow
         periods = sorted(set(inc.periods) | set(bal.periods), reverse=True)
@@ -184,7 +199,7 @@ class FundamentalAnalysisAgent:
         history = self._history(periods, value)
         issues += self._consistency_checks(periods, value)
 
-        metrics = self._metrics(periods, value, profile_info, price, same_currency, is_financial, issues)
+        metrics = self._metrics(periods, value, profile_info, valuation_price, same_currency, is_financial, issues)
         peers = self._peers(ticker, market, profile_info)
         findings = self._findings(metrics, peers)
         overall = self._overall(metrics)

@@ -128,9 +128,22 @@ def test_banks_skip_ratios_that_do_not_apply(agent, provider):
     assert metric(result, "debt_to_equity").assessment is None
 
 
-def test_currency_mismatch_skips_valuation(agent, provider):
+def test_statements_in_another_currency_are_converted(agent, provider):
+    # Like Infosys: trades in INR on NSE, but the provider has its statements in USD.
+    info = provider.info("INFY.NS")
+    provider.info_override["INFY.NS"] = {**info, "financialCurrency": "USD"}
+    provider.history_override["USDINR=X"] = provider.history("RELIANCE.NS", "1mo").assign(close=80.0)
+    result = agent.run("INFY", Market.NSE)
+
+    eps = 0.12 * 1500e6 * 1.1**3 / 1_000_000
+    assert metric(result, "pe").value == approx(result.price / 80.0 / eps)
+    assert any(i.code == "currency_converted" and "80.0000" in i.message for i in result.data_issues)
+    assert any(s.url and s.url.endswith("USDINR=X") for s in result.sources)
+
+
+def test_currency_mismatch_without_rate_skips_valuation(agent, provider):
     info = provider.info("AAPL")
-    provider.info_override["AAPL"] = {**info, "financialCurrency": "INR"}
+    provider.info_override["AAPL"] = {**info, "financialCurrency": "NOSUCH"}
     result = agent.run("AAPL", Market.NASDAQ)
     assert "pe" not in {m.key for m in result.metrics}
     assert any(i.code == "currency_mismatch" for i in result.data_issues)
