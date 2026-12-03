@@ -1,0 +1,117 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+
+import App from '../App'
+import { AuthProvider } from '../auth/AuthProvider'
+import { installFakeBackend, storeValidSession } from './fakeBackend'
+
+// Plotly needs a real browser canvas; in tests we only check what would be drawn.
+vi.mock('../components/charts/Plot', () => ({
+  default: ({ data, label }) => (
+    <div role="img" aria-label={label} data-traces={data.map((d) => d.name).join(',')} />
+  ),
+}))
+
+function renderAt(path) {
+  storeValidSession()
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </MemoryRouter>,
+  )
+}
+
+describe('Stock search', () => {
+  it('finds companies by name and opens the stock page', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.type(await screen.findByLabelText('Search stocks'), 'reliance')
+    const results = await screen.findByRole('list', { name: 'Search results' })
+    expect(within(results).getAllByRole('button')).toHaveLength(2)
+
+    await user.click(within(results).getAllByRole('button')[0])
+    expect(await screen.findByRole('heading', { name: 'Reliance Industries Limited' })).toBeInTheDocument()
+  })
+
+  it('filters results by market', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/')
+
+    await user.selectOptions(await screen.findByLabelText('Search market'), 'BSE')
+    await user.type(screen.getByLabelText('Search stocks'), 'reliance')
+    const results = await screen.findByRole('list', { name: 'Search results' })
+    expect(within(results).getAllByRole('button')).toHaveLength(1)
+    expect(within(results).getByText('BSE')).toBeInTheDocument()
+  })
+
+  it('says so when nothing matches', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/')
+    await user.type(await screen.findByLabelText('Search stocks'), 'zzzz')
+    expect(await screen.findByText(/No listed company matches/)).toBeInTheDocument()
+  })
+})
+
+describe('Stock page (overview)', () => {
+  it('shows price, chart, data quality, profile and statements', async () => {
+    installFakeBackend()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    expect(await screen.findByRole('heading', { name: 'Reliance Industries Limited' })).toBeInTheDocument()
+    // last close 110, first close 100 -> +10%
+    expect(await screen.findByText(/\(10\.00%\) over 1Y/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Price chart with volume' })).toHaveAttribute('data-traces', 'Price,Volume')
+    expect(screen.getByText('5 of 6 daily rows passed the checks.')).toBeInTheDocument()
+    expect(screen.getByText(/Some dates appeared more than once/)).toBeInTheDocument()
+    expect(await screen.findByText('Total revenue')).toBeInTheDocument()
+    expect(screen.getByText(/Not reported by the provider: Diluted EPS/)).toBeInTheDocument()
+    expect(screen.getAllByText(/retrieved/).length).toBeGreaterThan(0)
+  })
+
+  it('uses the preferred analysis period and lets the user change it', async () => {
+    const { state } = installFakeBackend()
+    state.preferences.analysis_period = '6M'
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    await waitFor(() => expect(state.requests.some((r) => r.kind === 'history' && r.period === '6M')).toBe(true))
+    await user.click(screen.getByRole('button', { name: '2Y' }))
+    await waitFor(() => expect(state.requests.some((r) => r.kind === 'history' && r.period === '2Y')).toBe(true))
+  })
+
+  it('adds the stock to the watchlist from its page', async () => {
+    const { state } = installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    await user.click(await screen.findByRole('button', { name: '+ Watchlist' }))
+    expect(await screen.findByText('RELIANCE was added to your watchlist.')).toBeInTheDocument()
+    expect(state.watchlist.map((s) => s.ticker)).toEqual(['RELIANCE'])
+
+    await user.click(screen.getByRole('button', { name: '+ Watchlist' }))
+    expect(await screen.findByText('RELIANCE is already in your watchlist.')).toBeInTheDocument()
+  })
+
+  it('shows a clear message for an unknown stock', async () => {
+    installFakeBackend()
+    renderAt('/stocks/NSE/NOSUCHCO')
+    expect(await screen.findByRole('alert')).toHaveTextContent('No price data found for NOSUCHCO')
+    expect(screen.getByRole('link', { name: '← Back to workspace' })).toBeInTheDocument()
+  })
+
+  it('links watchlist entries to their stock page', async () => {
+    const { state } = installFakeBackend()
+    state.watchlist.push({ saved_stock_id: 9, ticker: 'AAPL', market: 'NASDAQ', created_at: '2026-01-01T00:00:00Z' })
+    renderAt('/')
+    const link = await screen.findByRole('link', { name: 'AAPL' })
+    expect(link).toHaveAttribute('href', '/stocks/NASDAQ/AAPL')
+  })
+})

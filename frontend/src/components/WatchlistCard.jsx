@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -58,7 +59,7 @@ export default function WatchlistCard() {
   return (
     <Card
       title="Watchlist"
-      description="Stocks you want to follow. The ticker format is checked now; checking that the company exists comes with market data in Module 2."
+      description="Stocks you want to follow. Each ticker is checked against live market data before it is saved. Click a stock to open it."
     >
       <form onSubmit={handleAdd} className="flex gap-2">
         <input aria-label="Ticker symbol" placeholder="e.g. RELIANCE" className={`${fieldBaseClass} min-w-0 flex-1 uppercase`}
@@ -81,7 +82,8 @@ export default function WatchlistCard() {
           {stocks.map((stock) => (
             <li key={stock.saved_stock_id} className="flex items-center justify-between py-2">
               <span>
-                <span className="font-medium">{stock.ticker}</span>
+                <Link to={`/stocks/${stock.market}/${encodeURIComponent(stock.ticker)}`}
+                  className="font-medium text-indigo-700 hover:underline">{stock.ticker}</Link>
                 <span className="ml-2 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{stock.market}</span>
               </span>
               <Button variant="danger" onClick={() => handleRemove(stock)}

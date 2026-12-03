@@ -72,4 +72,17 @@ export const api = {
 
   getResearchHistory: (token, { limit = 20, offset = 0 } = {}) =>
     request(`/research/history?limit=${limit}&offset=${offset}`, { token }),
+
+  // Module 2: stock search and market data
+  searchStocks: (token, query, market) => {
+    const params = new URLSearchParams({ q: query })
+    if (market) params.set('market', market)
+    return request(`/stocks/search?${params}`, { token })
+  },
+  getPriceHistory: (token, market, ticker, period = '1Y') =>
+    request(`/stocks/${market}/${encodeURIComponent(ticker)}/history?period=${period}`, { token }),
+  getProfile: (token, market, ticker) =>
+    request(`/stocks/${market}/${encodeURIComponent(ticker)}/profile`, { token }),
+  getFinancials: (token, market, ticker) =>
+    request(`/stocks/${market}/${encodeURIComponent(ticker)}/financials`, { token }),
 }
