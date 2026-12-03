@@ -3,9 +3,10 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.2.0  (Modules 1-2 of 10 complete)
+Current version : 0.3.0  (Modules 1-3 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
+                  Module 3 - Fundamental Analysis Agent                 - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -75,6 +76,30 @@ Data source: Yahoo Finance through the yfinance library (no API key needed).
 Details, design decisions and known issues: docs/sprints/module-02.md
 
 -------------------------------------------------------------------------------
+2c. MODULE 3 - FUNDAMENTAL ANALYSIS AGENT
+-------------------------------------------------------------------------------
+What works now (stock page -> Fundamentals tab, or the API below):
+  - Growth: revenue and net income growth, revenue CAGR.
+  - Profitability: gross, operating and net margin, ROE, ROA.
+  - Financial health: debt to equity, current ratio, interest coverage,
+    free cash flow margin.
+  - Valuation: P/E, P/B and P/S at the latest share price.
+  - Every number shows its formula, the exact inputs, the fiscal year, an
+    assessment (strong / moderate / weak) and the provider's own figure.
+  - Year-by-year history (up to 5 years) with a chart.
+  - Peer comparison with ranks for about 50 large stocks in 11 groups.
+  - Data checks: missing items, balance sheet gaps, negative equity, net
+    income above revenue, outdated statements, unusual revenue changes and
+    currency differences (the price is converted when statements use
+    another currency, e.g. Infosys reports in USD).
+  - Banks are recognised and ratios that do not apply to them are skipped.
+  - A stock without statements returns status "unavailable", never
+    invented numbers.
+Formulas are tested by hand and against an independent dataset (Kaggle
+"Financial Statements of Major Companies 2009-2023", backend/tests/data).
+Details: docs/sprints/module-03.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -108,10 +133,13 @@ stock-research-analyst/
       schemas/             request/response shapes and validation
       services/            business logic (users, watchlist, research history)
         market_data/       Module 2: provider, symbols, validation, statements, service
+    app/agents/
+      fundamental/         Module 3: ratios.py, peers.py, agent.py
       api/deps.py          "who is the logged-in user?" dependency
-      api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py
+      api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 136 automated backend tests (fake_market.py = offline data)
+    tests/                 168 automated backend tests (fake_market.py = offline data,
+                           data/ = reference dataset for the ratio checks)
     alembic.ini
     pytest.ini
     requirements.txt       runtime packages
@@ -122,10 +150,11 @@ stock-research-analyst/
       api/client.js        all calls to the backend
       auth/                login state, protected routes
       components/          Watchlist, Preferences, Research history, StockSearch,
-                           AppHeader, charts/ (Plotly), stock/ (stock page cards)
+                           AppHeader, charts/ (Plotly), stock/ (stock page cards),
+                           analysis/ (Fundamentals tab)
       hooks/               useApiData (loading data for a page)
       pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                23 automated frontend tests
+      test/                25 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
@@ -208,7 +237,8 @@ Try it: create an account, change your preferences, add RELIANCE (NSE) to
 the watchlist, sign out and sign back in. Then type "infosys" in the search
 box, open INFY (NSE), switch between 1M and 5Y and look at the Data quality
 and Financial statements cards. Open RELIANCE on BSE to see a data quality
-warning for incomplete provider history.
+warning for incomplete provider history. Finally open the Fundamentals tab
+of INFY and expand "How it is calculated" on any metric.
 
 API endpoints (all under /api/v1):
   POST   /auth/register           create account
@@ -225,6 +255,7 @@ API endpoints (all under /api/v1):
   GET    /stocks/{market}/{ticker}/history  ?period=1Y         [token needed]
   GET    /stocks/{market}/{ticker}/profile                     [token needed]
   GET    /stocks/{market}/{ticker}/financials                  [token needed]
+  GET    /agents/fundamental/{market}/{ticker}                 [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -254,8 +285,8 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  136 passed
-  npm test       ->  Tests  23 passed (23)
+  pytest         ->  168 passed
+  npm test       ->  Tests  25 passed (25)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
@@ -267,7 +298,7 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
   [x] Module 1  User Authentication and Research Workspace
   [x] Module 2  Stock Search and Market Data Collection
-  [ ] Module 3  Fundamental Analysis Agent
+  [x] Module 3  Fundamental Analysis Agent
   [ ] Module 4  Technical Analysis Agent
   [ ] Module 5  News and Sentiment Analysis Agent
   [ ] Module 6  Risk Analysis Agent
@@ -276,7 +307,7 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md and module-02.md
+Known issues: see docs/sprints/module-01.md to module-03.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
