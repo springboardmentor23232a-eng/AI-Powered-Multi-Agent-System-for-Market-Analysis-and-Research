@@ -82,6 +82,10 @@ export const Market = {
   prices: (ticker, market, period) =>
     api(`/api/market/${encodeURIComponent(ticker)}/prices?${new URLSearchParams({ market, period })}`),
   profile: (ticker, market) => api(`/api/market/${encodeURIComponent(ticker)}/profile?market=${market}`),
+  compare: (tickers, market, period) =>
+    api(`/api/market/compare?${new URLSearchParams({ tickers: tickers.join(','), market, period })}`),
+  similar: (ticker, market, period) =>
+    api(`/api/market/${encodeURIComponent(ticker)}/similar?${new URLSearchParams({ market, period })}`),
   technicals: (ticker, market, period) =>
     api(`/api/market/${encodeURIComponent(ticker)}/technicals?${new URLSearchParams({ market, period })}`),
 }

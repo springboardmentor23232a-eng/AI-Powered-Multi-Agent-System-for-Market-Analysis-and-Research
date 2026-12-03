@@ -1,138 +1,101 @@
 # Multi-Agent Stock Research Analyst
 
-AI-powered stock research platform: React + FastAPI + PostgreSQL + LangGraph + Gemini.
+A stock research platform where a team of AI agents collects market data, analyses a company's
+financials and technical trends, and explains the results. Built with React, FastAPI, PostgreSQL,
+LangGraph and scikit-learn.
 
-This repository currently implements **Modules 1–3** of the project spec:
+**Status: Modules 1-4 complete** (branch `modules-1-4`).
 
-| Module | Status | What it does |
+| Module | What it does | Machine learning |
 |---|---|---|
-| 1. User Authentication & Research Workspace | ✅ | Registration, login, JWT auth (HTTP-only cookie + CSRF), research history, watchlist, market & period preferences |
-| 2. Stock Search & Market Data Collection | ✅ | Ticker/company search, OHLCV history, company profile, financial statements, NSE/BSE/NASDAQ/NYSE symbols, data validation, source + timestamp tracking |
-| 3. Fundamental Analysis Agent | ✅ | LangGraph agent: revenue/earnings, profitability, debt & stability, P/E, P/B, ROE and more, historical and peer comparison, missing/inconsistent data detection, Gemini explanation with rule-based fallback |
-| 4–10 | ⏳ | Technical, News, Risk agents, Supervisor, full report generation, dashboard polish, deployment |
+| **1. Authentication & workspace** | Register/login (bcrypt + JWT in HTTP-only cookie, CSRF protection), research history, watchlist, preferences (market, period, new trader / professional) | - |
+| **2. Stock search & market data** | Search by name or ticker, OHLCV history, company profiles, financial statements (Yahoo Finance via `yfinance`), NSE/BSE/NASDAQ/NYSE, data validation, sources with timestamps and hashes | Notebook 1 cleans the Kaggle NIFTY-50 dataset |
+| **3. Fundamental Analysis Agent** | Revenue & earnings, profitability, debt & stability, P/E, P/B, ROE and more, history, peer comparison (e.g. Infosys vs TCS, Wipro), missing/inconsistent data flags | Notebook 2: financial-stability classifier, **96.0%** test accuracy |
+| **4. Technical Analysis Agent** | SMA, EMA, RSI, MACD, volatility, trend, predefined conditions, indicator charts, **multi-stock comparison chart** and **similar-companies suggestions** | Notebook 3: Rising / Stable / Dropping classifier, **94.3%** test accuracy |
+| Dashboard | "Welcome to the Multi-Agent Platform", agent overview, black / orange / beige theme, simple vs detailed view | - |
+| 5-10 | News, risk, supervisor, reports, deployment | coming |
 
-## Architecture
+Full guide - setup, daily workflow, and how every module was built: **[docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md)**
 
-```
-frontend/  React (Vite) + Tailwind + Plotly
-   │  /api (same origin via Vite proxy in dev, nginx in Docker)
-backend/   FastAPI
-   ├── app/routers/        auth, preferences, watchlist, market, research
-   ├── app/market_data/    provider interface, yfinance provider, markets/tickers, validation
-   ├── app/fundamentals/   ratio formulas, statement mapping, metrics, peer groups
-   ├── app/agents/         Gemini wrapper, Fundamental Analysis Agent (LangGraph)
-   ├── app/workflow/       research task runner + Markdown report builder
-   └── tests/              pytest (fake provider, no network needed)
-PostgreSQL: users, user_preferences, saved_stocks, research_tasks,
-            agent_results, source_documents, research_reports
-```
-
-**Research flow:** `POST /api/research` creates a task (`Pending`) and returns at once. A background job sets it to
-`Processing`, fetches and validates price data, runs the Fundamental Analysis Agent, writes agent results, sources
-(with SHA-256 content hashes) and a Markdown report, then marks it `Completed` (or `Failed` with a reason).
-
-**Fundamental agent graph:** `fetch_company → compute_metrics → compare_peers → interpret → finalize`.
-All numbers come from tested Python functions; Gemini only writes the explanation, as structured JSON. A grounding
-check flags any number in Gemini's text that doesn't match a computed metric. Without a key (or if Gemini fails),
-a rule-based explanation is used, so research never stalls and never invents data.
-
-## Setup
-
-### 1. Backend
+## Quick start
 
 ```bash
+# 1. Backend
 cd backend
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env        # then edit .env: JWT_SECRET_KEY, GEMINI_API_KEY, DATABASE_URL
-docker compose up -d db     # from the repo root; or use your own PostgreSQL
-uvicorn app.main:app --reload
-```
+cp .env.example .env                                   # set JWT_SECRET_KEY; DATABASE_URL=sqlite:///./dev.db for a quick start
+uvicorn app.main:app --reload                          # http://localhost:8000/docs
 
-API docs: http://localhost:8000/docs. Tables are created automatically on first start.
-
-No PostgreSQL handy? Set `DATABASE_URL=sqlite:///./dev.db` for local development.
-
-### 2. Frontend
-
-```bash
+# 2. Frontend (new terminal)
 cd frontend
 npm install
-npm run dev                 # http://localhost:5173 (proxies /api to :8000)
+npm run dev                                            # http://localhost:5173
+
+# 3. Tests
+cd backend && pytest                                   # 97 tests
 ```
 
-### 3. Everything in Docker
+Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
+NIFTY-50 data, run notebook 1 once and set `MARKET_DATA_PROVIDER=dataset` in `backend/.env`.
 
-```bash
-cp backend/.env.example backend/.env   # fill in secrets
-docker compose up --build              # app at http://localhost:8080
+## Machine learning results
+
+All numbers are on held-out test data the models never saw during training.
+
+**Trend model (Module 4)** - NIFTY-50, trained 2000-2016, tested 2017-2021 (51,499 stock-days):
+
+| KNN | Decision Tree | Random Forest | Gradient Boosting | Logistic Regression | Ensemble |
+|---|---|---|---|---|---|
+| 85.9% | 86.3% | 89.5% | 93.8% | **94.3%** (deployed) | 94.0% |
+
+The model classifies the trend of the last 20 trading days. Using the same features to forecast the
+next 20 days scores 38%, below the 40% from always guessing the most common class. So the
+app presents the label as a description of the recent trend, never as a prediction.
+
+**Financial stability model (Module 3)** - 6,819 Taiwanese companies, 20% stratified test set:
+
+| Features | KNN | Decision Tree | Random Forest | Gradient Boosting | Logistic Regression | Ensemble |
+|---|---|---|---|---|---|---|
+| 6 balance-sheet ratios (deployed) | 93.3% | 95.8% | 94.1% | 95.6% | 93.8% | **96.0%** |
+| All 95 ratios (benchmark) | 96.5% | 95.0% | 96.2% | 96.1% | 94.9% | 95.5% |
+
+Only 3.2% of companies went bankrupt, so always answering "stable" would already score 96.8%.
+The notebook therefore also reports balanced accuracy, recall, F1 and ROC-AUC. The deployed model
+has a ROC-AUC of 0.86, and the 95-ratio benchmark reaches 0.95 with 73% recall.
+
+## Project structure
+
 ```
-
-### Keys you need to add
-
-| Variable | Where | Notes |
-|---|---|---|
-| `JWT_SECRET_KEY` | `backend/.env` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-| `GEMINI_API_KEY` | `backend/.env` | From Google AI Studio. Optional; without it explanations are rule-based |
-| `GEMINI_MODEL` | `backend/.env` | Default `gemini-2.5-flash`; change if your key uses another model |
-
-Market data uses Yahoo Finance via `yfinance` (no key). Check it works on your machine:
-
-```bash
-cd backend
-python -m scripts.check_provider RELIANCE NSE
-python -m scripts.check_provider AAPL NASDAQ --agent    # also runs the agent (uses Gemini if configured)
+backend/app/
+  routers/        auth, preferences, watchlist, market (search, prices, technicals, compare, similar), research
+  market_data/    provider interface, yfinance provider, NIFTY-50 dataset provider, markets, validation
+  fundamentals/   ratio formulas, statement mapping, metrics, peer groups
+  technicals/     indicators (SMA/EMA/RSI/MACD/volatility), analysis + conditions, multi-stock comparison
+  ml/             shared feature code, model registry, trained models (models/*.joblib + *.json)
+  agents/         Fundamental and Technical Analysis Agents (LangGraph), optional LLM wrapper, grounding check
+  workflow/       research task runner and Markdown report
+backend/tests/    97 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
+notebooks/        01 data cleaning, 02 financial stability model, 03 trend model
+data/             README with dataset downloads; processed outputs from notebook 1
+frontend/src/     React pages (dashboard, stock, compare, research) and components
+docs/             PROJECT_GUIDE.md
 ```
-
-## Tests
-
-```bash
-cd backend && pytest
-```
-
-51 tests cover: registration validation, bcrypt hashing, login, JWT expiry/tampering, CSRF, access control between
-users, watchlist duplicates, preferences, research task lifecycle, ticker formats per market, price-data validation,
-every ratio formula against hand calculations, peer comparison, the agent with and without the LLM, LLM failure
-fallback and the grounding check. Tests use an in-memory fake provider, so they need no network or API keys.
 
 ## API overview
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/auth/register` | Create account |
-| POST | `/api/auth/login` | Sets `access_token` (HTTP-only) and `csrf_token` cookies |
-| POST | `/api/auth/logout` | Clears cookies |
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Account and session |
 | GET | `/api/auth/me` | Current user |
-| GET/PUT | `/api/preferences` | Market and analysis period |
-| GET | `/api/preferences/options` | Allowed markets and periods |
-| GET/POST | `/api/watchlist` | List / add saved stocks |
-| DELETE | `/api/watchlist/{id}` | Remove saved stock |
-| GET | `/api/market/search?q=&market=` | Search companies |
-| GET | `/api/market/{ticker}/prices?market=&period=` | Validated OHLCV + checks + source |
-| GET | `/api/market/{ticker}/profile?market=` | Company profile |
-| GET | `/api/market/{ticker}/financials?market=` | Annual statements |
-| POST | `/api/research` | Start research (`ticker`, optional `market`, `period`, `peers`) |
-| GET | `/api/research` | Your research history |
-| GET | `/api/research/{id}` | Task with agent results, sources and report |
-| GET | `/api/research/{id}/report.md` | Download Markdown report |
-| DELETE | `/api/research/{id}` | Delete a finished task |
+| GET/PUT | `/api/preferences` | Market, analysis period, experience level |
+| GET/POST/DELETE | `/api/watchlist` | Saved stocks |
+| GET | `/api/market/search?q=&market=` | Company / ticker search |
+| GET | `/api/market/{ticker}/prices`, `/profile`, `/financials` | Market data with validation and sources |
+| GET | `/api/market/{ticker}/technicals?market=&period=` | Indicators, conditions, trend-model label |
+| GET | `/api/market/compare?tickers=INFY,TCS&market=NSE&period=1Y` | Several stocks on one chart, each Rising / Stable / Dropping |
+| GET | `/api/market/{ticker}/similar?market=&period=` | Same-sector companies to suggest below an analysis |
+| POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history |
+| GET | `/api/research/{id}/report.md` | Markdown report download |
 
-Changing requests authenticated by cookie must send the `X-CSRF-Token` header (value of the `csrf_token` cookie).
-API clients can use `Authorization: Bearer <token>` instead.
-
-## Security notes
-
-- Passwords hashed with bcrypt; never stored or logged in plain text.
-- JWT holds only the user id and timing claims; stored in an HTTP-only, SameSite cookie (`Secure` in production).
-- User identity always comes from the verified token, never from a `user_id` sent by the client; other users' records return 404.
-- In production (`ENVIRONMENT=production`) the app refuses to start without a strong `JWT_SECRET_KEY` and `COOKIE_SECURE=true`.
-- Secrets live in `.env`, which is git-ignored.
-
-## Data notes and limitations
-
-- Yahoo Finance data is unofficial. Indian (NSE/BSE) financial statements are often incomplete; the agent reports
-  every missing field and which ratios it affects instead of guessing.
-- P/E uses the current price and the latest **annual** diluted EPS; ROE uses period-end equity. Both are stated in the output.
-- If shares trade in a different currency from the statements (ADRs, e.g. INFY on NYSE), P/E and P/B are not computed.
-- Default peer groups (`app/fundamentals/peers.py`) are small and hand-picked; pass `peers` to override.
-- Not investment advice.
+Not investment advice. Indicators and model labels describe past data.

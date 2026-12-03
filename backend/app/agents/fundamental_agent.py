@@ -128,6 +128,10 @@ def _money(v: float | None, currency: str | None) -> str:
 # Rule-based interpretation (fallback and baseline)
 
 
+def _whole_pct(x: float) -> int:
+    return int(x * 100 + 0.5)  # round half up, matching the frontend's Math.round
+
+
 def _stability_sentence(m: FundamentalMetrics) -> str:
     s = m.stability_model
     if s is None:
@@ -136,7 +140,7 @@ def _stability_sentence(m: FundamentalMetrics) -> str:
         return f" The financial-stability model could not be applied: {s.reason}."
     return (
         f" The financial-stability model rates the balance sheet as {s.display.lower()} "
-        f"(distress-risk score {s.risk_probability * 100:.0f}%, flagged above {s.threshold * 100:.0f}%)."
+        f"(distress-risk score {_whole_pct(s.risk_probability)}%, flagged above {_whole_pct(s.threshold)}%)."
     )
 
 

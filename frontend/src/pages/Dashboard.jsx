@@ -6,6 +6,28 @@ import StockSearch from '../components/StockSearch'
 import { Alert, Button, Card, Empty, Select, Spinner, StatusBadge } from '../components/ui'
 import { dateTime } from '../format'
 
+const AGENTS = [
+  { module: 1, name: 'Workspace', text: 'Account, history, watchlist', live: true },
+  { module: 2, name: 'Market Data', text: 'Prices, profiles, data checks', live: true },
+  { module: 3, name: 'Fundamental', text: 'Financials + stability model', live: true },
+  { module: 4, name: 'Technical', text: 'Indicators + trend model', live: true },
+  { module: 5, name: 'News & Sentiment', text: 'News intelligence', live: false },
+  { module: 6, name: 'Risk', text: 'Risk assessment', live: false },
+]
+
+const POPULAR = {
+  NSE: ['INFY', 'TCS', 'RELIANCE', 'HDFCBANK', 'ICICIBANK', 'WIPRO', 'ITC', 'SBIN'],
+  BSE: ['INFY', 'TCS', 'RELIANCE', 'HDFCBANK', 'ITC'],
+  NASDAQ: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META'],
+  NYSE: ['JPM', 'WMT', 'KO', 'XOM', 'DIS'],
+}
+const SECTORS = {
+  NSE: [['IT', ['INFY', 'TCS', 'WIPRO', 'HCLTECH', 'TECHM']], ['Banks', ['HDFCBANK', 'ICICIBANK', 'SBIN', 'KOTAKBANK', 'AXISBANK']], ['Energy', ['RELIANCE', 'ONGC', 'BPCL', 'IOC']]],
+  BSE: [['IT', ['INFY', 'TCS', 'WIPRO', 'HCLTECH']]],
+  NASDAQ: [['Big Tech', ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'META']]],
+  NYSE: [['Banks', ['JPM', 'BAC', 'WFC', 'GS']], ['Energy', ['XOM', 'CVX', 'COP']]],
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -25,7 +47,7 @@ export default function Dashboard() {
       .then(([o, p]) => {
         setOptions(o)
         setPrefs(p)
-        setDraft({ market: p.market, analysis_period: p.analysis_period })
+        setDraft({ market: p.market, analysis_period: p.analysis_period, experience_level: p.experience_level })
       })
       .catch((e) => setError(e.message))
     loadWatchlist()
@@ -69,25 +91,80 @@ export default function Dashboard() {
   }
 
   if (!options || !prefs) return error ? <Alert>{error}</Alert> : <Spinner className="mt-16" />
-  const dirty = draft.market !== prefs.market || draft.analysis_period !== prefs.analysis_period
+  const dirty =
+    draft.market !== prefs.market ||
+    draft.analysis_period !== prefs.analysis_period ||
+    draft.experience_level !== prefs.experience_level
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-beige-50">Welcome, {user.full_name.split(' ')[0]}</h1>
-        <p className="text-sm text-beige-400">
-          Researching {prefs.market} stocks over{' '}
+      <section className="relative overflow-hidden rounded-2xl border border-ink-700 bg-gradient-to-br from-ink-900 via-ink-900 to-orange-950/40 px-6 py-7 shadow-lg shadow-black/40">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-orange-500/10 blur-3xl" />
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-orange-400">Hi {user.full_name.split(' ')[0]}</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-beige-50 sm:text-4xl">
+          Welcome to the <span className="text-orange-400">Multi-Agent</span> Platform
+        </h1>
+        <p className="mt-2 max-w-2xl text-beige-300">
+          Stock research by a team of AI agents: market data, financial analysis and technical trends, with news and risk
+          analysis coming next. Researching {prefs.market} stocks over{' '}
           {options.periods.find((p) => p.value === prefs.analysis_period)?.label.toLowerCase()} by default.
         </p>
-      </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link to="/compare" className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-ink-950 hover:bg-orange-400">
+            Compare stocks
+          </Link>
+          <a href="#search" className="rounded-lg border border-ink-600 px-4 py-2 text-sm font-medium text-beige-200 hover:border-orange-500/60">
+            Research a stock
+          </a>
+        </div>
+        <div className="mt-6 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {AGENTS.map((a) => (
+            <div
+              key={a.name}
+              className={`rounded-xl border px-3 py-2.5 ${a.live ? 'border-orange-500/30 bg-ink-850' : 'border-ink-700 bg-ink-900/60 opacity-60'}`}
+            >
+              <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-beige-500">
+                <span className={`h-1.5 w-1.5 rounded-full ${a.live ? 'bg-emerald-400' : 'bg-beige-500'}`} />
+                {a.live ? 'Active' : 'Coming soon'} · M{a.module}
+              </p>
+              <p className="mt-1 text-sm font-semibold text-beige-50">{a.name}</p>
+              <p className="text-xs text-beige-400">{a.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
       <Alert>{error}</Alert>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Research a stock" className="lg:col-span-2">
+        <Card title="Research a stock" className="lg:col-span-2" id="search">
           <p className="mb-3 text-sm text-beige-400">
             Search {prefs.market} by company name or ticker, then view prices or start a research task.
           </p>
           <StockSearch market={prefs.market} onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} />
+          <p className="mt-5 text-xs uppercase tracking-wide text-beige-500">Popular on {prefs.market}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(POPULAR[prefs.market] || []).map((t) => (
+              <Link
+                key={t}
+                to={`/stock/${prefs.market}/${encodeURIComponent(t)}`}
+                className="rounded-full border border-ink-600 bg-ink-850 px-3 py-1 text-sm text-beige-200 hover:border-orange-500/60 hover:text-orange-300"
+              >
+                {t}
+              </Link>
+            ))}
+          </div>
+          <p className="mt-5 text-xs uppercase tracking-wide text-beige-500">Compare a sector</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(SECTORS[prefs.market] || []).map(([name, list]) => (
+              <Link
+                key={name}
+                to={`/compare?${new URLSearchParams({ tickers: list.join(','), market: prefs.market, period: prefs.analysis_period })}`}
+                className="rounded-lg border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-sm text-orange-200 hover:bg-orange-500/20"
+              >
+                {name} →
+              </Link>
+            ))}
+          </div>
         </Card>
 
         <Card title="Preferences">
@@ -98,6 +175,12 @@ export default function Dashboard() {
               options={options.periods}
               value={draft.analysis_period}
               onChange={(e) => setDraft({ ...draft, analysis_period: e.target.value })}
+            />
+            <Select
+              label="Experience"
+              options={options.experience_levels}
+              value={draft.experience_level}
+              onChange={(e) => setDraft({ ...draft, experience_level: e.target.value })}
             />
             <Button onClick={savePrefs} disabled={!dirty} className="w-full">
               Save preferences

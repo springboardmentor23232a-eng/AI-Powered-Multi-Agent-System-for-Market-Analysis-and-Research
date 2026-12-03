@@ -46,6 +46,10 @@ INDUSTRY_TO_SECTOR = {
 }
 
 
+def _industry_name(raw: str) -> str:
+    return raw if len(raw) <= 3 else raw.title()  # keep acronyms such as "IT"
+
+
 class DatasetProvider:
     name = "NIFTY-50 dataset (Kaggle, cleaned)"
 
@@ -107,7 +111,7 @@ class DatasetProvider:
         last = rows.iloc[-1]
         return with_content_hash(CompanyProfile(
             ticker=last["symbol"], market=market, provider_symbol=last["symbol"], name=last["company"],
-            sector=INDUSTRY_TO_SECTOR.get(str(last["industry"]).upper()), industry=str(last["industry"]).title(),
+            sector=INDUSTRY_TO_SECTOR.get(str(last["industry"]).upper()), industry=_industry_name(str(last["industry"])),
             country="India", currency="INR", financial_currency="INR", current_price=float(last["close"]),
             exchange="NSE",
             description=f"Historical prices from the NIFTY-50 Kaggle dataset, last trading day {last['date']}.",

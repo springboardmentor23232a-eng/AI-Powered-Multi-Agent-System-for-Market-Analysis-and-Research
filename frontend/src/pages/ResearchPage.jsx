@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Research } from '../api'
 import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
+import { StabilityBadge, TrendBadge } from '../components/Badges'
+import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
+import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Spinner, StatusBadge } from '../components/ui'
 import { big, dateTime, label, mult, num, pct } from '../format'
@@ -46,6 +49,7 @@ export default function ResearchPage() {
   const navigate = useNavigate()
   const [task, setTask] = useState(null)
   const [error, setError] = useState('')
+  const [detailed, setDetailed] = useDetailed()
 
   const load = useCallback(() => Research.get(id).then(setTask).catch((e) => setError(e.message)), [id])
 
@@ -94,7 +98,8 @@ export default function ResearchPage() {
             <StatusBadge status={task.status} /> {task.market} · {task.requested_period} · started {dateTime(task.created_at)}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewToggle detailed={detailed} onChange={setDetailed} />
           {task.report && (
             <Button variant="secondary" onClick={() => Research.downloadMarkdown(task.task_id).catch((e) => setError(e.message))}>
               Download Markdown
@@ -112,7 +117,7 @@ export default function ResearchPage() {
       {running && <Alert kind="info">Research is running: collecting market data, then running the Technical and Fundamental Analysis Agents…</Alert>}
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
-      {t && <TechnicalSection t={t} />}
+      {t && <TechnicalSection t={t} detailed={detailed} />}
       {technicalResult?.status === 'failed' && <Alert>Technical analysis failed: {technicalResult.error_message}</Alert>}
       {!t && marketData && (
         <Card title="Price history (validated)">
@@ -121,7 +126,13 @@ export default function ResearchPage() {
       )}
 
       {f && <FundamentalSummary f={f} />}
-      {f && <FundamentalDetails f={f} />}
+      {f && detailed && <FundamentalDetails f={f} />}
+      {f && !detailed && <FundamentalSimple f={f} />}
+      {!detailed && (t || f) && (
+        <Card title="New to these terms?">
+          <Glossary keys={['trend', 'rsi', 'macd', 'pe', 'roe', 'debt', 'stability']} />
+        </Card>
+      )}
       {fundamentalResult?.status === 'failed' && <Alert>Fundamental analysis failed: {fundamentalResult.error_message}</Alert>}
 
       {marketData && (
@@ -176,6 +187,10 @@ export default function ResearchPage() {
           </ul>
         </Card>
       )}
+
+      {task.status === 'Completed' && (
+        <SimilarCompanies ticker={task.ticker} market={task.market} period={task.requested_period} />
+      )}
     </div>
   )
 }
@@ -188,12 +203,16 @@ function FundamentalSummary({ f }) {
     <Card
       title="Fundamental analysis"
       actions={
-        <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${assessmentStyle[i.overall_assessment]}`}>
-          {label(i.overall_assessment)} · {i.confidence} confidence
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <StabilityBadge stability={f.metrics.stability_model} />
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${assessmentStyle[i.overall_assessment]}`}>
+            {label(i.overall_assessment)} · {i.confidence} confidence
+          </span>
+        </div>
       }
     >
       <p className="text-beige-200">{i.summary}</p>
+      <StabilityNote s={f.metrics.stability_model} />
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
         <Tile label="P/E" value={mult(v.pe_ratio)} />
         <Tile label="P/B" value={mult(v.pb_ratio)} />
@@ -344,18 +363,30 @@ function ListBlock({ title, items, tone }) {
   )
 }
 
-function TechnicalSection({ t }) {
+function TechnicalSection({ t, detailed }) {
   const a = t.analysis
   const i = t.interpretation
   return (
     <>
-      <Card title="Technical analysis" actions={<SignalBadge signal={i.overall_signal} confidence={i.confidence} />}>
+      <Card
+        title="Technical analysis"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <TrendBadge trend={a.ml_trend} prefix="Last 20 days" />
+            <SignalBadge signal={i.overall_signal} confidence={i.confidence} prefix={`Indicators (${a.period})`} />
+          </div>
+        }
+      >
         <p className="text-beige-100">{i.summary}</p>
         <div className="mt-4">
           <IndicatorTiles analysis={a} />
         </div>
         <div className="mt-5">
-          <TechnicalChart series={a.series} currency={a.currency} />
+          {detailed ? (
+            <TechnicalChart series={a.series} currency={a.currency} />
+          ) : (
+            <PriceChart bars={a.series} currency={a.currency} />
+          )}
         </div>
         <p className="mt-2 text-xs text-beige-500">
           Window {a.analysis_start} to {a.analysis_end} ({a.bars_in_window} trading days); indicators warmed up on{' '}
@@ -390,10 +421,46 @@ function TechnicalSection({ t }) {
             <TrendDetails trend={a.trend} />
           </div>
         </Card>
-        <Card title="Predefined technical conditions">
-          <ConditionsTable conditions={a.conditions} />
+        <Card title={detailed ? 'Predefined technical conditions' : 'Signals present now'}>
+          <ConditionsTable conditions={detailed ? a.conditions : a.conditions.filter((c) => c.status === 'met')} />
         </Card>
       </div>
     </>
+  )
+}
+
+function StabilityNote({ s }) {
+  if (!s) return null
+  if (!s.available)
+    return <p className="mt-2 text-xs text-beige-500">Financial stability model not applied: {s.reason}.</p>
+  return (
+    <p className="mt-2 text-sm text-beige-300">
+      <b className="text-beige-100">Financial stability model:</b> {s.display.toLowerCase()} - distress-risk score{' '}
+      {Math.round(s.risk_probability * 100)}% (flagged at {Math.round(s.threshold * 100)}%), from debt, cash and liquidity
+      ratios. {s.model.algorithm}, {(s.model.test_accuracy * 100).toFixed(1)}% test accuracy; trained on Taiwanese companies
+      (1999-2009), so treat it as a warning light, not a rating.
+      {s.imputed?.length > 0 && <span className="text-beige-500"> Missing inputs filled with typical values: {s.imputed.join(', ')}.</span>}
+    </p>
+  )
+}
+
+function FundamentalSimple({ f }) {
+  const i = f.interpretation
+  return (
+    <Card title="In plain words">
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        {[
+          ['Sales and profit', i.revenue_and_earnings],
+          ['How profitable', i.profitability],
+          ['Debt and stability', i.financial_stability],
+          ['Compared with similar companies', i.peer_comparison],
+        ].map(([k, v]) => (
+          <div key={k}>
+            <dt className="font-semibold text-beige-100">{k}</dt>
+            <dd className="text-beige-300">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   )
 }

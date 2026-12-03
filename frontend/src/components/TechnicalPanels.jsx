@@ -7,10 +7,11 @@ export const signalStyle = {
   insufficient_data: 'bg-ink-800 text-beige-300 ring-1 ring-ink-600',
 }
 
-export function SignalBadge({ signal, confidence }) {
+export function SignalBadge({ signal, confidence, prefix }) {
   return (
-    <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${signalStyle[signal] || ''}`}>
-      {label(signal)}
+    <span className={`rounded-full px-3 py-1 text-xs font-semibold ${signalStyle[signal] || ''}`}>
+      {prefix && <span className="font-normal opacity-70">{prefix}: </span>}
+      <span className="capitalize">{label(signal)}</span>
       {confidence ? ` · ${confidence} confidence` : ''}
     </span>
   )

@@ -17,11 +17,14 @@ export default function Layout() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-2">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500 text-sm font-bold text-ink-950">SR</span>
-            <span className="font-semibold text-beige-50">Stock Research Analyst</span>
+            <span className="font-semibold text-beige-50">Multi-Agent <span className="text-orange-400">Stock Research</span></span>
           </Link>
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>
               Dashboard
+            </NavLink>
+            <NavLink to="/compare" className={navClass}>
+              Compare
             </NavLink>
             <span className="mx-2 hidden text-sm text-beige-400 sm:inline">{user?.full_name}</span>
             <button onClick={signOut} className="rounded-md px-3 py-1.5 text-sm text-beige-300 hover:bg-ink-800">

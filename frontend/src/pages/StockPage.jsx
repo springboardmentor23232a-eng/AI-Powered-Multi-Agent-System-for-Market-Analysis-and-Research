@@ -3,6 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Market, Preferences, Research, Watchlist } from '../api'
 import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
+import { TrendBadge } from '../components/Badges'
+import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
+import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Select, Spinner } from '../components/ui'
 import { big, num, pct } from '../format'
@@ -28,6 +31,7 @@ export default function StockPage() {
   const [saved, setSaved] = useState(null)
   const [peers, setPeers] = useState('')
   const [busy, setBusy] = useState(false)
+  const [detailed, setDetailed] = useDetailed()
 
   useEffect(() => {
     Preferences.get().then((p) => setPeriod(p.analysis_period)).catch(() => setPeriod('1Y'))
@@ -90,7 +94,8 @@ export default function StockPage() {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewToggle detailed={detailed} onChange={setDetailed} />
           <Button variant="secondary" onClick={toggleWatchlist} disabled={!profile}>
             {saved ? '★ In watchlist' : '☆ Add to watchlist'}
           </Button>
@@ -101,7 +106,7 @@ export default function StockPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card
-          title="Price & indicators"
+          title={detailed ? 'Price & indicators' : 'Price'}
           className="lg:col-span-2"
           actions={
             period && (
@@ -111,8 +116,10 @@ export default function StockPage() {
             )
           }
         >
-          {tech ? (
+          {tech && detailed ? (
             <TechnicalChart series={tech.series} currency={tech.currency} />
+          ) : tech ? (
+            <PriceChart bars={tech.series} currency={tech.currency} />
           ) : prices && techError ? (
             <PriceChart bars={prices.bars} currency={prices.currency} />
           ) : (
@@ -180,7 +187,23 @@ export default function StockPage() {
 
       {tech && (
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card title="Technical snapshot" className="lg:col-span-2" actions={<SignalBadge signal={tech.signals.overall_signal} />}>
+          <Card
+            title="Technical snapshot"
+            className="lg:col-span-2"
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <TrendBadge trend={tech.ml_trend} prefix="Last 20 days" />
+                <SignalBadge signal={tech.signals.overall_signal} prefix={`Indicators (${tech.period})`} />
+              </div>
+            }
+          >
+            {tech.ml_trend && (
+              <p className="mb-3 text-sm text-beige-200">
+                Over the last {tech.ml_trend.window_days} trading days this stock has been{' '}
+                <b className="text-beige-50">{tech.ml_trend.display.toLowerCase()}</b>, according to our trend model (
+                {Math.round(tech.ml_trend.confidence * 100)}% confidence). The indicators below give the detail.
+              </p>
+            )}
             <IndicatorTiles analysis={tech} />
             <div className="mt-4">
               <TrendDetails trend={tech.trend} />
@@ -197,11 +220,19 @@ export default function StockPage() {
               written explanation. Indicators describe past prices and are not predictions.
             </p>
           </Card>
-          <Card title="Technical conditions">
-            <ConditionsTable conditions={tech.conditions} />
+          <Card title={detailed ? 'Technical conditions' : 'Signals present now'}>
+            <ConditionsTable conditions={detailed ? tech.conditions : tech.conditions.filter((c) => c.status === 'met')} />
           </Card>
         </div>
       )}
+
+      {!detailed && tech && (
+        <Card title="New to these terms?">
+          <Glossary keys={['trend', 'ema', 'rsi', 'macd', 'volatility']} />
+        </Card>
+      )}
+
+      {period && <SimilarCompanies ticker={ticker} market={market} period={period} />}
 
       {profile?.description && (
         <Card title="About">
