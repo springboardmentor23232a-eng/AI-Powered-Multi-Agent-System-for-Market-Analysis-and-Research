@@ -39,7 +39,7 @@ export default function Sidebar({ user, counts, online, current, onGo, onLogout 
           <span className={`dot ${online ? "dot-up" : "dot-down"}`} />
           <strong>{online ? "API connected" : "API offline"}</strong>
         </div>
-        <p>Market data pipeline is live. Analysis agents arrive in Weeks 3 to 6.</p>
+        <p>Market data pipeline is live. Fundamental analysis agent is ready.</p>
       </div>
 
       <div className="user-chip">

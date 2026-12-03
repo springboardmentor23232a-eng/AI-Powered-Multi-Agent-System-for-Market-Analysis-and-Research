@@ -1,10 +1,11 @@
 import Icon from "./Icon";
 import QuoteCards from "./QuoteCards";
-import PerformanceChart from "./PerformanceChart";
 import IntegrityPanel from "./IntegrityPanel";
+import PerformanceChart from "./PerformanceChart";
 import ProfilePanel from "./ProfilePanel";
 import Statements from "./Statements";
 import FundamentalCard from "./FundamentalCard";
+import TechnicalCard from "./TechnicalCard";
 
 export default function StockView({ active, data, range, onRange, saved, onAddWatch, onResearch }) {
   const { ticker, market } = active;
@@ -58,6 +59,7 @@ export default function StockView({ active, data, range, onRange, saved, onAddWa
       <ProfilePanel profile={profile} />
       <Statements ticker={ticker} market={market} currency={currency} />
       <FundamentalCard ticker={ticker} market={market} currency={currency} />
+      <TechnicalCard ticker={ticker} market={market} currency={currency} />
     </div>
   );
 }

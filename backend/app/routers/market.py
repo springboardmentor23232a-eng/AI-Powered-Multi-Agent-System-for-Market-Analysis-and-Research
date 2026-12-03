@@ -7,6 +7,7 @@ from ..schemas import Market, Period, _clean_ticker
 from ..services.tickers import normalize_ticker
 from ..services import market_data as md
 from ..agents import fundamental as fundamental_agent
+from ..agents import technical as technical_agent
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -78,3 +79,11 @@ def fundamental(ticker: str, market: Market = Query("NSE"),
             invalid.append(p)
     result = _call(fundamental_agent.analyze, t, market, peer_list)
     return {**result, "peers_invalid": invalid}
+
+
+@router.get("/{ticker}/technical")
+def technical(ticker: str, market: Market = Query("NSE"),
+              period: Literal["6mo", "1y", "5y"] = Query("1y"),
+              user: User = Depends(get_current_user)):
+    t = _resolve(ticker, market)
+    return _call(technical_agent.analyze, t, market, period)

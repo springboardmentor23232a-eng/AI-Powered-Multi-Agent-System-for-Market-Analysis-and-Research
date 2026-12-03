@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useApi } from "../hooks";
 import { compact, dateTimeOf } from "../format";
+import { MAX_PEERS, parsePeers, suggestPeers } from "../peers";
 import "./fundamental.css";
 
 const fp = (v) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
@@ -41,6 +42,17 @@ export default function FundamentalCard({ ticker, market, currency }) {
   const path = `/market/${encodeURIComponent(ticker)}/fundamental?market=${market}` +
     (peers ? `&peers=${encodeURIComponent(peers)}` : "");
   const res = useApi(path, nonce);
+  const suggestions = suggestPeers(ticker);
+  const chosen = parsePeers(peerInput, ticker);
+  const toggle = (t) => {
+    const next = chosen.includes(t) ? chosen.filter((x) => x !== t) : [...chosen, t].slice(0, MAX_PEERS);
+    setPeerInput(next.join(", "));
+  };
+  const useSuggested = () => {
+    const list = suggestions.slice(0, MAX_PEERS);
+    setPeerInput(list.join(", "));
+    setPeers(list.join(","));
+  };
   const d = res.data;
   const cur = d?.currency || currency;
 
@@ -127,12 +139,23 @@ export default function FundamentalCard({ ticker, market, currency }) {
       </div>
 
       <h3 className="fa-sub">Peer comparison</h3>
-      <form className="fa-peer-form" onSubmit={(e) => { e.preventDefault(); setPeers(peerInput.trim()); }}>
+      <form className="fa-peer-form" onSubmit={(e) => { e.preventDefault(); setPeers(chosen.join(",")); }}>
         <input className="input" value={peerInput} onChange={(e) => setPeerInput(e.target.value)}
-          placeholder="Peer tickers, comma separated (up to 4), e.g. INFY, WIPRO" aria-label="Peer tickers" />
+          placeholder="Peer tickers or names, comma separated (up to 4), e.g. Google, Microsoft" aria-label="Peer tickers" />
         <button className="btn btn-ghost btn-sm" type="submit">Compare</button>
         {peers && <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setPeerInput(""); setPeers(""); }}>Clear</button>}
       </form>
+      {suggestions.length > 0 ? (
+        <div className="fa-chips">
+          <span className="hint">Suggested peers for {ticker}:</span>
+          {suggestions.map((t) => (
+            <button type="button" key={t} className={`chip ${chosen.includes(t) ? "fa-chip-on" : ""}`} onClick={() => toggle(t)}>{t}</button>
+          ))}
+          <button type="button" className="btn btn-primary btn-sm" onClick={useSuggested}>Compare with top {Math.min(suggestions.length, MAX_PEERS)}</button>
+        </div>
+      ) : (
+        <p className="hint">No suggested peers for this stock. Type tickers or company names above.</p>
+      )}
       {!d.peers.available && <div className="notice">{d.peers.reason}</div>}
       {d.peers.available && (
         <div className="table-wrap">

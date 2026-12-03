@@ -16,3 +16,6 @@
 .fa-conf-low { border-color: rgba(235, 91, 60, 0.35); background: rgba(235, 91, 60, 0.08); color: var(--eq-down); }
 .fa-fund-sub { margin-top: 4px; color: var(--eq-muted); font-size: 11px; }
 @media (max-width: 760px) { .fa-sections { grid-template-columns: 1fr; } }
+.fa-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.fa-chips .hint { margin: 0; }
+.fa-chip-on { border-color: var(--eq-brand); background: var(--eq-brand-soft); color: var(--eq-brand-ink); font-weight: 600; }
