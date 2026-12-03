@@ -1,5 +1,7 @@
 """Deterministic in-memory market data provider for tests (no network)."""
 
+import math
+import random
 from datetime import date, timedelta
 
 from app.market_data.base import (
@@ -21,6 +23,8 @@ COMPANIES = {
         "sector": "Technology",
         "price": 50.0,
         "shares": 1_000.0,
+        "drift": 0.0007,
+        "vol": 0.012,
         "years": {
             # period: revenue, gross_profit, op_income, net_income, equity, debt, assets, liabilities, cur_assets, cur_liab, interest, ocf, capex, eps
             "2022-12-31": (800.0, 400.0, 160.0, 80.0, 400.0, 200.0, 1000.0, 600.0, 300.0, 200.0, -10.0, 120.0, -30.0, 0.08),
@@ -79,17 +83,37 @@ class FakeProvider:
             if (q in t or q in c["name"].upper()) and (market is None or m == market)
         ][:limit]
 
+    _paths: dict = {}
+
+    def _path(self, ticker: str, c: dict) -> list[tuple[date, float]]:
+        """One seeded 5-year random walk per ticker that ends exactly at the profile price,
+        so every period is a slice of the same history (as with a real provider)."""
+        if ticker not in self._paths:
+            rng = random.Random(sum(map(ord, ticker)))
+            end = date(2025, 6, 30)
+            days = [end - timedelta(days=i) for i in range(1826)][::-1]
+            days = [d for d in days if d.weekday() < 5]
+            drift, sd = c.get("drift", 0.0008), c.get("vol", 0.011)
+            logp, path = 0.0, []
+            for _ in days:
+                logp += rng.gauss(drift, sd)
+                path.append(logp)
+            closes = [c["price"] * math.exp(v - path[-1]) for v in path]
+            self._paths[ticker] = list(zip(days, closes))
+        return self._paths[ticker]
+
     def get_price_history(self, ticker, market, period):
         self.calls.append(("history", ticker, market, period))
         c = self._company(ticker, market)
-        days = PERIOD_DAYS[period]
-        end = date(2025, 6, 30)
-        bars, price, d = [], c["price"] * 0.9, end - timedelta(days=days - 1)
-        while d <= end:
-            if d.weekday() < 5:
-                bars.append(PriceBar(date=d.isoformat(), open=price, high=price * 1.01, low=price * 0.99, close=price, adj_close=price, volume=1000))
-                price *= 1.0005
-            d += timedelta(days=1)
+        path = self._path(normalize_ticker(ticker, market), c)
+        cutoff = path[-1][0] - timedelta(days=PERIOD_DAYS[period] - 1)
+        bars, prev = [], None
+        for d, close in path:
+            if d >= cutoff:
+                o = prev if prev is not None else close
+                bars.append(PriceBar(date=d.isoformat(), open=o, high=max(o, close) * 1.004, low=min(o, close) * 0.996,
+                                     close=close, adj_close=close, volume=1000 + d.toordinal() % 500))
+            prev = close
         return with_content_hash(PriceHistory(
             ticker=ticker, market=market, provider_symbol=ticker, period=period, currency=c.get("currency", "USD"), bars=bars,
             source=SourceInfo(provider=self.name, source_type="price_history", title=f"{ticker} prices", url=f"https://example.com/{ticker}/history"),

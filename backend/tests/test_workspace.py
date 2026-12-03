@@ -73,6 +73,8 @@ def test_research_uses_preferences_and_completes(auth_client, provider):
     agents = {a["agent_name"]: a for a in detail["agent_results"]}
     assert agents["market_data"]["status"] == "completed"
     assert agents["fundamental_analysis"]["status"] == "completed"
+    assert agents["technical_analysis"]["status"] == "completed"
+    assert agents["technical_analysis"]["output_json"]["analysis"]["period"] == "3M"
     assert agents["market_data"]["output_json"]["period"] == "3M"
     assert detail["report"]["report_content"].startswith("# Acme Corp (ACME)")
     assert len(detail["source_documents"]) >= 3

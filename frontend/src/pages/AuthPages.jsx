@@ -9,11 +9,11 @@ function AuthShell({ title, subtitle, children }) {
     <div className="grid min-h-screen place-items-center px-4">
       <div className="w-full max-w-md">
         <div className="mb-6 text-center">
-          <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-indigo-600 font-bold text-white">SR</span>
-          <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-          <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+          <span className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-xl bg-orange-500 font-bold text-ink-950">SR</span>
+          <h1 className="text-2xl font-semibold text-beige-50">{title}</h1>
+          <p className="mt-1 text-sm text-beige-400">{subtitle}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">{children}</div>
+        <div className="rounded-xl border border-ink-700 bg-ink-900 p-6 shadow-sm">{children}</div>
       </div>
     </div>
   )
@@ -54,9 +54,9 @@ export function Login() {
         <Button type="submit" disabled={busy} className="w-full">
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
-        <p className="text-center text-sm text-slate-500">
+        <p className="text-center text-sm text-beige-400">
           No account?{' '}
-          <Link to="/register" className="font-medium text-indigo-600 hover:underline">
+          <Link to="/register" className="font-medium text-orange-400 hover:underline">
             Register
           </Link>
         </p>
@@ -120,9 +120,9 @@ export function Register() {
         <Button type="submit" disabled={busy || mismatch || weak} className="w-full">
           {busy ? 'Creating account…' : 'Create account'}
         </Button>
-        <p className="text-center text-sm text-slate-500">
+        <p className="text-center text-sm text-beige-400">
           Already registered?{' '}
-          <Link to="/login" className="font-medium text-indigo-600 hover:underline">
+          <Link to="/login" className="font-medium text-orange-400 hover:underline">
             Sign in
           </Link>
         </p>

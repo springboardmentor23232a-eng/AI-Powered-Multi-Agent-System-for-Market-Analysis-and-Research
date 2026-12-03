@@ -9,22 +9,22 @@ export default function Layout() {
     navigate('/login')
   }
   const navClass = ({ isActive }) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:text-slate-900'}`
+    `rounded-md px-3 py-1.5 text-sm font-medium ${isActive ? 'bg-ink-800 text-beige-50' : 'text-beige-300 hover:text-beige-50'}`
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-ink-700 bg-ink-950/85 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3">
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-600 text-sm font-bold text-white">SR</span>
-            <span className="font-semibold text-slate-900">Stock Research Analyst</span>
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500 text-sm font-bold text-ink-950">SR</span>
+            <span className="font-semibold text-beige-50">Stock Research Analyst</span>
           </Link>
           <nav className="flex items-center gap-1">
             <NavLink to="/" end className={navClass}>
               Dashboard
             </NavLink>
-            <span className="mx-2 hidden text-sm text-slate-500 sm:inline">{user?.full_name}</span>
-            <button onClick={signOut} className="rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">
+            <span className="mx-2 hidden text-sm text-beige-400 sm:inline">{user?.full_name}</span>
+            <button onClick={signOut} className="rounded-md px-3 py-1.5 text-sm text-beige-300 hover:bg-ink-800">
               Sign out
             </button>
           </nav>

@@ -7,6 +7,7 @@ from app.market_data.base import MarketDataProvider, ProviderError, TickerNotFou
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
 from app.market_data.validation import summarize_prices, validate_price_history
 from app.models import User
+from app.technicals.analysis import WARMUP_FETCH, compute_technical_analysis
 
 router = APIRouter(prefix="/api/market", tags=["market data"])
 
@@ -82,3 +83,28 @@ def financials(
         return provider.get_financials(normalize_ticker(ticker, market), market).model_dump(mode="json")
     except (InvalidTickerError, ProviderError) as exc:
         raise _handle(exc) from exc
+
+
+@router.get("/{ticker}/technicals")
+def technicals(
+    ticker: str,
+    market: Market,
+    period: AnalysisPeriod = AnalysisPeriod.ONE_YEAR,
+    _: User = Depends(get_current_user),
+    provider: MarketDataProvider = Depends(get_provider),
+):
+    """Indicators and predefined conditions for charts (no LLM; the research task adds the explanation)."""
+    try:
+        symbol = normalize_ticker(ticker, market)
+        try:
+            history = provider.get_price_history(symbol, market, WARMUP_FETCH[period])
+        except ProviderError:
+            history = provider.get_price_history(symbol, market, period)
+    except (InvalidTickerError, ProviderError) as exc:
+        raise _handle(exc) from exc
+    cleaned, _report = validate_price_history(history)
+    try:
+        analysis = compute_technical_analysis(cleaned.bars, symbol, market.value, period, cleaned.currency)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {**analysis.model_dump(mode="json"), "source": cleaned.source.model_dump(mode="json")}

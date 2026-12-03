@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-
-// Plotly is large (~4.5 MB), so it's loaded only when a chart is first shown.
-let plotlyPromise = null
-const loadPlotly = () => (plotlyPromise ??= import('plotly.js-dist-min').then((m) => m.default))
+import { C, axis, baseLayout, loadPlotly, purgeChart } from './plotly'
 
 // Candlestick + volume chart from validated OHLCV bars.
-export default function PriceChart({ bars, title, currency }) {
+export default function PriceChart({ bars, currency, height = 420 }) {
   const el = useRef(null)
   const [loading, setLoading] = useState(true)
 
@@ -22,31 +19,18 @@ export default function PriceChart({ bars, title, currency }) {
         low: bars.map((b) => b.low),
         close: bars.map((b) => b.close),
         name: 'Price',
-        increasing: { line: { color: '#059669' } },
-        decreasing: { line: { color: '#e11d48' } },
-        yaxis: 'y',
+        increasing: { line: { color: C.up } },
+        decreasing: { line: { color: C.down } },
       },
-      {
-        type: 'bar',
-        x,
-        y: bars.map((b) => b.volume),
-        name: 'Volume',
-        marker: { color: '#cbd5e1' },
-        yaxis: 'y2',
-      },
+      { type: 'bar', x, y: bars.map((b) => b.volume), name: 'Volume', marker: { color: C.volume }, yaxis: 'y2' },
     ]
-    const layout = {
-      title: title ? { text: title, font: { size: 14 } } : undefined,
-      height: 420,
-      margin: { l: 50, r: 20, t: title ? 40 : 10, b: 30 },
+    const layout = baseLayout({
+      height,
       showlegend: false,
-      xaxis: { rangeslider: { visible: false }, type: 'date' },
-      yaxis: { domain: [0.28, 1], title: { text: currency || '' }, gridcolor: '#f1f5f9' },
-      yaxis2: { domain: [0, 0.2], showticklabels: false, gridcolor: '#f1f5f9' },
-      paper_bgcolor: 'white',
-      plot_bgcolor: 'white',
-      font: { family: 'Inter, system-ui, sans-serif', color: '#334155' },
-    }
+      xaxis: axis({ rangeslider: { visible: false }, type: 'date' }),
+      yaxis: axis({ domain: [0.28, 1], title: { text: currency || '', font: { color: C.axis } } }),
+      yaxis2: axis({ domain: [0, 0.2], showticklabels: false }),
+    })
     loadPlotly().then((Plotly) => {
       if (cancelled || !el.current) return
       Plotly.react(el.current, data, layout, { responsive: true, displaylogo: false })
@@ -55,19 +39,17 @@ export default function PriceChart({ bars, title, currency }) {
     return () => {
       cancelled = true
     }
-  }, [bars, title, currency])
+  }, [bars, currency, height])
 
   useEffect(() => {
     const node = el.current
-    return () => {
-      if (node && plotlyPromise) plotlyPromise.then((Plotly) => Plotly.purge(node))
-    }
+    return () => purgeChart(node)
   }, [])
 
-  if (!bars?.length) return <p className="py-12 text-center text-sm text-slate-500">No price data</p>
+  if (!bars?.length) return <p className="py-12 text-center text-sm text-beige-400">No price data</p>
   return (
-    <div className="relative min-h-[420px]">
-      {loading && <p className="absolute inset-0 grid place-items-center text-sm text-slate-400">Loading chart…</p>}
+    <div className="relative" style={{ minHeight: height }}>
+      {loading && <p className="absolute inset-0 grid place-items-center text-sm text-beige-500">Loading chart…</p>}
       <div ref={el} className="w-full" />
     </div>
   )

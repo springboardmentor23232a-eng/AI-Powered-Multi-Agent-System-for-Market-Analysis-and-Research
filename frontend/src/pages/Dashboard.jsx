@@ -74,8 +74,8 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Welcome, {user.full_name.split(' ')[0]}</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-semibold text-beige-50">Welcome, {user.full_name.split(' ')[0]}</h1>
+        <p className="text-sm text-beige-400">
           Researching {prefs.market} stocks over{' '}
           {options.periods.find((p) => p.value === prefs.analysis_period)?.label.toLowerCase()} by default.
         </p>
@@ -84,7 +84,7 @@ export default function Dashboard() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="Research a stock" className="lg:col-span-2">
-          <p className="mb-3 text-sm text-slate-500">
+          <p className="mb-3 text-sm text-beige-400">
             Search {prefs.market} by company name or ticker, then view prices or start a research task.
           </p>
           <StockSearch market={prefs.market} onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} />
@@ -112,12 +112,12 @@ export default function Dashboard() {
           {watchlist.length === 0 ? (
             <Empty>Save stocks from a stock page to find them here.</Empty>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-ink-800">
               {watchlist.map((s) => (
                 <li key={s.saved_stock_id} className="flex items-center justify-between gap-2 py-2.5">
                   <Link to={`/stock/${s.market}/${encodeURIComponent(s.ticker)}`} className="min-w-0">
-                    <p className="font-semibold text-slate-900">{s.ticker}</p>
-                    <p className="truncate text-xs text-slate-500">
+                    <p className="font-semibold text-beige-50">{s.ticker}</p>
+                    <p className="truncate text-xs text-beige-400">
                       {s.company_name} · {s.market}
                     </p>
                   </Link>
@@ -143,7 +143,7 @@ export default function Dashboard() {
           ) : (
             <div className="-mx-5 overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+                <thead className="text-left text-xs uppercase tracking-wide text-beige-400">
                   <tr>
                     <th className="px-5 py-2">Company</th>
                     <th className="px-2 py-2">Market</th>
@@ -153,21 +153,21 @@ export default function Dashboard() {
                     <th className="px-5 py-2" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-ink-800">
                   {history.map((t) => (
-                    <tr key={t.task_id} className="hover:bg-slate-50">
+                    <tr key={t.task_id} className="hover:bg-ink-800">
                       <td className="px-5 py-2.5">
                         <span className="font-semibold">{t.ticker}</span>
-                        {t.company_name && <span className="ml-2 text-slate-500">{t.company_name}</span>}
+                        {t.company_name && <span className="ml-2 text-beige-400">{t.company_name}</span>}
                       </td>
                       <td className="px-2">{t.market}</td>
                       <td className="px-2">{t.requested_period}</td>
-                      <td className="whitespace-nowrap px-2 text-slate-500">{dateTime(t.created_at)}</td>
+                      <td className="whitespace-nowrap px-2 text-beige-400">{dateTime(t.created_at)}</td>
                       <td className="px-2">
                         <StatusBadge status={t.status} />
                       </td>
                       <td className="px-5 text-right">
-                        <Link to={`/research/${t.task_id}`} className="font-medium text-indigo-600 hover:underline">
+                        <Link to={`/research/${t.task_id}`} className="font-medium text-orange-400 hover:underline">
                           {t.has_report ? 'Open report' : 'Details'}
                         </Link>
                       </td>

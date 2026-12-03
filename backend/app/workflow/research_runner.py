@@ -1,9 +1,10 @@
 """Runs one research task end to end and records every step in the database.
 
-Current steps (Modules 2-3):
+Current steps (Modules 2-4):
   1. market_data           - price history + validation
-  2. fundamental_analysis  - Fundamental Analysis Agent
-  3. report                - Markdown report from the results above
+  2. technical_analysis    - Technical Analysis Agent
+  3. fundamental_analysis  - Fundamental Analysis Agent
+  4. report                - Markdown report from the results above
 
 Module 7 replaces this sequence with the LangGraph Supervisor Agent; the
 database records it writes stay the same.
@@ -17,6 +18,8 @@ from app import database
 from app.agents.fundamental_agent import AGENT_NAME as FUNDAMENTAL_AGENT
 from app.agents.fundamental_agent import FundamentalAgentError, FundamentalAnalysisAgent
 from app.agents.llm import StructuredLLM, get_llm
+from app.agents.technical_agent import AGENT_NAME as TECHNICAL_AGENT
+from app.agents.technical_agent import TechnicalAgentError, TechnicalAnalysisAgent
 from app.config import get_settings
 from app.market_data.base import MarketDataProvider, ProviderError, SourceInfo, content_hash
 from app.market_data.markets import AnalysisPeriod, Market
@@ -102,7 +105,24 @@ def run_research_task(
             return
         db.commit()
 
-        # ---- Step 2: fundamental analysis ----
+        # ---- Step 2: technical analysis ----
+        technical_output: dict[str, Any] | None = None
+        try:
+            tech = TechnicalAnalysisAgent(provider, llm).run(task.ticker, market, period)
+            technical_output = tech.model_dump(mode="json")
+            db.add(AgentResult(task_id=task.task_id, agent_name=TECHNICAL_AGENT, status="completed", output_json=technical_output))
+            for src in tech.sources:
+                _add_source(db, task, src, seen_sources)
+        except TechnicalAgentError as exc:
+            failures[TECHNICAL_AGENT] = str(exc)
+            db.add(AgentResult(task_id=task.task_id, agent_name=TECHNICAL_AGENT, status="failed", error_message=str(exc)))
+        except Exception as exc:
+            log.exception("Technical agent crashed for task %s", task_id)
+            failures[TECHNICAL_AGENT] = f"Unexpected error: {exc}"
+            db.add(AgentResult(task_id=task.task_id, agent_name=TECHNICAL_AGENT, status="failed", error_message=failures[TECHNICAL_AGENT]))
+        db.commit()
+
+        # ---- Step 3: fundamental analysis ----
         fundamental_output: dict[str, Any] | None = None
         try:
             agent = FundamentalAnalysisAgent(provider, llm, max_peers=get_settings().max_peers)
@@ -127,7 +147,7 @@ def run_research_task(
             )
         db.commit()
 
-        # ---- Step 3: report ----
+        # ---- Step 4: report ----
         db.refresh(task)
         sources = [
             {"title": s.title, "source_url": s.source_url, "retrieved_at": s.retrieved_at.isoformat()}
@@ -135,7 +155,7 @@ def run_research_task(
         ]
         markdown, summary, limitations = build_report(
             task.ticker, task.market, task.requested_period, task.company_name,
-            market_output, fundamental_output, failures, sources,
+            market_output, fundamental_output, failures, sources, technical=technical_output,
         )
         db.add(ResearchReport(task_id=task.task_id, report_content=markdown, summary=summary, limitations=limitations))
         task.status = TaskStatus.COMPLETED

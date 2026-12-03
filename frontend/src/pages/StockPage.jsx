@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Market, Preferences, Research, Watchlist } from '../api'
 import PriceChart from '../components/PriceChart'
+import TechnicalChart from '../components/TechnicalChart'
+import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Select, Spinner } from '../components/ui'
 import { big, num, pct } from '../format'
 
@@ -19,6 +21,8 @@ export default function StockPage() {
   const [period, setPeriod] = useState(null)
   const [profile, setProfile] = useState(null)
   const [prices, setPrices] = useState(null)
+  const [tech, setTech] = useState(null)
+  const [techError, setTechError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(null)
   const [saved, setSaved] = useState(null)
@@ -36,7 +40,10 @@ export default function StockPage() {
   useEffect(() => {
     if (!period) return
     setPrices(null)
+    setTech(null)
+    setTechError('')
     Market.prices(ticker, market, period).then(setPrices).catch((e) => setError(e.message))
+    Market.technicals(ticker, market, period).then(setTech).catch((e) => setTechError(e.message))
   }, [ticker, market, period])
 
   const toggleWatchlist = async () => {
@@ -73,12 +80,12 @@ export default function StockPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-500">{market}</p>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            {ticker.toUpperCase()} {profile && <span className="font-normal text-slate-500">· {profile.name}</span>}
+          <p className="text-sm text-beige-400">{market}</p>
+          <h1 className="text-2xl font-semibold text-beige-50">
+            {ticker.toUpperCase()} {profile && <span className="font-normal text-beige-400">· {profile.name}</span>}
           </h1>
           {profile && (
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-beige-400">
               {[profile.sector, profile.industry, profile.country].filter(Boolean).join(' · ')}
             </p>
           )}
@@ -94,7 +101,7 @@ export default function StockPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card
-          title="Price history"
+          title="Price & indicators"
           className="lg:col-span-2"
           actions={
             period && (
@@ -104,9 +111,16 @@ export default function StockPage() {
             )
           }
         >
-          {!prices ? <Spinner className="py-24" /> : <PriceChart bars={prices.bars} currency={prices.currency} />}
+          {tech ? (
+            <TechnicalChart series={tech.series} currency={tech.currency} />
+          ) : prices && techError ? (
+            <PriceChart bars={prices.bars} currency={prices.currency} />
+          ) : (
+            <Spinner className="py-24" />
+          )}
+          {techError && <p className="mt-2 text-xs text-amber-300">Indicators unavailable: {techError}</p>}
           {prices && (
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-beige-500">
               Source: {prices.source.provider} · retrieved {new Date(prices.source.retrieved_at).toLocaleString()}
             </p>
           )}
@@ -114,18 +128,18 @@ export default function StockPage() {
 
         <div className="space-y-6">
           <Card title="Run research">
-            <p className="mb-3 text-sm text-slate-500">
-              Collects validated market data and runs the Fundamental Analysis Agent for the selected period.
+            <p className="mb-3 text-sm text-beige-400">
+              Collects validated market data, then runs the Technical and Fundamental Analysis Agents for the selected period.
             </p>
             <label className="mb-3 block">
-              <span className="mb-1 block text-sm font-medium text-slate-700">Peers (optional)</span>
+              <span className="mb-1 block text-sm font-medium text-beige-200">Peers (optional)</span>
               <input
                 value={peers}
                 onChange={(e) => setPeers(e.target.value)}
                 placeholder="e.g. MSFT, GOOGL"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                className="w-full rounded-lg border border-ink-600 bg-ink-950 px-3 text-beige-50 placeholder:text-beige-500 py-2 text-sm outline-none focus:border-orange-500"
               />
-              <span className="mt-1 block text-xs text-slate-400">Leave empty to use default sector peers.</span>
+              <span className="mt-1 block text-xs text-beige-500">Leave empty to use default sector peers.</span>
             </label>
             <Button onClick={runResearch} disabled={busy || !profile} className="w-full">
               {busy ? 'Starting…' : `Research ${ticker.toUpperCase()} (${period || ''})`}
@@ -148,11 +162,11 @@ export default function StockPage() {
           {prices && (
             <Card title="Data checks">
               {issues.length === 0 ? (
-                <p className="text-sm text-emerald-700">No missing values, duplicate dates or inconsistent bars found.</p>
+                <p className="text-sm text-emerald-400">No missing values, duplicate dates or inconsistent bars found.</p>
               ) : (
                 <ul className="max-h-48 space-y-1 overflow-auto text-sm">
                   {issues.map((i, k) => (
-                    <li key={k} className={i.severity === 'error' ? 'text-rose-700' : 'text-amber-700'}>
+                    <li key={k} className={i.severity === 'error' ? 'text-rose-400' : 'text-amber-400'}>
                       {i.date && <span className="font-mono text-xs">{i.date} </span>}
                       {i.message}
                     </li>
@@ -164,9 +178,34 @@ export default function StockPage() {
         </div>
       </div>
 
+      {tech && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Card title="Technical snapshot" className="lg:col-span-2" actions={<SignalBadge signal={tech.signals.overall_signal} />}>
+            <IndicatorTiles analysis={tech} />
+            <div className="mt-4">
+              <TrendDetails trend={tech.trend} />
+            </div>
+            {tech.issues.length > 0 && (
+              <ul className="mt-3 space-y-1 text-xs text-amber-300">
+                {tech.issues.map((i) => (
+                  <li key={i}>• {i}</li>
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-xs text-beige-500">
+              Window {tech.analysis_start} to {tech.analysis_end} · {tech.bars_in_window} trading days. Run research for a
+              written explanation. Indicators describe past prices and are not predictions.
+            </p>
+          </Card>
+          <Card title="Technical conditions">
+            <ConditionsTable conditions={tech.conditions} />
+          </Card>
+        </div>
+      )}
+
       {profile?.description && (
         <Card title="About">
-          <p className="text-sm leading-relaxed text-slate-600">{profile.description}</p>
+          <p className="text-sm leading-relaxed text-beige-300">{profile.description}</p>
         </Card>
       )}
     </div>
@@ -174,10 +213,10 @@ export default function StockPage() {
 }
 
 function Stat({ label, value, tone }) {
-  const color = tone === 'up' ? 'text-emerald-700' : tone === 'down' ? 'text-rose-700' : 'text-slate-900'
+  const color = tone === 'up' ? 'text-emerald-400' : tone === 'down' ? 'text-rose-400' : 'text-beige-50'
   return (
     <div>
-      <dt className="text-xs text-slate-500">{label}</dt>
+      <dt className="text-xs text-beige-400">{label}</dt>
       <dd className={`font-semibold ${color}`}>{value}</dd>
     </div>
   )

@@ -12,12 +12,12 @@ the workflow never invents data and never stalls.
 
 import json
 import logging
-import re
 from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
+from app.agents.grounding import ungrounded_numbers
 from app.agents.llm import LLMError, StructuredLLM
 from app.fundamentals.analysis import (
     FundamentalMetrics,
@@ -287,43 +287,9 @@ def build_prompt(m: FundamentalMetrics, peers: PeerComparison | None) -> str:
     )
 
 
-_NUM_RE = re.compile(r"(?<![\w.])-?\d[\d,]*\.?\d*")
-_SCALES = (1, 100, 1e-3, 1e-5, 1e-6, 1e-7, 1e-9, 1e-12)
-
-
-def _collect_numbers(obj: Any, out: list[float]) -> None:
-    if isinstance(obj, bool):
-        return
-    if isinstance(obj, (int, float)):
-        out.append(float(obj))
-    elif isinstance(obj, dict):
-        for v in obj.values():
-            _collect_numbers(v, out)
-    elif isinstance(obj, (list, tuple)):
-        for v in obj:
-            _collect_numbers(v, out)
-
-
 def find_ungrounded_numbers(text: str, m: FundamentalMetrics, peers: PeerComparison | None) -> list[str]:
-    """Numbers in the LLM's text that don't match any computed value (at common scales and roundings)."""
-    allowed: list[float] = []
-    _collect_numbers(m.model_dump(), allowed)
-    if peers:
-        _collect_numbers(peers.model_dump(), allowed)
-    candidates = {abs(v) * s for v in allowed for s in _SCALES}
-    candidates |= {float(i) for i in range(0, 13)}  # small counts ("3 years", "2 peers")
-
-    unmatched: list[str] = []
-    for token in _NUM_RE.findall(text):
-        try:
-            value = abs(float(token.replace(",", "")))
-        except ValueError:
-            continue
-        if 1900 <= value <= 2100 and float(value).is_integer():  # years
-            continue
-        if not any(abs(value - c) <= max(0.051, 0.015 * c) for c in candidates):
-            unmatched.append(token)
-    return sorted(set(unmatched))
+    """Numbers in the LLM's text that don't match any computed fundamental metric."""
+    return ungrounded_numbers(text, m.model_dump(), peers.model_dump() if peers else None)
 
 
 # ---------------------------------------------------------------------------

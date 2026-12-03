@@ -123,3 +123,12 @@ def test_market_endpoints(auth_client):
 
 def test_market_endpoints_require_login(client):
     assert client.get("/api/market/search", params={"q": "acme"}).status_code == 401
+
+
+def test_technicals_endpoint(auth_client):
+    r = auth_client.get("/api/market/ACME/technicals", params={"market": "NASDAQ", "period": "6M"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["period"] == "6M" and body["series"][0]["sma_200"] is not None
+    assert {c["id"] for c in body["conditions"]} >= {"golden_cross", "rsi_overbought", "macd_above_signal"}
+    assert auth_client.get("/api/market/NOPE/technicals", params={"market": "NASDAQ"}).status_code == 404
