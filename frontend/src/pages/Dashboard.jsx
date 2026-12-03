@@ -29,6 +29,7 @@ import AgentCard from '../components/AgentCard';
 import StockAnalyticsHub from '../components/StockAnalyticsHub';
 import StructuredReportViewer from '../components/StructuredReportViewer';
 import FundamentalAnalysisModal from '../components/FundamentalAnalysisModal';
+import TechnicalAnalysisModal from '../components/TechnicalAnalysisModal';
 import { jsPDF } from 'jspdf';
 import { useAuth } from '../context/AuthContext';
 import { dashboardService } from '../services/api';
@@ -36,6 +37,10 @@ import { dashboardService } from '../services/api';
 export const Dashboard = () => {
   const { user } = useAuth();
   const [watchlist, setWatchlist] = useState([]);
+  const [watchlists, setWatchlists] = useState([]);
+  const [activeWatchlistId, setActiveWatchlistId] = useState(null);
+  const [newWatchlistName, setNewWatchlistName] = useState('');
+  const [showNewWatchlistInput, setShowNewWatchlistInput] = useState(false);
   const [recentResearch, setRecentResearch] = useState([]);
   const [loadingWatchlist, setLoadingWatchlist] = useState(false);
   const [loadingResearch, setLoadingResearch] = useState(false);
@@ -53,6 +58,8 @@ export const Dashboard = () => {
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isFundamentalModalOpen, setIsFundamentalModalOpen] = useState(false);
   const [fundamentalTicker, setFundamentalTicker] = useState('INFY.NS');
+  const [isTechnicalModalOpen, setIsTechnicalModalOpen] = useState(false);
+  const [technicalTicker, setTechnicalTicker] = useState('INFY.NS');
   const [selectedTask, setSelectedTask] = useState(null);
   const [activeReport, setActiveReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
@@ -359,8 +366,8 @@ ${activeReport.limitations}
 
   const handleQuickAddWatchlist = async (tickerToAdd) => {
     try {
-      await dashboardService.addToWatchlist(tickerToAdd);
-      fetchWatchlist();
+      await dashboardService.addToWatchlist(tickerToAdd, activeWatchlistId);
+      fetchWatchlist(activeWatchlistId);
     } catch (e) {
       console.error('Failed to add to watchlist:', e);
     }
@@ -377,17 +384,62 @@ ${activeReport.limitations}
     requested_period: '6 Months',
   });
 
-  const fetchWatchlist = useCallback(async () => {
+  const fetchWatchlists = useCallback(async () => {
+    try {
+      const lists = await dashboardService.getWatchlists();
+      setWatchlists(lists || []);
+      if (lists && lists.length > 0 && !activeWatchlistId) {
+        setActiveWatchlistId(lists[0].watchlist_id);
+        return lists[0].watchlist_id;
+      }
+      return activeWatchlistId;
+    } catch (err) {
+      console.error('Error fetching watchlists:', err);
+      return null;
+    }
+  }, [activeWatchlistId]);
+
+  const fetchWatchlist = useCallback(async (targetWlId = null) => {
     try {
       setLoadingWatchlist(true);
-      const data = await dashboardService.getWatchlist();
+      const wlId = targetWlId || activeWatchlistId;
+      const data = await dashboardService.getWatchlist(wlId);
       setWatchlist(data || []);
     } catch (err) {
       console.error('Error fetching watchlist:', err);
     } finally {
       setLoadingWatchlist(false);
     }
-  }, []);
+  }, [activeWatchlistId]);
+
+  const handleCreateWatchlist = async (e) => {
+    e.preventDefault();
+    const cleaned = newWatchlistName.trim();
+    if (!cleaned) return;
+    try {
+      const created = await dashboardService.createWatchlist(cleaned);
+      setNewWatchlistName('');
+      setShowNewWatchlistInput(false);
+      await fetchWatchlists();
+      setActiveWatchlistId(created.watchlist_id);
+      fetchWatchlist(created.watchlist_id);
+    } catch (err) {
+      alert(err?.response?.data?.detail || 'Could not create watchlist');
+    }
+  };
+
+  const handleDeleteWatchlist = async (wlId) => {
+    try {
+      await dashboardService.deleteWatchlist(wlId);
+      const lists = await dashboardService.getWatchlists();
+      setWatchlists(lists || []);
+      const nextId = lists?.[0]?.watchlist_id || null;
+      setActiveWatchlistId(nextId);
+      fetchWatchlist(nextId);
+    } catch (err) {
+      alert(err?.response?.data?.detail || 'Could not delete watchlist');
+    }
+  };
 
   const fetchRecentResearch = useCallback(async () => {
     try {
@@ -416,10 +468,13 @@ ${activeReport.limitations}
   }, []);
 
   useEffect(() => {
-    fetchWatchlist();
+    fetchWatchlists().then((firstId) => {
+      if (firstId) fetchWatchlist(firstId);
+      else fetchWatchlist();
+    });
     fetchRecentResearch();
     fetchPreferences();
-  }, [fetchWatchlist, fetchRecentResearch, fetchPreferences]);
+  }, [fetchRecentResearch, fetchPreferences]);
 
   const handleSavePreferences = async (e) => {
     if (e) e.preventDefault();
@@ -632,7 +687,11 @@ ${activeReport.limitations}
         {/* Stock Search Section */}
         <section>
           <StockSearch
-            onWatchlistUpdated={fetchWatchlist}
+            watchlists={watchlists}
+            onWatchlistUpdated={(wlId) => {
+              fetchWatchlists();
+              fetchWatchlist(wlId || activeWatchlistId);
+            }}
             onStartResearch={openResearchModal}
             onSelectStock={handleSelectStockForAnalytics}
           />
@@ -650,6 +709,10 @@ ${activeReport.limitations}
               onOpenFundamental={(t) => {
                 setFundamentalTicker(t);
                 setIsFundamentalModalOpen(true);
+              }}
+              onOpenTechnical={(t) => {
+                setTechnicalTicker(t);
+                setIsTechnicalModalOpen(true);
               }}
             />
           </section>
@@ -676,8 +739,14 @@ ${activeReport.limitations}
             />
             <AgentCard
               title="Technical Analysis Agent"
-              description="Examines historical stock prices, market trends, SMA, EMA, RSI, and MACD."
+              description="Examines historical stock prices, market trends, SMA, EMA, RSI, MACD, volatility, and technical conditions."
               iconType="technical"
+              status="active"
+              onClick={() => {
+                const defaultTicker = analyticsTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS');
+                setTechnicalTicker(defaultTicker);
+                setIsTechnicalModalOpen(true);
+              }}
             />
             <AgentCard
               title="News and Sentiment Analysis Agent"
@@ -695,12 +764,77 @@ ${activeReport.limitations}
         {/* Bottom Dual Panels: My Watchlist & Recent Research */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
-          {/* Left Panel: My Watchlist */}
+          {/* Left Panel: Multi-Watchlist with Tabs */}
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
-              <h2 className="text-lg font-bold text-white tracking-tight">My Watchlist</h2>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
+                <h2 className="text-lg font-bold text-white tracking-tight">My Watchlists</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNewWatchlistInput((v) => !v)}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#121924] hover:bg-[#1a2332] text-cyan-300 border border-[#232f42] transition-all"
+              >
+                + New Watchlist
+              </button>
             </div>
+
+            {showNewWatchlistInput && (
+              <form onSubmit={handleCreateWatchlist} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newWatchlistName}
+                  onChange={(e) => setNewWatchlistName(e.target.value)}
+                  placeholder="Watchlist name (e.g. High Volatility, Tech)"
+                  className="flex-1 px-3 py-1.5 text-xs rounded-xl bg-[#0b0f15] border border-[#232f42] text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500/60"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                >
+                  Create
+                </button>
+              </form>
+            )}
+
+            {/* Watchlist Tabs */}
+            {watchlists.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {watchlists.map((wl) => {
+                  const isActive = wl.watchlist_id === activeWatchlistId;
+                  return (
+                    <div
+                      key={wl.watchlist_id}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer shrink-0 transition-all ${
+                        isActive
+                          ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          : 'bg-[#0b0f15] text-slate-400 border-[#1c2533] hover:text-white'
+                      }`}
+                      onClick={() => {
+                        setActiveWatchlistId(wl.watchlist_id);
+                        fetchWatchlist(wl.watchlist_id);
+                      }}
+                    >
+                      <span>{wl.name}</span>
+                      {watchlists.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteWatchlist(wl.watchlist_id);
+                          }}
+                          className="text-slate-500 hover:text-red-400 ml-1"
+                          title="Delete Watchlist"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="bg-[#0b0f15] border border-[#1c2533] rounded-2xl p-5 min-h-[220px] flex flex-col justify-center shadow-sm">
               {watchlist.length === 0 ? (
@@ -1239,6 +1373,14 @@ ${activeReport.limitations}
         onClose={() => setIsFundamentalModalOpen(false)}
         initialTicker={fundamentalTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS')}
         preferredMarket={preferences.preferred_market}
+      />
+
+      {/* ── MODAL 5: Technical Analysis Agent Screen ── */}
+      <TechnicalAnalysisModal
+        isOpen={isTechnicalModalOpen}
+        onClose={() => setIsTechnicalModalOpen(false)}
+        initialTicker={technicalTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS')}
+        initialWatchlistId={activeWatchlistId}
       />
 
       {/* Footer */}

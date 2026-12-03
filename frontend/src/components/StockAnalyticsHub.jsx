@@ -26,6 +26,7 @@ export const StockAnalyticsHub = ({
   onAddToWatchlist,
   onOpenResearch,
   onOpenFundamental,
+  onOpenTechnical,
 }) => {
   const [activeTab, setActiveTab] = useState('charts'); // 'charts' | 'ohlcv' | 'profile' | 'financials'
   const [financialSubTab, setFinancialSubTab] = useState('income'); // 'income' | 'balance' | 'cashflow'
@@ -420,6 +421,17 @@ export const StockAnalyticsHub = ({
             >
               <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
               <span>Fundamental Agent</span>
+            </button>
+          )}
+
+          {onOpenTechnical && (
+            <button
+              onClick={() => onOpenTechnical(historicalData?.ticker || ticker)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 transition-all"
+              title="Launch Technical Analysis Agent"
+            >
+              <Activity className="w-3.5 h-3.5 text-purple-400" />
+              <span>Technical Agent</span>
             </button>
           )}
 

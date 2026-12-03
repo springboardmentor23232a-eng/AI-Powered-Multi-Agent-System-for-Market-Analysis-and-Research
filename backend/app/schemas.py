@@ -71,8 +71,31 @@ class AuthResponse(BaseModel):
     user: Optional[UserOut] = None
 
 
+class WatchlistCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Watchlist name cannot be blank")
+        return cleaned
+
+
+class WatchlistOut(BaseModel):
+    watchlist_id: UUID
+    name: str
+    stock_count: int = 0
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class SavedStockCreate(BaseModel):
     ticker: str = Field(..., min_length=1, max_length=30)
+    watchlist_id: Optional[UUID] = None
 
     @field_validator("ticker")
     @classmethod
@@ -85,6 +108,7 @@ class SavedStockCreate(BaseModel):
 
 class SavedStockOut(BaseModel):
     saved_stock_id: UUID
+    watchlist_id: Optional[UUID] = None
     ticker: str
     company_name: Optional[str] = None
     market: Optional[str] = None

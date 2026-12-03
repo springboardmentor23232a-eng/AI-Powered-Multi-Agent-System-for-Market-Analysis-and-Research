@@ -26,6 +26,7 @@ class User(Base):
     # Relationships
     auth_accounts = relationship("UserAuthAccount", back_populates="user", cascade="all, delete-orphan")
     research_tasks = relationship("ResearchTask", back_populates="user", cascade="all, delete-orphan")
+    watchlists = relationship("Watchlist", back_populates="user", cascade="all, delete-orphan")
     saved_stocks = relationship("SavedStock", back_populates="user", cascade="all, delete-orphan")
     preferences = relationship("UserPreference", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
@@ -111,20 +112,39 @@ class ResearchReport(Base):
     task = relationship("ResearchTask", back_populates="reports")
 
 
+class Watchlist(Base):
+    __tablename__ = "watchlists"
+
+    watchlist_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False, default="Default Watchlist")
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_user_watchlist_name"),
+    )
+
+    # Relationships
+    user = relationship("User", back_populates="watchlists")
+    stocks = relationship("SavedStock", back_populates="watchlist", cascade="all, delete-orphan")
+
+
 class SavedStock(Base):
     __tablename__ = "saved_stocks"
 
     saved_stock_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    watchlist_id = Column(UUID(as_uuid=True), ForeignKey("watchlists.watchlist_id", ondelete="CASCADE"), nullable=True, index=True)
     ticker = Column(String(30), nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("user_id", "ticker", name="uq_user_ticker"),
+        UniqueConstraint("watchlist_id", "ticker", name="uq_watchlist_ticker"),
     )
 
     # Relationships
     user = relationship("User", back_populates="saved_stocks")
+    watchlist = relationship("Watchlist", back_populates="stocks")
 
 
 class UserPreference(Base):

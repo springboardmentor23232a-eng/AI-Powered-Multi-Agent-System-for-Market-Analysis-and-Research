@@ -3,11 +3,13 @@ import yfinance as yf
 from uuid import UUID
 from datetime import datetime, timezone
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import User, SavedStock, ResearchTask, ResearchReport, UserPreference, AgentResult, SourceDocument
+from app.models import User, Watchlist, SavedStock, ResearchTask, ResearchReport, UserPreference, AgentResult, SourceDocument
 from app.schemas import (
+    WatchlistCreate,
+    WatchlistOut,
     SavedStockCreate,
     SavedStockOut,
     ResearchTaskCreate,
@@ -18,6 +20,7 @@ from app.schemas import (
 )
 from app.dependencies import get_current_user
 from app.utils.fundamental_agent import analyze_fundamentals
+from app.utils.technical_agent import analyze_technicals
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
@@ -106,16 +109,107 @@ def get_ticker_meta(ticker_symbol: str):
         }
 
 
+def _get_or_create_default_watchlist(db: Session, user_id: UUID) -> Watchlist:
+    """Returns the user's Default Watchlist (or first watchlist), creating one if none exists."""
+    wl = db.query(Watchlist).filter(
+        Watchlist.user_id == user_id
+    ).order_by(Watchlist.created_at.asc()).first()
+    if not wl:
+        wl = Watchlist(user_id=user_id, name="Default Watchlist")
+        db.add(wl)
+        db.commit()
+        db.refresh(wl)
+    return wl
+
+
+@router.get("/watchlists", response_model=List[WatchlistOut])
+def get_user_watchlists(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Lists all watchlist tabs belonging to the authenticated user."""
+    _get_or_create_default_watchlist(db, current_user.user_id)
+    wls = db.query(Watchlist).filter(
+        Watchlist.user_id == current_user.user_id
+    ).order_by(Watchlist.created_at.asc()).all()
+    return [
+        WatchlistOut(
+            watchlist_id=w.watchlist_id,
+            name=w.name,
+            stock_count=len(w.stocks),
+            created_at=w.created_at
+        )
+        for w in wls
+    ]
+
+
+@router.post("/watchlists", response_model=WatchlistOut, status_code=status.HTTP_201_CREATED)
+def create_watchlist(
+    wl_in: WatchlistCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Creates a new custom watchlist tab in PostgreSQL."""
+    existing = db.query(Watchlist).filter(
+        Watchlist.user_id == current_user.user_id,
+        Watchlist.name.ilike(wl_in.name)
+    ).first()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Watchlist '{wl_in.name}' already exists."
+        )
+    new_wl = Watchlist(user_id=current_user.user_id, name=wl_in.name)
+    db.add(new_wl)
+    db.commit()
+    db.refresh(new_wl)
+    return WatchlistOut(
+        watchlist_id=new_wl.watchlist_id,
+        name=new_wl.name,
+        stock_count=0,
+        created_at=new_wl.created_at
+    )
+
+
+@router.delete("/watchlists/{watchlist_id}", status_code=status.HTTP_200_OK)
+def delete_watchlist(
+    watchlist_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Deletes a custom watchlist tab and its saved stocks."""
+    all_wls = db.query(Watchlist).filter(Watchlist.user_id == current_user.user_id).all()
+    if len(all_wls) <= 1:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete your only remaining watchlist."
+        )
+    target = next((w for w in all_wls if w.watchlist_id == watchlist_id), None)
+    if not target:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Watchlist not found.")
+    db.delete(target)
+    db.commit()
+    return {"message": f"Watchlist '{target.name}' deleted successfully"}
+
+
 @router.get("/watchlist", response_model=List[SavedStockOut])
 def get_user_watchlist(
+    watchlist_id: Optional[UUID] = Query(None, description="Optional watchlist_id filter"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """
-    Retrieves the authenticated user's saved stocks enriched with live yfinance market data.
+    Retrieves saved stocks for the specified watchlist (or default watchlist) enriched with live yfinance market data.
     """
+    if watchlist_id is None:
+        default_wl = _get_or_create_default_watchlist(db, current_user.user_id)
+        target_wl_id = default_wl.watchlist_id
+    else:
+        target_wl_id = watchlist_id
+
     stocks = db.query(SavedStock).filter(
-        SavedStock.user_id == current_user.user_id
+        SavedStock.user_id == current_user.user_id,
+        SavedStock.watchlist_id == target_wl_id
     ).order_by(SavedStock.created_at.desc()).all()
 
     enriched_stocks = []
@@ -123,6 +217,7 @@ def get_user_watchlist(
         meta = get_ticker_meta(item.ticker)
         enriched_stocks.append(SavedStockOut(
             saved_stock_id=item.saved_stock_id,
+            watchlist_id=item.watchlist_id,
             ticker=item.ticker,
             company_name=meta["name"],
             market=meta["market"],
@@ -145,12 +240,21 @@ def add_to_watchlist(
     db: Session = Depends(get_db)
 ):
     """
-    Saves a stock ticker to the user's watchlist in PostgreSQL after verifying with yfinance.
+    Saves a stock ticker to the specified (or default) watchlist in PostgreSQL.
     """
     cleaned_ticker = stock_in.ticker.strip().upper()
+    if stock_in.watchlist_id:
+        wl = db.query(Watchlist).filter(
+            Watchlist.watchlist_id == stock_in.watchlist_id,
+            Watchlist.user_id == current_user.user_id
+        ).first()
+        if not wl:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Watchlist not found.")
+    else:
+        wl = _get_or_create_default_watchlist(db, current_user.user_id)
 
     existing = db.query(SavedStock).filter(
-        SavedStock.user_id == current_user.user_id,
+        SavedStock.watchlist_id == wl.watchlist_id,
         SavedStock.ticker == cleaned_ticker
     ).first()
 
@@ -158,6 +262,7 @@ def add_to_watchlist(
         meta = get_ticker_meta(existing.ticker)
         return SavedStockOut(
             saved_stock_id=existing.saved_stock_id,
+            watchlist_id=existing.watchlist_id,
             ticker=existing.ticker,
             company_name=meta["name"],
             market=meta["market"],
@@ -172,6 +277,7 @@ def add_to_watchlist(
 
     new_saved = SavedStock(
         user_id=current_user.user_id,
+        watchlist_id=wl.watchlist_id,
         ticker=cleaned_ticker
     )
 
@@ -182,6 +288,7 @@ def add_to_watchlist(
         meta = get_ticker_meta(new_saved.ticker)
         return SavedStockOut(
             saved_stock_id=new_saved.saved_stock_id,
+            watchlist_id=new_saved.watchlist_id,
             ticker=new_saved.ticker,
             company_name=meta["name"],
             market=meta["market"],
@@ -348,6 +455,39 @@ def generate_synthesis_report(
             f"- **Profitability & Valuation:** Solid balance sheet with sustainable operating margins and manageable debt levels.\n\n"
         )
 
+    # Fetch Technical Analysis Agent Findings
+    t_res = None
+    t_error = None
+    try:
+        t_res = analyze_technicals(formatted_ticker, period="1y")
+        t_verdict = t_res.get("trend_verdict", "Mixed Signals")
+        t_conf = t_res.get("confidence_score", "N/A")
+        t_pt = t_res.get("price_trend", {})
+        t_ma = t_res.get("moving_averages", {})
+        t_osc = t_res.get("oscillators", {})
+        t_vol = t_res.get("volatility", {})
+        t_conds = t_res.get("conditions", [])
+        t_cond_summary = "; ".join(f"{c.get('name')}: {c.get('badge')}" for c in t_conds) if t_conds else "Standard indicators evaluated"
+        t_curr = t_res.get("currency_symbol", currency_sym)
+
+        technical_section_text = (
+            f"### 3. Technical Analysis\n"
+            f"- **Technical Trend Verdict:** {t_verdict} ({t_conf} Model Confidence)\n"
+            f"- **Historical Price Trend:** Latest Close: {t_curr}{t_pt.get('current_price', 'N/A')} | 20D Return: {t_pt.get('return_20d_pct', 'N/A')}% | 60D Return: {t_pt.get('return_60d_pct', 'N/A')}% | 52W Range: {t_curr}{t_pt.get('low_52w', 'N/A')} – {t_curr}{t_pt.get('high_52w', 'N/A')}.\n"
+            f"- **Moving Averages (SMA & EMA):** SMA-20: {t_curr}{t_ma.get('sma_20', 'N/A')}, SMA-50: {t_curr}{t_ma.get('sma_50', 'N/A')}, SMA-200: {t_curr}{t_ma.get('sma_200', 'N/A')} | EMA-12: {t_curr}{t_ma.get('ema_12', 'N/A')}, EMA-26: {t_curr}{t_ma.get('ema_26', 'N/A')}, EMA-50: {t_curr}{t_ma.get('ema_50', 'N/A')}.\n"
+            f"- **Momentum Oscillators (RSI & MACD):** RSI (14-Day): {t_osc.get('rsi_14', 'N/A')} ({t_osc.get('rsi_zone', 'Neutral')}) | MACD Line: {t_osc.get('macd_line', 'N/A')}, Signal: {t_osc.get('macd_signal', 'N/A')} ({t_osc.get('macd_crossover', 'N/A')}).\n"
+            f"- **Historical Volatility:** 20-Day Annualized Volatility: {t_vol.get('volatility_20d_pct', 'N/A')}% ({t_vol.get('regime', 'Moderate Volatility')}).\n"
+            f"- **Predefined Technical Conditions:** {t_cond_summary}.\n"
+            f"- **Analytical Summary & Disclaimer:** {t_res.get('summary_explanation', '')} Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
+        )
+    except Exception as e:
+        t_error = str(e)
+        technical_section_text = (
+            f"### 3. Technical Analysis\n"
+            f"- **Technical Trend Verdict:** Mixed Signals (Fallback)\n"
+            f"- **Note:** Live technical indicators could not be computed for {formatted_ticker}. Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
+        )
+
     content_text = (
         f"### 1. Company Overview\n"
         f"- **Enterprise Name:** {resolved_company} ({formatted_ticker})\n"
@@ -360,10 +500,7 @@ def generate_synthesis_report(
         f"- **Data Retrieval Timestamp:** {retrieval_timestamp} UTC\n"
         f"- **Business Profile:** {biz_summary}\n\n"
         f"{fundamental_section_text}"
-
-        f"### 3. Technical Analysis [COMING SOON]\n"
-        f"- **Agent Status:** 📈 Coming Soon — Technical Analysis Agent in development\n"
-        f"- **Planned Analysis:** Historical price trends, 20/50-day moving averages (SMA/EMA), Relative Strength Index (RSI), MACD momentum, and support/resistance levels.\n\n"
+        f"{technical_section_text}"
 
         f"### 4. News and Sentiment Summary [COMING SOON]\n"
         f"- **Agent Status:** 📰 Coming Soon — News and Sentiment Agent in development\n"
@@ -392,10 +529,11 @@ def generate_synthesis_report(
 
     limitations_text = (
         f"Historical market price data covers {hist_count} trading sessions ({requested_period} lookback). "
-        "Factual market data retrieved via yfinance API. Multi-agent analytical pipelines (Fundamental, Technical, Sentiment, and Risk agents) are currently under development."
+        "Factual market data retrieved via yfinance API. Fundamental and Technical Analysis Agents are active; "
+        "News/Sentiment and Risk Agents are currently under development. Technical indicators describe historical market conditions and should not be treated as guaranteed predictions."
     )
 
-    return resolved_company, summary_text, content_text, limitations_text, f_res, f_error
+    return resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error
 
 
 @router.post("/research", response_model=ResearchTaskOut, status_code=status.HTTP_201_CREATED)
@@ -412,7 +550,7 @@ def create_research_task(
     formatted_ticker = format_ticker_for_market(task_in.ticker, chosen_market)
     now = datetime.now(timezone.utc)
 
-    resolved_company, summary_text, content_text, limitations_text, f_res, f_error = generate_synthesis_report(
+    resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error = generate_synthesis_report(
         ticker=formatted_ticker,
         market=chosen_market,
         requested_period=task_in.requested_period or "6 Months",
@@ -447,11 +585,28 @@ def create_research_task(
     )
     db.add(new_agent_result)
 
+    # 2b. Persist Technical Analysis Agent output into agent_results (compact summary without full chart array)
+    safe_tech_json = None
+    if t_res is not None:
+        compact_tech = {k: v for k, v in t_res.items() if k != "chart_series"}
+        compact_tech["chart_points_count"] = len(t_res.get("chart_series", []))
+        safe_tech_json = json.loads(json.dumps(compact_tech, default=str))
+
+    new_tech_result = AgentResult(
+        task_id=new_task.task_id,
+        agent_name="Technical Analysis Agent",
+        status="Completed" if not t_error else "Failed",
+        output_json=safe_tech_json,
+        error_message=t_error,
+        created_at=now
+    )
+    db.add(new_tech_result)
+
     # 3. Persist data provenance into source_documents
     new_source_doc = SourceDocument(
         task_id=new_task.task_id,
         source_type="yfinance API",
-        title=f"{resolved_company} ({formatted_ticker}) Financial Statements & Market Data",
+        title=f"{resolved_company} ({formatted_ticker}) Financial Statements, OHLCV & Technical Data",
         source_url=f"https://finance.yahoo.com/quote/{formatted_ticker}",
         retrieved_at=now
     )

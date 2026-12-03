@@ -122,13 +122,25 @@ const QUICK_SUGGESTIONS = [
   },
 ];
 
-export const StockSearch = ({ onWatchlistUpdated, onStartResearch, onSelectStock }) => {
+export const StockSearch = ({ onWatchlistUpdated, onStartResearch, onSelectStock, watchlists: propWatchlists = [] }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [addedMap, setAddedMap] = useState({});
-  const [pendingUsAction, setPendingUsAction] = useState(null); // { type: 'research'|'watchlist'|'analytics', item }
+  const [pendingUsAction, setPendingUsAction] = useState(null); // { type: 'research'|'watchlist'|'analytics', item, watchlistId? }
+  const [watchlistMenuTicker, setWatchlistMenuTicker] = useState(null);
+  const [localWatchlists, setLocalWatchlists] = useState([]);
+
+  const availableWatchlists = propWatchlists.length > 0 ? propWatchlists : localWatchlists;
+
+  useEffect(() => {
+    if (propWatchlists.length === 0) {
+      dashboardService.getWatchlists()
+        .then((lists) => setLocalWatchlists(lists || []))
+        .catch(() => {});
+    }
+  }, [propWatchlists]);
 
   // Instant live search as-you-type (suggests Apple when typing "app")
   useEffect(() => {
@@ -216,24 +228,30 @@ export const StockSearch = ({ onWatchlistUpdated, onStartResearch, onSelectStock
     }
   };
 
-  const executeAddToWatchlist = async (ticker) => {
+  const executeAddToWatchlist = async (ticker, watchlistId = null) => {
     try {
-      await dashboardService.addToWatchlist(ticker);
+      await dashboardService.addToWatchlist(ticker, watchlistId);
       setAddedMap((prev) => ({ ...prev, [ticker]: true }));
+      setWatchlistMenuTicker(null);
       if (onWatchlistUpdated) {
-        onWatchlistUpdated();
+        onWatchlistUpdated(watchlistId);
       }
     } catch (err) {
       console.error('Failed to add to watchlist:', err);
     }
   };
 
-  const handleWatchlistClick = (item) => {
+  const handleSelectWatchlistOption = (item, watchlistId) => {
+    setWatchlistMenuTicker(null);
     if (item.is_us_market || item.currency === 'USD') {
-      setPendingUsAction({ type: 'watchlist', item });
+      setPendingUsAction({ type: 'watchlist', item, watchlistId });
     } else {
-      executeAddToWatchlist(item.ticker);
+      executeAddToWatchlist(item.ticker, watchlistId);
     }
+  };
+
+  const handleWatchlistClick = (item) => {
+    setWatchlistMenuTicker((prev) => (prev === item.ticker ? null : item.ticker));
   };
 
   const handleAnalyticsClick = (item) => {
@@ -254,10 +272,10 @@ export const StockSearch = ({ onWatchlistUpdated, onStartResearch, onSelectStock
 
   const handleConfirmUsAction = () => {
     if (!pendingUsAction) return;
-    const { type, item } = pendingUsAction;
+    const { type, item, watchlistId } = pendingUsAction;
     setPendingUsAction(null);
     if (type === 'watchlist') {
-      executeAddToWatchlist(item.ticker);
+      executeAddToWatchlist(item.ticker, watchlistId || null);
     } else if (type === 'research' && onStartResearch) {
       onStartResearch(item.ticker, item.name, item.market);
     } else if (type === 'analytics' && onSelectStock) {
@@ -404,28 +422,59 @@ export const StockSearch = ({ onWatchlistUpdated, onStartResearch, onSelectStock
                       </button>
                     )}
 
-                    {/* Add to Watchlist button */}
-                    <button
-                      onClick={() => handleWatchlistClick(item)}
-                      disabled={addedMap[item.ticker]}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                        addedMap[item.ticker]
-                          ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-default'
-                          : 'bg-[#151c27] hover:bg-[#1d2737] text-slate-200 border border-[#222e40] hover:border-slate-500'
-                      }`}
-                    >
-                      {addedMap[item.ticker] ? (
-                        <>
-                          <Check className="w-3.5 h-3.5" />
-                          <span>Saved</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Watchlist</span>
-                        </>
+                    {/* Add to Watchlist dropdown button */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => handleWatchlistClick(item)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                          addedMap[item.ticker]
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-[#151c27] hover:bg-[#1d2737] text-slate-200 border border-[#222e40] hover:border-slate-500'
+                        }`}
+                      >
+                        {addedMap[item.ticker] ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Saved</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Watchlist ▾</span>
+                          </>
+                        )}
+                      </button>
+
+                      {watchlistMenuTicker === item.ticker && (
+                        <div className="absolute right-0 mt-1.5 w-52 bg-[#0b0f15] border border-[#232f42] rounded-xl shadow-2xl z-50 overflow-hidden">
+                          <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 border-b border-[#1c2533]">
+                            Add to Watchlist
+                          </div>
+                          {availableWatchlists.length === 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSelectWatchlistOption(item, null)}
+                              className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-[#151c27] transition-colors"
+                            >
+                              Default Watchlist
+                            </button>
+                          ) : (
+                            availableWatchlists.map((wl) => (
+                              <button
+                                key={wl.watchlist_id}
+                                type="button"
+                                onClick={() => handleSelectWatchlistOption(item, wl.watchlist_id)}
+                                className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-[#151c27] flex items-center justify-between border-b border-[#1c2533]/50 last:border-0 transition-colors"
+                              >
+                                <span className="truncate">{wl.name}</span>
+                                <span className="text-[10px] text-slate-500">{wl.stock_count ?? 0}</span>
+                              </button>
+                            ))
+                          )}
+                        </div>
                       )}
-                    </button>
+                    </div>
                   </div>
                 </div>
               ))}

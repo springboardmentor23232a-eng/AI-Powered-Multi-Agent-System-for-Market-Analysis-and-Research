@@ -65,16 +65,40 @@ export const stockService = {
     const response = await api.get(`/api/stocks/${encodeURIComponent(ticker)}/fundamental`, { params });
     return response.data;
   },
+
+  getTechnicalAnalysis: async (ticker, period = '1y') => {
+    const response = await api.get(`/api/stocks/${encodeURIComponent(ticker)}/technical`, {
+      params: { period },
+    });
+    return response.data;
+  },
 };
 
 export const dashboardService = {
-  getWatchlist: async () => {
-    const response = await api.get('/api/dashboard/watchlist');
+  getWatchlists: async () => {
+    const response = await api.get('/api/dashboard/watchlists');
     return response.data;
   },
 
-  addToWatchlist: async (ticker) => {
-    const response = await api.post('/api/dashboard/watchlist', { ticker });
+  createWatchlist: async (name) => {
+    const response = await api.post('/api/dashboard/watchlists', { name });
+    return response.data;
+  },
+
+  deleteWatchlist: async (watchlistId) => {
+    const response = await api.delete(`/api/dashboard/watchlists/${watchlistId}`);
+    return response.data;
+  },
+
+  getWatchlist: async (watchlistId = null) => {
+    const params = watchlistId ? { watchlist_id: watchlistId } : {};
+    const response = await api.get('/api/dashboard/watchlist', { params });
+    return response.data;
+  },
+
+  addToWatchlist: async (ticker, watchlistId = null) => {
+    const payload = watchlistId ? { ticker, watchlist_id: watchlistId } : { ticker };
+    const response = await api.post('/api/dashboard/watchlist', payload);
     return response.data;
   },
 

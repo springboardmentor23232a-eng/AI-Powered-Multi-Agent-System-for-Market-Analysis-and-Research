@@ -2,7 +2,7 @@
 
 > **Intern Name:** SANJANAA SRINIVASAN  
 > **Project Purpose:** Infosys Springboard Virtual Internship 7.0 Batch 5 Project  
-> **Module Milestone:** Module 1, Module 2 & Module 3 – User Authentication, Research Workspace, Market Data Collection & Fundamental Analysis Agent  
+> **Module Milestone:** Module 1, Module 2, Module 3 & Module 4 – User Authentication, Research Workspace, Market Data Collection, Fundamental Analysis Agent & Technical Analysis Agent  
 > **Tech Stack:** React.js, Tailwind CSS, Vite, FastAPI (Python 3.12), PostgreSQL 18, SQLAlchemy 2.0, Alembic, Docker/Uvicorn, yfinance, Scikit-Learn, Jupyter  
 
 ---
@@ -12,6 +12,7 @@
 2. [What is Done (Module 1 Achievements)](#2-what-is-done-module-1-achievements)
 3. [What is Done (Module 2 Achievements)](#3-what-is-done-module-2-achievements)
 4. [What is Done (Module 3 Achievements - Fundamental Analysis Agent)](#4-what-is-done-module-3-achievements---fundamental-analysis-agent)
+   - [Module 4 Achievements - Technical Analysis Agent](#what-is-done-module-4-achievements---technical-analysis-agent)
 5. [Machine Learning Engine (`ml_engine/`) Architecture](#5-machine-learning-engine-ml_engine-architecture)
 6. [System Architecture](#6-system-architecture)
 7. [User Interface Design & Layouts](#7-user-interface-design--layouts)
@@ -19,6 +20,7 @@
    - [Stock Research Workspace Dashboard Layout](#stock-research-workspace-dashboard-layout)
    - [Market Analytics & Financial Intelligence Hub Layout](#market-analytics--financial-intelligence-hub-layout)
    - [Fundamental Analysis Agent Screen Layout](#fundamental-analysis-agent-screen-layout)
+   - [Technical Analysis Agent Screen Layout](#technical-analysis-agent-screen-layout)
 8. [Prerequisites & Requirements](#8-prerequisites--requirements)
 9. [Step-by-Step Installation & Setup](#9-step-by-step-installation--setup)
 10. [Project Folder Structure & File-by-File Dictionary](#10-project-folder-structure--file-by-file-dictionary)
@@ -26,7 +28,7 @@
 12. [Implementation Guide (How It Was Built)](#12-implementation-guide-how-it-was-built)
 13. [Google & Apple OAuth 2.0 Configuration](#13-google--apple-oauth-20-configuration)
 14. [API Endpoints Reference](#14-api-endpoints-reference)
-15. [Automated Testing Suite (Modules 1, 2 & 3)](#15-automated-testing-suite-modules-1-2--3)
+15. [Automated Testing Suite (Modules 1, 2, 3 & 4)](#15-automated-testing-suite-modules-1-2-3--4)
 16. [License & Acknowledgments](#16-license--acknowledgments)
 
 ---
@@ -38,10 +40,11 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 **Core System Milestones (Modules 1, 2 & 3):**
 - **Authentication Engine:** Multi-factor authentication with bcrypt 12-round password hashing and OAuth 2.0 (Google & Apple) identity federation.
 - **Session Security:** Cryptographically signed JSON Web Tokens (JWT) transmitted inside tamper-proof, HTTP-only cookies with strict CORS protection.
-- **Relational Data Layer:** PostgreSQL schema with 8 relational tables linked via UUIDs, foreign keys, and cascade deletion rules.
-- **Fintech Research Workspace:** Dark-theme responsive UI with live password validation, company and ticker search without fabricated data, watchlist management, user research history, and user preferences persistence.
+- **Relational Data Layer:** PostgreSQL schema with 9 relational tables linked via UUIDs, foreign keys, and cascade deletion rules (including Multi-Watchlist support via `watchlists` & `saved_stocks`).
+- **Fintech Research Workspace:** Dark-theme responsive UI with live password validation, company and ticker search without fabricated data, multi-watchlist tabs with dropdown selector, user research history, and user preferences persistence.
 - **Market Data Pipeline & Analytics Hub (Module 2):** Real-time market data ingestion across global exchanges (NSE, BSE, NASDAQ, NYSE), instant keystroke auto-suggest, multi-timeframe OHLCV historical candlestick data collection, Time Series Analysis (SMA 20, SMA 50, annualized rolling volatility, trend direction), return distribution histograms, company profiles, and multi-year financial statements.
 - **Fundamental Analysis Agent & ML Engine (Module 3):** Full-screen autonomous financial condition analysis across 7 core pillars (Revenue/Earnings Trajectory, Profitability Margins, Debt & Solvency Risk Gauges, Valuation Multiples, Historical Financial Statements Breakdown, Peer Benchmarking with Dual Search Autocomplete, and Transparent Data Audit). Powered by a structured Machine Learning repository (`ml_engine/`) containing financial ratio datasets, a training Jupyter notebook, and serialized model/scaler artifacts.
+- **Technical Analysis Agent & Watchlist ML Forecast (Module 4):** Full-screen historical price & trend analysis across all 8 core features (Historical Price Trend, SMA `20/50/200`, EMA `12/26/50`, RSI-14, MACD `12,26,9`, 20D/60D Annualized Historical Volatility, Interactive Price & Indicator Charts, and Predefined Technical Conditions). Powered by a Random Forest classifier trained on Kaggle S&P 500 OHLCV data (`all_stocks_5yr.csv`), plus a Multi-Watchlist Past vs. ML-Predicted Future line graph with volatility-adaptive horizons (`1 Week` for High Volatility `>=25%`, `1 Month` for Stable `<25%`) and historical-only disclaimers.
 
 ---
 
@@ -71,7 +74,7 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 ### 4. Fintech Research Workspace Dashboard
 - Personalized user greeting displaying the authenticated user's name derived strictly from the backend JWT session.
 - Frameless, seamless dark fintech aesthetic matching official UI specifications (`#05080a`, `#0b0f15`, `#00d084`).
-- **Research Agents Section:** 4 interactive agent cards with status indicators (Fundamental Analysis Agent active; Technical, News, and Risk agents scheduled).
+- **Research Agents Section:** 4 interactive agent cards with status indicators (**Fundamental Analysis Agent** and **Technical Analysis Agent** active; News and Risk agents scheduled).
 
 ### 5. Real Stock Search, Live Market Pricing & Currency Awareness
 - **Real-Time Ticker Search:** Search by company name or ticker symbol across NSE, BSE, NASDAQ, and NYSE (e.g., Apple `AAPL`, Reliance `RELIANCE`, Infosys `INFY`, Tata Consultancy Services `TCS`, Microsoft `MSFT`).
@@ -198,6 +201,19 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 #### 9. Corporate-Grade PDF Engine
 - Generates publication-ready PDF exports with proper hanging indents for multi-line bullets, bold key labels, 15 pt separation below section headers, and clean ASCII currency formatting (`INR (Rs.)`).
 
+### What is Done (Module 4 Achievements - Technical Analysis Agent)
+- **8 Core Technical Analysis Features (`technical_agent.py` & `TechnicalAnalysisModal.jsx`):**
+  1. **Historical Price Trend Analysis:** Computes 1D, 20D, 60D, and selected-window returns plus 52-week High/Low range bar.
+  2. **Simple Moving Average (SMA):** Computes `SMA_20`, `SMA_50`, and `SMA_200` with `%` distance and `Above`/`Below` badges.
+  3. **Exponential Moving Average (EMA):** Computes recency-weighted `EMA_12`, `EMA_26`, and `EMA_50`.
+  4. **Relative Strength Index (RSI-14):** Wilder's 14-day oscillator (`0–100`) with shaded Overbought (`>70`) and Oversold (`<30`) zones.
+  5. **MACD (`12, 26, 9`):** MACD Line, Signal Line, Histogram bars, and Bullish/Bearish crossover detection.
+  6. **Historical Volatility Calculation:** 20-day and 60-day annualized log-return volatility (`%`) with `Low` / `Moderate` / `High` regime classification.
+  7. **Interactive Price & Indicator Charts + Multi-Watchlist ML Forecast:** Synchronized SVG charts with Y/X axis ticks, hover crosshair, plus a **Watchlist ML Future Trajectory** chart divided at `TODAY (0%)` plotting **all companies in the active watchlist tab** (`1 Week` for High Volatility `>=25%` vs `1 Month` for Stable `<25%`).
+  8. **Predefined Technical Conditions & ML Verdict:** Rule-based audit cards + Random Forest classifier (`Upward Trend`, `Downward Trend`, `Mixed Signals`) with historical-only non-predictive disclaimers.
+- **Dual-Search Autocomplete & Multi-Watchlist Tabs:** Instant + live API search in the Technical Agent modal, custom Watchlist tabs (`watchlists` table in PostgreSQL), and a Watchlist dropdown selector in `StockSearch.jsx`.
+- **Database & Research Report Integration:** Populates **`### 3. Technical Analysis`** in `research_reports` and persists a `Technical Analysis Agent` row in `agent_results` on every research run.
+
 ---
 
 ## 5. Machine Learning Engine (`ml_engine/`) Architecture
@@ -208,13 +224,18 @@ The project contains a dedicated Machine Learning and financial data modeling re
 MULTI-AGENT STOCK RESEARCH ANALYST/
 └── ml_engine/
     ├── data/
-    │   └── Financial Statements.csv          <- Kaggle: Financial Statements of Major Companies (2009-2023)
+    │   ├── Financial Statements.csv          <- Kaggle: Financial Statements of Major Companies (2009-2023)
+    │   └── all_stocks_5yr.csv                <- Kaggle: S&P 500 Historical Daily OHLCV (619,040 rows, 505 stocks)
     ├── notebooks/
-    │   └── Fundamental_Analysis_ML.ipynb     <- Jupyter notebook for EDA, training & validation
+    │   ├── Fundamental_Analysis_ML.ipynb     <- Module 3: EDA, Logistic Regression (96.97%) & validation
+    │   └── Technical_Analysis_ML.ipynb       <- Module 4: Technical indicators, Random Forest (99.17%) & charts
     └── models/
-        ├── fundamental_analysis_model.pkl    <- Trained scikit-learn classifier / scoring estimator
-        ├── fundamental_features.pkl          <- Serialized list of input feature names
-        └── fundamental_scaler.pkl            <- Pre-fitted StandardScaler normalization transformer
+        ├── fundamental_analysis_model.pkl    <- Module 3: Trained Logistic Regression classifier
+        ├── fundamental_features.pkl          <- Module 3: Serialized 8-feature schema
+        ├── fundamental_scaler.pkl            <- Module 3: Pre-fitted StandardScaler
+        ├── technical_analysis_model.pkl      <- Module 4: Trained Random Forest classifier
+        ├── technical_features.pkl            <- Module 4: Serialized 10-feature scale-invariant schema
+        └── technical_scaler.pkl              <- Module 4: Pre-fitted StandardScaler
 ```
 
 ### 1. Dataset (`ml_engine/data/Financial Statements.csv`)
@@ -235,11 +256,9 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 - **`fundamental_features.pkl`:** Preserves exact feature column ordering, guaranteeing consistency during inference.
 
 ### 4. Real-Time yfinance Inference Bridge
-- In `backend/app/utils/fundamental_agent.py`, the backend bridges live market data into the financial model:
-  1. Fetches real-time financial statements and ratios via `yfinance`.
-  2. Computes the ratio vector (Revenue Growth, Operating Margin, Debt-to-Equity, Current Ratio, P/E, P/B, ROE).
-  3. Applies `fundamental_scaler.transform()` and executes `fundamental_analysis_model.predict()`.
-  4. Synthesizes the statistical verdict with live fundamental rules into verified health scores.
+- In `backend/app/utils/fundamental_agent.py` and `backend/app/utils/technical_agent.py`, the backend bridges live market data into both ML models:
+  1. **Module 3 (Fundamental):** Fetches real-time financial statements/ratios via `yfinance`, scales 8 ratio features, and runs `fundamental_analysis_model.predict()` (Logistic Regression).
+  2. **Module 4 (Technical):** Fetches 2 years of live daily OHLCV via `yfinance`, computes SMA (`20/50/200`), EMA (`12/26/50`), RSI-14, MACD (`12,26,9`), and 20D/60D Annualized Historical Volatility, scales 10 scale-invariant features via `technical_scaler.transform()`, classifies trend regime (`Upward Trend`, `Downward Trend`, or `Mixed Signals`) via `technical_analysis_model.predict()` (Random Forest — trained on Kaggle [S&P 500 stock data (`all_stocks_5yr.csv`)](https://www.kaggle.com/datasets/camnugent/sandp500)), and generates a volatility-adaptive ML future trajectory (`1 Week` for High Volatility `>=25%`, `1 Month` for Stable `<25%`).
 
 ---
 
@@ -254,7 +273,8 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 |  - Auth Pages (Login/Register) with Live 5-Rule Password Validation    |
 |  - Research Workspace (Watchlist, Preferences, Search, Recent Tasks)   |
 |  - Market Analytics Hub (Interactive Charts, OHLCV, Profile, Fin.)     |
-|  - Fundamental Analysis Agent Screen (7 Features, Dynamic Charts)      |
+|  - Fundamental & Technical Agents (M3/M4) |
+|  - Multi-Watchlist Tabs & Forecast Graph  |
 |  - Axios HTTP Client with withCredentials: true & jsPDF Report Export  |
 +-----------------------------------+------------------------------------+
                                     | HTTP / JSON (via Vite /api Reverse Proxy)
@@ -262,7 +282,7 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 +------------------------------------------------------------------------+
 |             2. API GATEWAY & SECURITY (FastAPI + Uvicorn)              |
 |  - Routers: /api/auth, /api/stocks, /api/dashboard                     |
-|  - Fundamental Agent Engine: /api/stocks/{ticker}/fundamental          |
+|  - Agents: /fundamental (M3) & /technical (M4) + /watchlists (CRUD)    |
 |  - Bcrypt 12-Round Salt Password Hashing & Verification                |
 |  - JWT Cookie Session Guard: Set-Cookie (HttpOnly, SameSite=Lax)       |
 |  - Dependency Injection: get_current_user Authenticated Principal      |
@@ -273,10 +293,9 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 |     3. RELATIONAL DATA LAYER       | |    4. EXTERNAL INTEGRATIONS   | |     5. MACHINE LEARNING       |
 |         (PostgreSQL 18)            | |                               | |       ENGINE (ml_engine/)     |
 |  - SQLAlchemy 2.0 ORM Engine       | |  - Google Cloud Identity      | |  - Financial Statements.csv   |
-|    (Kaggle Dataset 2009-2023) |
-|  - 8 Connected Relational Tables   | |    OAuth 2.0 Redirect & Code  | |  - Fundamental_Analysis_ML.ipynb|
-|  - UUID Primary Keys & Cascades    | |  - Apple Sign-In OAuth Flow   | |  - Serialized Models (*.pkl)  |
-|  - agent_results & research_reports| |  - Live Stock Market Feeds    | |  - Logistic Regression Inference|
+|  - 9 Connected Relational Tables   | |    OAuth 2.0 Redirect & Code  | |    & all_stocks_5yr.csv (S&P) |
+|    incl. watchlists & saved_stocks| |  - Apple Sign-In OAuth Flow   | |  - Fundamental & Technical NB |
+|  - agent_results (M3 + M4 JSONB)   | |  - Live Stock Market Feeds    | |  - LR (96.97%) & RF (99.17%)  |
 +------------------------------------+ +-------------------------------+ +-------------------------------+
 ```
 
@@ -393,6 +412,33 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 | FY24 | Revenue: Rs.1,856 Cr | Net Income: Rs.317 Cr | EBITDA: Rs.497 Cr | OCF   |
 | FY25 | Revenue: Rs.1,928 Cr | Net Income: Rs.316 Cr | EBITDA: Rs.507 Cr | OCF   |
 | FY26 | Revenue: Rs.2,015 Cr | Net Income: Rs.331 Cr | EBITDA: Rs.511 Cr | OCF   |
++---------------------------------------------------------------------------------+
+```
+
+### Technical Analysis Agent Screen Layout
+```
++---------------------------------------------------------------------------------+
+| [<- Back to Dashboard]  Technical Analysis Agent  [Dual Search] [3MO|6MO|1Y|2Y] |
++---------------------------------------------------------------------------------+
+| [!] Notice: Technical indicators describe historical market conditions only.    |
+|---------------------------------------------------------------------------------|
+| Infosys Limited (INFY.NS) | Price: Rs.1161.40 | Verdict: Mixed Signals (82.2%)  |
+| 20D Return | 60D Return | Window High/Low | 52-Week Range Progress Bar          |
+|---------------------------------------------------------------------------------|
+| [HISTORICAL PRICE & MOVING AVERAGE OVERLAYS CHART (SMA 20/50/200, EMA 12/26)]   |
+|---------------------------------------------------------------------------------|
+| [SMA 20/50/200 Breakdown Card]       | [EMA 12/26/50 Breakdown Card]            |
+|---------------------------------------------------------------------------------|
+| [RSI-14 Oscillator + 30/70 Gauge]    | [MACD (12, 26, 9) Histogram + Signal]    |
+|---------------------------------------------------------------------------------|
+| [20-Day Annualized Historical Volatility Chart & Peak/Min Baseline]             |
+|---------------------------------------------------------------------------------|
+| [WATCHLIST ML FUTURE TRAJECTORY]  [All Watchlist] [Single Stock]  [1W vs 1M]    |
+| Watchlist Tabs: [Default Watchlist] [Tech Leaders]                              |
+|  <- HISTORICAL PAST (% CHANGE)  | TODAY (0%) |  ML PREDICTED FUTURE (1W vs 1M) ->|
+| Per-Company Forecast Table + Duration Reason + ML Projection Disclaimer         |
+|---------------------------------------------------------------------------------|
+| [PREDEFINED TECHNICAL CONDITIONS AUDIT] (Bullish / Bearish / Neutral Tally)     |
 +---------------------------------------------------------------------------------+
 ```
 
@@ -547,7 +593,8 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |-- verify_db.py                           # Verification script to inspect tables and connectivity
 |   |-- test_e2e_full.py                       # Automated test suite with 14 end-to-end integration tests
 |   |-- test_module_2.py                       # Module 2 verification suite (OHLCV, TSA, Profile, Fin.)
-|   `-- test_module_3.py                       # Module 3 verification suite (Fundamental Agent & 7 features)
+|   |-- test_module_3.py                       # Module 3 verification suite (Fundamental Agent & 7 features)
+|   `-- test_module_4.py                       # Module 4 verification suite (Technical Agent, ML & DB)
 |
 |-- frontend/
 |   |-- public/
@@ -563,6 +610,7 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |   |   |-- StockSearch.jsx                # Search bar, 0ms auto-suggest, card direct-click
 |   |   |   |-- StockAnalyticsHub.jsx          # Multi-tab financial analytics hub modal (Module 2)
 |   |   |   |-- FundamentalAnalysisModal.jsx   # Module 3 Fundamental Agent Interface (7 features & tabs)
+|   |   |   |-- TechnicalAnalysisModal.jsx     # Module 4 Technical Agent Interface (8 features + ML Forecast)
 |   |   |   |-- StructuredReportViewer.jsx     # Clean 8-section research report viewer
 |   |   |   `-- SocialLogin.jsx                # "Continue with Google" and "Sign in with Apple" buttons
 |   |   |-- pages/
@@ -585,15 +633,20 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |
 |-- ml_engine/                                 # Machine Learning & Financial Modeling Engine
 |   |-- data/
-|   |   `-- Financial Statements.csv           # Kaggle: Financial Statements of Major Companies (2009-2023) - Training data for Fundamental Analysis Agent
+|   |   |-- Financial Statements.csv           # Kaggle: Financial Statements of Major Companies (2009-2023) - Module 3
+|   |   `-- all_stocks_5yr.csv                 # Kaggle: S&P 500 Historical Daily OHLCV (619,040 rows) - Module 4
 |   |-- notebooks/
-|   |   `-- Fundamental_Analysis_ML.ipynb         # Jupyter Notebook for EDA, data preprocessing, scaling, training
+|   |   |-- Fundamental_Analysis_ML.ipynb      # Module 3: EDA, preprocessing, scaling, Logistic Regression
+|   |   `-- Technical_Analysis_ML.ipynb        # Module 4: Technical indicators, Random Forest (99.17%), charts
 |   `-- models/
-|       |-- fundamental_analysis_model.pkl     # Trained Scikit-Learn financial condition estimator
-|       |-- fundamental_features.pkl           # Serialized feature column ordering schema
-|       `-- fundamental_scaler.pkl             # Pre-fitted StandardScaler normalization artifact
+|       |-- fundamental_analysis_model.pkl     # Module 3: Trained Logistic Regression estimator
+|       |-- fundamental_features.pkl           # Module 3: Serialized 8-feature column schema
+|       |-- fundamental_scaler.pkl             # Module 3: Pre-fitted StandardScaler
+|       |-- technical_analysis_model.pkl       # Module 4: Trained Random Forest trend classifier
+|       |-- technical_features.pkl             # Module 4: Serialized 10-feature scale-invariant schema
+|       `-- technical_scaler.pkl               # Module 4: Pre-fitted StandardScaler
 |
-|-- generate_diagrams.py                       # Automated diagram engine generating all 9 PNG diagrams
+|-- generate_diagrams.py                       # Automated diagram engine generating 11 PNG diagrams in Document/images/
 |-- .gitignore                                 # Git ignore file for Python cache, node_modules, and .env
 `-- README.md                                  # Complete Project Master Documentation
 ```
@@ -609,10 +662,11 @@ The PostgreSQL database `multi_agent_stock_db` stores all information using rela
 | `users` | `user_id` (UUID) | `email` (UNIQUE, Indexed) | Core user identity table. Stores user profile information, full name, unique email address, and 12-round bcrypt password hash. Used to authenticate users, protect sessions, and isolate personal workspace data. |
 | `user_auth_accounts` | `auth_id` (UUID) | `user_id` -> `users.user_id`<br>`UNIQUE(provider, provider_user_id)` | Federated social login table. Stores third-party OAuth 2.0 account associations (Google subject ID and Apple ID) linked to the primary user record for single sign-on access. |
 | `user_preferences` | `preference_id` (UUID) | `user_id` -> `users.user_id`<br>`UNIQUE(user_id)` | User settings persistence table. Stores each user's default preferred market exchange (NSE, BSE, NASDAQ, NYSE) and analysis time horizon (1 Month, 3 Months, 6 Months, 1 Year, 5 Years). Auto-selects default ticker in Fundamental Agent. |
-| `saved_stocks` | `saved_stock_id` (UUID) | `user_id` -> `users.user_id`<br>`UNIQUE(user_id, ticker)` | User watchlist table. Stores stock ticker symbols bookmarked by the user. The unique constraint prevents duplicate stocks per user. Used by the dashboard to render the user's active watchlist with live pricing and daily percentage movements. |
+| `watchlists` | `watchlist_id` (UUID) | `user_id` -> `users.user_id`<br>`UNIQUE(user_id, name)` | Multi-watchlist container table (Module 4). Stores custom named watchlist tabs per user (default `"Default Watchlist"`) for organizing stocks and plotting watchlist-wide ML trajectories. |
+| `saved_stocks` | `saved_stock_id` (UUID) | `user_id` -> `users.user_id`<br>`watchlist_id` -> `watchlists.watchlist_id`<br>`UNIQUE(watchlist_id, ticker)` | User saved stocks table. Links each saved stock ticker to its specific `watchlist_id` tab, allowing the same ticker across different custom watchlists while preventing duplicates per tab. |
 | `research_tasks` | `task_id` (UUID) | `user_id` -> `users.user_id` | Research execution audit table. Tracks stock research requests launched by users, storing the ticker, exchange, requested period, execution status (Pending, Completed, Failed), and timestamps. |
-| `research_reports` | `report_id` (UUID) | `task_id` -> `research_tasks.task_id` | Research synthesis storage table. Stores the comprehensive research report content, executive summary, analytical limitations, and data source timestamps. Section 2 is populated with Fundamental Agent findings. |
-| `agent_results` | `result_id` (UUID) | `task_id` -> `research_tasks.task_id` | Agent payload table. Actively persisted on `POST /api/dashboard/research` storing `agent_name="Fundamental Analysis Agent"`, `status`, and the full `output_json` (JSONB) payload. |
+| `research_reports` | `report_id` (UUID) | `task_id` -> `research_tasks.task_id` | Research synthesis storage table. Stores the comprehensive research report content, executive summary, analytical limitations, and data source timestamps. Sections 2 (Fundamental) & 3 (Technical) are populated live. |
+| `agent_results` | `result_id` (UUID) | `task_id` -> `research_tasks.task_id` | Agent payload table. Actively persisted on `POST /api/dashboard/research` storing rows for both `Fundamental Analysis Agent` and `Technical Analysis Agent` (`status` + JSONB `output_json`). |
 | `source_documents` | `source_id` (UUID) | `task_id` -> `research_tasks.task_id` | Provenance and source audit table. Actively persisted on `POST /api/dashboard/research` storing `source_type="yfinance API"`, `title`, `source_url`, and `retrieved_at` timestamps. |
 
 ---
@@ -670,7 +724,7 @@ The PostgreSQL database `multi_agent_stock_db` stores all information using rela
 
 ## 14. API Endpoints Reference
 
-The FastAPI backend exposes **23 unique REST API endpoints** structured across 5 route modules (with `10e` documenting the optional `?peer=` query mode):
+The FastAPI backend exposes **27 unique REST API endpoints** structured across 6 logical route groups (with `10e` documenting the optional `?peer=` query mode):
 
 ### 1. Root & Health Check (1 Endpoint)
 | # | HTTP Method | Endpoint URL | Description | Access Level |
@@ -707,27 +761,35 @@ The FastAPI backend exposes **23 unique REST API endpoints** structured across 5
 | 10d | `GET` | `/api/stocks/{ticker}/fundamental` | Comprehensive fundamental financial analysis across 7 core features | Public |
 | 10e | `GET` | `/api/stocks/{ticker}/fundamental?peer={peer}` | Fundamental analysis with competitive peer benchmarking & narrative | Public |
 
-### 6. Dashboard, Watchlist & Research Workspace (`/api/dashboard`) (9 Endpoints)
+### 6. Technical Analysis Agent (`/api/stocks`) (1 Endpoint - Module 4)
 | # | HTTP Method | Endpoint URL | Description | Access Level |
 |---|---|---|---|---|
-| 11 | `GET` | `/api/dashboard/watchlist` | Get user's saved watchlist enriched with live pricing & currencies | Authenticated |
-| 12 | `POST` | `/api/dashboard/watchlist` | Save stock to watchlist (enforces `UNIQUE(user_id, ticker)`) | Authenticated |
+| 10f | `GET` | `/api/stocks/{ticker}/technical?period={period}` | Historical price trends, SMA (`20/50/200`), EMA (`12/26/50`), RSI-14, MACD, 20D/60D Volatility, Conditions & ML Trajectory Forecast | Public |
+
+### 7. Dashboard, Multi-Watchlist & Research Workspace (`/api/dashboard`) (12 Endpoints)
+| # | HTTP Method | Endpoint URL | Description | Access Level |
+|---|---|---|---|---|
+| 11a| `GET` | `/api/dashboard/watchlists` | List all custom watchlist tabs for the user (auto-creates Default Watchlist) | Authenticated |
+| 11b| `POST` | `/api/dashboard/watchlists` | Create a new custom watchlist tab in PostgreSQL | Authenticated |
+| 11c| `DELETE`| `/api/dashboard/watchlists/{watchlist_id}` | Delete a custom watchlist tab and its saved stocks | Authenticated |
+| 11 | `GET` | `/api/dashboard/watchlist?watchlist_id={id}` | Get saved stocks for selected/default watchlist enriched with live pricing | Authenticated |
+| 12 | `POST` | `/api/dashboard/watchlist` | Save stock to selected/default watchlist (`UNIQUE(watchlist_id, ticker)`) | Authenticated |
 | 13 | `DELETE`| `/api/dashboard/watchlist/{id}` | Remove a stock from the authenticated user's watchlist | Authenticated |
-| 14 | `POST` | `/api/dashboard/research` | Launch multi-agent research task and generate report | Authenticated |
+| 14 | `POST` | `/api/dashboard/research` | Launch multi-agent research task (persists Fundamental & Technical results) | Authenticated |
 | 15 | `GET` | `/api/dashboard/recent-research` | Retrieve past research tasks and status history | Authenticated |
-| 16 | `GET` | `/api/dashboard/research/{id}/report` | Retrieve generated report (synthesis, fundamentals, limitations) | Authenticated |
+| 16 | `GET` | `/api/dashboard/research/{id}/report` | Retrieve generated report (Overview, Fundamental, Technical, Limitations) | Authenticated |
 | 16a| `DELETE`| `/api/dashboard/research/{id}` | Delete an individual research report and associated task records | Authenticated |
 | 17 | `GET` | `/api/dashboard/preferences` | Load user's default market exchange and horizon | Authenticated |
 | 18 | `PUT` | `/api/dashboard/preferences` | Update and persist user preferences in database | Authenticated |
 
-> **Endpoint Summary:** **23 Unique Endpoints** (12 Public, 11 Protected by JWT Cookie Guard) — tested across **27 requests** in Postman.  
+> **Endpoint Summary:** **27 Unique Endpoints** (14 Public, 13 Protected by JWT Cookie Guard) — tested across **7 folders & 33 requests** in `Document/postman_collection.json`.  
 > **Automated API Testing:** All endpoints are verified in Postman and automated Python test suites.
 
 ---
 
-## 15. Automated Testing Suite (Modules 1, 2 & 3)
+## 15. Automated Testing Suite (Modules 1, 2, 3 & 4)
 
-The project includes 3 standalone automated integration verification suites:
+The project includes 4 standalone automated integration verification suites:
 
 ### 1. Module 1: Core E2E & Authentication Suite (`test_e2e_full.py`):
 ```bash
@@ -783,6 +845,12 @@ Features: Revenue/Earnings, Profitability, Debt/Stability, Ratios (P/E, P/B, ROE
 ALL MODULE 3 AUTOMATED INTEGRATION TESTS PASSED SUCCESSFULLY! (100%)
 ===========================================================================
 ```
+
+### 4. Module 4: Technical Analysis Agent Verification Suite (`test_module_4.py`):
+```bash
+python test_module_4.py
+```
+- Verifies live `yfinance` technical indicator computation (SMA `20/50/200`, EMA `12/26/50`, RSI-14, MACD, 20D/60D Volatility), Random Forest ML classification (`Upward Trend` / `Downward Trend` / `Mixed Signals`), `GET /api/stocks/{ticker}/technical`, and `### 3. Technical Analysis` synthesis + PostgreSQL `agent_results` persistence.
 
 ---
 

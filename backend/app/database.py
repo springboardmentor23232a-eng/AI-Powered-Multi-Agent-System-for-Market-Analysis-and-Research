@@ -60,7 +60,44 @@ def init_db():
             
         # Create all defined models in the database safely
         Base.metadata.create_all(bind=engine)
-        print("[DATABASE] All 7 database tables verified and initialized successfully.")
+
+        # Idempotent schema migration for multi-watchlist support (pgAdmin / PostgreSQL)
+        with engine.begin() as conn:
+            conn.execute(text(
+                "ALTER TABLE saved_stocks ADD COLUMN IF NOT EXISTS watchlist_id UUID REFERENCES watchlists(watchlist_id) ON DELETE CASCADE;"
+            ))
+            conn.execute(text(
+                "ALTER TABLE saved_stocks DROP CONSTRAINT IF EXISTS uq_user_ticker;"
+            ))
+            conn.execute(text("""
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_constraint WHERE conname = 'uq_watchlist_ticker'
+                    ) THEN
+                        ALTER TABLE saved_stocks ADD CONSTRAINT uq_watchlist_ticker UNIQUE (watchlist_id, ticker);
+                    END IF;
+                END $$;
+            """))
+            # Ensure every user with orphaned saved_stocks gets a Default Watchlist and links them
+            conn.execute(text("""
+                INSERT INTO watchlists (watchlist_id, user_id, name, created_at)
+                SELECT gen_random_uuid(), s.user_id, 'Default Watchlist', NOW()
+                FROM (SELECT DISTINCT user_id FROM saved_stocks WHERE watchlist_id IS NULL) s
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM watchlists w WHERE w.user_id = s.user_id AND w.name = 'Default Watchlist'
+                );
+            """))
+            conn.execute(text("""
+                UPDATE saved_stocks ss
+                SET watchlist_id = w.watchlist_id
+                FROM watchlists w
+                WHERE ss.user_id = w.user_id
+                  AND w.name = 'Default Watchlist'
+                  AND ss.watchlist_id IS NULL;
+            """))
+
+        print("[DATABASE] All 8 database tables (including watchlists) verified and initialized successfully.")
         return True
     except Exception as e:
         logger.error(f"[DATABASE] Connection to multi_agent_stock_db failed: {e}")

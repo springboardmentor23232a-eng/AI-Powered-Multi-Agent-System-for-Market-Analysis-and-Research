@@ -12,6 +12,7 @@ from app.schemas import (
 )
 from app.utils.time_series_analysis import compute_time_series_analysis
 from app.utils.fundamental_agent import analyze_fundamentals
+from app.utils.technical_agent import analyze_technicals
 
 router = APIRouter(prefix="/api/stocks", tags=["Stock Search"])
 
@@ -607,6 +608,33 @@ def get_fundamental_analysis(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Fundamental analysis failed for '{cleaned_ticker}': {str(e)}"
+        )
+
+
+@router.get("/{ticker}/technical", response_model=dict)
+def get_technical_analysis(
+    ticker: str,
+    period: str = Query("1y", description="Chart display window: 3mo, 6mo, 1y, or 2y")
+):
+    """
+    Technical Analysis Agent:
+    Evaluates historical price trends, SMA (20/50/200), EMA (12/26/50),
+    RSI-14, MACD (12, 26, 9), 20D/60D historical volatility, chart series,
+    predefined technical conditions, and ML trend regime classification.
+    """
+    cleaned_ticker = ticker.strip().upper()
+    try:
+        result = analyze_technicals(cleaned_ticker, period)
+        return result
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Technical analysis failed for '{cleaned_ticker}': {str(e)}"
         )
 
 
