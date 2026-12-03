@@ -107,6 +107,36 @@ describe('Stock page (overview)', () => {
     expect(screen.getByRole('link', { name: '← Back to workspace' })).toBeInTheDocument()
   })
 
+  it('shows the fundamental analysis in its own tab', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    await user.click(await screen.findByRole('tab', { name: 'Fundamentals' }))
+    expect(await screen.findByText('Mixed fundamentals')).toBeInTheDocument()
+    expect(screen.getByText(/Overall the fundamentals look mixed/)).toBeInTheDocument()
+    expect(screen.getByText('Net profit margin')).toBeInTheDocument()
+    expect(screen.getAllByText('7.6%')).toHaveLength(2) // metric card and yearly table
+    expect(screen.getByText('0.44x')).toBeInTheDocument()
+
+    const peers = screen.getByRole('table', { name: 'Peer comparison' })
+    expect(within(peers).getAllByRole('row')).toHaveLength(3) // header + RELIANCE + ONGC
+    expect(peers).toHaveTextContent('ONGC')
+    expect(screen.getByText(/roe 2 of 2/)).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Yearly figures' })).toHaveTextContent('FY2026')
+    expect(screen.getByRole('img', { name: 'Revenue and net income by year' })).toBeInTheDocument()
+    expect(screen.getByText('Assets differ from liabilities + equity.')).toBeInTheDocument()
+    expect(screen.getByText('INTERP')).toBeInTheDocument()
+  })
+
+  it('explains when fundamental analysis is unavailable', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/NEWLISTING') // prices exist, statements do not
+    await user.click(await screen.findByRole('tab', { name: 'Fundamentals' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fundamental analysis is unavailable')
+  })
+
   it('links watchlist entries to their stock page', async () => {
     const { state } = installFakeBackend()
     state.watchlist.push({ saved_stock_id: 9, ticker: 'AAPL', market: 'NASDAQ', created_at: '2026-01-01T00:00:00Z' })

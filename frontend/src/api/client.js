@@ -85,4 +85,8 @@ export const api = {
     request(`/stocks/${market}/${encodeURIComponent(ticker)}/profile`, { token }),
   getFinancials: (token, market, ticker) =>
     request(`/stocks/${market}/${encodeURIComponent(ticker)}/financials`, { token }),
+
+  // Module 3: analysis agents
+  getFundamentalAnalysis: (token, market, ticker) =>
+    request(`/agents/fundamental/${market}/${encodeURIComponent(ticker)}`, { token }),
 }

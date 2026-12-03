@@ -43,6 +43,50 @@ function financials(market, ticker) {
   }
 }
 
+function fundamentalResult(market, ticker) {
+  const base = {
+    agent: 'fundamental_analysis', version: '1.0', ticker, market, generated_at: '2026-12-03T10:00:00Z',
+    limitations: ['This is research support, not investment advice.'], sources: [SOURCE],
+  }
+  if (ticker === 'NEWLISTING') {
+    return {
+      ...base, status: 'unavailable', company_name: null, sector: null, currency: null, price: null, price_date: null,
+      overall: 'insufficient_data', summary: `Fundamental analysis is unavailable: no statements for ${ticker}.`,
+      metrics: [], history: [], peers: { group: null, rows: [], ranks: {}, note: 'No data.' }, findings: [], data_issues: [],
+    }
+  }
+  const metric = (key, label, category, value, unit, assessment, signal) => ({
+    key, label, category, value, unit, formula: `${label} formula`, inputs: { a: 1, b: 2 }, fiscal_year: 2026,
+    assessment, signal, provider_value: null, note: null,
+  })
+  return {
+    ...base, status: 'success', company_name: 'Reliance Industries Limited', sector: 'Energy', currency: 'INR',
+    price: 1335.7, price_date: '2026-12-03', overall: 'mixed',
+    summary: 'Revenue changed by 9.6% in FY2026. Overall the fundamentals look mixed.',
+    metrics: [
+      metric('revenue_growth', 'Revenue growth (YoY)', 'growth', 0.096, 'percent', 'moderate', 'neutral'),
+      metric('net_margin', 'Net profit margin', 'profitability', 0.076, 'percent', 'moderate', 'neutral'),
+      metric('debt_to_equity', 'Debt to equity', 'financial_health', 0.44, 'times', 'strong', 'positive'),
+      metric('pe', 'Price / earnings (P/E)', 'valuation', 22.4, 'times', 'fair', 'neutral'),
+    ],
+    history: [
+      { fiscal_year: 2026, period_end: '2026-03-31', revenue: 10.57e12, net_income: 0.81e12, operating_income: 1.2e12, revenue_growth: 0.096, net_margin: 0.076, operating_margin: 0.11, return_on_equity: 0.092, debt_to_equity: 0.44 },
+      { fiscal_year: 2025, period_end: '2025-03-31', revenue: 9.65e12, net_income: 0.70e12, operating_income: 1.1e12, revenue_growth: null, net_margin: 0.072, operating_margin: 0.11, return_on_equity: 0.09, debt_to_equity: 0.45 },
+    ],
+    peers: {
+      group: 'Indian oil and gas',
+      rows: [
+        { ticker: 'RELIANCE', name: 'Reliance', is_target: true, pe: 22, pb: 1.9, roe: 0.087, net_margin: 0.068, debt_to_equity: 0.44, revenue_growth: 0.3 },
+        { ticker: 'ONGC', name: 'ONGC', is_target: false, pe: 5.7, pb: 0.8, roe: 0.12, net_margin: 0.05, debt_to_equity: 0.5, revenue_growth: 0.1 },
+      ],
+      ranks: { roe: '2 of 2', pe: '2 of 2' },
+      note: 'Peer figures are trailing values.',
+    },
+    findings: [{ category: 'Growth', text: 'Growth is mixed or average.', kind: 'interpretation', signal: 'neutral' }],
+    data_issues: [{ code: 'balance_sheet_gap', severity: 'info', message: 'Assets differ from liabilities + equity.' }],
+  }
+}
+
 // A tiny in-memory imitation of the backend, used by the frontend tests.
 // It answers fetch() calls the same way the real FastAPI endpoints do.
 export function installFakeBackend() {
@@ -112,6 +156,9 @@ export function installFakeBackend() {
       if (kind === 'profile') return json(200, profile(market, ticker))
       return json(200, financials(market, ticker))
     }
+    // ---- Module 3: fundamental analysis agent ----
+    const fundamental = path.match(/^\/agents\/fundamental\/([A-Z]+)\/([^/]+)$/)
+    if (fundamental) return json(200, fundamentalResult(fundamental[1], fundamental[2]))
     return json(404, { detail: 'Not Found' })
   })
 

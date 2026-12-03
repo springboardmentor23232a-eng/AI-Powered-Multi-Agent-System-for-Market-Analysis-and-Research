@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
+import FundamentalPanel from '../components/analysis/FundamentalPanel'
 import AppHeader from '../components/AppHeader'
 import PriceChart from '../components/charts/PriceChart'
 import CompanyProfileCard from '../components/stock/CompanyProfileCard'
@@ -15,7 +16,10 @@ import { ANALYSIS_PERIODS } from '../constants'
 import { useApiData } from '../hooks/useApiData'
 import { changeClass, formatLarge, formatPercent, formatPrice } from '../utils/format'
 
-const TABS = [{ key: 'overview', label: 'Overview' }]
+const TABS = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'fundamentals', label: 'Fundamentals' },
+]
 
 function periodStats(bars) {
   if (!bars?.length) return null
@@ -112,7 +116,7 @@ export default function StockPage() {
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <div aria-label="Analysis period" className="flex gap-1 text-sm">
+            <div aria-label="Analysis period" className={`flex gap-1 text-sm ${tab === 'fundamentals' ? 'invisible' : ''}`}>
               {ANALYSIS_PERIODS.map((p) => (
                 <button key={p.value} type="button" onClick={() => setChosenPeriod(p.value)} aria-pressed={period === p.value}
                   className={`rounded-md px-2.5 py-1 ${period === p.value ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
@@ -160,6 +164,7 @@ export default function StockPage() {
             </div>
           </div>
         )}
+        {tab === 'fundamentals' && <FundamentalPanel market={market} ticker={ticker} />}
       </main>
     </div>
   )
