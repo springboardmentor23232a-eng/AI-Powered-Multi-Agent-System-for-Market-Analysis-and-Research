@@ -20,14 +20,22 @@ EXTREME_MOVE = 0.25
 LONG_GAP_DAYS = 7
 # Allow tiny rounding differences when checking open/close against the day's range.
 RANGE_TOLERANCE = 0.005
+# Fewer rows than this share of the expected trading days counts as a short history.
+SHORT_HISTORY_RATIO = 0.6
 
 
 def _dates(index) -> list[str]:
     return [d.strftime("%Y-%m-%d") for d in list(index)[:MAX_EXAMPLES]]
 
 
-def validate_ohlcv(frame: pd.DataFrame, today: date | None = None) -> tuple[pd.DataFrame, DataQualityReport]:
-    """Return (cleaned frame, report). The input frame is not modified."""
+def validate_ohlcv(
+    frame: pd.DataFrame, today: date | None = None, expected_rows: int | None = None
+) -> tuple[pd.DataFrame, DataQualityReport]:
+    """Return (cleaned frame, report). The input frame is not modified.
+
+    `expected_rows` is roughly how many trading days the requested period should
+    have; if far fewer rows survive, the history is reported as incomplete.
+    """
     today = today or date.today()
     issues: list[DataQualityIssue] = []
     rows_received = len(frame)
@@ -142,6 +150,14 @@ def validate_ohlcv(frame: pd.DataFrame, today: date | None = None) -> tuple[pd.D
                 f"Some days moved more than {EXTREME_MOVE:.0%}. Check for a stock split or a bad price.",
                 extreme.index,
             )
+
+    if expected_rows and len(df) < expected_rows * SHORT_HISTORY_RATIO:
+        add(
+            "short_history",
+            "warning",
+            f"Only {len(df)} trading days are available, about {expected_rows} were expected. "
+            "The provider's history for this listing is incomplete.",
+        )
 
     df["volume"] = df["volume"].astype("int64")
     report = DataQualityReport(

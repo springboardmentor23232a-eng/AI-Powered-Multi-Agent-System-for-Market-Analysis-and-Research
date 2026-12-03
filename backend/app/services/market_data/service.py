@@ -39,6 +39,11 @@ from app.services.market_data.validation import validate_ohlcv
 SEARCH_RESULT_LIMIT = 10
 
 
+def expected_trading_days(period: AnalysisPeriod) -> int:
+    """About 252 trading days per 365 calendar days on all four exchanges."""
+    return int(PERIOD_DAYS[period] * 252 / 365)
+
+
 def _smallest_period_covering(days: int) -> str:
     """Pick the shortest provider period that contains `days` calendar days."""
     for period, period_days in sorted(PERIOD_DAYS.items(), key=lambda item: item[1]):
@@ -147,7 +152,7 @@ class MarketDataService:
         raw, retrieved_at = self._download(
             f"history:{provider_period}", symbol, lambda: self.provider.history(symbol, provider_period)
         )
-        clean, report = validate_ohlcv(raw)
+        clean, report = validate_ohlcv(raw, expected_rows=expected_trading_days(period))
         if not report.usable:
             raise SymbolNotFoundError(f"No usable price data for {ticker} on {market}")
 

@@ -109,6 +109,15 @@ def test_long_gaps_and_extreme_moves_are_reported():
     assert {"long_gaps", "extreme_moves"} <= codes(report)
 
 
+def test_short_history_is_reported():
+    _clean, report = validate_ohlcv(frame(GOOD), today=TODAY, expected_rows=20)
+    issue = next(i for i in report.issues if i.code == "short_history")
+    assert issue.severity == "warning"
+    assert "Only 3 trading days" in issue.message
+    _clean, report = validate_ohlcv(frame(GOOD), today=TODAY, expected_rows=4)
+    assert "short_history" not in codes(report)
+
+
 def test_input_frame_is_not_modified():
     original = frame(list(reversed(GOOD)))
     snapshot = original.copy()
