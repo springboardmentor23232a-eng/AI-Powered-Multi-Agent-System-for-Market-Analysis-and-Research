@@ -207,13 +207,13 @@ def build_pdf(markdown: str, summary: str | None = None) -> bytes:
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(GREY)
-        canvas.drawString(1.8 * cm, 1.1 * cm, _clean(title))
+        canvas.drawString(1.8 * cm, 1.1 * cm, _clean(f"StockIT  |  {title}"))
         canvas.drawRightString(A4[0] - 1.8 * cm, 1.1 * cm, f"Page {doc.page}")
         canvas.restoreState()
 
     buf = BytesIO()
     SimpleDocTemplate(
         buf, pagesize=A4, leftMargin=1.8 * cm, rightMargin=1.8 * cm, topMargin=1.6 * cm, bottomMargin=1.8 * cm,
-        title=_clean(title), author="Multi-Agent Stock Research",
+        title=_clean(title), author="StockIT",
     ).build(flow, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()

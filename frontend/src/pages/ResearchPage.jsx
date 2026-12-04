@@ -114,7 +114,7 @@ export default function ResearchPage() {
       </div>
 
       <Alert>{error}</Alert>
-      {running && <Alert kind="info">Research is running: collecting market data, then running the Technical and Fundamental Analysis Agents…</Alert>}
+      {running && <Progress results={results} />}
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
       {t && <TechnicalSection t={t} detailed={detailed} />}
@@ -195,6 +195,45 @@ export default function ResearchPage() {
   )
 }
 
+const STEPS = [
+  ['market_data', 'Market data', 'Fetching and validating prices'],
+  ['technical_analysis', 'Technical analysis', 'Indicators and trend model'],
+  ['fundamental_analysis', 'Fundamental analysis', 'Financial statements, peers and stability model (the slowest step)'],
+]
+
+// Shown while the agents run, so the page is never just blank
+function Progress({ results }) {
+  const firstPending = STEPS.findIndex(([key]) => !results[key])
+  return (
+    <Card title="Research in progress">
+      <p className="mb-4 text-sm text-beige-300">This usually takes around a minute. Results appear here as each agent finishes.</p>
+      <ol className="space-y-3">
+        {STEPS.map(([key, name, text], idx) => {
+          const status = results[key]?.status
+          const state = status === 'completed' ? 'done' : status === 'failed' ? 'failed' : idx === firstPending ? 'running' : 'waiting'
+          return (
+            <li key={key} className="flex items-center gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center">
+                {state === 'running' ? (
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-ink-600 border-t-orange-500" />
+                ) : (
+                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${state === 'done' ? 'bg-orange-500 text-ink-950' : state === 'failed' ? 'bg-rose-500/80 text-white' : 'border border-ink-600 text-beige-500'}`}>
+                    {state === 'done' ? '✓' : state === 'failed' ? '!' : ''}
+                  </span>
+                )}
+              </span>
+              <span>
+                <span className={`block text-sm font-medium ${state === 'waiting' ? 'text-beige-500' : 'text-beige-50'}`}>{name}</span>
+                <span className="block text-xs text-beige-400">{text}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </Card>
+  )
+}
+
 function FundamentalSummary({ f }) {
   const i = f.interpretation
   const v = f.metrics.valuation
@@ -245,7 +284,7 @@ function FundamentalDetails({ f }) {
   const years = f.metrics.years.slice(-5)
   const pc = f.peer_comparison
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid items-start gap-6 lg:grid-cols-2">
       <Card title={`Financial metrics (${f.metrics.currency || ''})`} className="lg:col-span-2">
         {years.length === 0 ? (
           <p className="text-sm text-beige-400">No annual statements available.</p>
@@ -402,7 +441,7 @@ function TechnicalSection({ t, detailed }) {
           </div>
         )}
       </Card>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card title="What the indicators show">
           <dl className="space-y-3 text-sm">
             {[

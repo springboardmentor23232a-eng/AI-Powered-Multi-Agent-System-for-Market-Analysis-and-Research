@@ -35,16 +35,29 @@ export default function StockPage() {
 
   useEffect(() => {
     Preferences.get().then((p) => setPeriod(p.analysis_period)).catch(() => setPeriod('1Y'))
-    Market.profile(ticker, market).then(setProfile).catch((e) => setError(e.message))
+    // Save this stock in the user's "recently viewed" list exactly once: with the company name
+    // when the profile loads, or without it if the profile fails or the user leaves first
+    // (for example by clicking Research straight away).
+    let recorded = false
+    const record = (name) => {
+      if (recorded) return
+      recorded = true
+      History.recordSearch({ ticker, market, ...(name ? { company_name: name } : {}) }).catch(() => {})
+    }
+    Market.profile(ticker, market)
+      .then((p) => {
+        setProfile(p)
+        record(p.name)
+      })
+      .catch((e) => {
+        setError(e.message)
+        record(null)
+      })
     Watchlist.list()
       .then((items) => setSaved(items.find((s) => s.ticker === ticker.toUpperCase() && s.market === market) || null))
       .catch(() => {})
+    return () => record(null)
   }, [ticker, market])
-
-  // Save this stock in the user's "recently viewed" list
-  useEffect(() => {
-    if (profile) History.recordSearch({ ticker, market, company_name: profile.name }).catch(() => {})
-  }, [profile, ticker, market])
 
   useEffect(() => {
     if (!period) return
@@ -109,7 +122,7 @@ export default function StockPage() {
       <Alert>{error}</Alert>
       {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card
           title={detailed ? 'Price & indicators' : 'Price'}
           className="lg:col-span-2"
@@ -191,7 +204,7 @@ export default function StockPage() {
       </div>
 
       {tech && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid items-start gap-6 lg:grid-cols-3">
           <Card
             title="Technical snapshot"
             className="lg:col-span-2"

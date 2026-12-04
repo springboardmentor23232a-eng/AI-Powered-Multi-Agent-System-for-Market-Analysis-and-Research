@@ -83,7 +83,10 @@ function Logo() {
           <rect x="17" y="3" width="4" height="18" rx="1" />
         </svg>
       </span>
-      <span className="text-sm font-semibold tracking-tight text-jet sm:text-base">Multi-Agent Stock Research</span>
+      <span className="leading-tight">
+        <span className="block text-base font-bold tracking-tight text-jet">StockIT</span>
+        <span className="hidden text-[10px] uppercase tracking-wider text-mute sm:block">Multi-Agent Stock Research</span>
+      </span>
     </Link>
   )
 }
@@ -194,9 +197,10 @@ function Hero() {
       <div className="relative overflow-hidden rounded-[2rem] bg-lime px-6 py-10 sm:px-12 sm:py-16 lg:rounded-[2.5rem]">
         <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]">
           <div className="relative">
-            <h1 className="text-4xl font-bold leading-[1.05] tracking-tight text-jet sm:text-6xl">
+            <h1 className="text-6xl font-extrabold leading-none tracking-tighter text-jet sm:text-8xl">StockIT</h1>
+            <p className="mt-4 text-2xl font-bold leading-tight tracking-tight text-jet sm:text-4xl">
               Research stocks with a team of AI agents <span aria-hidden>✦</span>
-            </h1>
+            </p>
             <p className="mt-5 max-w-md text-base text-jet/80 sm:text-lg">
               Market data, financial health and technical trends in one place, every number backed by a source.
             </p>

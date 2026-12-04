@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { History, Market, Preferences } from '../api'
 import { TrendBadge } from '../components/Badges'
 import CompareChart, { LINE_COLORS } from '../components/CompareChart'
+import { CorrelationCard, RiskReturnCard } from '../components/CompareDetails'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import { RecentComparisons } from '../components/History'
 import StockSearch from '../components/StockSearch'
@@ -219,6 +220,9 @@ export default function ComparePage() {
                 </p>
               )}
             </Card>
+
+            {detailed && <RiskReturnCard stocks={ok} />}
+            {detailed && <CorrelationCard stocks={ok} />}
 
             <RecentComparisons limit={5} refreshKey={saved} title="Previous comparisons" />
 

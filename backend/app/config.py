@@ -10,7 +10,7 @@ _INSECURE_DEFAULT_SECRET = "change-me-in-env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "Multi-Agent Stock Research Analyst"
+    app_name: str = "StockIT"
     environment: str = "development"  # "development" | "production" | "test"
 
     # Database: PostgreSQL in normal use, SQLite allowed for quick local runs and tests.

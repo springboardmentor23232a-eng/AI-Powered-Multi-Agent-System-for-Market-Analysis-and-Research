@@ -163,8 +163,9 @@ export default function Dashboard() {
         <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-orange-500/10 blur-3xl" />
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-orange-400">Hi {user.full_name.split(' ')[0]}</p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-beige-50 sm:text-4xl">
-          Welcome to the <span className="text-orange-400">Multi-Agent</span> Platform
+          Welcome to <span className="text-orange-400">StockIT</span>
         </h1>
+        <p className="mt-1 text-lg font-medium text-beige-200">Multi-Agent Stock Research Analyst</p>
         <p className="mt-2 max-w-2xl text-beige-300">
           Stock research by a team of AI agents: market data, financial analysis and technical trends, with news and risk
           analysis coming next. Researching {prefs.market} stocks over{' '}

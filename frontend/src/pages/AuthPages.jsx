@@ -79,6 +79,7 @@ function AuthShell({ title, subtitle, children }) {
               <rect x="17" y="3" width="4" height="18" rx="1.2" />
             </svg>
           </Link>
+          <p className="-mt-2 mb-4 text-xl font-extrabold tracking-tight text-white">Stock<span className="text-lime">IT</span></p>
           <h1 className="text-3xl font-bold tracking-tight text-white">{title}</h1>
           <p className="mt-2 text-sm text-white/60">{subtitle}</p>
         </div>

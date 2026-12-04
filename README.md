@@ -1,4 +1,6 @@
-# Multi-Agent Stock Research Analyst
+# StockIT
+
+_Multi-Agent Stock Research Analyst_
 
 A stock research platform where a team of AI agents collects market data, analyses a company's
 financials and technical trends, and explains the results. Built with React, FastAPI, PostgreSQL,
@@ -12,7 +14,7 @@ LangGraph and scikit-learn.
 | **2. Stock search & market data** | Search by name or ticker, OHLCV history, company profiles, financial statements (Yahoo Finance via `yfinance`), NSE/BSE/NASDAQ/NYSE, data validation, sources with timestamps and hashes | Notebook 1 cleans the Kaggle NIFTY-50 dataset |
 | **3. Fundamental Analysis Agent** | Revenue & earnings, profitability, debt & stability, P/E, P/B, ROE and more, history, peer comparison (e.g. Infosys vs TCS, Wipro), missing/inconsistent data flags | Notebook 2: financial-stability classifier, **96.0%** test accuracy |
 | **4. Technical Analysis Agent** | SMA, EMA, RSI, MACD, volatility, trend, predefined conditions, indicator charts, **multi-stock comparison chart** and **similar-companies suggestions** | Notebook 3: Rising / Stable / Dropping classifier, **94.3%** test accuracy |
-| Dashboard | "Welcome to the Multi-Agent Platform", agent overview, black / orange / beige theme, simple vs detailed view | - |
+| Dashboard | "Welcome to StockIT", agent overview, black / orange / beige theme, simple vs detailed view | - |
 | 5-10 | News, risk, supervisor, reports, deployment | coming |
 
 
