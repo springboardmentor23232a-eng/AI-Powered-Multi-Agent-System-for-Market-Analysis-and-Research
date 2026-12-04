@@ -1,5 +1,26 @@
 import axios from 'axios';
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api', withCredentials: true, headers: { 'Content-Type': 'application/json' } });
+
+const resolveApiBaseUrl = () => {
+  const configured = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api').trim();
+  if (typeof window !== 'undefined') {
+    try {
+      const url = new URL(configured);
+      const browserHost = window.location.hostname;
+      if (
+        (browserHost === '127.0.0.1' && url.hostname === 'localhost') ||
+        (browserHost === 'localhost' && url.hostname === '127.0.0.1')
+      ) {
+        url.hostname = browserHost;
+        return url.toString().replace(/\/$/, '');
+      }
+    } catch {
+      // Keep relative or non-URL string as configured
+    }
+  }
+  return configured;
+};
+
+const api = axios.create({ baseURL: resolveApiBaseUrl(), withCredentials: true, headers: { 'Content-Type': 'application/json' } });
 api.interceptors.request.use((config) => {
   const unsafe = ['post', 'put', 'patch', 'delete'].includes((config.method || '').toLowerCase());
   if (unsafe) {

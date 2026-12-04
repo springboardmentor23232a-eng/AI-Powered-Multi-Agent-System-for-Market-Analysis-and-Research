@@ -18,7 +18,10 @@ export function AuthProvider({ children }) {
       if (requestVersion === authActionRef.current) setUser(data);
       return data;
     } catch (error) {
-      if (requestVersion === authActionRef.current) setUser(null);
+      // Only clear user state on explicit 401 unauthorized, not on transient network hiccups/aborts
+      if (requestVersion === authActionRef.current && error?.response?.status === 401) {
+        setUser(null);
+      }
       return null;
     } finally {
       if (requestVersion === authActionRef.current) setLoading(false);
@@ -29,7 +32,11 @@ export function AuthProvider({ children }) {
       setLoading(false);
       return;
     }
-    refresh();
+    if (!user) {
+      refresh();
+    } else {
+      setLoading(false);
+    }
   }, [location.pathname]);
   const login = async (credentials) => { authActionRef.current += 1; const { data } = await api.post('/auth/login', credentials); setUser(data); setLoading(false); return data; };
   const register = async (details) => { authActionRef.current += 1; const { data } = await api.post('/auth/register', details); setUser(data); setLoading(false); return data; };

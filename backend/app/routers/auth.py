@@ -35,10 +35,16 @@ def register(payload: RegisterIn, response: Response, db: Session = Depends(get_
 @router.post("/google", response_model=UserOut)
 def google_login(payload: GoogleIn, response: Response, db: Session = Depends(get_db)):
     from app.core.config import settings
-    if not settings.google_client_id or settings.google_client_id.startswith("YOUR_"):
+    client_id = (settings.google_client_id or "").strip()
+    if not client_id or client_id.startswith("YOUR_"):
         raise HTTPException(503, "Google Sign-In is not configured on the backend.")
     try:
-        info = id_token.verify_oauth2_token(payload.credential, google_requests.Request(), settings.google_client_id)
+        info = id_token.verify_oauth2_token(
+            payload.credential,
+            google_requests.Request(),
+            client_id,
+            clock_skew_in_seconds=10,
+        )
     except ValueError:
         raise HTTPException(401, "Google credential could not be verified.")
     email = str(info.get("email") or "").lower().strip()

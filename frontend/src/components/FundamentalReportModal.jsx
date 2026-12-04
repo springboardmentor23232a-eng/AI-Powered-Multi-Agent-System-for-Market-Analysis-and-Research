@@ -31,32 +31,26 @@ import {
   Legend
 } from 'recharts';
 
-export default function FundamentalReportModal({ report, onClose }) {
+export function FundamentalReportContent({ report }) {
   if (!report) return null;
 
   // Handle error payload
   if (report.error) {
     return (
-      <div className="modal-backdrop" onClick={onClose}>
-        <div className="fundamental-report-modal" onClick={(e) => e.stopPropagation()}>
-          <button className="modal-close" onClick={onClose} aria-label="Close modal">×</button>
-          <div className="report-modal-header">
-            <div className="eyebrow error">RESEARCH REPORT NOTICE</div>
-            <h2>Analysis Unavailable for {report.ticker}</h2>
-          </div>
-          <div className="alert error">
-            <AlertTriangle size={18} />
-            <div>
-              <strong>Report Execution Notice:</strong> {report.error}
-            </div>
-          </div>
-          <p className="subtle-text">
-            The requested company is not listed in the historical preprocessed dataset, and financial statements could not be compiled from external feeds.
-          </p>
-          <div className="modal-footer-actions">
-            <button className="primary-btn compact" onClick={onClose}>Close</button>
+      <div className="fundamental-report-inline">
+        <div className="report-modal-header">
+          <div className="eyebrow error">RESEARCH REPORT NOTICE</div>
+          <h2>Analysis Unavailable for {report.ticker}</h2>
+        </div>
+        <div className="alert error">
+          <AlertTriangle size={18} />
+          <div>
+            <strong>Report Execution Notice:</strong> {report.error}
           </div>
         </div>
+        <p className="subtle-text">
+          The requested company is not listed in the historical preprocessed dataset, and financial statements could not be compiled from external feeds.
+        </p>
       </div>
     );
   }
@@ -102,9 +96,7 @@ export default function FundamentalReportModal({ report, onClose }) {
   const chartSeries = historical_performance?.chart_series || [];
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="fundamental-report-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label="Close modal">×</button>
+    <div className="fundamental-report-inline">
 
         {/* Modal Top Header */}
         <div className="report-modal-header">
@@ -131,6 +123,11 @@ export default function FundamentalReportModal({ report, onClose }) {
               {company_overview.reporting_currency && (
                 <span className="chip currency-chip">{company_overview.reporting_currency}</span>
               )}
+              {meta.reporting_basis && (
+                <span className="chip period-chip">
+                  Basis: {meta.reporting_basis === 'quarterly' ? 'Quarterly' : 'Annual'}
+                </span>
+              )}
               {company_overview.historical_years_covered && (
                 <span className="chip period-chip">
                   Span: {company_overview.historical_years_covered[0]} – {company_overview.historical_years_covered[company_overview.historical_years_covered.length - 1]}
@@ -138,6 +135,11 @@ export default function FundamentalReportModal({ report, onClose }) {
               )}
             </div>
           </div>
+          {meta.basis_note && (
+            <div className="alert info" style={{ marginTop: 12 }}>
+              <Info size={15} /> <span>{meta.basis_note}</span>
+            </div>
+          )}
         </div>
 
         {/* =========================================================================
@@ -230,10 +232,13 @@ export default function FundamentalReportModal({ report, onClose }) {
               </div>
             )}
 
-            {/* Prototype Advisory */}
+            {/* Prototype Advisory & Model Version Transparency */}
             <div className="ml-prototype-note">
               <Info size={14} />
-              <span>{ml_financial_health_classification.disclaimer || ml_financial_health_classification.label_note}</span>
+              <span>
+                {ml_financial_health_classification.model_version ? `Model: ${ml_financial_health_classification.model_version}. ` : ''}
+                {ml_financial_health_classification.disclaimer || ml_financial_health_classification.label_note}
+              </span>
             </div>
           </div>
         </section>
@@ -821,8 +826,17 @@ export default function FundamentalReportModal({ report, onClose }) {
             )}
           </div>
         </section>
+    </div>
+  );
+}
 
-        {/* Modal Bottom Actions */}
+export default function FundamentalReportModal({ report, onClose }) {
+  if (!report) return null;
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="fundamental-report-modal" onClick={(e) => e.stopPropagation()}>
+        <button className="modal-close" onClick={onClose} aria-label="Close modal">×</button>
+        <FundamentalReportContent report={report} />
         <div className="modal-footer-actions">
           <button className="subtle-btn compact" onClick={onClose}>Close Report</button>
         </div>

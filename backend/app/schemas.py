@@ -43,11 +43,38 @@ class UserOut(BaseModel):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
+AgentType = Literal["fundamental", "technical", "news"]
+ReportingBasis = Literal["annual", "quarterly"]
+
 class ResearchCreate(BaseModel):
     company_name: str = Field(min_length=1, max_length=200)
     ticker: str = Field(min_length=1, max_length=32)
     market: Market | None = None
     analysis_period: Period | None = None
+    forecast_horizon: Literal[7, 30, 90] | None = None
+    news_lookback_days: Literal[7, 30, 90] = 30
+    reporting_basis: ReportingBasis = "annual"
+    agents: list[AgentType] | None = None
+    async_execution: bool = False
+    defer_execution: bool = False
+
+class AgentConfigUpdate(BaseModel):
+    analysis_period: Period | None = None
+    forecast_horizon: Literal[7, 30, 90] | None = None
+    news_lookback_days: Literal[7, 30, 90] | None = None
+    reporting_basis: ReportingBasis | None = None
+    async_execution: bool = False
+
+class AgentExecutionOut(BaseModel):
+    id: str
+    agent_type: AgentType
+    status: str
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    summary: str = ""
+    error_message: str | None = None
+    report_available: bool = False
+    model_config = ConfigDict(from_attributes=True)
 
 class ResearchOut(BaseModel):
     id: str
@@ -55,10 +82,24 @@ class ResearchOut(BaseModel):
     ticker: str
     market: str
     analysis_period: str
+    forecast_horizon: int | None = None
+    news_lookback_days: int = 30
+    reporting_basis: str = "annual"
     status: str
     created_at: datetime
     completed_at: datetime | None = None
     report_available: bool = False
+    requested_agents: list[str] = Field(default_factory=list)
+    fundamental_status: str = "not_requested"
+    technical_status: str = "not_requested"
+    news_status: str = "not_requested"
+    fundamental_report_available: bool = False
+    technical_report_available: bool = False
+    news_report_available: bool = False
+    fundamental_error: str | None = None
+    technical_error: str | None = None
+    news_error: str | None = None
+    executions: list[AgentExecutionOut] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
 
 class WatchlistCreate(BaseModel):
@@ -66,14 +107,33 @@ class WatchlistCreate(BaseModel):
     company_name: str | None = Field(default=None, max_length=200)
     market: Market | None = None
     provider_symbol: str | None = Field(default=None, max_length=40)
+    watchlist_id: str | None = Field(default=None, max_length=36)
 
 class WatchlistOut(BaseModel):
     id: str
+    watchlist_id: str | None = None
+    watchlist_name: str | None = None
     company_name: str
     ticker: str
     market: str
     created_at: datetime
     provider_symbol: str | None = None
+    model_config = ConfigDict(from_attributes=True)
+
+class WatchlistGroupCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+class WatchlistGroupUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+class WatchlistGroupOut(BaseModel):
+    id: str
+    name: str
+    is_default: bool = False
+    stock_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+    items: list[WatchlistOut] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
 
 class PreferencesIn(BaseModel):

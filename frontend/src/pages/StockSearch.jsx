@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, BookmarkPlus, Eye, LoaderCircle, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import StartResearchModal from '../components/StartResearchModal';
 
 const markets = ['NSE', 'BSE', 'NASDAQ', 'NYSE'];
 const periods = ['1 Month', '3 Months', '6 Months', '1 Year', '5 Years'];
@@ -17,6 +18,9 @@ export default function StockSearch() {
   const [message, setMessage] = useState('');
   const [analytics, setAnalytics] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [watchlists, setWatchlists] = useState([]);
+  const [selectedWatchlistId, setSelectedWatchlistId] = useState('');
+  const [researchTarget, setResearchTarget] = useState(null);
 
   useEffect(() => {
     api.get('/preferences').then(({ data }) => {
@@ -25,6 +29,12 @@ export default function StockSearch() {
     }).catch((error) => {
       setMessage(error.response?.data?.detail || 'Unable to load your saved research preferences.');
     });
+    api.get('/watchlists').then(({ data }) => {
+      setWatchlists(data || []);
+      if (data?.length) {
+        setSelectedWatchlistId(data[0].id);
+      }
+    }).catch(() => {});
   }, []);
 
   const search = async (event) => {
@@ -47,20 +57,26 @@ export default function StockSearch() {
 
   const add = async (stock) => {
     try {
-      await api.post('/watchlist', { company_name: stock.company_name, ticker: stock.ticker, market, provider_symbol: stock.provider_symbol });
-      setMessage(`${stock.ticker} added to your watchlist.`);
+      await api.post('/watchlist', {
+        company_name: stock.company_name,
+        ticker: stock.ticker,
+        market,
+        provider_symbol: stock.provider_symbol,
+        watchlist_id: selectedWatchlistId || undefined,
+      });
+      const targetName = watchlists.find((w) => w.id === selectedWatchlistId)?.name;
+      setMessage(`${stock.ticker} added to ${targetName ? `"${targetName}"` : 'your watchlist'}.`);
     } catch (error) {
       setMessage(error.response?.data?.detail || 'Could not save this stock.');
     }
   };
 
-  const research = async (stock) => {
-    try {
-      const { data } = await api.post('/research/start', { company_name: stock.company_name, ticker: stock.ticker, market, analysis_period: period });
-      navigate('/history', { state: { created: data.id } });
-    } catch (error) {
-      setMessage(error.response?.data?.detail || 'Could not create research task.');
-    }
+  const research = (stock) => {
+    setResearchTarget({
+      company_name: stock.company_name,
+      ticker: stock.ticker,
+      market,
+    });
   };
 
   const showAnalytics = async (stock) => {
@@ -131,6 +147,20 @@ export default function StockSearch() {
           <h2>Search results</h2>
           <p>{results.length ? `${results.length} matching listings found on ${market}` : `Companies matching your query on ${market} will appear here.`}</p>
         </div>
+        {watchlists.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>Save to watchlist:</span>
+            <select
+              value={selectedWatchlistId}
+              onChange={(e) => setSelectedWatchlistId(e.target.value)}
+              style={{ padding: '7px 10px', fontSize: 12 }}
+            >
+              {watchlists.map((wl) => (
+                <option key={wl.id} value={wl.id}>{wl.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {results.length > 0 ? (
@@ -239,6 +269,18 @@ export default function StockSearch() {
             </div>
           </div>
         </div>
+      )}
+      {researchTarget && (
+        <StartResearchModal
+          stock={researchTarget}
+          defaultPeriod={period}
+          onClose={() => setResearchTarget(null)}
+          onStarted={(task, agents) => {
+            setResearchTarget(null);
+            const dest = agents.length === 1 ? `/research/${task.id}/${agents[0]}` : `/research/${task.id}`;
+            navigate(dest, { state: { from: '/history' } });
+          }}
+        />
       )}
     </>
   );

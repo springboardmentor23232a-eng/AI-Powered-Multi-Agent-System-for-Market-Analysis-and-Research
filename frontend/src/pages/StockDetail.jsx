@@ -44,6 +44,7 @@ import {
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import api from '../services/api';
+import StartResearchModal from '../components/StartResearchModal';
 
 const PERIODS = ['1 Month', '3 Months', '6 Months', '1 Year', '5 Years', 'Max'];
 
@@ -161,6 +162,7 @@ export default function StockDetail() {
   const [watchlistSaved, setWatchlistSaved] = useState(false);
   const [watchlistBusy, setWatchlistBusy] = useState(false);
   const [researchBusy, setResearchBusy] = useState(false);
+  const [showStartResearch, setShowStartResearch] = useState(false);
   const [actionMessage, setActionMessage] = useState('');
 
   // Report Generation Modal State
@@ -301,22 +303,10 @@ export default function StockDetail() {
     }
   };
 
-  // Start research action
-  const startResearch = async () => {
-    setResearchBusy(true);
+  // Start research action (opens multi-agent selector)
+  const startResearch = () => {
     setActionMessage('');
-    try {
-      const { data } = await api.post('/research/start', {
-        company_name: profile?.company_name || ticker,
-        ticker,
-        market,
-        analysis_period: period
-      });
-      navigate('/history', { state: { created: data.id } });
-    } catch (err) {
-      setActionMessage(err.response?.data?.detail || 'Could not create research task.');
-      setResearchBusy(false);
-    }
+    setShowStartResearch(true);
   };
 
   // Pagination calculations for OHLCV
@@ -1456,6 +1446,18 @@ export default function StockDetail() {
             </div>
           </div>
         </div>
+      )}
+      {showStartResearch && (
+        <StartResearchModal
+          stock={{ company_name: companyName, ticker, market }}
+          defaultPeriod={period}
+          onClose={() => setShowStartResearch(false)}
+          onStarted={(task, agents) => {
+            setShowStartResearch(false);
+            const dest = agents.length === 1 ? `/research/${task.id}/${agents[0]}` : `/research/${task.id}`;
+            navigate(dest, { state: { from: '/history' } });
+          }}
+        />
       )}
     </div>
   );

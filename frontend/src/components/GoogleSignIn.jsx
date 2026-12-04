@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 export default function GoogleSignIn({ onCredential, onError }) {
   const buttonRef = useRef(null);
   const credentialRef = useRef(onCredential);
@@ -8,10 +8,22 @@ export default function GoogleSignIn({ onCredential, onError }) {
   useEffect(() => { errorRef.current = onError; }, [onError]);
   useEffect(() => {
     if (!CLIENT_ID || CLIENT_ID.startsWith('YOUR_')) return;
+    let script = null;
     const render = () => {
       if (!window.google?.accounts?.id || !buttonRef.current) return;
       if (window.__equityLensGoogleClientId !== CLIENT_ID) {
-        window.google.accounts.id.initialize({ client_id: CLIENT_ID, callback: (response) => credentialRef.current(response.credential), auto_select: false });
+        window.google.accounts.id.initialize({
+          client_id: CLIENT_ID,
+          callback: (response) => {
+            if (response?.credential) {
+              credentialRef.current(response.credential);
+            } else {
+              errorRef.current?.('Google Sign-In did not return a valid credential.');
+            }
+          },
+          auto_select: false,
+          ux_mode: 'popup',
+        });
         window.__equityLensGoogleClientId = CLIENT_ID;
       }
       buttonRef.current.replaceChildren();
@@ -19,7 +31,7 @@ export default function GoogleSignIn({ onCredential, onError }) {
     };
     if (window.google?.accounts?.id) render();
     else {
-      let script = document.getElementById('equitylens-google-script');
+      script = document.getElementById('equitylens-google-script');
       if (!script) {
         script = document.createElement('script');
         script.id = 'equitylens-google-script';
@@ -31,6 +43,9 @@ export default function GoogleSignIn({ onCredential, onError }) {
       }
       script.addEventListener('load', render, { once: true });
     }
+    return () => {
+      script?.removeEventListener('load', render);
+    };
   }, []);
   if (!CLIENT_ID || CLIENT_ID.startsWith('YOUR_')) return <div className="google-unconfigured">Google Sign-In setup required · Add VITE_GOOGLE_CLIENT_ID to frontend/.env</div>;
   return <div className="google-wrap"><div ref={buttonRef} /></div>;

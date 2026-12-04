@@ -271,6 +271,7 @@ class FundamentalAnalysisAgent:
         rev_list = []
         for i, (_, row) in enumerate(records.iterrows()):
             year = int(row["Year"])
+            display_period = str(row["PeriodLabel"]) if "PeriodLabel" in records.columns and pd.notna(row.get("PeriodLabel")) and str(row.get("PeriodLabel")) != str(year) else year
             rev = clean_val(row.get("Revenue"))
             gp = clean_val(row.get("Gross Profit"))
             ni = clean_val(row.get("Net Income"))
@@ -289,7 +290,7 @@ class FundamentalAnalysisAgent:
                 rev_list.append(rev)
 
             rows.append({
-                "year": year,
+                "year": display_period,
                 "revenue": rev,
                 "revenue_yoy_growth_percent": yoy_growth,
                 "gross_profit": gp,
@@ -314,14 +315,22 @@ class FundamentalAnalysisAgent:
                 trend = "predominantly decreasing"
 
         # Summary observation
-        first_rev = rev_list[0] if rev_list else 0
-        last_rev = rev_list[-1] if rev_list else 0
         latest_growth = rows[-1]["revenue_yoy_growth_percent"]
-        summary = (
-            f"Over the recorded period, revenue exhibited a {trend} trajectory, "
-            f"progressing from ${first_rev:,.1f}M in {rows[0]['year']} to ${last_rev:,.1f}M in {rows[-1]['year']}. "
-            f"Latest reported annual revenue growth was {f'{latest_growth:+.2f}%' if latest_growth is not None else 'N/A'}."
-        )
+        if not rev_list:
+            summary = "Revenue figures were unavailable across the retrieved fiscal periods."
+        elif len(rows) == 1:
+            summary = (
+                f"Only 1 fiscal period ({rows[0]['year']}) is available, showing revenue of ${rev_list[0]:,.1f}M; "
+                "a multi-year revenue trend requires at least 2 fiscal years."
+            )
+        else:
+            first_rev = rev_list[0]
+            last_rev = rev_list[-1]
+            summary = (
+                f"Over the recorded period, revenue exhibited a {trend} trajectory, "
+                f"progressing from ${first_rev:,.1f}M in {rows[0]['year']} to ${last_rev:,.1f}M in {rows[-1]['year']}. "
+                f"Latest reported annual revenue growth was {f'{latest_growth:+.2f}%' if latest_growth is not None else 'N/A'}."
+            )
 
         return {
             "table": rows,
@@ -578,8 +587,9 @@ class FundamentalAnalysisAgent:
         chart_data = []
         for _, row in records.iterrows():
             year = int(row["Year"])
+            display_period = str(row["PeriodLabel"]) if "PeriodLabel" in records.columns and pd.notna(row.get("PeriodLabel")) and str(row.get("PeriodLabel")) != str(year) else year
             chart_data.append({
-                "year": year,
+                "year": display_period,
                 "revenue": clean_val(row.get("Revenue")),
                 "gross_profit": clean_val(row.get("Gross Profit")),
                 "net_income": clean_val(row.get("Net Income")),
@@ -1051,6 +1061,12 @@ class FundamentalAnalysisAgent:
                 f"{company_name} exhibits significant balance sheet or profitability vulnerabilities, including elevated leverage "
                 "or cash flow constraints that warrant heightened analytical scrutiny."
             )
+        elif health_cls == "Unclassified":
+            verdict = "Partial Fundamental Assessment"
+            synopsis = (
+                f"Partial fundamental analysis completed for {company_name}. Automated ML health classification was withheld "
+                "because one or more required balance-sheet or cash-flow inputs were unavailable."
+            )
         else:
             verdict = "Moderate Financial Stability"
             synopsis = (
@@ -1085,24 +1101,57 @@ class FundamentalAnalysisAgent:
         company_name: str,
         ticker: str,
         market: str = "NASDAQ",
-        analysis_period: str = "1 Year"
+        analysis_period: str = "1 Year",
+        reporting_basis: str = "annual",
     ) -> dict[str, Any]:
         """Execute the complete Fundamental Analysis Agent workflow and generate the 10-section report."""
         clean_ticker = ticker.strip().upper()
+        if not clean_ticker:
+            raise ValueError("Stock ticker symbol cannot be empty.")
+
+        req_basis = "quarterly" if str(reporting_basis or "").lower() == "quarterly" else "annual"
         symbol = self.resolve_company_symbol(clean_ticker, company_name)
         is_dataset = symbol is not None
+        live_error: str | None = None
+        basis_note: str | None = None
 
         records = pd.DataFrame()
-        if is_dataset:
-            records = self.get_company_records(symbol)
+        actual_basis = req_basis
+
+        if req_basis == "quarterly":
+            try:
+                records = self._retrieve_live_financial_records(clean_ticker, market, quarterly=True)
+            except LookupError:
+                raise
+            except Exception as exc:
+                live_error = f"Yahoo Finance quarterly statement request failed for '{clean_ticker}' ({type(exc).__name__}): {exc}"
+            if records.empty:
+                actual_basis = "annual"
+                basis_note = "Quarterly financial statements were unavailable from the market provider; reverted to Annual statements."
+                if is_dataset:
+                    records = self.get_company_records(symbol)
+                else:
+                    try:
+                        records = self._retrieve_live_financial_records(clean_ticker, market, quarterly=False)
+                    except Exception:
+                        pass
         else:
-            # Fallback for companies not in the preprocessed CSV: retrieve from Yahoo Finance
-            records = self._retrieve_live_financial_records(clean_ticker, market)
+            if is_dataset:
+                records = self.get_company_records(symbol)
+            else:
+                try:
+                    records = self._retrieve_live_financial_records(clean_ticker, market, quarterly=False)
+                except LookupError:
+                    raise
+                except Exception as exc:
+                    live_error = f"Yahoo Finance provider request failed for '{clean_ticker}' ({type(exc).__name__}): {exc}"
 
         if records.empty:
+            if live_error:
+                raise ValueError(live_error)
             raise ValueError(
-                f"No fundamental financial records could be retrieved for '{company_name}' ({clean_ticker}) "
-                f"on {market}. The company is neither in the historical preprocessed dataset nor available via provider feeds."
+                f"Financial statements are unavailable for '{company_name or clean_ticker}' ({clean_ticker}) on {market}. "
+                f"The company is not present in the local preprocessed dataset and live provider statements were empty."
             )
 
         # Retrieve external real-time market data
@@ -1133,6 +1182,13 @@ class FundamentalAnalysisAgent:
         # 8. ML-Based Financial Health Classification
         latest_row = records.iloc[-1]
         sec8_ml = self.predict_financial_health(latest_row)
+        import sklearn
+        if isinstance(sec8_ml, dict):
+            sec8_ml["model_version"] = f"scikit-learn {sklearn.__version__}"
+            sec8_ml["evaluation_methodology"] = (
+                "Deterministic Decision Tree trained on rule-derived threshold labels across the 12-company historical repository; "
+                "not evaluated against an independent external default/bankruptcy label set."
+            )
 
         # 9. Missing and Inconsistent Data Audit
         sec9_quality = self.detect_missing_and_inconsistent_data(records, market_data, target_sym, is_dataset)
@@ -1149,6 +1205,11 @@ class FundamentalAnalysisAgent:
         )
 
         from datetime import datetime, timezone
+        source_label = (
+            "Yahoo Finance Quarterly Statements"
+            if actual_basis == "quarterly"
+            else ("Financial_Statements_Preprocessed.csv" if is_dataset else "Yahoo Finance Annual Statements")
+        )
         report = {
             "meta": {
                 "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -1157,8 +1218,15 @@ class FundamentalAnalysisAgent:
                 "company_name": sec1_overview["company_name"],
                 "market": market,
                 "analysis_period": analysis_period,
-                "dataset_source": "Financial_Statements_Preprocessed.csv" if is_dataset else "Yahoo Finance Annual Statements",
-                "is_dataset_company": is_dataset
+                "reporting_basis": actual_basis,
+                "basis_note": basis_note,
+                "dataset_source": source_label,
+                "is_dataset_company": (is_dataset and actual_basis == "annual"),
+                "latest_financial_year": int(records["Year"].max()) if not records.empty else None,
+                "latest_period_label": str(records.iloc[-1].get("PeriodLabel") or int(records["Year"].max())) if not records.empty else None,
+                "fiscal_years_analyzed": len(records),
+                "reporting_currency": sec1_overview.get("reporting_currency", "USD"),
+                "retrieved_at": market_data.get("as_of"),
             },
             "company_overview": sec1_overview,
             "revenue_and_earnings": sec2_revenue,
@@ -1174,117 +1242,168 @@ class FundamentalAnalysisAgent:
 
         return report
 
-    def _retrieve_live_financial_records(self, ticker: str, market: str) -> pd.DataFrame:
-        """Fallback extractor: Convert Yahoo Finance annual statements into normalized DataFrame."""
+    def _retrieve_live_financial_records(self, ticker: str, market: str, quarterly: bool = False) -> pd.DataFrame:
+        """Fallback extractor: Convert Yahoo Finance annual or quarterly statements into normalized DataFrame."""
+        import yfinance as yf
+
+        suffix = {"NSE": ".NS", "BSE": ".BO", "NASDAQ": "", "NYSE": ""}.get((market or "").upper(), "")
+        clean = ticker.strip().upper().replace(".NS", "").replace(".BO", "")
+        symbol = clean + suffix
+        stock = yf.Ticker(symbol)
+
         try:
-            import yfinance as yf
-            suffix = {"NSE": ".NS", "BSE": ".BO", "NASDAQ": "", "NYSE": ""}.get(market, "")
-            symbol = ticker.strip().upper().replace(".NS", "").replace(".BO", "") + suffix
-            stock = yf.Ticker(symbol)
+            if quarterly:
+                inc = stock.quarterly_financials
+                bs = stock.quarterly_balance_sheet
+                cf = stock.quarterly_cashflow
+            else:
+                inc = stock.financials
+                bs = stock.balance_sheet
+                cf = stock.cashflow
+        except Exception as exc:
+            raise RuntimeError(f"Yahoo Finance financial statement request failed for {symbol}: {exc}") from exc
 
-            inc = stock.financials
-            bs = stock.balance_sheet
-            cf = stock.cashflow
+        has_inc = inc is not None and not inc.empty
+        has_bs = bs is not None and not bs.empty
+        has_cf = cf is not None and not cf.empty
 
-            if inc.empty and bs.empty:
+        if not has_inc and not has_bs and not has_cf:
+            if quarterly:
                 return pd.DataFrame()
+            # Check if the ticker itself resolves on quote/fast_info to distinguish Company Not Found vs Missing Statements
+            info_ok = False
+            try:
+                fi = stock.fast_info
+                if fi and getattr(fi, "last_price", None) is not None:
+                    info_ok = True
+            except Exception:
+                pass
+            if not info_ok:
+                try:
+                    info = stock.info or {}
+                    if info.get("symbol") or info.get("shortName") or info.get("longName"):
+                        info_ok = True
+                except Exception:
+                    pass
+            if not info_ok:
+                raise LookupError(f"Company ticker '{clean}' ({market}) could not be resolved on Yahoo Finance.")
+            return pd.DataFrame()
 
-            # Extract available fiscal years from columns
-            all_cols = []
-            for df_stmt in (inc, bs, cf):
-                if not df_stmt.empty:
-                    for col in df_stmt.columns:
-                        all_cols.append(col)
-
-            years = sorted(list(set(col.year if hasattr(col, "year") else int(str(col)[:4]) for col in all_cols)))
-            if not years:
-                return pd.DataFrame()
-
-            def get_fval(df_s, row_names, col):
-                if df_s.empty:
-                    return None
-                for rn in row_names:
-                    if rn in df_s.index:
-                        val = df_s.loc[rn, col]
-                        return clean_val(val)
-                return None
-
-            rows = []
-            for yr in years:
-                # Find matching column
-                matching_col = None
-                for c in inc.columns if not inc.empty else bs.columns:
-                    c_yr = c.year if hasattr(c, "year") else int(str(c)[:4])
-                    if c_yr == yr:
-                        matching_col = c
-                        break
-                if matching_col is None:
+        def _period_col_map(df_s: pd.DataFrame | None) -> dict[tuple[int, int], Any]:
+            mapping: dict[tuple[int, int], Any] = {}
+            if df_s is None or df_s.empty:
+                return mapping
+            for col in df_s.columns:
+                try:
+                    yr = col.year if hasattr(col, "year") else int(str(col)[:4])
+                    mo = col.month if hasattr(col, "month") else 12
+                    qtr = ((mo - 1) // 3) + 1 if quarterly else 0
+                    key = (yr, qtr)
+                    if key not in mapping:
+                        mapping[key] = col
+                except Exception:
                     continue
+            return mapping
 
-                rev = get_fval(inc, ["Total Revenue", "Operating Revenue", "Revenue"], matching_col)
-                gp = get_fval(inc, ["Gross Profit"], matching_col)
-                ni = get_fval(inc, ["Net Income", "Net Income Common Stockholders"], matching_col)
-                ebitda = get_fval(inc, ["EBITDA", "Operating EBITDA", "Normalized EBITDA"], matching_col)
-                eps = get_fval(inc, ["Diluted EPS", "Basic EPS"], matching_col)
+        inc_cols = _period_col_map(inc if has_inc else None)
+        bs_cols = _period_col_map(bs if has_bs else None)
+        cf_cols = _period_col_map(cf if has_cf else None)
 
-                equity = get_fval(bs, ["Stockholders Equity", "Total Stockholders Equity", "Common Stock Equity"], matching_col)
-                tot_assets = get_fval(bs, ["Total Assets"], matching_col)
-                tot_debt = get_fval(bs, ["Total Debt"], matching_col)
-                cur_assets = get_fval(bs, ["Current Assets"], matching_col)
-                cur_liab = get_fval(bs, ["Current Liabilities"], matching_col)
+        period_keys = sorted(set(inc_cols.keys()) | set(bs_cols.keys()) | set(cf_cols.keys()))
+        if not period_keys:
+            return pd.DataFrame()
 
-                cfo = get_fval(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities"], matching_col)
-                cfi = get_fval(cf, ["Investing Cash Flow", "Cash Flow From Continuing Investing Activities"], matching_col)
-                cff = get_fval(cf, ["Financing Cash Flow", "Cash Flow From Continuing Financing Activities"], matching_col)
+        def get_fval(df_s: pd.DataFrame | None, row_names: list[str], col: Any) -> float | None:
+            if df_s is None or df_s.empty or col is None or col not in df_s.columns:
+                return None
+            for rn in row_names:
+                if rn in df_s.index:
+                    val = clean_val(df_s.loc[rn, col])
+                    if val is not None:
+                        return val
+            return None
 
-                # Compute scale: yfinance returns raw currency, convert to millions for consistency
-                scale = 1e6
-                rev_m = (rev / scale) if rev is not None else None
-                gp_m = (gp / scale) if gp is not None else None
-                ni_m = (ni / scale) if ni is not None else None
-                ebitda_m = (ebitda / scale) if ebitda is not None else None
-                equity_m = (equity / scale) if equity is not None else None
-                cfo_m = (cfo / scale) if cfo is not None else None
-                cfi_m = (cfi / scale) if cfi is not None else None
-                cff_m = (cff / scale) if cff is not None else None
+        sector_label = "Live Feed"
+        try:
+            info = stock.info or {}
+            if info.get("sector"):
+                sector_label = str(info["sector"])
+        except Exception:
+            pass
 
-                # Compute derived ratios
-                npm = round((ni / rev) * 100, 4) if (rev and ni and rev != 0) else None
-                roe = round((ni / equity) * 100, 4) if (equity and ni and equity != 0) else None
-                roa = round((ni / tot_assets) * 100, 4) if (tot_assets and ni and tot_assets != 0) else None
-                cr = round(cur_assets / cur_liab, 4) if (cur_assets and cur_liab and cur_liab > 0) else None
-                de = round(tot_debt / equity, 4) if (tot_debt is not None and equity and equity != 0) else None
+        rows = []
+        for yr, qtr in period_keys:
+            c_inc = inc_cols.get((yr, qtr))
+            c_bs = bs_cols.get((yr, qtr))
+            c_cf = cf_cols.get((yr, qtr))
 
-                rows.append({
-                    "Year": yr,
-                    "Company": ticker,
-                    "Category": "Live Feed",
-                    "Market Cap(in B USD)": None,
-                    "Revenue": rev_m,
-                    "Gross Profit": gp_m,
-                    "Net Income": ni_m,
-                    "Earning Per Share": eps,
-                    "EBITDA": ebitda_m,
-                    "Share Holder Equity": equity_m,
-                    "Cash Flow from Operating": cfo_m,
-                    "Cash Flow from Investing": cfi_m,
-                    "Cash Flow from Financial Activities": cff_m,
-                    "Current Ratio": cr,
-                    "Debt/Equity Ratio": de,
-                    "ROE": roe,
-                    "ROA": roa,
-                    "ROI": roa,
-                    "Net Profit Margin": npm,
-                    "Free Cash Flow per Share": None,
-                    "Return on Tangible Equity": roe,
-                    "Number of Employees": None,
-                    "Inflation Rate(in US)": None,
-                })
+            rev = get_fval(inc, ["Total Revenue", "Operating Revenue", "Revenue"], c_inc)
+            gp = get_fval(inc, ["Gross Profit"], c_inc)
+            ni = get_fval(inc, ["Net Income", "Net Income Common Stockholders", "Net Income Including Noncontrolling Interests"], c_inc)
+            ebitda = get_fval(inc, ["EBITDA", "Normalized EBITDA", "Operating EBITDA"], c_inc)
+            eps = get_fval(inc, ["Diluted EPS", "Basic EPS"], c_inc)
 
-            if rows:
-                return pd.DataFrame(rows).sort_values("Year", ascending=True).reset_index(drop=True)
-        except Exception as e:
-            logger.warning(f"Error fetching live financial records for {ticker}: {e}")
+            equity = get_fval(bs, ["Stockholders Equity", "Total Stockholders Equity", "Common Stock Equity", "Total Equity Gross Minority Interest"], c_bs)
+            tot_assets = get_fval(bs, ["Total Assets"], c_bs)
+            tot_debt = get_fval(bs, ["Total Debt", "Long Term Debt And Capital Lease Obligation", "Long Term Debt"], c_bs)
+            cur_assets = get_fval(bs, ["Current Assets"], c_bs)
+            cur_liab = get_fval(bs, ["Current Liabilities"], c_bs)
+
+            cfo = get_fval(cf, ["Operating Cash Flow", "Cash Flow From Continuing Operating Activities", "Total Cash From Operating Activities"], c_cf)
+            cfi = get_fval(cf, ["Investing Cash Flow", "Cash Flow From Continuing Investing Activities"], c_cf)
+            cff = get_fval(cf, ["Financing Cash Flow", "Cash Flow From Continuing Financing Activities"], c_cf)
+
+            if all(v is None for v in (rev, ni, equity, tot_assets, cfo)):
+                continue
+
+            # Convert raw currency figures to millions without fabricating missing cells
+            scale = 1e6
+            rev_m = (rev / scale) if rev is not None else None
+            gp_m = (gp / scale) if gp is not None else None
+            ni_m = (ni / scale) if ni is not None else None
+            ebitda_m = (ebitda / scale) if ebitda is not None else None
+            equity_m = (equity / scale) if equity is not None else None
+            cfo_m = (cfo / scale) if cfo is not None else None
+            cfi_m = (cfi / scale) if cfi is not None else None
+            cff_m = (cff / scale) if cff is not None else None
+
+            # Compute derived ratios strictly where numerator & positive denominator exist
+            npm = round((ni / rev) * 100, 4) if (rev is not None and ni is not None and rev != 0) else None
+            roe = round((ni / equity) * 100, 4) if (equity is not None and ni is not None and equity > 0) else None
+            roa = round((ni / tot_assets) * 100, 4) if (tot_assets is not None and ni is not None and tot_assets > 0) else None
+            cr = round(cur_assets / cur_liab, 4) if (cur_assets is not None and cur_liab is not None and cur_liab > 0) else None
+            de = round(tot_debt / equity, 4) if (tot_debt is not None and equity is not None and equity != 0) else None
+
+            rows.append({
+                "Year": yr,
+                "PeriodLabel": f"{yr} Q{qtr}" if quarterly else str(yr),
+                "PeriodOrder": (yr * 10 + qtr) if quarterly else yr,
+                "Company": clean,
+                "Category": sector_label,
+                "Market Cap(in B USD)": None,
+                "Revenue": rev_m,
+                "Gross Profit": gp_m,
+                "Net Income": ni_m,
+                "Earning Per Share": eps,
+                "EBITDA": ebitda_m,
+                "Share Holder Equity": equity_m,
+                "Cash Flow from Operating": cfo_m,
+                "Cash Flow from Investing": cfi_m,
+                "Cash Flow from Financial Activities": cff_m,
+                "Current Ratio": cr,
+                "Debt/Equity Ratio": de,
+                "ROE": roe,
+                "ROA": roa,
+                "ROI": roa,
+                "Net Profit Margin": npm,
+                "Free Cash Flow per Share": None,
+                "Return on Tangible Equity": roe,
+                "Number of Employees": None,
+                "Inflation Rate(in US)": None,
+            })
+
+        if rows:
+            return pd.DataFrame(rows).sort_values("PeriodOrder", ascending=True).reset_index(drop=True)
 
         return pd.DataFrame()
 
