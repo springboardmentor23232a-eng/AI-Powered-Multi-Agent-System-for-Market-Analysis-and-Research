@@ -225,8 +225,8 @@ function Hero() {
 
 const AGENTS = [
   { name: 'Market Data', text: 'Prices, company profiles and data-quality checks.', state: 'Active' },
-  { name: 'Fundamental Analysis', text: 'Financial ratios plus a bankruptcy-risk model.', state: 'Active' },
-  { name: 'Technical Analysis', text: 'RSI, MACD, moving averages and a trend model.', state: 'Active', highlight: true },
+  { name: 'Fundamental Analysis', text: 'Financial ratios plus a bankruptcy-risk model.', state: 'Active', highlight: true },
+  { name: 'Technical Analysis', text: 'RSI, MACD, moving averages and a trend model.', state: 'Active' },
   { name: 'News & Sentiment', text: 'Headlines and tone for each company.', state: 'Coming soon' },
   { name: 'Risk', text: 'Combined risk assessment across agents.', state: 'Coming soon' },
 ]

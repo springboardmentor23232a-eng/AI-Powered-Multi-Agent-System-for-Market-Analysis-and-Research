@@ -92,6 +92,36 @@ def test_research_uses_preferences_and_completes(auth_client, provider):
     assert pdf.content.startswith(b"%PDF") and ".pdf" in pdf.headers["content-disposition"]
 
 
+def test_report_pdf_access_rules(client):
+    register(client, email="a@example.com")
+    login(client, email="a@example.com")
+    h = csrf(client)
+    done = client.post("/api/research", json={"ticker": "ACME", "market": "NASDAQ"}, headers=h).json()
+    # An unknown ticker fails, so that task never gets a report
+    failed = client.post("/api/research", json={"ticker": "ZZZZ", "market": "NYSE"}, headers=h).json()
+    assert client.get(f"/api/research/{failed['task_id']}").json()["status"] == "Failed"
+
+    # Owner: a real PDF
+    owner = client.get(f"/api/research/{done['task_id']}/report.pdf")
+    assert owner.status_code == 200
+    assert owner.headers["content-type"] == "application/pdf"
+    assert owner.content.startswith(b"%PDF")
+    assert ".pdf" in owner.headers["content-disposition"]
+
+    # Owner, but the task has no report
+    assert client.get(f"/api/research/{failed['task_id']}/report.pdf").status_code == 404
+
+    # Another user cannot see it, and learns nothing about whether it exists
+    client.post("/api/auth/logout")
+    register(client, email="b@example.com")
+    login(client, email="b@example.com")
+    assert client.get(f"/api/research/{done['task_id']}/report.pdf").status_code == 404
+
+    # Signed out: no access at all
+    client.post("/api/auth/logout")
+    assert client.get(f"/api/research/{done['task_id']}/report.pdf").status_code == 401
+
+
 def test_research_unknown_ticker_fails_cleanly(auth_client):
     task = auth_client.post("/api/research", json={"ticker": "ZZZZ", "market": "NYSE"}, headers=csrf(auth_client)).json()
     detail = auth_client.get(f"/api/research/{task['task_id']}").json()

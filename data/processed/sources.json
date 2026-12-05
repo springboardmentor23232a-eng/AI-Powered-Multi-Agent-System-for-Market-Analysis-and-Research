@@ -5,7 +5,7 @@
   "coverage": "2000-01-03 to 2021-04-30",
   "stocks": 49,
   "rows": 234976,
-  "processed_on": "2026-12-03",
+  "processed_on": "2026-12-04",
   "processing": [
     "dropped columns not part of OHLCV (Trades, Deliverable Volume, %Deliverble)",
     "skipped empty files: INFRATEL",
