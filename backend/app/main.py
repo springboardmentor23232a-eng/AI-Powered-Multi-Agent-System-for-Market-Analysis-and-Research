@@ -14,6 +14,7 @@ from app.routes.research import router as research_router
 from app.routes.watchlist import router as watchlist_router
 from app.routes.preference import router as preference_router
 from app.routes.dataset import router as dataset_router
+from app.agents.technical_analysis.routes import router as technical_router
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -119,6 +120,7 @@ app.include_router(research_router, prefix="/api")
 app.include_router(watchlist_router, prefix="/api")
 app.include_router(preference_router, prefix="/api")
 app.include_router(dataset_router, prefix="/api")
+app.include_router(technical_router, prefix="/api")
 
 
 # ── Diagnostics & Root Endpoints ─────────────────────────────────────────────

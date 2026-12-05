@@ -14,6 +14,7 @@
 
 import DatasetValidationDashboard from '../components/dataset/DatasetValidationDashboard';
 import FundamentalAnalysisView from '../components/research/FundamentalAnalysisView';
+import TechnicalAnalysisDashboard from '../agents/technicalAnalysis/TechnicalAnalysisDashboard';
 
 // ── 1. Canonical Agent Categories ───────────────────────────────────────────
 export const AGENT_CATEGORIES = {
@@ -152,25 +153,26 @@ export const AGENT_REGISTRY = [
     component: FundamentalAnalysisView,
   },
 
-  // ── MARKET ANALYSIS (Module 4 - Planned) ──
+  // ── MARKET ANALYSIS (Module 4) ──
   {
     id: 'technical-analysis-agent',
     categoryId: 'MARKET_ANALYSIS',
     name: 'Technical Analysis Agent',
     shortName: 'Technical',
-    description: 'Algorithmic technical indicator computation, momentum oscillators, moving averages, and pattern recognition.',
+    description: 'Algorithmic technical indicators, moving averages, momentum oscillators, and historical volatility.',
     module: 'Module 4',
-    status: 'planned',
+    status: 'active',
     icon: 'CandlestickChart',
     capabilities: [
-      'Simple & Exponential Moving Averages (20, 50, 200 SMA/EMA)',
-      'Relative Strength Index (RSI 14) & MACD Momentum Profiling',
-      'Bollinger Bands & Volatility Channel Calculation',
-      'Dynamic Support, Resistance & Breakout Level Identification',
+      'Historical Closing Price & Linear Regression Trend Analysis',
+      'Configurable Simple & Exponential Moving Averages (SMA / EMA)',
+      'Relative Strength Index (RSI 14) Momentum Profiling & Overbought/Oversold Tiers',
+      'Moving Average Convergence Divergence (MACD) & Signal Histogram Oscillators',
+      'Annualized & Rolling Historical Volatility Computation with Log Returns',
     ],
-    expectedInputs: ['ticker', 'ohlcv_candles', 'timeframe_period'],
-    expectedOutputs: ['technical_indicators', 'momentum_signals', 'support_resistance_levels'],
-    component: null,
+    expectedInputs: ['ticker', 'timeframe_period', 'indicator_windows'],
+    expectedOutputs: ['price_trend', 'sma_series', 'ema_series', 'rsi_series', 'macd_series', 'volatility_series'],
+    component: TechnicalAnalysisDashboard,
   },
 
   // ── MARKET INTELLIGENCE (Module 5 - Planned) ──
