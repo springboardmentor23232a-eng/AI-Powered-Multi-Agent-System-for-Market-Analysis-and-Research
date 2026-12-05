@@ -360,7 +360,8 @@ def test_analysis_endpoint_all_and_single(user_client):
     assert all(a["status"] == "Completed" for a in j["agents"].values()) and j["agents"]["technical"]["chart"]["dates"]
     one = user_client.get("/api/analysis/NASDAQ/AAPL/risk").json()["agents"]
     assert list(one) == ["risk"] and one["risk"]["level"] in ("Low", "Moderate", "High")
-    kinds = {d.doc_type for d in SessionLocal().scalars(select(SourceDocument)).all()}
+    with SessionLocal() as db:
+        kinds = {d.doc_type for d in db.scalars(select(SourceDocument)).all()}
     assert {"ohlcv", "financials", "news"} <= kinds                       # every retrieval is logged with source + time
 
 
@@ -387,11 +388,11 @@ def test_research_task_stores_four_agent_results_and_report_content(user_client)
     rep = user_client.get(f"/api/research/{tid}/report").json()
     assert set(rep["content"]["agents"]) == set(AGENT_ORDER)
     assert "chart" not in rep["content"]["agents"]["technical"]            # bulky series stay out of the stored report
-    assert "[Risk]" in rep["summary"] and "[Fundamental]" in rep["summary"]
+    assert "risk level" in rep["summary"].lower() and rep["content"]["report"]["executive_summary"]["text"] == rep["summary"]
     with SessionLocal() as db:
         rows = db.scalars(select(AgentResult).where(AgentResult.task_id == tid)).all()
-    assert sorted(r.agent_name for r in rows) == sorted(AGENT_ORDER) and all(r.status == "Completed" for r in rows)
-    assert all(r.output["agent"] == r.agent_name for r in rows)
+    assert sorted(r.agent_name for r in rows) == sorted([*AGENT_ORDER, "supervisor"]) and all(r.status == "Completed" for r in rows)   # + the supervisor's own row (Milestone 3)
+    assert all(r.output["agent"] == r.agent_name for r in rows if r.agent_name != "supervisor")
 
 
 def test_agent_results_are_deleted_with_their_task_and_isolated_per_user(user_client, make_client):

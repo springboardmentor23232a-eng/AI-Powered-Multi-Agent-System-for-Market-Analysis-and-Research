@@ -1,4 +1,4 @@
-# Module 1 + Milestones 1 & 2 – Authentication, Research Workspace, Market Data, Indicators & Four Research Agents
+# Module 1 + Milestones 1–3 – Authentication, Market Data, Research Agents, Supervisor & Consolidated Reports
 Multi-Agent Stock Research Analyst · **React + Tailwind + Plotly · FastAPI · PostgreSQL · SQLAlchemy · Pydantic · JWT · bcrypt · Google/Apple OIDC**
 
 ```
@@ -7,7 +7,7 @@ module1/
 │   └── app/            config · database · models · schemas · security (bcrypt+JWT) · deps (auth) ·
 │                       catalog (tickers/markets/periods) · market_data (OHLCV/profile/financials) · validation · sources · oauth · workflow ·
 │                       news_data · financial_dataset (Kaggle CSV) · analysis/ (indicators, ratios, sentiment, rules) ·
-│                       agents/ (fundamental, technical, news, risk + schemas) · routers/{auth,research,watchlist,preferences,market,analysis}
+│                       agents/ (fundamental, technical, news, risk, report + output_checks + schemas) · supervisor (LangGraph) · report_export (PDF/Markdown) · routers/{auth,research,watchlist,preferences,market,analysis}
 ├── frontend/           React (Vite) + Tailwind: Register, Login (+ Google/Apple), Dashboard (Stock search & chart, Preferences, Start research, Watchlist, History, Report)
 ├── database/schema.sql PostgreSQL DDL (also auto-created on startup)
 ├── docker-compose.yml  local PostgreSQL        Caddyfile  HTTPS reverse-proxy example
@@ -32,7 +32,7 @@ Open http://localhost:5173 → **Register → Login → Dashboard**.
 
 ## Tests
 ```bash
-cd backend && pytest -q                                   # 170+ tests, SQLite by default
+cd backend && pip install -r requirements-dev.txt && pytest -q                                   # 200+ tests, SQLite by default
 TEST_DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/stockresearch_test pytest -q   # on PostgreSQL
 ```
 Covers validation, hashing, duplicate email, wrong credentials, tampered / expired / `alg:none` / foreign-key tokens,
@@ -57,7 +57,8 @@ watchlist prevention, preferences, failed workflows, and the full registration-t
 `GET /api/stocks/search?q=&market=` · `GET|POST /api/watchlist` · `DELETE /api/watchlist/{id}` · `POST /api/watchlist/{id}/research` ·
 `GET|POST /api/research` · `GET /api/research/{id}` · `GET /api/research/{id}/report` · `GET /api/health`
 `GET /api/stocks/{market}/{ticker}/history|profile|financials` · `GET /api/stocks/sources` ·
-`GET /api/analysis/{market}/{ticker}/{fundamental|technical|news|risk|all}?period=` · `GET /api/analysis/dataset` ·
+`GET /api/analysis/{market}/{ticker}/{fundamental|technical|news|risk|all}?period=` · `GET /api/analysis/dataset` · `GET /api/stocks/watch?market=` ·
+`GET /api/research/{id}/report.pdf` · `GET /api/research/{id}/report.md` ·
 `GET /api/auth/providers` · `GET /api/auth/{google|apple}/login` · `GET /api/auth/google/callback` · `POST /api/auth/apple/callback`
 
 ## HTTPS (guide: "over HTTPS")
@@ -92,7 +93,24 @@ volume are removed; duplicate dates keep the last occurrence; out-of-order rows 
 * **Reference dataset**: put the Kaggle CSV at `backend/data/financial_statements.csv` (or set `FINANCIALS_DATASET_PATH`) and run `python -m app.tools.check_dataset` to see which columns were
   recognised. It supplies financial history and peer medians when the live provider has none. Its currency is assumed to be USD.
 * **News**: `NEWS_PROVIDER=demo` (SAMPLE headlines, clearly labelled) | `yahoo` (RSS, no key) | `newsapi`.
-* Not part of Milestone 2 (Milestone 3+): supervisor/LangGraph orchestration, retries, consolidated report, PDF export.
+
+## Milestone 3 (PDF section 5, weeks 5–6) – Supervisor Agent and Report Generation
+```
+plan -> fetch_data -> dispatch -> run_agent -> validate -+-> dispatch (next agent) ... -> consolidate -> report -> END
+             |                                          +-> retry -> run_agent   (bounded, exponential back-off)
+             +-> END (no usable price data)                                 consolidate -> END (neither technical nor fundamental completed)
+```
+* **Supervisor** (`app/supervisor.py`, LangGraph `StateGraph`): plans the steps, fetches and validates prices once, routes to Fundamental → Technical → News → Risk (Risk last, it reads the others),
+  validates every output (`agents/output_checks.py`: schema, ticker/market, finite numbers, RSI 0–100, risk-metric signs, scenario order, news counts…), and **retries failed steps at most
+  `AGENT_MAX_RETRIES` times** (default 2, back-off 0.5 s, 1 s…). A provider error is retried; "not enough data" is not. After the limit the analysis is marked *Failed/Unavailable* and the report says so.
+  **No news or numbers are ever invented to fill a gap.** A report is written when the technical **or** the fundamental analysis completed.
+* **Conflicts**: the Risk agent's findings plus the supervisor's own cross-checks (rising trend vs falling profit when Risk is unavailable, synthetic vs real data mixed, financials older than the prices). They are reported, never hidden or "resolved".
+* **Report Generation Agent** (`agents/report.py`): company overview, the four analyses, conflicting findings, **source links with retrieval times**, data limitations and the supervisor's step log in one structured JSON report.
+  Every statement is labelled *fact*, *calculated* or *interpretation*. The executive summary is rule-based by default; `LLM_PROVIDER=anthropic` lets an LLM rewrite it from the structured facts only, and the result is rejected if it adds a number or sounds like advice.
+* **Downloads**: PDF (`report_export.to_pdf`, ReportLab) and Markdown from the report window, or `GET /api/research/{id}/report.pdf|.md` (owner only).
+* **Persistence**: each research task stores `research_tasks`, one `agent_results` row per agent (with `attempts`), one `supervisor` row (plan, outcome, full step log, conflicts), `research_reports` (consolidated JSON) and the `source_documents` logged during the run. Verified on PostgreSQL 16 (JSONB) as well as SQLite.
+* **UI**: NSE-inspired chrome (navy bars, orange accent, market-watch strip, dense tables; independent of NSE, no NSE logo or data) in light and dark; the report window shows the executive summary, conflicts, the supervisor workflow with retries, per-agent tabs, sources and limitations.
+  The market-watch strip is display-only (not research input) and shows a **SYNTHETIC DEMO** badge with the demo provider.
 
 ## Continue with Google / Continue with Apple
 Buttons on **Login and Register** → `GET /api/auth/{google|apple}/login` → provider consent screen → `/api/auth/{provider}/callback`
@@ -121,11 +139,10 @@ To use a real video instead, put `login.mp4` in `frontend/public/` and replace `
 `<video src="/login.mp4" autoPlay loop muted playsInline className="absolute inset-0 h-full w-full object-cover" />`.
 
 ## Things to know
-* **Research workflow is a Module 1 placeholder.** It does the real bookkeeping (task → status updates → saved report →
-  failures) but the "analysis" is price statistics. `MARKET_DATA_PROVIDER=demo` (default) uses **synthetic, clearly-labelled**
+* **Research workflow** = the Supervisor pipeline above (task → status updates → agents → validated, consolidated report → failures). `MARKET_DATA_PROVIDER=demo` (default) uses **synthetic, clearly-labelled**
   data so it works offline; set `yahoo` for real Yahoo Finance data (needs internet; failures are recorded as
   *Failed* tasks, or HTTP 502 on the market-data endpoints). The Yahoo parsing is tested against mocked responses; Yahoo's unofficial
-  endpoints can change or rate-limit, so check the live output once. Later modules replace `workflow._analyse` with the multi-agent pipeline.
+  endpoints can change or rate-limit, so check the live output once. 
 * The ticker list in `catalog.py` is a validated sample (~70 symbols). Replace it with a market-data search API when ready.
 * Tables are auto-created on startup for convenience; use Alembic migrations for real deployments.
 * Not included (beyond the guide): login rate-limiting/lockout, email verification, password reset.

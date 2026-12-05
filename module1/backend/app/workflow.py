@@ -1,17 +1,17 @@
-"""Research workflow (Module 1 version).
+"""Research workflow.
 
-Pending -> Processing -> Completed | Failed.  The later modules replace `_analyse` with the real
-multi-agent pipeline; the task bookkeeping (status updates, report saving, failure recording) stays.
+Pending -> Processing -> Completed | Failed.  `_analyse` hands the request to the Supervisor Agent (supervisor.py, LangGraph);
+this module keeps the task bookkeeping (status updates, saving agent results + the report, recording failures).
 """
 import logging
 import math
 import time
 from datetime import datetime, timezone
 
-from .catalog import MARKET_INFO, PERIOD_INFO, lookup
+from .catalog import MARKET_INFO, lookup
 from .config import settings
 from .database import SessionLocal
-from .agents import build_context, run_all
+from .supervisor import run_supervisor
 from .models import AgentResult, ResearchReport, ResearchTask
 
 log = logging.getLogger(__name__)
@@ -26,45 +26,45 @@ def _sma(values: list[float], n: int):
 
 
 def _analyse(task: ResearchTask, db) -> dict:
+    """Runs the Supervisor (LangGraph) which plans, runs/validates/retries the four agents and writes the report."""
     stock = lookup(task.ticker, task.market)
-    ctx = build_context(stock, task.analysis_period, db=db, user_id=task.user_id, task_id=task.task_id)  # fetch + validate + log source
-    fetched, quality, bars = ctx.ohlcv, ctx.quality, ctx.window
-    source = fetched.source
-    series = [(b.date, b.close) for b in bars]
-    closes = [c for _, c in series]
+    sup = run_supervisor(stock, task.analysis_period, db=db, user_id=task.user_id, task_id=task.task_id)
+
+    # Persist every agent result (retries are counted in `attempts`) and the supervisor's own plan/trace - even if no report follows.
+    for name, out in sup.results.items():
+        db.add(AgentResult(task_id=task.task_id, agent_name=name, status=out.status, output=out.model_dump(mode="json"),
+                           error_message=out.error))
+    db.add(AgentResult(task_id=task.task_id, agent_name="supervisor", status="Completed" if sup.outcome == "ready" else "Failed",
+                       output={"plan": sup.plan, "outcome": sup.outcome, "trace": sup.trace,
+                               "conflicts": [c.model_dump(mode="json") for c in sup.conflicts]}, error_message=sup.error))
+    db.commit()
+    if sup.outcome != "ready" or sup.report is None:
+        raise RuntimeError(sup.error or "The supervisor could not complete the research workflow.")
+
+    ctx, rep = sup.ctx, sup.report
+    bars = ctx.window
+    closes = [b.close for b in bars]
     rets = [math.log(b / a) for a, b in zip(closes, closes[1:])]
     mean = sum(rets) / len(rets)
     vol = math.sqrt(sum((r - mean) ** 2 for r in rets) / max(len(rets) - 1, 1)) * math.sqrt(252)
-    change = (closes[-1] / closes[0] - 1) * 100
     cur = MARKET_INFO[task.market]["currency"]
-    period_label = PERIOD_INFO[task.analysis_period]["label"]
     stats = {
-        "start_date": series[0][0].isoformat(), "end_date": series[-1][0].isoformat(),
+        "start_date": bars[0].date.isoformat(), "end_date": bars[-1].date.isoformat(),
         "start_price": closes[0], "latest_price": closes[-1], "currency": cur,
-        "period_return_pct": round(change, 2), "period_high": max(closes), "period_low": min(closes),
-        "annualised_volatility_pct": round(vol * 100, 2),
-        "sma_20": _sma(closes, 20), "sma_50": _sma(closes, 50), "data_points": len(closes),
+        "period_return_pct": round((closes[-1] / closes[0] - 1) * 100, 2), "period_high": max(closes), "period_low": min(closes),
+        "annualised_volatility_pct": round(vol * 100, 2), "sma_20": _sma(closes, 20), "sma_50": _sma(closes, 50), "data_points": len(closes),
     }
-    agents = run_all(ctx)                      # fundamental -> technical -> news -> risk (Milestone 3 adds the supervisor)
-    for name, out in agents.items():
-        db.add(AgentResult(task_id=task.task_id, agent_name=name, status=out.status, output=out.model_dump(mode="json"),
-                           error_message=out.error))
-    db.commit()
-    trend = "upward" if change > 0 else "downward"
-    summary = (f"{stock.name} ({task.ticker}, {task.market}) moved {change:+.2f}% over the last {period_label.lower()} "
-               f"({trend} trend), trading between {min(closes)} and {max(closes)} {cur}. "
-               + " ".join(f"[{k.capitalize()}] {v.summary}" for k, v in agents.items() if v.status == "Completed"))
     return {
-        "title": f"{stock.name} ({task.ticker}) - {period_label} research report",
-        "summary": summary,
+        "title": rep["title"],
+        "summary": rep["executive_summary"]["text"],
         "content": {
-            "market": task.market, "analysis_period": task.analysis_period, "data_source": source,
-            "data_retrieved_at": fetched.retrieved_at.isoformat(), "data_quality": quality,
-            "statistics": stats,
+            "market": task.market, "analysis_period": task.analysis_period, "data_source": ctx.ohlcv.source,
+            "data_retrieved_at": ctx.ohlcv.retrieved_at.isoformat(), "data_quality": ctx.quality, "statistics": stats,
             "price_history": [{"date": b.date.isoformat(), "open": b.open, "high": b.high, "low": b.low,
                                "close": b.close, "volume": b.volume} for b in bars[-250:]],
-            "agents": {k: v.model_dump(mode="json", exclude={"chart"} if k == "technical" else None) for k, v in agents.items()},
-            "note": "Individual agent analyses (Milestone 2). The Supervisor and consolidated report generation arrive in Milestone 3.",
+            "report": rep,                                   # the consolidated report (Milestone 3)
+            "agents": {k: v.model_dump(mode="json", exclude={"chart"} if k == "technical" else None) for k, v in sup.results.items()},
+            "note": rep["disclaimer"],
         },
     }
 

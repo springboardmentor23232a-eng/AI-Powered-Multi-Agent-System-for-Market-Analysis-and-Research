@@ -1,0 +1,5 @@
+-r requirements.txt
+# tests only (pandas/numpy give independent reference values for the indicator checks)
+pytest>=8.0
+pandas>=2.0
+numpy>=1.26

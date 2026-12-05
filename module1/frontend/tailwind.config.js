@@ -2,6 +2,9 @@
 export default {
   darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,jsx}"],
-  theme: { extend: { colors: { brand: { 50: "#eef4ff", 100: "#dbe7ff", 500: "#2f5fe0", 600: "#244bbd", 700: "#1d3b95" } } } },
+  theme: { extend: { colors: {
+    brand: { 50: "#eef4fb", 100: "#d8e5f5", 500: "#2b6cc4", 600: "#1b4f9c", 700: "#123b78" },
+    nse: { navy: "#0a2a5e", deep: "#071d44", orange: "#f26522", up: "#0a9f5a", down: "#d8352a" },
+  } } },
   plugins: [],
 };

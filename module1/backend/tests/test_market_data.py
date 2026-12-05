@@ -148,7 +148,7 @@ def test_research_task_records_source_document_and_quality_in_report(user_client
         docs = db.scalars(select(SourceDocument).where(SourceDocument.task_id == tid)).all()
     ohlcv = [d for d in docs if d.doc_type == "ohlcv"]
     assert len(ohlcv) == 1 and ohlcv[0].is_synthetic          # prices fetched once and shared by all agents
-    assert {d.doc_type for d in docs} <= {"ohlcv", "financials", "news"}   # agents log their own retrievals too
+    assert {d.doc_type for d in docs} <= {"ohlcv", "profile", "financials", "news"}   # supervisor + agents log their own retrievals
 
 
 def test_milestone1_schema_has_all_six_tables():

@@ -29,7 +29,7 @@ export default function ResearchHistory({ refreshKey }) {
   return (
     <section className="card">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Research history</h2>
+        <h2 className="section-title">Research history</h2>
         <button className="btn-ghost !py-1 text-xs" onClick={load}>Refresh</button>
       </div>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

@@ -21,7 +21,7 @@ export default function Preferences({ options, prefs, onSaved }) {
 
   return (
     <section className="card">
-      <h2 className="mb-3 text-lg font-semibold">Preferences</h2>
+      <h2 className="section-title mb-3">Preferences</h2>
       <div className="space-y-3">
         <div>
           <label className="label" htmlFor="pref-market">Market</label>

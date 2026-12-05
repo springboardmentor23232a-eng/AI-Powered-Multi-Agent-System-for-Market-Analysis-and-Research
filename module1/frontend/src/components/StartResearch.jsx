@@ -25,7 +25,7 @@ export default function StartResearch({ options, prefs, onStarted }) {
 
   return (
     <section className="card">
-      <h2 className="mb-3 text-lg font-semibold">Start new research</h2>
+      <h2 className="section-title mb-3">Start new research</h2>
       <form onSubmit={submit} className="space-y-3">
         <div>
           <label className="label" htmlFor="rs-ticker">Ticker symbol</label>

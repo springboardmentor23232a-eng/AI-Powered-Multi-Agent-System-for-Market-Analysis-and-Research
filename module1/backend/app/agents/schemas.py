@@ -49,6 +49,7 @@ class AgentOutput(BaseModel):
     limitations: list[str] = Field(default_factory=list)
     sources: list[SourceRef] = Field(default_factory=list)
     error: Optional[str] = None
+    attempts: int = 1                                # how many times the supervisor ran this agent (retries included)
 
 
 # ------------------------------------------------------------------------------------------- fundamental
@@ -141,6 +142,7 @@ class Scenario(BaseModel):
 class Conflict(BaseModel):
     between: list[str]
     description: str
+    raised_by: str = "risk"                          # "risk" agent or the "supervisor" cross-checks
 
 
 class RiskOutput(AgentOutput):

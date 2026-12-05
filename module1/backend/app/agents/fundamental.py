@@ -93,11 +93,13 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
 
     # ---- gather candidate sources
     fin: Fetched | None = None
+    fin_error = None
     try:
         fin = fetch_financials(stock)
         ctx.record("financials", fin, len((fin.data.get("periods") or [])), {"missing_metrics": fin.data.get("missing_metrics", [])})
     except MarketDataError as exc:
-        limitations.append(str(exc))
+        fin_error = str(exc)
+        limitations.append(fin_error)
     ds, ds_company, ds_series = None, None, None
     try:
         ds = get_dataset()
@@ -132,7 +134,8 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
     else:
         why = "; ".join(limitations) or "no financial data source is available"
         return FundamentalOutput(status="Unavailable", summary=f"Fundamental analysis is unavailable: {why}",
-                                 limitations=limitations + ["No financial statements could be retrieved; nothing was estimated."], **base)
+                                 limitations=limitations + ["No financial statements could be retrieved; nothing was estimated."],
+                                 error=fin_error, **base)
 
     if ds_series is None and ds is not None:
         limitations.append(f"'{stock.name}' was not found in the reference dataset, so there is no peer comparison.")

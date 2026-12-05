@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     news_provider: str = "demo"         # "demo" (clearly-labelled SAMPLE headlines) | "yahoo" (RSS, no key) | "newsapi" (needs NEWSAPI_KEY)
     newsapi_key: str = ""
     workflow_delay_seconds: float = 3.0
+    # Supervisor: a failed agent step is retried at most this many times (so up to 1 + N attempts), waiting backoff * 2^(n-1) seconds
+    agent_max_retries: int = 2
+    agent_retry_backoff_seconds: float = 0.5
+    # Optional LLM for the executive summary only ("none" = deterministic summary; "anthropic" needs ANTHROPIC_API_KEY)
+    llm_provider: str = "none"
+    anthropic_api_key: str = ""
+    llm_model: str = "claude-sonnet-5-5"
     bcrypt_rounds: int = 12
 
 

@@ -7,9 +7,6 @@ pydantic-settings>=2.2
 bcrypt>=4.1
 PyJWT[crypto]>=2.8
 httpx>=0.27
+langgraph>=0.2              # Supervisor Agent (Milestone 3)
+reportlab>=4.0             # PDF report download
 python-multipart>=0.0.9   # Apple posts its sign-in response as a form
-# testing
-pytest>=8.0
-# tests only: independent reference values for the indicator checks (Milestone 2)
-pandas>=2.0
-numpy>=1.26

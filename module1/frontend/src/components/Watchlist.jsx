@@ -45,7 +45,7 @@ export default function Watchlist({ prefs, onResearchStarted }) {
 
   return (
     <section className="card">
-      <h2 className="mb-3 text-lg font-semibold">Watchlist</h2>
+      <h2 className="section-title mb-3">Watchlist</h2>
       <label className="label" htmlFor="wl-search">Search company or ticker</label>
       <input id="wl-search" className="input" placeholder="Try “apple”, “TCS”, “reliance”…" value={q} onChange={(e) => setQ(e.target.value)} />
       {q.trim() && (

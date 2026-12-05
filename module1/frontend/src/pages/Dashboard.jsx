@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useAuth } from "../AuthContext.jsx";
-import ThemeToggle from "../components/ThemeToggle.jsx";
+import MarketStrip from "../components/MarketStrip.jsx";
+import SiteHeader from "../components/SiteHeader.jsx";
 import Preferences from "../components/Preferences.jsx";
 import ResearchHistory from "../components/ResearchHistory.jsx";
 import StockExplorer from "../components/StockExplorer.jsx";
@@ -24,36 +25,24 @@ export default function Dashboard() {
   }, []);
 
   return (
-    <div className="page-fade relative min-h-screen overflow-x-clip">
-      <div className="blob-wrap" aria-hidden="true"><span className="blob blob-1" /><span className="blob blob-2" /><span className="blob blob-3" /></div>
-      <header className="relative z-10 border-b border-slate-200 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white">📈</span>
-            <span className="hidden font-semibold sm:inline">Stock Research Analyst</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-slate-600">Hi, <b>{user.full_name}</b></span>
-            <ThemeToggle />
-            <button className="btn-ghost" onClick={logout}>Logout</button>
-          </div>
-        </div>
-      </header>
+    <div id="top" className="page-fade relative min-h-screen overflow-x-clip">
+      <SiteHeader user={user} market={prefs?.market || "NSE"} onLogout={logout} />
+      <MarketStrip market={prefs?.market || "NSE"} />
 
       <main className="relative z-10 mx-auto max-w-7xl px-4 py-6">
-        <h1 className="hero-title reveal mb-1 inline-block text-2xl font-semibold">Your research workspace</h1>
-        <p className="reveal mb-6 text-sm text-slate-500" style={{ "--i": 1 }}>Manage preferences, keep a watchlist and revisit your research history.</p>
+        <h1 className="hero-title reveal mb-1 inline-block text-2xl font-bold">Research workspace</h1>
+        <p className="reveal mb-6 text-sm text-slate-500" style={{ "--i": 1 }}>Search stocks, run the multi-agent research workflow, keep a watchlist and revisit consolidated reports.</p>
         {error && <div role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
 
-        {options && prefs && <div className="reveal" style={{ "--i": 2 }}><StockExplorer options={options} prefs={prefs} /></div>}
+        {options && prefs && <div id="explorer" className="reveal scroll-mt-4" style={{ "--i": 2 }}><StockExplorer options={options} prefs={prefs} /></div>}
         {options && prefs && (
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="reveal min-w-0 space-y-6 lg:col-span-1" style={{ "--i": 3 }}>
               <Preferences options={options} prefs={prefs} onSaved={setPrefs} />
-              <StartResearch options={options} prefs={prefs} onStarted={refreshHistory} />
-              <Watchlist prefs={prefs} onResearchStarted={refreshHistory} />
+              <div id="research" className="scroll-mt-4"><StartResearch options={options} prefs={prefs} onStarted={refreshHistory} /></div>
+              <div id="watchlist" className="scroll-mt-4"><Watchlist prefs={prefs} onResearchStarted={refreshHistory} /></div>
             </div>
-            <div className="reveal min-w-0 lg:col-span-2" style={{ "--i": 4 }}>
+            <div id="history" className="reveal min-w-0 scroll-mt-4 lg:col-span-2" style={{ "--i": 4 }}>
               <ResearchHistory refreshKey={historyKey} />
             </div>
           </div>

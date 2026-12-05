@@ -129,7 +129,7 @@ export default function StockExplorer({ options, prefs }) {
 
   return (
     <section className="card mb-6" aria-labelledby="explorer-h">
-      <h2 id="explorer-h" className="mb-3 text-lg font-semibold">Stock search &amp; market data</h2>
+      <h2 id="explorer-h" className="section-title mb-3">Stock search &amp; market data</h2>
       <div className="grid gap-3 sm:grid-cols-[1fr_9rem_9rem]">
         <div className="relative">
           <label className="label" htmlFor="ex-q">Company name or ticker</label>

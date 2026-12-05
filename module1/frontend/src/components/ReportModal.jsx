@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Banner, Findings } from "./AgentPanels.jsx";
+import ConsolidatedReport from "./ConsolidatedReport.jsx";
 import { api } from "../api.js";
 import { plotlyTheme } from "../plotlyTheme.js";
 import { useTheme } from "../ThemeContext.jsx";
@@ -35,16 +36,16 @@ export default function ReportModal({ taskId, onClose: close }) {
   const s = report?.content.statistics;
   return (
     <div className={`modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm ${closing ? "modal-closing" : ""}`} onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-panel max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-md border border-slate-200 bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold">{report?.title || "Report"}</h2>
+          <h2 className="text-lg font-bold text-nse-navy dark:text-white">{report?.title || "Report"}</h2>
           <button className="btn-ghost !px-2 !py-1" onClick={onClose} aria-label="Close">✕</button>
         </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
         {!report && !error && <div role="status" className="space-y-3"><div className="skeleton h-4 w-3/4" /><div className="skeleton h-24" /><div className="skeleton h-4 w-1/2" /></div>}
         {report && (
           <div className="space-y-4">
-            <p className="text-sm">{report.summary}</p>
+            {!report.content.report && <p className="text-sm">{report.summary}</p>}
             <Sparkline points={report.content.price_history} />
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {[["Latest price", fmt(s.latest_price, s.currency)], ["Period return", `${s.period_return_pct}%`], ["Period high", fmt(s.period_high, s.currency)],
@@ -57,7 +58,8 @@ export default function ReportModal({ taskId, onClose: close }) {
               <p className="text-xs text-slate-500">Data check: {report.content.data_quality.rows_valid} of {report.content.data_quality.rows_received} rows valid
                 {report.content.data_quality.issues.length ? ` · ${report.content.data_quality.issues.map((i) => i.message).join(" ")}` : " · no issues found"}</p>
             )}
-            {report.content.agents && (
+            {report.content.report && <ConsolidatedReport taskId={taskId} rep={report.content.report} />}
+            {!report.content.report && report.content.agents && (
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold">Agent analysis</h3>
                 {Object.entries(report.content.agents).map(([name, a]) => (
@@ -70,7 +72,7 @@ export default function ReportModal({ taskId, onClose: close }) {
                 ))}
               </div>
             )}
-            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">{report.content.note} Not investment advice.</p>
+            {!report.content.report && <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">{report.content.note} Not investment advice.</p>}
           </div>
         )}
       </div>

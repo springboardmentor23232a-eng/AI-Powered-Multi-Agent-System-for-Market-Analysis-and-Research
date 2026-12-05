@@ -47,14 +47,13 @@ dark overrides as `.dark .<utility>` rules, `PriceChart.jsx` theme-aware. Not ve
 * `workflow.py` – research tasks now run all four agents, store each in `agent_results`, and put `agents` into the report `content`.
 * Quick smoke check (demo mode, AAPL 1Y): all four agents returned Completed with sensible summaries.
 
-## 4. STATUS – Milestone 2 is COMPLETE (tests + UI + docs)
-* Backend tests: **170+ pass** (`pytest -q`): includes `test_m2_calculations.py` (independent hand/pandas/numpy checks), `test_m2_agents.py` (agents, dataset loader with a tmp CSV, news providers with mocked HTTP, conflicts, endpoints, workflow rows), and new Google/Apple redirect tests.
-* Frontend: `AgentPanels.jsx` + `TechnicalChart.jsx` + new tabs (Technical, Fundamentals, News, Risk) in `StockExplorer.jsx`, "Agent analysis" in `ReportModal.jsx`. Verified in a real Chromium (Playwright) in light and dark; no console errors.
-* Google/Apple diagnosis: the buttons "do nothing" because no credentials are in `backend/.env`; the login page now says which variables are missing (local mode only). With fake credentials the real chain was shown to 303-redirect to accounts.google.com with the state cookie. A live login was NOT run.
-* README, `.env.example` (NEWS_PROVIDER, NEWSAPI_KEY, FINANCIALS_DATASET_PATH), requirements (pandas/numpy for tests) updated.
+## 4. STATUS – Milestones 1, 2 and 3 are COMPLETE
+* Backend tests: **208 pass** on SQLite and on PostgreSQL 16 (`TEST_DATABASE_URL=... pytest -q`). Files: `test_m2_calculations.py`, `test_m2_agents.py`, `test_m3_supervisor.py` (routing, retries/back-off, validation rejection, failure paths, conflicts, report content, LLM guard-rails, PDF/Markdown, persistence, market-watch).
+* M3 backend: `app/supervisor.py` (LangGraph), `app/agents/report.py` (Report Generation Agent), `app/agents/output_checks.py`, `app/report_export.py` (PDF + Markdown), `workflow.py` now calls the supervisor and stores agent_results + a `supervisor` row, endpoints `/api/research/{id}/report.pdf|.md`, `/api/stocks/watch`.
+* M3 frontend: NSE-inspired restyle (tokens in `tailwind.config.js` + `index.css`, `SiteHeader.jsx`, `MarketStrip.jsx`), `ConsolidatedReport.jsx` inside `ReportModal.jsx`. Verified in Chromium (light + dark, PDF download, a real retry run with the news provider blocked).
+* Not verified live: Google/Apple round trip, Yahoo/NewsAPI data, the real Kaggle CSV, the optional LLM summary against the real API (tested with a fake HTTP response only). NSE's website could not be opened from the sandbox, so the look is "NSE-inspired" from memory, not a pixel copy.
 
-### Next (Milestone 3, not started): Supervisor/LangGraph orchestration, retries, consolidated report, PDF export.
-### Optional polish: real Kaggle CSV check (`python -m app.tools.check_dataset`), live Yahoo/NewsAPI run, Plotly bundle splitting.
+### Next: Milestone 4 (week 8): see the PDF (deployment, final integration/testing).
 
 ## 5. Decisions / rules to keep
 * **Never invent data.** Missing -> "not available" with a reason. Synthetic demo data (prices, financials, SAMPLE news) is always labelled.
