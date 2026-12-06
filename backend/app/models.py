@@ -106,3 +106,20 @@ class FundamentalAnalysis(Base):
     issue_count: Mapped[int] = mapped_column(Integer)      # missing or inconsistent figures found
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
     result: Mapped[dict] = mapped_column(JSON)
+
+
+class TechnicalAnalysis(Base):
+    """The output of one run of the technical analysis agent."""
+    __tablename__ = "technical_analyses"
+
+    analysis_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    collection_id: Mapped[int] = mapped_column(ForeignKey("data_collections.collection_id", ondelete="CASCADE"), index=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    company_name: Mapped[str] = mapped_column(String(200))
+    market: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(80))
+    as_of: Mapped[str] = mapped_column(String(10))        # date of the latest price bar
+    verdict: Mapped[str] = mapped_column(String(30))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
+    result: Mapped[dict] = mapped_column(JSON)

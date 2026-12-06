@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { currencyMoney, fmtDate, fmtDateTime, mult, pct, ratio } from '../format.js'
 import Page from '../components/Page.jsx'
+import { Check, X } from 'lucide-react'
 import YearBars from '../components/YearBars.jsx'
 
-const TABS = ['Summary', 'Financial history', 'Peers', 'Data issues']
+const TABS = ['Summary', 'Financial history', 'Peers', 'AI model', 'Data issues']
 const TONE = { positive: 'bg-gain', caution: 'bg-amber', neutral: 'bg-mute' }
 const KIND = { missing: 'Missing', inconsistent: 'Inconsistent', note: 'Note' }
 const KIND_DOT = { missing: 'bg-amber', inconsistent: 'bg-loss', note: 'bg-mute' }
@@ -115,6 +116,72 @@ function Peers({ r, a }) {
   )
 }
 
+const STATUS = {
+  validated: ['Validated', 'bg-gain'], low_confidence: ['Low confidence', 'bg-amber'], conflict: ['Conflict with the rules', 'bg-loss'],
+}
+
+function Bar({ label, p }) {
+  return (
+    <div className="grid grid-cols-[130px_1fr_48px] items-center gap-3 text-sm">
+      <span>{label}</span>
+      <div className="relative h-2.5 bg-line"><div className="h-full bg-cobalt" style={{ width: `${p * 100}%` }} /><i className="absolute left-1/2 top-[-3px] h-4 w-px bg-ink" /></div>
+      <span className="num text-right font-semibold">{(p * 100).toFixed(0)}%</span>
+    </div>
+  )
+}
+
+function Model({ ml }) {
+  if (!ml || !ml.available) return <p className="max-w-prose font-serif text-lg text-mute">{ml?.reason || 'The models were not run for this analysis.'}</p>
+  const v = ml.validation, [stLabel, stDot] = STATUS[v.status]
+  const synthetic = ml.trained_on.toLowerCase().includes('synthetic')
+  return (
+    <div className="space-y-10">
+      <p className={'max-w-prose border-l-4 px-4 py-3 text-sm ' + (synthetic ? 'border-amber bg-amber/10' : 'border-line bg-white')}>
+        <strong>Trained on:</strong> {ml.trained_on}. {synthetic && 'The score shows how the method works. It says nothing reliable about this real company until the models are retrained on real data.'}
+        {' '}Held-out accuracy {pct(ml.test_accuracy)} against {pct(ml.baseline_accuracy)} for guessing, AUC {ml.test_auc.toFixed(2)}. {ml.trained_rows.toLocaleString()} rows. {ml.split.charAt(0).toUpperCase() + ml.split.slice(1)}.
+      </p>
+
+      <section>
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-2">
+          <div><p className="text-sm text-mute">Model score</p><p className="num text-5xl font-semibold tracking-tight">{(ml.ensemble * 100).toFixed(0)}%</p></div>
+          <p className="pb-1.5 text-lg font-semibold capitalize">{ml.label}</p>
+          <p className="flex items-center gap-2 pb-1.5 font-semibold"><span className={'h-2.5 w-2.5 rounded-full ' + stDot} />{stLabel}</p>
+        </div>
+        <p className="mt-3 max-w-prose font-serif text-[17px] leading-[1.7]">{v.summary}</p>
+        <p className="mt-2 max-w-prose text-sm text-mute">The score is the models' estimate of the chance that a company with these figures had above-median profitability (net margin) in the next fiscal year. Above 55% is read as favourable and below 45% as unfavourable.</p>
+        <div className="mt-6 max-w-xl space-y-3">
+          <Bar label="XGBoost" p={ml.xgboost} /><Bar label="Random forest" p={ml.random_forest} /><Bar label="Average of both" p={ml.ensemble} />
+        </div>
+      </section>
+
+      <section>
+        <h3 className="mb-2 text-xl font-semibold tracking-tight">Rule-based validation</h3>
+        <p className="mb-3 text-sm text-mute">Models read as {v.model_verdict}. Rule-based analysis reads as {v.rule_verdict}.</p>
+        <ul className="divide-y divide-line border-y border-line">
+          {v.checks.map((c) => (
+            <li key={c.name} className="grid gap-1 py-3 sm:grid-cols-[28px_300px_1fr] sm:gap-3">
+              {c.passed ? <Check size={18} className="text-gain" /> : <X size={18} className="text-loss" />}
+              <span className="font-semibold">{c.name}</span><span className="text-mute">{c.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section>
+        <h3 className="mb-2 text-xl font-semibold tracking-tight">What moved the XGBoost score</h3>
+        <ul className="divide-y divide-line border-y border-line">
+          {ml.drivers.map((d) => (
+            <li key={d.feature} className="grid grid-cols-[1fr_auto] gap-4 py-2.5">
+              <span>{d.label} <span className="num text-mute">{d.value == null ? '' : Math.abs(d.value) >= 100 ? d.value.toFixed(0) : d.value.toFixed(2)}</span></span>
+              <span className={'text-sm font-semibold ' + (d.effect > 0 ? 'text-gain' : 'text-loss')}>{d.effect > 0 ? 'Raises' : 'Lowers'} the score</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
+
 function Issues({ r }) {
   if (r.data_issues.length === 0) return <p className="max-w-prose font-serif text-lg text-mute">No missing or inconsistent figures were found in the financial statements.</p>
   return (
@@ -179,6 +246,7 @@ export default function AnalysisDetail() {
         {tab === 'Summary' && <Summary r={r} />}
         {tab === 'Financial history' && <History r={r} />}
         {tab === 'Peers' && <Peers r={r} a={a} />}
+        {tab === 'AI model' && <Model ml={r.ml} />}
         {tab === 'Data issues' && <Issues r={r} />}
       </div>
     </Page>

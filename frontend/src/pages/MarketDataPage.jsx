@@ -45,7 +45,9 @@ export default function MarketDataPage() {
     <Page title="Market data" aside={list?.length ? `${list.length} collected` : null}>
       {source && (
         <p className="mb-8 max-w-prose border-l-4 border-cobalt bg-cobalt/5 px-4 py-3 font-serif text-lg text-ink">
-          {source.kind === 'sample'
+          {source.kind === 'kaggle'
+            ? 'Data is collected from the Kaggle New York Stock Exchange dataset: S&P 500 companies, daily prices from 2010 to 2016 and annual statements from SEC filings.'
+            : source.kind === 'sample'
             ? 'Data is currently collected from the bundled sample dataset. It is synthetic and meant for testing, so the prices are not real quotes.'
             : 'Data is collected live from Yahoo Finance through yfinance.'}
         </p>
@@ -84,7 +86,7 @@ export default function MarketDataPage() {
         )}
         {sampleHere.length > 0 && (
           <div className="mt-5">
-            <p className="mb-2 text-sm font-medium">Available in the sample dataset for {market}</p>
+            <p className="mb-2 text-sm font-medium">Available in the dataset for {market}</p>
             <div className="flex flex-wrap gap-2">
               {sampleHere.map((s) => <button key={s.symbol} onClick={() => pick(s.symbol, s.market)} title={s.name} className="btn-line btn-sm num">{s.symbol}</button>)}
             </div>

@@ -5,6 +5,8 @@ import DashboardLayout from './pages/DashboardLayout.jsx'
 import CollectionDetail from './pages/CollectionDetail.jsx'
 import AnalysisDetail from './pages/AnalysisDetail.jsx'
 import FundamentalPage from './pages/FundamentalPage.jsx'
+import TechnicalPage from './pages/TechnicalPage.jsx'
+import TechnicalDetail from './pages/TechnicalDetail.jsx'
 import Home from './pages/Home.jsx'
 import MarketDataPage from './pages/MarketDataPage.jsx'
 import Overview from './pages/Overview.jsx'
@@ -29,6 +31,8 @@ export default function App() {
         <Route path="market-data/:id" element={<CollectionDetail />} />
         <Route path="fundamental" element={<FundamentalPage />} />
         <Route path="fundamental/:id" element={<AnalysisDetail />} />
+        <Route path="technical" element={<TechnicalPage />} />
+        <Route path="technical/:id" element={<TechnicalDetail />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="preferences" element={<PreferencesPage />} />
       </Route>

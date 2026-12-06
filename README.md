@@ -55,6 +55,7 @@ ORIONNEX is a multi-agent stock research system. This repository currently conta
 - P/E, P/B and ROE, plus other ratios, calculated only when the required figures are available
 - Comparison with the company's own history, and with peers where comparable data is available
 - Detection of missing or inconsistent figures in the statements
+- Machine learning models (XGBoost and Random Forest) give a second view, and a rule-based validator checks them
 - Runs from its own **Fundamental analysis** page in the dashboard
 
 > [!NOTE]
@@ -87,9 +88,13 @@ ORIONNEX is a multi-agent stock research system. This repository currently conta
     <td width="50%"><img src="docs/screenshots/fundamental-peers.png" alt="Peer comparison"><br><sub>Peer comparison</sub></td>
     <td width="50%"><img src="docs/screenshots/fundamental-issues.png" alt="Missing figures found"><br><sub>Missing or inconsistent figures</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ai-model.png" alt="AI model tab"><br><sub>XGBoost and Random Forest, checked by rules</sub></td>
+    <td width="50%"></td>
+  </tr>
 </table>
 
-<sub>Screenshots were taken with sample data. The market data and analysis screens show the synthetic sample dataset.</sub>
+<sub>Screenshots were taken with the synthetic test dataset. With the Kaggle dataset the same screens show real S&P 500 companies.</sub>
 
 ## Architecture
 
@@ -99,11 +104,11 @@ flowchart LR
     A --> P[("PostgreSQL")]
     A -->|"search"| Y["yfinance<br/>Yahoo Finance"]
     A -->|"market data"| D{"DATA_SOURCE"}
-    D --> S["Sample dataset"]
+    D --> S["Kaggle dataset"]
     D --> Y
 ```
 
-The frontend talks only to the FastAPI backend. The backend stores accounts, preferences, watchlists, research tasks and collected market data in PostgreSQL. Company search goes to yfinance. Market data collection reads from the source chosen by `DATA_SOURCE`, which is the bundled sample dataset by default.
+The frontend talks only to the FastAPI backend. The backend stores accounts, preferences, watchlists, research tasks and collected market data in PostgreSQL. Company search goes to yfinance. Market data collection reads from the source chosen by `DATA_SOURCE`, which is the downloaded Kaggle dataset by default.
 
 ### Stack
 
@@ -133,13 +138,23 @@ backend/
       checks.py      missing and inconsistent figures
       agent.py       explanation, signals and peer comparison
       service.py     runs the agent and finds peers
+    ml/              XGBoost and Random Forest models and their rule-based validator
+      features.py    the inputs, shared by training and live analysis
+      synthetic.py   generator for the custom training dataset
+      training.py    trains, evaluates, saves and loads the models
+      predict.py     scores a company; retrains automatically if the saved models cannot load
+      rules.py       the rule-based validation
     marketdata/      data collection (module 2)
-      providers/     sample dataset and yfinance sources
+      providers/     Kaggle dataset, yfinance and test-data sources
       validation.py  checks and cleaning for OHLCV data
       collector.py   retrieves, validates and stores a collection
     routers/         auth, preferences, watchlist, research, marketdata, fundamental
-  data/sample/       model dataset used for market data and tests
-  scripts/           generate_sample_data.py rebuilds the model dataset
+  models/            the trained XGBoost and Random Forest files and their model card
+  data/ml/           custom training dataset
+  data/kaggle/       put the downloaded Kaggle files here (see its README)
+  data/sample/       synthetic test data with planted defects, used by the tests
+  scripts/           generate_training_data.py, build_training_data.py, train_models.py,
+                     check_kaggle_data.py, generate_sample_data.py
   tests/             automated tests
   init_db.py         creates the database and tables
   schema.sql         the same schema as plain SQL
@@ -185,7 +200,7 @@ DB_NAME=stock_research
 SECRET_KEY=<a long random string>
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 COOKIE_SECURE=false
-DATA_SOURCE=sample
+DATA_SOURCE=kaggle
 ```
 
 | Variable | Purpose |
@@ -193,7 +208,7 @@ DATA_SOURCE=sample
 | `DB_PASSWORD` | PostgreSQL password. It may contain any characters. |
 | `SECRET_KEY` | Signs session tokens. Keep it private. |
 | `COOKIE_SECURE` | `false` for local HTTP, `true` for any HTTPS deployment. |
-| `DATA_SOURCE` | `sample` (default) collects market data from the bundled model dataset. `yfinance` collects live data. |
+| `DATA_SOURCE` | `kaggle` (default) reads the downloaded Kaggle dataset. `yfinance` collects live data. `sample` uses the synthetic test data. |
 | `DATABASE_URL` | Optional. A complete URL can be set instead of the `DB_*` values. |
 
 > [!IMPORTANT]
@@ -238,8 +253,8 @@ Open http://localhost:5173. The development server proxies `/api` to port 8000, 
 2. Search for a company (for example `tcs` with BSE selected) and add it to the watchlist.
 3. Change the market or period under Preferences and save.
 4. Start research from a saved stock and confirm a `Pending` entry appears in the history.
-5. Open Market data, pick a ticker (for example `TCS.BO` with BSE) and select Collect. Check the prices, profile and financials, then the Data quality tab.
-6. Open Fundamental analysis, run `TCS.BO`, then run `INFY.BO` and run `TCS.BO` again. The second run compares TCS with INFY on the Peers tab.
+5. Open Market data, pick `AAPL` (NASDAQ) and select Collect. Check the prices, profile and financials, then the Data quality tab.
+6. Open Fundamental analysis, run `AAPL`, then run `MSFT` and run `AAPL` again. Both are in the Information Technology sector, so the second run compares them on the Peers tab.
 7. Register a second account and confirm it sees none of the first account's data.
 
 Stored records can be inspected with `psql` or pgAdmin, for example `SELECT user_id, email FROM users;`.
@@ -265,15 +280,21 @@ The cleaned data has one row per trading date in date order. The report lists ho
 
 ### Data sources
 
-`DATA_SOURCE=sample` is the default. It reads the model dataset in `backend/data/sample/`: daily prices for 15 symbols across NSE, BSE, NASDAQ and NYSE, with a profile and financial statements for each. **The dataset is synthetic.** The prices come from a seeded random walk and the financial figures are invented, so they are not real quotes or reported results. A few rows in five symbols (`TCS.BO`, `INFY.BO`, `RELIANCE.BO`, `HDFCBANK.NS`, `AAPL`) are broken on purpose so the validation has known defects to find. `defects.json` lists them. The dataset is static, so periods are counted back from its last date (13 Nov 2026).
+`DATA_SOURCE=kaggle` is the default. It reads the Kaggle dataset [New York Stock Exchange](https://www.kaggle.com/datasets/dgawlik/nyse) (`dgawlik/nyse`): S&P 500 companies with daily split-adjusted prices from 2010 to 2016, annual statements from SEC 10-K filings for 2012 to 2016, and GICS sectors used for peer comparison. The three files, `prices-split-adjusted.csv`, `securities.csv` and `fundamentals.csv`, go in `backend/data/kaggle/`. They are excluded from Git because the data belongs to its Kaggle author and the prices file is 53 MB, so anyone cloning the repository downloads them as described in the README in that folder. Run `python scripts/check_kaggle_data.py` from `backend/` to confirm they load.
 
-`DATA_SOURCE=yfinance` collects live data from Yahoo Finance and needs no other change. Company search in the watchlist always uses yfinance, so a searched company may not exist in the sample dataset. In that case the collection reports that the symbol is not in the sample dataset.
+What the real data looks like (checked by running every company through the pipeline): the prices have no missing values, duplicate dates or inconsistent rows, so validation reports nothing for them. The statements are messier. 58 of the 505 companies have prices but no statements, and about a quarter of the companies that do have them lack earnings per share in the latest year, so their P/E and P/B are left out. Some companies report gross profit that does not equal revenue less cost of revenue, and a few have negative equity. The agent reports all of these on the Data issues tab.
 
-To rebuild the sample dataset, run `python scripts/generate_sample_data.py` from `backend/`.
+Limits of this dataset: it covers US companies only, so NSE and BSE tickers are reported as not found. It does not say whether a company trades on NYSE or NASDAQ, so a US ticker is accepted under either market. Periods are counted back from the end of the data (December 2016), so a 1 year analysis covers 2016. Statements are annual, and where the dataset lacks a figure (for example free cash flow) the page leaves it out. The validation runs on the real rows, so the issues it reports are whatever the dataset contains.
+
+`DATA_SOURCE=yfinance` collects live data from Yahoo Finance. Company search in the watchlist always uses yfinance, so a searched company may not exist in the Kaggle dataset, in which case the collection says so.
+
+`DATA_SOURCE=sample` uses a small synthetic dataset in `backend/data/sample/` with defects planted on purpose. It exists for the automated tests, which cannot depend on files each user downloads. Its prices and figures are invented.
+
+To rebuild the synthetic test data, run `python scripts/generate_sample_data.py` from `backend/`.
 
 ## Tests
 
-The tests run only against the sample dataset and a temporary database. They never call yfinance.
+The tests run only against the synthetic test data, small files laid out like the Kaggle download, and a temporary database. They need no download and never call yfinance.
 
 ```
 cd backend
@@ -281,7 +302,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-They cover each validation check, the defects planted in the model dataset, the sample provider, the ratio calculations against hand-worked figures, each missing and inconsistent figure check, peer comparison, and the collection and analysis APIs, including login, CSRF and separation between users.
+They cover each validation check, the defects planted in the model dataset, the sample provider, the ratio calculations against hand-worked figures, the feature extraction, the training and prediction of both models, every rule of the validator, each missing and inconsistent figure check, peer comparison, and the collection and analysis APIs, including login, CSRF and separation between users.
 
 ## Fundamental analysis
 
@@ -304,7 +325,39 @@ A figure is left out, and the reason given, when the data it needs is missing or
 
 **How the explanation is written.** The text is produced by fixed rules over the calculated figures. It is not generated by a language model. Words such as high, moderate or low use fixed thresholds that are not adjusted for the company's sector. For example, net margin below 5% is described as thin and debt to equity above 1.5 as high. The analysis describes reported figures and does not recommend buying or selling.
 
-The sample dataset includes planted defects in the statements of `INFY`, `HDFCBANK`, `KO` and `XOM` (a missing debt figure, a gross profit that does not add up, a balance sheet that does not balance, and a missing earnings per share). They are listed in `data/sample/financial_defects.json`. The sample prices were scaled to the sample earnings so that valuation ratios are plausible, but the figures remain synthetic.
+The synthetic test data includes planted defects in the statements of `INFY`, `HDFCBANK`, `KO` and `XOM` (a missing debt figure, a gross profit that does not add up, a balance sheet that does not balance, and a missing earnings per share). They are listed in `data/sample/financial_defects.json`. The sample prices were scaled to the sample earnings so that valuation ratios are plausible, but the figures remain synthetic.
+
+## AI models and validation
+
+The agent combines two views of a company. The rule-based analysis above explains the reported figures. Two machine learning models, **XGBoost** and **Random Forest**, then score the same figures, and a **rule-based validator** decides how far that score can be trusted.
+
+**What the models predict.** Whether a company with these figures went on to beat the median stock's return over the following 12 months. The label is relative to the median for the same fiscal year, so market-wide moves cancel out. The inputs are 14 unit-free figures from the latest fiscal year: revenue and earnings growth, gross, operating and net margin, ROE, ROA, debt to equity, interest cover, current ratio, cash conversion, P/E, P/B and company size. They come from the same ratio code the rule-based agent uses, so any data source that provides statements works the same way: Kaggle, yfinance or the test data. The score shown is the average of the two models, and the XGBoost drivers show which inputs moved it.
+
+**What they are trained on.** The shipped models are trained on a **custom synthetic dataset** (`data/ml/training_data.csv`: 400 companies over ten fiscal years) laid out exactly like the real features. It is generated, with relationships between the figures and later returns built into the generator, so the models demonstrate the method and say nothing reliable about real companies. The analysis page says this next to every score. The latest year is held out for testing: the ensemble reaches about 0.70 AUC and 64% accuracy against 50% for guessing. Those figures describe the synthetic data, not real markets, where fundamentals predict returns only weakly.
+
+**The rule-based validator.** Every score goes through six checks, and the page lists each result.
+
+| Check | Fails when |
+|---|---|
+| Inputs are present | More than 3 of the 14 inputs are missing |
+| Inputs are within the training range | More than 3 inputs fall outside the 1st to 99th percentile of the training data |
+| XGBoost and Random Forest agree | The two scores differ by more than 20 points |
+| Earnings are positive | P/E is unavailable because earnings are not positive |
+| Statements are complete and consistent | The agent found missing or inconsistent figures |
+| Consistent with the rule-based analysis | The models read favourable (55% or more) and the rules unfavourable, or the reverse |
+
+The result is **Validated** (all checks pass, and neutral against favourable is allowed), **Low confidence** (some check failed) or **Conflict** (the models and the rules point in opposite directions, so the score should not be relied on). With fewer than 4 inputs the score is withheld. The models are never trusted on their own, and if they cannot run the rest of the analysis still works.
+
+**Retraining on real data.** Build a training set from a real source in the same layout, then train on it:
+
+```
+python scripts/build_training_data.py --source kaggle --out data/ml/kaggle_training.csv
+python scripts/train_models.py --data data/ml/kaggle_training.csv --trained-on "Kaggle NYSE dataset"
+```
+
+For yfinance, use `--source yfinance --symbols AAPL,MSFT,JPM,KO,...` (yfinance cannot list its companies, so the symbols are given). For each company and fiscal year the builder takes the ratios, the price at fiscal year end and the return over the next 12 months, and labels it against the yearly median. The new model card replaces the old one, and the page then shows the new training source and accuracy. To rebuild the synthetic data and models: `python scripts/generate_training_data.py` then `python scripts/train_models.py`.
+
+If the saved model files cannot be loaded, for example after a library upgrade, the app retrains on the synthetic dataset automatically and keeps working.
 
 ## API
 
@@ -352,8 +405,10 @@ All routes are under `/api`. Everything except registration and login requires a
 | Connection refused when running `init_db.py` | PostgreSQL is not running. Start the service. |
 | Password authentication failed | `DB_PASSWORD` does not match the PostgreSQL user's password. |
 | `KeyError: 'SECRET_KEY'` | `backend/.env` is missing or does not define `SECRET_KEY`. |
-| A ticker is "not in the sample dataset" | Collect one of the listed sample symbols, or set `DATA_SOURCE=yfinance` in `backend/.env` and restart the backend. |
+| "was not found in ... data/kaggle" | The Kaggle files are not downloaded yet. Follow `backend/data/kaggle/README.md`. |
+| A ticker is "not in the Kaggle dataset" | The dataset covers S&P 500 companies listed in the US only. Pick one of the listed symbols, or set `DATA_SOURCE=yfinance` in `backend/.env` and restart the backend. |
 | Stock search returns nothing or fails | Upgrade with `pip install -U yfinance`. A "Too Many Requests" response is a temporary rate limit. Some networks block Yahoo Finance. |
+| "Saved models could not be loaded" in the backend log | The model files were saved by a different library version. The app retrained on the synthetic data automatically. Run `python scripts/train_models.py` to save fresh ones. |
 | Frontend loads but requests fail | The backend is not running on port 8000. |
 | `npm` is not recognised | Install Node.js and open a new terminal. |
 
@@ -362,3 +417,20 @@ All routes are under `/api`. Everything except registration and login requires a
 ## License
 
 Released under the MIT License. See [LICENSE](LICENSE).
+
+## Module 4: technical analysis agent
+
+Runs from the **Technical analysis** page. It takes a company, collects up to 5 years of daily prices through the market data module, and explains the result in plain language.
+
+- Trend: SMA 20/50/200, EMA 12/26, golden and death crosses
+- Momentum: RSI (14), MACD with signal and histogram, Bollinger bands, 52-week range
+- Volatility and volume: 20-day annualised volatility, ATR, volume spikes
+- Predefined technical conditions, each reported as positive, cautious or neutral, then an overall trend verdict
+- Charts: price with toggleable averages and bands, volume, RSI, MACD, volatility, all with hover read-outs
+- **AI model tab**: two models (Histogram Gradient Boosting + Random Forest) trained on real S&P 500 daily prices from the Kaggle NYSE dataset (about 150,000 samples, 494 stocks): *direction* (higher after 10 trading days) and *volatility regime* (next 10 days more volatile than the stock's own 1-year norm). Shown with ROC curve, confusion matrix, feature importance, and a naive baseline.
+
+Accuracy (tested out of time, on data after 2015-07-01 that the models never saw): **trend model 77.8%** against a 62.1% baseline (AUC 0.87); volatility model 63.7% against 53.3% (AUC 0.71). Module 3's model predicts whether a company's profitability (net margin) next fiscal year is above the median company, tested on fiscal 2015: about **83-85%** accuracy, AUC about 0.91, against a 50% baseline. These tasks are predictable because trends and profitability persist. The old synthetic-data 12-month-outperformance model is gone: on real stocks that question is a coin flip, and any high score for it would be fake.
+
+Train everything on the real data (from `backend/`): `python scripts/setup_models.py`. Then run as usual. New tables are created automatically on start; for an existing database run `python init_db.py` or apply the `technical_analyses` block at the end of `schema.sql`.
+
+Evaluation chart: `docs/ml/technical-model-evaluation.png`.

@@ -76,7 +76,7 @@ export default function FundamentalPage() {
         )}
         {sampleHere.length > 0 && (
           <div className="mt-5">
-            <p className="mb-2 text-sm font-medium">Available in the sample dataset for {market}</p>
+            <p className="mb-2 text-sm font-medium">Available in the dataset for {market}</p>
             <div className="flex flex-wrap gap-2">{sampleHere.map((s) => <button key={s.symbol} onClick={() => pick(s.symbol, s.market)} title={s.name} className="btn-line btn-sm num">{s.symbol}</button>)}</div>
           </div>
         )}

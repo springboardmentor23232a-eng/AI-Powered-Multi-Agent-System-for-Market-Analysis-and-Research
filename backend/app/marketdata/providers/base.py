@@ -29,5 +29,9 @@ class MarketDataProvider:
         raise NotImplementedError
 
     def symbols(self) -> list[dict] | None:
-        """Symbols this source can serve, or None when it is open-ended."""
+        """A short list of symbols to suggest in the interface, or None when open-ended."""
         return None
+
+    def catalog(self) -> list[dict]:
+        """Every symbol the source can serve, with its sector, used to suggest peers."""
+        return self.symbols() or []

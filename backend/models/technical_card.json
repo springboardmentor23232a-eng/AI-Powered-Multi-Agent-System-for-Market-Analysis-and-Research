@@ -1,0 +1,454 @@
+{
+ "trained_on": "Kaggle: New York Stock Exchange (S&P 500 daily prices, 2010-2016)",
+ "features": [
+  "ret_1",
+  "ret_5",
+  "ret_10",
+  "ret_20",
+  "ret_60",
+  "dist_sma20",
+  "dist_sma50",
+  "dist_sma200",
+  "sma20_vs_50",
+  "ema12_vs_26",
+  "rsi14",
+  "macd_hist_pct",
+  "bb_pos",
+  "atr_pct",
+  "vol10",
+  "vol20",
+  "vol60",
+  "vol_ratio",
+  "range_pct",
+  "volume_ratio",
+  "from_high_252",
+  "from_low_252",
+  "vol_vs_year",
+  "max_abs_ret_20",
+  "down_share_20",
+  "gap_abs_5"
+ ],
+ "targets": {
+  "trend": "Upward trend (by the indicator rules) 10 trading days from now",
+  "volatility": "Next 10 days more volatile than the stock's 1-year median"
+ },
+ "rows": 150363,
+ "symbols": 494,
+ "date_range": [
+  "2010-10-19",
+  "2016-12-30"
+ ],
+ "horizon_days": 10,
+ "split": "out of time: trained before 2015-07-01 (10-day gap), tested from 2015-07-01",
+ "metrics": {
+  "trend": {
+   "ensemble": {
+    "accuracy": 0.7783,
+    "roc_auc": 0.8684,
+    "f1": 0.7216,
+    "confusion": [
+     [
+      17922,
+      4729
+     ],
+     [
+      3361,
+      10484
+     ]
+    ],
+    "roc": {
+     "fpr": [
+      0.0,
+      0.0062,
+      0.013,
+      0.0197,
+      0.0273,
+      0.0347,
+      0.0433,
+      0.0515,
+      0.0601,
+      0.0696,
+      0.08,
+      0.0889,
+      0.0991,
+      0.1109,
+      0.1212,
+      0.1323,
+      0.1436,
+      0.157,
+      0.1684,
+      0.1814,
+      0.1956,
+      0.2083,
+      0.2204,
+      0.2349,
+      0.2498,
+      0.2656,
+      0.2833,
+      0.2988,
+      0.3159,
+      0.3339,
+      0.3538,
+      0.3748,
+      0.3972,
+      0.4224,
+      0.4511,
+      0.4819,
+      0.5219,
+      0.5775,
+      0.6617,
+      1.0
+     ],
+     "tpr": [
+      0.0,
+      0.1398,
+      0.222,
+      0.2977,
+      0.3497,
+      0.394,
+      0.4272,
+      0.457,
+      0.4874,
+      0.5136,
+      0.5378,
+      0.5614,
+      0.5833,
+      0.6057,
+      0.6277,
+      0.6502,
+      0.6694,
+      0.6874,
+      0.7052,
+      0.7228,
+      0.7403,
+      0.7564,
+      0.7744,
+      0.7914,
+      0.8061,
+      0.8226,
+      0.8382,
+      0.8519,
+      0.8654,
+      0.8801,
+      0.8935,
+      0.9078,
+      0.9203,
+      0.9337,
+      0.9457,
+      0.9579,
+      0.9692,
+      0.9796,
+      0.99,
+      1.0
+     ]
+    }
+   },
+   "histgb": {
+    "accuracy": 0.7789
+   },
+   "random_forest": {
+    "accuracy": 0.7789
+   },
+   "baseline_accuracy": 0.6206,
+   "test_rows": 36496,
+   "train_rows": 111899,
+   "importance": [
+    {
+     "feature": "dist_sma200",
+     "label": "Price vs 200-day SMA",
+     "importance": 0.2688
+    },
+    {
+     "feature": "from_high_252",
+     "label": "Distance from 1-year high",
+     "importance": 0.1585
+    },
+    {
+     "feature": "rsi14",
+     "label": "RSI (14)",
+     "importance": 0.1375
+    },
+    {
+     "feature": "dist_sma50",
+     "label": "Price vs 50-day SMA",
+     "importance": 0.1321
+    },
+    {
+     "feature": "ema12_vs_26",
+     "label": "12-day vs 26-day EMA",
+     "importance": 0.0631
+    },
+    {
+     "feature": "dist_sma20",
+     "label": "Price vs 20-day SMA",
+     "importance": 0.0458
+    },
+    {
+     "feature": "ret_60",
+     "label": "60-day return",
+     "importance": 0.0399
+    },
+    {
+     "feature": "ret_20",
+     "label": "20-day return",
+     "importance": 0.0355
+    },
+    {
+     "feature": "from_low_252",
+     "label": "Distance from 1-year low",
+     "importance": 0.0281
+    },
+    {
+     "feature": "bb_pos",
+     "label": "Position in Bollinger band",
+     "importance": 0.0226
+    }
+   ]
+  },
+  "volatility": {
+   "ensemble": {
+    "accuracy": 0.6369,
+    "roc_auc": 0.7092,
+    "f1": 0.6018,
+    "confusion": [
+     [
+      13229,
+      3801
+     ],
+     [
+      9452,
+      10014
+     ]
+    ],
+    "roc": {
+     "fpr": [
+      0.0,
+      0.0136,
+      0.0274,
+      0.0432,
+      0.0594,
+      0.0758,
+      0.0931,
+      0.1116,
+      0.1303,
+      0.1492,
+      0.1678,
+      0.1869,
+      0.2059,
+      0.2248,
+      0.245,
+      0.2664,
+      0.2876,
+      0.309,
+      0.3284,
+      0.3521,
+      0.3777,
+      0.4019,
+      0.4258,
+      0.4526,
+      0.4773,
+      0.5038,
+      0.5304,
+      0.5589,
+      0.5876,
+      0.6139,
+      0.645,
+      0.6804,
+      0.7142,
+      0.7489,
+      0.7834,
+      0.8193,
+      0.8601,
+      0.9021,
+      0.9501,
+      1.0
+     ],
+     "tpr": [
+      0.0,
+      0.1057,
+      0.1568,
+      0.2047,
+      0.2483,
+      0.2866,
+      0.3219,
+      0.3542,
+      0.3843,
+      0.4141,
+      0.4413,
+      0.4679,
+      0.4924,
+      0.5164,
+      0.5405,
+      0.5672,
+      0.5909,
+      0.6144,
+      0.6365,
+      0.6576,
+      0.6791,
+      0.6983,
+      0.7174,
+      0.7377,
+      0.7561,
+      0.7756,
+      0.7923,
+      0.8115,
+      0.8284,
+      0.8476,
+      0.8652,
+      0.8824,
+      0.8986,
+      0.9148,
+      0.93,
+      0.9461,
+      0.9601,
+      0.974,
+      0.9875,
+      1.0
+     ]
+    }
+   },
+   "histgb": {
+    "accuracy": 0.6433
+   },
+   "random_forest": {
+    "accuracy": 0.6261
+   },
+   "baseline_accuracy": 0.5334,
+   "test_rows": 36496,
+   "train_rows": 111899,
+   "importance": [
+    {
+     "feature": "vol_vs_year",
+     "label": "Volatility vs own 1-year norm",
+     "importance": 0.3391
+    },
+    {
+     "feature": "atr_pct",
+     "label": "Average true range",
+     "importance": 0.0927
+    },
+    {
+     "feature": "dist_sma200",
+     "label": "Price vs 200-day SMA",
+     "importance": 0.0754
+    },
+    {
+     "feature": "vol_ratio",
+     "label": "Short vs long volatility",
+     "importance": 0.0506
+    },
+    {
+     "feature": "vol10",
+     "label": "10-day volatility",
+     "importance": 0.0416
+    },
+    {
+     "feature": "ret_60",
+     "label": "60-day return",
+     "importance": 0.0404
+    },
+    {
+     "feature": "dist_sma20",
+     "label": "Price vs 20-day SMA",
+     "importance": 0.0353
+    },
+    {
+     "feature": "vol20",
+     "label": "20-day volatility",
+     "importance": 0.0328
+    },
+    {
+     "feature": "vol60",
+     "label": "60-day volatility",
+     "importance": 0.032
+    },
+    {
+     "feature": "range_pct",
+     "label": "Daily range",
+     "importance": 0.0267
+    }
+   ]
+  }
+ },
+ "feature_stats": {
+  "ret_1": {
+   "median": 0.0004766682668413402
+  },
+  "ret_5": {
+   "median": 0.003303055326176807
+  },
+  "ret_10": {
+   "median": 0.006100769068557721
+  },
+  "ret_20": {
+   "median": 0.01207047297722963
+  },
+  "ret_60": {
+   "median": 0.03494044934836493
+  },
+  "dist_sma20": {
+   "median": 0.0059428813687743
+  },
+  "dist_sma50": {
+   "median": 0.014715693536210939
+  },
+  "dist_sma200": {
+   "median": 0.052154128935178345
+  },
+  "sma20_vs_50": {
+   "median": 0.008936767573384019
+  },
+  "ema12_vs_26": {
+   "median": 0.0041794961099583805
+  },
+  "rsi14": {
+   "median": 53.09241905556351
+  },
+  "macd_hist_pct": {
+   "median": 3.574408871550044e-05
+  },
+  "bb_pos": {
+   "median": 0.5851306846324511
+  },
+  "atr_pct": {
+   "median": 0.019865352841558315
+  },
+  "vol10": {
+   "median": 0.012908567011769383
+  },
+  "vol20": {
+   "median": 0.013558161057731674
+  },
+  "vol60": {
+   "median": 0.014336709209805109
+  },
+  "vol_ratio": {
+   "median": 0.9084972089371863
+  },
+  "range_pct": {
+   "median": 0.017418446512659492
+  },
+  "volume_ratio": {
+   "median": 0.9119533789980583
+  },
+  "from_high_252": {
+   "median": -0.06864117372927858
+  },
+  "from_low_252": {
+   "median": 0.2630777213475537
+  },
+  "vol_vs_year": {
+   "median": 0.9729647203175051
+  },
+  "max_abs_ret_20": {
+   "median": 0.032098765432098775
+  },
+  "down_share_20": {
+   "median": 0.45
+  },
+  "gap_abs_5": {
+   "median": 0.00435148049192049
+  }
+ },
+ "trained_at": "2026-12-03T09:04:50+00:00"
+}

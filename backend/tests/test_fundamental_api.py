@@ -42,6 +42,9 @@ def test_analysis_by_ticker_collects_the_data_and_stores_the_result(client):
     res = a["result"]
     assert res["latest"]["pe"] and res["latest"]["roe"] and res["sections"]["Profitability"]
     assert res["peers"]["rows"] == [] and res["peers"]["suggestions"]   # nobody to compare with yet
+    ml = res["ml"]                                                      # the models and the rule-based validation ran too
+    assert ml["available"] and 0 <= ml["ensemble"] <= 1 and ml["validation"]["status"] in ("validated", "low_confidence", "conflict")
+    assert any(s["area"] == "AI model" for s in res["signals"])
     assert client.get(f"/api/market-data/{a['collection_id']}").status_code == 200  # the data it used is kept
 
 

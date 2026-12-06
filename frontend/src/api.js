@@ -42,6 +42,9 @@ export const api = {
   analyze: (b) => request('/fundamental/analyze', { method: 'POST', body: b }),
   analyses: () => request('/fundamental'),
   analysis: (id) => request(`/fundamental/${id}`),
+  analyzeTechnical: (b) => request('/technical/analyze', { method: 'POST', body: b }),
+  technicals: () => request('/technical'),
+  technical: (id) => request(`/technical/${id}`),
 }
 
 export const MARKETS = [

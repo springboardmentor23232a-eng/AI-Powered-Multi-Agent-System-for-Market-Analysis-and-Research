@@ -176,3 +176,20 @@ class AnalysisOut(BaseModel):
 
 class AnalysisDetail(AnalysisOut):
     result: dict
+
+
+class TechnicalOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    analysis_id: int
+    collection_id: int
+    ticker: str
+    company_name: str
+    market: Market
+    source: str
+    as_of: str
+    verdict: str
+    created_at: datetime
+
+
+class TechnicalDetail(TechnicalOut):
+    result: dict
