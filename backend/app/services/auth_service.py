@@ -174,6 +174,14 @@ def register(conn, data, ip: str | None):
             detail="Password and confirmation password do not match",
         )
 
+    role_name = {
+        "administrator": "administrator",
+        "team_lead": "team_lead",
+        "security_analyst": "security_analyst",
+    }[data.role]
+    requires_approval = role_name != "security_analyst"
+    account_status = "inactive" if requires_approval else "active"
+
     try:
         user_id = user_repo.create_user(
             conn,
@@ -181,6 +189,7 @@ def register(conn, data, ip: str | None):
             data.email,
             data.full_name,
             hash_password(data.password),
+            status=account_status,
         )
     except Exception as e:
         conn.rollback()
@@ -193,14 +202,15 @@ def register(conn, data, ip: str | None):
 
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id FROM roles WHERE role_name = 'security_analyst'"
+            "SELECT id FROM roles WHERE role_name = %s",
+            (role_name,),
         )
         role = cur.fetchone()
         if role is None:
             conn.rollback()
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="Security Analyst role is unavailable",
+                detail="The selected role is unavailable",
             )
         cur.execute(
             """
@@ -217,12 +227,24 @@ def register(conn, data, ip: str | None):
         action="user.create",
         target_type="user",
         target_id=user_id,
-        details={"registration": "public", "assigned_roles": ["security_analyst"]},
+        details={
+            "registration": "public",
+            "assigned_roles": [role_name],
+            "status": account_status,
+            "approval_required": requires_approval,
+        },
         ip_address=ip,
     )
     conn.commit()
     return {
-        "message": "Registration successful. You can now sign in.",
+        "message": (
+            "Registration successful. You can now sign in."
+            if not requires_approval
+            else "Registration submitted. An administrator must approve this account before sign-in."
+        ),
+        "status": account_status,
+        "role": role_name,
+        "requires_approval": requires_approval,
         "role": "security_analyst",
     }
 

@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import close_pool, init_pool
-from .routers import audit, auth, dashboard, roles, teams, users, network
+from .routers import audit, auth, dashboard, roles, teams, users, network, intrusion
 from .services.capture_service import capture_manager
 
 app = FastAPI(
@@ -27,6 +27,7 @@ app.include_router(roles.router, prefix=API_PREFIX)
 app.include_router(teams.router, prefix=API_PREFIX)
 app.include_router(audit.router, prefix=API_PREFIX)
 app.include_router(network.router, prefix=API_PREFIX)
+app.include_router(intrusion.router, prefix=API_PREFIX)
 app.include_router(dashboard.router, prefix=API_PREFIX)
 
 

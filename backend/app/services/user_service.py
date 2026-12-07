@@ -1,7 +1,7 @@
 from fastapi import HTTPException, status
 
 from ..dependencies import CurrentUser
-from ..repositories import role_repo, user_repo
+from ..repositories import role_repo, team_repo, user_repo
 from ..security import hash_password
 from . import audit_service
 
@@ -91,19 +91,82 @@ def update_user(conn, user_id: int, data, actor: CurrentUser, ip: str | None):
     return get_user(conn, user_id)
 
 
-def set_status(conn, user_id: int, new_status: str, actor: CurrentUser, ip: str | None):
+def set_status(
+    conn,
+    user_id: int,
+    new_status: str,
+    actor: CurrentUser,
+    ip: str | None,
+    team_id: int | None = None,
+):
     if not user_repo.user_exists(conn, user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
     if user_id == actor.id and new_status != "active":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot deactivate your own account")
+
+    roles = [role["role_name"] for role in user_repo.get_user_roles(conn, user_id)]
+    team_lead_id = None
+    member_added = False
+    if new_status == "active" and "team_lead" in roles:
+        if team_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Select a team before approving a Team Lead account",
+            )
+        team = team_repo.get_team(conn, team_id)
+        if team is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Team not found")
+        if team["lead_user_id"] not in (None, user_id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The selected team already has a Team Lead",
+            )
+        if team["lead_user_id"] is None and not team_repo.assign_team_lead(conn, team_id, user_id):
+            conn.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="The selected team was assigned to another Team Lead",
+            )
+        team_lead_id = team_id
+        member_added = team_repo.add_member(conn, team_id, user_id)
+    elif team_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="A team can only be assigned while approving a Team Lead account",
+        )
+
     user_repo.set_user_status(conn, user_id, new_status)
     if new_status != "active":
         from ..repositories import token_repo
         token_repo.revoke_all_user_tokens(conn, user_id)
+
+    if team_lead_id is not None:
+        if member_added:
+            audit_service.log(
+                conn,
+                actor_user_id=actor.id,
+                action="team.member_add",
+                target_type="team",
+                target_id=team_lead_id,
+                details={"user_id": user_id, "roles": roles},
+                ip_address=ip,
+            )
+        audit_service.log(
+            conn,
+            actor_user_id=actor.id,
+            action="team.lead_assign",
+            target_type="team",
+            target_id=team_lead_id,
+            details={"user_id": user_id},
+            ip_address=ip,
+        )
+
     audit_service.log(
         conn, actor_user_id=actor.id,
         action="user.activate" if new_status == "active" else "user.deactivate",
-        target_type="user", target_id=user_id, details={"status": new_status}, ip_address=ip,
+        target_type="user", target_id=user_id,
+        details={"status": new_status, **({"team_id": team_lead_id} if team_lead_id is not None else {})},
+        ip_address=ip,
     )
     conn.commit()
     return get_user(conn, user_id)

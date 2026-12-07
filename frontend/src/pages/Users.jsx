@@ -29,6 +29,7 @@ export default function Users() {
   const [showCreate, setShowCreate] = useState(false)
   const [editUser, setEditUser] = useState(null)
   const [rolesUser, setRolesUser] = useState(null)
+  const [teamLeadApproval, setTeamLeadApproval] = useState(null)
   const [rolesOptions, setRolesOptions] = useState([])
 
   const load = useCallback(async () => {
@@ -58,15 +59,29 @@ export default function Users() {
     }
   }, [canRoles, canCreate])
 
-  const toggleStatus = async (u) => {
+  const toggleStatus = async (u, teamId) => {
     const next = u.status === 'active' ? 'inactive' : 'active'
     try {
-      await api.post(`/users/${u.id}/status`, { status: next })
+      await api.post(`/users/${u.id}/status`, {
+        status: next,
+        ...(teamId ? { team_id: teamId } : {}),
+      })
       setNotice(`User ${u.username} ${next === 'active' ? 'activated' : 'deactivated'}.`)
       load()
+      return { ok: true }
     } catch (e) {
-      setError(apiError(e, 'Status change failed'))
+      const message = apiError(e, 'Status change failed')
+      setError(message)
+      return { ok: false, error: message }
     }
+  }
+
+  const handleStatusAction = (user) => {
+    if (user.status !== 'active' && user.roles?.includes('team_lead')) {
+      setTeamLeadApproval(user)
+      return
+    }
+    toggleStatus(user)
   }
 
   const columns = [
@@ -113,7 +128,7 @@ export default function Users() {
           {canStatus && r.id !== me?.id && (
             <button
               title={r.status === 'active' ? 'Deactivate' : 'Activate'}
-              onClick={() => toggleStatus(r)}
+              onClick={() => handleStatusAction(r)}
               className={`p-1.5 rounded hover:bg-soc-panel2 ${r.status === 'active' ? 'text-soc-muted hover:text-soc-danger' : 'text-soc-muted hover:text-soc-green'}`}
             >
               {r.status === 'active' ? <UserX size={15} /> : <UserCheck size={15} />}
@@ -203,7 +218,105 @@ export default function Users() {
           onError={setError}
         />
       )}
+      {teamLeadApproval && (
+        <TeamLeadApprovalModal
+          user={teamLeadApproval}
+          onClose={() => setTeamLeadApproval(null)}
+          onApprove={async (teamId) => {
+            const result = await toggleStatus(teamLeadApproval, teamId)
+            if (result.ok) setTeamLeadApproval(null)
+            return result
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+function TeamLeadApprovalModal({ user, onClose, onApprove }) {
+  const [teams, setTeams] = useState([])
+  const [teamId, setTeamId] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    api.get('/teams')
+      .then(({ data }) => {
+        if (active) {
+          setTeams(data.filter((team) => !team.lead_user_id || team.lead_user_id === user.id))
+        }
+      })
+      .catch((err) => {
+        if (active) setError(apiError(err, 'Failed to load teams'))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [user.id])
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!teamId) return
+    setSaving(true)
+    setError('')
+    try {
+      const result = await onApprove(Number(teamId))
+      if (!result.ok) setError(result.error)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title={`Approve Team Lead — ${user.username}`} onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-soc-muted">
+          The account will be activated and assigned to the selected team in one operation.
+        </p>
+        {error && (
+          <div className="bg-soc-danger/10 border border-soc-danger/30 text-soc-danger rounded-lg px-3 py-2 text-sm">
+            {error}
+          </div>
+        )}
+        {loading ? (
+          <p className="text-sm text-soc-muted">Loading teams...</p>
+        ) : teams.length === 0 ? (
+          <p className="text-sm text-soc-muted">No unassigned teams are available. Create a team or assign an unassigned team first.</p>
+        ) : (
+          <div>
+            <label className="block text-xs uppercase tracking-wider text-soc-muted mb-1.5">
+              Team to lead
+            </label>
+            <select
+              value={teamId}
+              onChange={(event) => setTeamId(event.target.value)}
+              required
+              className="w-full bg-soc-bg border border-soc-border rounded-lg px-3 py-2 text-sm"
+            >
+              <option value="">Select a team...</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>{team.team_name}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-lg border border-soc-border text-soc-muted hover:bg-soc-panel2">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving || loading || !teamId}
+            className="px-4 py-2 text-sm rounded-lg bg-soc-accent hover:bg-cyan-400 text-soc-bg font-semibold disabled:opacity-50"
+          >
+            {saving ? 'Approving...' : 'Approve & Activate'}
+          </button>
+        </div>
+      </form>
+    </Modal>
   )
 }
 

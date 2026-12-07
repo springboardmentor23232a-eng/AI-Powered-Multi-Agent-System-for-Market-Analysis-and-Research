@@ -471,6 +471,195 @@ def get_timeline(conn, bucket, start_time, end_time):
     return {"bucket": interval, "items": list(buckets.values())}
 
 
+def get_communication_patterns(conn, window_hours: int | None, bucket: str):
+    time_filter = ""
+    params = []
+    if window_hours is not None:
+        time_filter = "WHERE packet_timestamp >= now() - (%s * INTERVAL '1 hour')"
+        params = [window_hours]
+
+    protocol_case = """
+        CASE
+            WHEN UPPER(COALESCE(protocol, '')) LIKE 'ARP%%' THEN 'ARP'
+            WHEN UPPER(COALESCE(protocol, '')) LIKE 'ICMP%%' THEN 'ICMP'
+            WHEN UPPER(COALESCE(protocol, '')) = 'DNS'
+                 OR source_port IN (53, 5353) OR destination_port IN (53, 5353) THEN 'DNS'
+            WHEN UPPER(COALESCE(protocol, '')) LIKE 'TLS%%'
+                 OR UPPER(COALESCE(protocol, '')) LIKE 'SSL%%' THEN 'HTTPS'
+            WHEN source_port = 443 OR destination_port = 443 THEN 'HTTPS'
+            WHEN UPPER(COALESCE(protocol, '')) LIKE 'HTTP%%' THEN 'HTTP'
+            WHEN source_port IN (80, 8080, 8000)
+                 OR destination_port IN (80, 8080, 8000) THEN 'HTTP'
+            WHEN UPPER(COALESCE(protocol, '')) LIKE 'TCP%%' THEN 'TCP'
+            WHEN UPPER(COALESCE(protocol, '')) LIKE 'UDP%%' THEN 'UDP'
+            ELSE 'Other/Unknown'
+        END
+    """
+
+    with conn.cursor() as cursor:
+        cursor.execute(
+            f"""
+            SELECT COUNT(*) AS total_packets,
+                   COALESCE(SUM(packet_size), 0) AS total_bytes
+            FROM public.network_packets
+            {time_filter}
+            """,
+            params if params else None,
+        )
+        summary = cursor.fetchone()
+
+        cursor.execute(
+            f"""
+            WITH filtered AS (
+                SELECT protocol, source_port, destination_port, packet_size
+                FROM public.network_packets
+                {time_filter}
+            ),
+            classified AS (
+                SELECT {protocol_case} AS classified_protocol, packet_size
+                FROM filtered
+            )
+            SELECT classified_protocol AS protocol,
+                   COUNT(*) AS packet_count,
+                   COALESCE(SUM(packet_size), 0) AS total_bytes
+            FROM classified
+            GROUP BY classified_protocol
+            ORDER BY packet_count DESC, protocol
+            """,
+            params if params else None,
+        )
+        protocol_rows = cursor.fetchall()
+
+        cursor.execute(
+            f"""
+            WITH filtered AS (
+                SELECT source_ip, destination_ip
+                FROM public.network_packets
+                {time_filter}
+            ),
+            endpoints AS (
+                SELECT source_ip AS ip, COUNT(*) AS source_packets, 0::BIGINT AS destination_packets
+                FROM filtered
+                WHERE source_ip IS NOT NULL
+                GROUP BY source_ip
+                UNION ALL
+                SELECT destination_ip AS ip, 0::BIGINT AS source_packets, COUNT(*) AS destination_packets
+                FROM filtered
+                WHERE destination_ip IS NOT NULL
+                GROUP BY destination_ip
+            )
+            SELECT ip,
+                   SUM(source_packets)::BIGINT AS source_packets,
+                   SUM(destination_packets)::BIGINT AS destination_packets,
+                   SUM(source_packets + destination_packets)::BIGINT AS packet_count
+            FROM endpoints
+            GROUP BY ip
+            ORDER BY packet_count DESC, ip
+            LIMIT 10
+            """,
+            params if params else None,
+        )
+        ip_rows = cursor.fetchall()
+
+        cursor.execute(
+            f"""
+            SELECT date_trunc(%s, packet_timestamp) AS timestamp,
+                   COUNT(*) AS packet_count,
+                   COALESCE(SUM(packet_size), 0) AS traffic_bytes
+            FROM public.network_packets
+            WHERE packet_timestamp IS NOT NULL
+            {"AND packet_timestamp >= now() - (%s * INTERVAL '1 hour')" if window_hours is not None else ""}
+            GROUP BY 1
+            ORDER BY 1
+            """,
+            [bucket, window_hours] if window_hours is not None else [bucket],
+        )
+        trend_rows = cursor.fetchall()
+
+        flow_aggregation = f"""
+            SELECT source_ip, destination_ip,
+                   COUNT(*) AS packet_count,
+                   COALESCE(SUM(packet_size), 0) AS total_bytes,
+                   ARRAY_AGG(DISTINCT protocol) FILTER (WHERE protocol IS NOT NULL) AS protocols,
+                   MAX(packet_timestamp) AS last_seen
+            FROM public.network_packets
+            WHERE source_ip IS NOT NULL AND destination_ip IS NOT NULL
+            {"AND packet_timestamp >= now() - (%s * INTERVAL '1 hour')" if window_hours is not None else ""}
+            GROUP BY source_ip, destination_ip
+            """
+        cursor.execute(
+            f"""
+            SELECT * FROM ({flow_aggregation}) AS pairs
+            ORDER BY packet_count DESC, last_seen DESC NULLS LAST
+            LIMIT 20
+            """,
+            [window_hours] if window_hours is not None else None,
+        )
+        flow_rows = cursor.fetchall()
+        cursor.execute(
+            f"""
+            SELECT * FROM ({flow_aggregation}) AS pairs
+            WHERE packet_count > 1
+            ORDER BY packet_count DESC, last_seen DESC NULLS LAST
+            LIMIT 20
+            """,
+            [window_hours] if window_hours is not None else None,
+        )
+        repeated_rows = cursor.fetchall()
+
+    total_packets = int(summary["total_packets"])
+    protocols = []
+    for row in protocol_rows:
+        count = int(row["packet_count"])
+        protocols.append({
+            "protocol": row["protocol"],
+            "packet_count": count,
+            "total_bytes": int(row["total_bytes"]),
+            "packet_percentage": round(count * 100 / total_packets, 2) if total_packets else 0,
+        })
+
+    def serialize_flows(rows):
+        return [
+            {
+                "source_ip": row["source_ip"],
+                "destination_ip": row["destination_ip"],
+                "packet_count": int(row["packet_count"]),
+                "total_bytes": int(row["total_bytes"]),
+                "protocols": sorted(row.get("protocols") or []),
+                "last_seen": row["last_seen"].isoformat() if row["last_seen"] else None,
+            }
+            for row in rows
+        ]
+
+    flows = serialize_flows(flow_rows)
+    return {
+        "data_source": "public.network_packets",
+        "window_hours": window_hours,
+        "total_packets": total_packets,
+        "total_bytes": int(summary["total_bytes"]),
+        "protocols": protocols,
+        "top_ips": [
+            {
+                "ip": row["ip"],
+                "source_packets": int(row["source_packets"]),
+                "destination_packets": int(row["destination_packets"]),
+                "packet_count": int(row["packet_count"]),
+            }
+            for row in ip_rows
+        ],
+        "traffic_trend": [
+            {
+                "timestamp": row["timestamp"].isoformat(),
+                "packet_count": int(row["packet_count"]),
+                "traffic_bytes": int(row["traffic_bytes"]),
+            }
+            for row in trend_rows
+        ],
+        "flows": flows,
+        "repeated_pairs": serialize_flows(repeated_rows),
+    }
+
+
 def get_alert_status():
     return {
         "implemented": False,

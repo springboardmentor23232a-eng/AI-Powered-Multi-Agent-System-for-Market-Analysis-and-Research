@@ -19,6 +19,7 @@ def get_user_auth_profile(conn, user_id: int):
         cur.execute(
             """
             SELECT u.id, u.username, u.email, u.full_name, u.status,
+                   u.clearance_level,
                    COALESCE(array_agg(DISTINCT r.role_name) FILTER (WHERE r.role_name IS NOT NULL), '{}') AS roles,
                    COALESCE(array_agg(DISTINCT p.permission_code) FILTER (WHERE p.permission_code IS NOT NULL), '{}') AS permissions
             FROM users u
@@ -86,15 +87,22 @@ def list_users(conn, search: str | None = None, status_filter: str | None = None
     return rows, total
 
 
-def create_user(conn, username: str, email: str, full_name: str, password_hash: str) -> int:
+def create_user(
+    conn,
+    username: str,
+    email: str,
+    full_name: str,
+    password_hash: str,
+    status: str = "active",
+) -> int:
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO users (username, email, full_name, password_hash)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO users (username, email, full_name, password_hash, status)
+            VALUES (%s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (username, email, full_name, password_hash),
+            (username, email, full_name, password_hash, status),
         )
         return cur.fetchone()["id"]
 

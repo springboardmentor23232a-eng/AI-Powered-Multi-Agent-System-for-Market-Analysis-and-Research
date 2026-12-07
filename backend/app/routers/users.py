@@ -70,7 +70,9 @@ def set_status(
     user: CurrentUser = Depends(STATUS),
     conn=Depends(get_db),
 ):
-    return user_service.set_status(conn, user_id, payload.status, user, _ip(request))
+    return user_service.set_status(
+        conn, user_id, payload.status, user, _ip(request), team_id=payload.team_id
+    )
 
 
 @router.put("/{user_id}/roles")

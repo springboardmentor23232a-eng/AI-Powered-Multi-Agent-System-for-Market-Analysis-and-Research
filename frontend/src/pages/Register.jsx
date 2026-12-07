@@ -11,6 +11,7 @@ export default function Register() {
     email: '',
     password: '',
     confirm_password: '',
+    role: 'security_analyst',
   })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -25,9 +26,18 @@ export default function Register() {
     setSuccess('')
     setLoading(true)
     try {
-      await api.post('/auth/register', form)
-      setSuccess('Registration successful. Your account is assigned the Security Analyst role.')
-      window.setTimeout(() => navigate('/login', { replace: true }), 900)
+      const { data } = await api.post('/auth/register', form)
+      setForm((current) => ({ ...current, password: '', confirm_password: '' }))
+      if (data.requires_approval) {
+        setSuccess(
+          form.role === 'team_lead'
+            ? 'Registration submitted. An Admin must approve your account and assign a team before you can sign in.'
+            : 'Registration submitted. An Admin must approve your account before you can sign in.',
+        )
+      } else {
+        setSuccess(data.message || 'Registration successful. You can now sign in.')
+        window.setTimeout(() => navigate('/login', { replace: true }), 900)
+      }
     } catch (err) {
       setError(apiError(err, 'Registration failed'))
     } finally {
@@ -43,7 +53,7 @@ export default function Register() {
             <Shield size={30} className="text-soc-accentBright" />
           </div>
           <h1 className="text-2xl font-bold text-soc-text">Create NetShield Account</h1>
-          <p className="text-sm text-soc-muted mt-1.5">Public accounts receive Security Analyst access</p>
+          <p className="text-sm text-soc-muted mt-1.5">Privileged roles require Admin approval</p>
         </div>
         <form onSubmit={handleSubmit} className="card p-8 space-y-4">
           {[
@@ -71,11 +81,17 @@ export default function Register() {
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-soc-muted mb-1.5">
               Registration Role
             </label>
-            <select className="input" value="security_analyst" disabled>
+            <select className="input" value={form.role} onChange={update('role')}>
+              <option value="administrator">Admin</option>
+              <option value="team_lead">Team Lead</option>
               <option value="security_analyst">Security Analyst</option>
             </select>
             <p className="text-[11px] text-soc-muted mt-1.5">
-              Admin and Team Lead roles must be assigned by an authorized administrator.
+              {form.role === 'security_analyst'
+                ? 'Security Analyst accounts can sign in after registration.'
+                : form.role === 'team_lead'
+                  ? 'An Admin must approve your account and assign a team before sign-in.'
+                  : 'An Admin must approve your account before sign-in.'}
             </p>
           </div>
           {error && (

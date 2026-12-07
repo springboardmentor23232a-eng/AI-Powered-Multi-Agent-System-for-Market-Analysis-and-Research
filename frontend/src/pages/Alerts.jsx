@@ -17,7 +17,7 @@ const STATUS_BADGE = {
   resolved: 'bg-soc-green/10 text-soc-green border-soc-green/30',
 }
 
-export default function Alerts() {
+export default function Alerts({ embedded = false }) {
   const { hasPermission } = useAuth()
   const canManage = hasPermission('alerts.manage')
   const [summary, setSummary] = useState(null)
@@ -58,7 +58,10 @@ export default function Alerts() {
 
   useEffect(() => {
     load()
-  }, [load])
+    if (!embedded) return
+    const timer = window.setInterval(load, 30000)
+    return () => window.clearInterval(timer)
+  }, [load, embedded])
 
   const updateAlert = async (alert, action) => {
     setError('')
@@ -190,7 +193,8 @@ export default function Alerts() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-            <Siren className="text-soc-warning" size={24} /> Network Alerts
+            <Siren className="text-soc-warning" size={24} />
+            {embedded ? 'Suspicious Activity Detection' : 'Network Alerts'}
           </h1>
           <p className="text-sm text-soc-muted">
             Deterministic heuristic alerts — these signals are not confirmed attacks
@@ -207,6 +211,12 @@ export default function Alerts() {
           </div>
         )}
       </div>
+
+      {embedded && (
+        <div className="rounded-lg border border-soc-warning/30 bg-soc-warning/10 px-4 py-3 text-xs text-soc-warning">
+          Alerts are deterministic signals, not confirmed attacks. Use the report and review workflow above where your role permits.
+        </div>
+      )}
 
       {error && <div className="bg-soc-danger/10 border border-soc-danger/30 text-soc-danger rounded-lg px-4 py-3 text-sm">{error}</div>}
       {notice && <div className="bg-soc-green/10 border border-soc-green/30 text-soc-green rounded-lg px-4 py-3 text-sm">{notice}</div>}

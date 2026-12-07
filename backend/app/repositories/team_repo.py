@@ -26,6 +26,20 @@ def get_team(conn, team_id: int):
         return cur.fetchone()
 
 
+def get_team_for_update(conn, team_id: int):
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, team_name, lead_user_id
+            FROM teams
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (team_id,),
+        )
+        return cur.fetchone()
+
+
 def list_teams(conn):
     """List all teams (admin view)."""
     with conn.cursor() as cur:
@@ -95,6 +109,19 @@ def update_team(conn, team_id: int, fields: dict) -> None:
             f"UPDATE teams SET {sets} WHERE id = %s",
             list(fields.values()) + [team_id],
         )
+
+
+def assign_team_lead(conn, team_id: int, user_id: int) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE teams
+            SET lead_user_id = %s, updated_at = now()
+            WHERE id = %s AND (lead_user_id IS NULL OR lead_user_id = %s)
+            """,
+            (user_id, team_id, user_id),
+        )
+        return cur.rowcount == 1
 
 
 def delete_team(conn, team_id: int) -> None:

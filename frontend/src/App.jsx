@@ -13,6 +13,8 @@ import Profile from './pages/Profile.jsx'
 import ChangePassword from './pages/ChangePassword.jsx'
 import TrafficMonitor from './pages/TrafficMonitor.jsx'
 import Alerts from './pages/Alerts.jsx'
+import AnomalyDetection from './pages/AnomalyDetection.jsx'
+import IntrusionPrediction from './pages/IntrusionPrediction.jsx'
 
 function App() {
   const { user, loading } = useAuth()
@@ -46,7 +48,16 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/change-password" element={<ChangePassword />} />
         <Route path="/traffic" element={<ProtectedRoute permission="network.view"><TrafficMonitor /></ProtectedRoute>} />
-        <Route path="/alerts" element={<ProtectedRoute permission="alerts.view"><Alerts /></ProtectedRoute>} />
+        <Route path="/anomaly-detection" element={<ProtectedRoute permission="network.view"><AnomalyDetection /></ProtectedRoute>} />
+        <Route path="/intrusion-prediction" element={<ProtectedRoute permission="network.view"><IntrusionPrediction /></ProtectedRoute>} />
+        <Route
+          path="/alerts"
+          element={
+            <ProtectedRoute permission="alerts.view">
+              <Navigate to="/anomaly-detection?tab=suspicious" replace />
+            </ProtectedRoute>
+          }
+        />
       </Route>
       <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
     </Routes>
