@@ -12,9 +12,9 @@ const POPULAR_TICKERS = {
 };
 const AGENTS = [
   { id: "fundamental", name: "Fundamental Analysis Agent", desc: "Analyzes revenue growth, profitability, debt & financial stability, and valuation ratios (P/E, P/B, ROE)." },
-  { id: "technical", name: "Technical Analysis Agent", desc: "Inspects SMA-20/SMA-50 crossovers, RSI-14 momentum, and OHLCV price trends." },
-  { id: "sentiment", name: "News and Sentiment Analysis Agent", desc: "Scans recent headlines, earnings tone, and market sentiment signals." },
-  { id: "risk", name: "Risk Analysis Agent", desc: "Measures annualized volatility, drawdown exposure, and concentration risk." },
+  { id: "technical", name: "Technical Analysis Agent", desc: "Analyzes historical price trends, Simple Moving Average (SMA), Exponential Moving Average (EMA), Relative Strength Index (RSI), MACD, historical volatility, and predefined technical conditions." },
+  { id: "sentiment", name: "News and Sentiment Analysis Agent", desc: "Retrieves recent financial news from permitted sources, analyzes official announcements (earnings, acquisitions, regulatory), classifies sentiment, and flags conflicting or uncertain reports." },
+  { id: "risk", name: "Risk Analysis Agent", desc: "Analyzes historical volatility, maximum drawdown, financial and sector risks, cross-agent conflicts, missing or outdated data, alternative scenarios, and limitations." },
 ];
 const TABS = [
   { id: "search", label: "Search & Market Data" },
@@ -58,6 +58,15 @@ export default function Dashboard({ user, onLogout }) {
   const [activeAgent, setActiveAgent] = useState(null);
   const [fundamentalResult, setFundamentalResult] = useState(null);
   const [loadingFundamental, setLoadingFundamental] = useState(false);
+  const [technicalResult, setTechnicalResult] = useState(null);
+  const [loadingTechnical, setLoadingTechnical] = useState(false);
+  const [showTechnicalPage, setShowTechnicalPage] = useState(false);
+  const [sentimentResult, setSentimentResult] = useState(null);
+  const [loadingSentiment, setLoadingSentiment] = useState(false);
+  const [showSentimentPage, setShowSentimentPage] = useState(false);
+  const [riskResult, setRiskResult] = useState(null);
+  const [loadingRisk, setLoadingRisk] = useState(false);
+  const [showRiskPage, setShowRiskPage] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [runningResearch, setRunningResearch] = useState(false);
@@ -203,6 +212,77 @@ export default function Dashboard({ user, onLogout }) {
   const runFundamentalAgent = async (agent) => {
     setActiveAgent(agent);
     const target = selectedTask?.ticker || searchQuery.trim().toUpperCase();
+    if (agent.id === "technical") {
+      if (!target) {
+        setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
+        return;
+      }
+      setLoadingTechnical(true);
+      setTechnicalResult(null);
+      setErrorMsg("");
+      try {
+        const res = await api.post("/api/workspace/agents/technical", {
+          ticker: target,
+          market: selectedTask?.market || market,
+          analysis_period: period,
+        });
+        setTechnicalResult(res.data);
+        setShowTechnicalPage(true);
+        setStatusMsg(`Technical Analysis completed for ${res.data.yf_symbol} (${res.data.overall_trend}).`);
+      } catch (err) {
+        setErrorMsg(err.response?.data?.detail || "Technical analysis failed.");
+      } finally {
+        setLoadingTechnical(false);
+      }
+      return;
+    }
+    if (agent.id === "sentiment") {
+      if (!target) {
+        setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
+        return;
+      }
+      setLoadingSentiment(true);
+      setSentimentResult(null);
+      setErrorMsg("");
+      try {
+        const res = await api.post("/api/workspace/agents/sentiment", {
+          ticker: target,
+          market: selectedTask?.market || market,
+        });
+setSentimentResult(res.data);
+        setShowSentimentPage(true);
+        setStatusMsg(`News & Sentiment Analysis completed for ${res.data.yf_symbol} (${res.data.overall_sentiment}).`);
+      } catch (err) {
+        setErrorMsg(err.response?.data?.detail || "News and sentiment analysis failed.");
+      } finally {
+        setLoadingSentiment(false);
+      }
+      return;
+    }
+    if (agent.id === "risk") {
+      if (!target) {
+        setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
+        return;
+      }
+      setLoadingRisk(true);
+      setRiskResult(null);
+      setErrorMsg("");
+      try {
+        const res = await api.post("/api/workspace/agents/risk", {
+          ticker: target,
+          market: selectedTask?.market || market,
+          analysis_period: period,
+        });
+        setRiskResult(res.data);
+        setShowRiskPage(true);
+        setStatusMsg(`Risk Analysis completed for ${res.data.yf_symbol} (${res.data.overall_risk_rating}).`);
+      } catch (err) {
+        setErrorMsg(err.response?.data?.detail || "Risk analysis failed.");
+      } finally {
+        setLoadingRisk(false);
+      }
+      return;
+    }
     if (agent.id !== "fundamental") {
       setStatusMsg(`${agent.name} selected for ${target || "selected stock"}.`);
       return;
@@ -229,7 +309,9 @@ export default function Dashboard({ user, onLogout }) {
       setLoadingFundamental(false);
     }
   };
-const compareCustomPeer = async (e) => {
+
+
+  const compareCustomPeer = async (e) => {
     e.preventDefault();
     const sym = customPeerTicker.trim().toUpperCase();
     if (!sym || comparingPeer) return;
@@ -542,7 +624,7 @@ const compareCustomPeer = async (e) => {
             <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3 overflow-x-auto text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-indigo-300 uppercase tracking-wide">
-                  Peer Comparison
+                  Peer Comparison (Comparable Companies)
                 </h3>
                 <form onSubmit={compareCustomPeer} className="flex items-center gap-2">
                   <input
@@ -607,6 +689,1031 @@ const compareCustomPeer = async (e) => {
 
             <div className="text-sm leading-relaxed text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-4">
               {fundamentalResult.summary_markdown}
+            </div>
+          </section>
+        </main>
+      ) : showTechnicalPage && technicalResult ? (
+        <main className="max-w-7xl mx-auto p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setShowTechnicalPage(false)}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 text-sm font-medium text-white"
+            >
+              ← Back to Dashboard
+            </button>
+            <span className="text-xs text-slate-400">
+              Source: {technicalResult.data_source} · Period: {technicalResult.analysis_period}
+            </span>
+          </div>
+
+          <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold text-white">{technicalResult.company_name}</h2>
+                <p className="text-sm text-slate-400">
+                  Ticker: {technicalResult.yf_symbol} · Overall Technical Signal:{" "}
+                  <span
+                    className={`font-semibold ${
+                      technicalResult.overall_trend === "Upward Trend"
+                        ? "text-emerald-400"
+                        : technicalResult.overall_trend === "Downward Trend"
+                        ? "text-rose-400"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    {technicalResult.overall_trend}
+                  </span>
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-slate-400">Latest Close ({technicalResult.currency})</div>
+                <div className="text-xl font-bold text-white">
+                  {technicalResult.trend_analysis?.latest_close?.toLocaleString() ?? "N/A"}
+                </div>
+              </div>
+            </div>
+
+            {/* Historical Price Trend Analysis */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Historical Price Trend Analysis
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Period Return</div>
+                  <div
+                    className={`text-base font-bold ${
+                      (technicalResult.trend_analysis?.period_return_pct ?? 0) >= 0
+                        ? "text-emerald-400"
+                        : "text-rose-400"
+                    }`}
+                  >
+                    {technicalResult.trend_analysis?.period_return_pct ?? "—"}%
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Period High / Low</div>
+                  <div className="text-base font-bold text-white">
+                    {technicalResult.trend_analysis?.period_high?.toLocaleString() ?? "—"} /{" "}
+                    {technicalResult.trend_analysis?.period_low?.toLocaleString() ?? "—"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">20-Day Support / Resistance</div>
+                  <div className="text-base font-bold text-white">
+                    {technicalResult.trend_analysis?.support_20d?.toLocaleString() ?? "—"} /{" "}
+                    {technicalResult.trend_analysis?.resistance_20d?.toLocaleString() ?? "—"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Trading Days Analyzed</div>
+                  <div className="text-base font-bold text-white">
+                    {technicalResult.trend_analysis?.trading_days ?? "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Moving Averages (SMA & EMA) */}
+<div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Simple Moving Average (SMA) &amp; Exponential Moving Average (EMA)
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">SMA-20</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.sma_20?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">SMA-50</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.sma_50?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">SMA-200</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.sma_200?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">EMA-12</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.ema_12?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">EMA-20</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.ema_20?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">EMA-26</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.ema_26?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">EMA-50</div>
+                  <div className="text-sm font-bold text-white">
+                    {technicalResult.moving_averages?.ema_50?.toLocaleString() ?? "N/A"}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Momentum (RSI & MACD) & Historical Volatility */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Momentum Indicators (RSI &amp; MACD) &amp; Historical Volatility
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Relative Strength Index (RSI-14)</div>
+                  <div className="text-base font-bold text-white">
+                    {technicalResult.momentum_indicators?.rsi_14 ?? "N/A"}{" "}
+                    <span className="text-xs font-normal text-indigo-300">
+                      ({technicalResult.momentum_indicators?.rsi_zone})
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">MACD (12, 26, 9)</div>
+                  <div className="text-sm font-bold text-white">
+                    MACD: {technicalResult.momentum_indicators?.macd_line ?? "N/A"} · Signal:{" "}
+                    {technicalResult.momentum_indicators?.macd_signal ?? "N/A"}
+                  </div>
+                  <div className="text-slate-400 mt-0.5">
+                    Histogram: {technicalResult.momentum_indicators?.macd_histogram ?? "N/A"} (
+                    {technicalResult.momentum_indicators?.macd_state})
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Historical Volatility</div>
+                  <div className="text-base font-bold text-white">
+                    {technicalResult.volatility?.annualized_volatility_pct ?? "N/A"}% Annualized
+                  </div>
+                  <div className="text-slate-400 mt-0.5">
+                    Daily Std Dev: {technicalResult.volatility?.daily_volatility_pct ?? "N/A"}% (
+                    {technicalResult.volatility?.volatility_regime})
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Price and Indicator Charts */}
+            {technicalResult.charts && (
+              <div className="space-y-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                  Price and Indicator Charts
+                </div>
+                <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                      Historical &amp; Next 1-Month ML Predicted Chart (All Watchlisted Companies)
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                      <span className="inline-flex items-center gap-1.5 text-sky-300">
+                        <span className="inline-block w-3 h-0.5 bg-sky-400"></span> Historical Data
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-rose-400 font-semibold">
+                        <span className="inline-block w-0.5 h-3.5 bg-rose-500"></span> Today (Forecast Boundary)
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-amber-300">
+                        <span className="inline-block w-3 h-0.5 bg-amber-400"></span> Next 1-Month ML Predicted
+                      </span>
+                    </div>
+                  </div>
+                  <Plot
+                    data={[
+                      ...((technicalResult.charts.watchlist_series && technicalResult.charts.watchlist_series.length > 0
+                        ? technicalResult.charts.watchlist_series
+                        : [
+                            {
+                              yf_symbol: technicalResult.yf_symbol,
+                              is_primary: true,
+                              historical_dates: technicalResult.charts.dates,
+                              historical_close: technicalResult.charts.close,
+                              predicted_dates: technicalResult.charts.predicted_dates || [],
+                              predicted_close: technicalResult.charts.predicted_close || [],
+                            },
+                          ]
+                      ).flatMap((s, idx) => {
+                        const histPalette = ["#38bdf8", "#818cf8", "#2dd4bf", "#a78bfa", "#60a5fa", "#c084fc"];
+                        const histColor = histPalette[idx % histPalette.length];
+                        const traces = [
+                          {
+                            x: s.historical_dates,
+                            y: s.historical_close,
+                            type: "scatter",
+                            mode: "lines",
+                            name: `${s.yf_symbol} (Historical)`,
+                            line: { color: histColor, width: s.is_primary ? 2.5 : 1.8 },
+                          },
+                        ];
+                        if (s.predicted_dates && s.predicted_dates.length > 1) {
+                          traces.push({
+                            x: s.predicted_dates,
+                            y: s.predicted_close,
+                            type: "scatter",
+                            mode: "lines",
+                            name: `${s.yf_symbol} (1M ML Predicted)`,
+                            line: { color: "#f59e0b", width: s.is_primary ? 2.5 : 1.8, dash: "dash" },
+                          });
+                        }
+                        return traces;
+                      })),
+                      {
+                        x: technicalResult.charts.dates,
+                        y: technicalResult.charts.sma_20,
+                        type: "scatter",
+                        mode: "lines",
+                        name: `${technicalResult.yf_symbol} SMA-20`,
+                        line: { color: "#10b981", width: 1.2, dash: "dot" },
+                      },
+                      {
+                        x: technicalResult.charts.dates,
+                        y: technicalResult.charts.sma_50,
+                        type: "scatter",
+                        mode: "lines",
+                        name: `${technicalResult.yf_symbol} SMA-50`,
+                        line: { color: "#ec4899", width: 1.2, dash: "dot" },
+                      },
+                    ]}
+                    layout={{
+                      autosize: true,
+                      height: 390,
+                      paper_bgcolor: "rgba(0,0,0,0)",
+                      plot_bgcolor: "rgba(0,0,0,0)",
+                      font: { color: "#cbd5e1", size: 11 },
+                      margin: { l: 55, r: 20, t: 35, b: 45 },
+                      xaxis: { gridcolor: "#1e293b", title: "Date (Historical → Next 1 Month)" },
+                      yaxis: { gridcolor: "#1e293b", title: "Price" },
+                      legend: { orientation: "h", y: 1.15 },
+                      shapes: technicalResult.charts.split_date
+                        ? [
+                            {
+                              type: "line",
+                              xref: "x",
+                              yref: "paper",
+                              x0: technicalResult.charts.split_date,
+                              x1: technicalResult.charts.split_date,
+                              y0: 0,
+                              y1: 1,
+                              line: { color: "#ef4444", width: 4 },
+                            },
+                          ]
+                        : [],
+                      annotations: technicalResult.charts.split_date
+                        ? [
+                            {
+                              x: technicalResult.charts.split_date,
+                              y: 1.0,
+                              xref: "x",
+                              yref: "paper",
+                              text: "Today | 1M Forecast →",
+                              showarrow: false,
+                              xanchor: "left",
+                              yanchor: "top",
+                              font: { color: "#ef4444", size: 11 },
+                              bgcolor: "rgba(15,23,42,0.85)",
+                            },
+                          ]
+                        : [],
+                    }}
+                    useResizeHandler
+                    style={{ width: "100%" }}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300 mb-2">
+                      Relative Strength Index (RSI-14)
+                    </div>
+                    <Plot
+                      data={[
+                        {
+                          x: technicalResult.charts.dates,
+                          y: technicalResult.charts.rsi_14,
+                          type: "scatter",
+                          mode: "lines",
+                          name: "RSI-14",
+                          line: { color: "#38bdf8", width: 2 },
+                        },
+                      ]}
+                      layout={{
+                        autosize: true,
+                        height: 240,
+                        paper_bgcolor: "rgba(0,0,0,0)",
+                        plot_bgcolor: "rgba(0,0,0,0)",
+                        font: { color: "#cbd5e1", size: 11 },
+                        margin: { l: 45, r: 20, t: 20, b: 35 },
+                        xaxis: { gridcolor: "#1e293b" },
+                        yaxis: { range: [0, 100], gridcolor: "#1e293b" },
+                        shapes: [
+                          { type: "line", xref: "paper", x0: 0, x1: 1, y0: 70, y1: 70, line: { color: "#ef4444", width: 1, dash: "dash" } },
+                          { type: "line", xref: "paper", x0: 0, x1: 1, y0: 30, y1: 30, line: { color: "#10b981", width: 1, dash: "dash" } },
+                        ],
+                      }}
+                      useResizeHandler
+                      style={{ width: "100%" }}
+                    />
+                  </div>
+
+                  <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300 mb-2">
+                      Moving Average Convergence Divergence (MACD)
+                    </div>
+                    <Plot
+                      data={[
+                        {
+                          x: technicalResult.charts.dates,
+                          y: technicalResult.charts.macd_hist,
+                          type: "bar",
+                          name: "Histogram",
+                          marker: { color: "#64748b" },
+                        },
+                        {
+                          x: technicalResult.charts.dates,
+                          y: technicalResult.charts.macd,
+                          type: "scatter",
+                          mode: "lines",
+                          name: "MACD",
+                          line: { color: "#60a5fa", width: 2 },
+                        },
+                        {
+                          x: technicalResult.charts.dates,
+                          y: technicalResult.charts.macd_signal,
+                          type: "scatter",
+                          mode: "lines",
+                          name: "Signal",
+                          line: { color: "#f59e0b", width: 1.5 },
+                        },
+                      ]}
+                      layout={{
+                        autosize: true,
+                        height: 240,
+                        paper_bgcolor: "rgba(0,0,0,0)",
+                        plot_bgcolor: "rgba(0,0,0,0)",
+                        font: { color: "#cbd5e1", size: 11 },
+                        margin: { l: 45, r: 20, t: 20, b: 35 },
+                        xaxis: { gridcolor: "#1e293b" },
+                        yaxis: { gridcolor: "#1e293b" },
+                        legend: { orientation: "h", y: 1.15 },
+                      }}
+                      useResizeHandler
+                      style={{ width: "100%" }}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Identification of Predefined Technical Conditions */}
+<div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                  Identification of Predefined Technical Conditions
+                </div>
+                <span
+                  className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${
+                    technicalResult.overall_trend === "Upward Trend"
+                      ? "bg-emerald-950 text-emerald-300 border border-emerald-700"
+                      : technicalResult.overall_trend === "Downward Trend"
+                      ? "bg-rose-950 text-rose-300 border border-rose-700"
+                      : "bg-amber-950 text-amber-300 border border-amber-700"
+                  }`}
+                >
+                  Overall Signal: {technicalResult.overall_trend}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="py-2 pr-3">Condition</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2">Observation</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-slate-800 bg-slate-900/50">
+                      <td className="py-2 pr-3 font-semibold text-indigo-300">Overall Technical Trend Signal</td>
+                      <td className="py-2 pr-3">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 font-semibold ${
+                            technicalResult.overall_trend === "Upward Trend"
+                              ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                              : technicalResult.overall_trend === "Downward Trend"
+                              ? "bg-rose-950 text-rose-300 border border-rose-800"
+                              : "bg-amber-950 text-amber-300 border border-amber-800"
+                          }`}
+                        >
+                          {technicalResult.overall_trend}
+                        </span>
+                      </td>
+                      <td className="py-2 text-slate-200">
+                        Combined SMA, EMA, RSI-14, and MACD indicators show {technicalResult.overall_trend}.
+                      </td>
+                    </tr>
+                    {(technicalResult.predefined_conditions || []).map((c, idx) => (
+                      <tr key={idx} className="border-b border-slate-900">
+                        <td className="py-2 pr-3 font-semibold text-white">{c.condition}</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 font-medium ${
+                              c.status === "Upward" || c.status === "Low Volatility"
+                                ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                                : c.status === "Downward" || c.status === "Overbought" || c.status === "High Volatility"
+                                ? "bg-rose-950 text-rose-300 border border-rose-800"
+                                : "bg-amber-950 text-amber-300 border border-amber-800"
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                        </td>
+                        <td className="py-2 text-slate-300">{c.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="text-sm leading-relaxed text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-4">
+              {technicalResult.summary_text}
+            </div>
+          </section>
+        </main>
+      ) : showSentimentPage && sentimentResult ? (
+        <main className="max-w-7xl mx-auto p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setShowSentimentPage(false)}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 text-sm font-medium text-white"
+            >
+              ← Back to Dashboard
+            </button>
+            <span className="text-xs text-slate-400">
+              Permitted Sources: {sentimentResult.data_source}
+            </span>
+          </div>
+
+          <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold text-white">{sentimentResult.company_name}</h2>
+                <p className="text-sm text-slate-400">
+                  Ticker: {sentimentResult.yf_symbol} · Overall News Sentiment:{" "}
+                  <span
+                    className={`font-semibold ${
+                      sentimentResult.overall_sentiment === "Positive"
+                        ? "text-emerald-400"
+                        : sentimentResult.overall_sentiment === "Negative"
+                        ? "text-rose-400"
+                        : "text-amber-300"
+                    }`}
+                  >
+                    {sentimentResult.overall_sentiment}
+                  </span>
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-slate-400">Average Sentiment Score</div>
+                <div className="text-xl font-bold text-white">
+                  {sentimentResult.sentiment_metrics?.average_score ?? 0}
+                </div>
+              </div>
+            </div>
+
+            {/* Sentiment Breakdown */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3">
+                <div className="text-slate-400">Total Articles Reviewed</div>
+                <div className="text-lg font-bold text-white">
+                  {sentimentResult.sentiment_metrics?.total_articles ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3">
+                <div className="text-slate-400">Positive Headlines</div>
+                <div className="text-lg font-bold text-emerald-400">
+                  {sentimentResult.sentiment_metrics?.positive_count ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3">
+                <div className="text-slate-400">Neutral Headlines</div>
+                <div className="text-lg font-bold text-amber-300">
+                  {sentimentResult.sentiment_metrics?.neutral_count ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-3">
+                <div className="text-slate-400">Negative Headlines</div>
+                <div className="text-lg font-bold text-rose-400">
+                  {sentimentResult.sentiment_metrics?.negative_count ?? 0}
+                </div>
+              </div>
+            </div>
+
+            {/* Earnings Announcements, Acquisitions & Regulatory Developments */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Earnings Announcements, Acquisitions &amp; Regulatory Developments
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1.5">
+                  <div className="font-semibold text-emerald-300">
+                    Earnings Announcements ({(sentimentResult.key_developments?.earnings_announcements || []).length})
+                  </div>
+                  {(sentimentResult.key_developments?.earnings_announcements || []).length > 0 ? (
+                    sentimentResult.key_developments.earnings_announcements.slice(0, 3).map((e, i) => (
+                      <div key={i} className="text-slate-300">
+                        •{" "}
+                        <a href={e.link} target="_blank" rel="noreferrer" className="hover:text-indigo-300 hover:underline">
+                          {e.title}
+                        </a>{" "}
+                        <span className="text-slate-500">({e.date})</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-slate-500">No recent earnings releases flagged.</div>
+                  )}
+                </div>
+
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1.5">
+                  <div className="font-semibold text-indigo-300">
+                    Acquisitions &amp; M&amp;A ({(sentimentResult.key_developments?.acquisitions || []).length})
+                  </div>
+                  {(sentimentResult.key_developments?.acquisitions || []).length > 0 ? (
+                    sentimentResult.key_developments.acquisitions.slice(0, 3).map((a, i) => (
+                      <div key={i} className="text-slate-300">
+                        •{" "}
+                        <a href={a.link} target="_blank" rel="noreferrer" className="hover:text-indigo-300 hover:underline">
+                          {a.title}
+                        </a>{" "}
+                        <span className="text-slate-500">({a.date})</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-slate-500">No recent acquisitions or M&amp;A deals flagged.</div>
+                  )}
+                </div>
+
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1.5">
+                  <div className="font-semibold text-amber-300">
+                    Regulatory Developments ({(sentimentResult.key_developments?.regulatory_developments || []).length})
+                  </div>
+                  {(sentimentResult.key_developments?.regulatory_developments || []).length > 0 ? (
+                    sentimentResult.key_developments.regulatory_developments.slice(0, 3).map((r, i) => (
+                      <div key={i} className="text-slate-300">
+                        •{" "}
+                        <a href={r.link} target="_blank" rel="noreferrer" className="hover:text-indigo-300 hover:underline">
+                          {r.title}
+                        </a>{" "}
+                        <span className="text-slate-500">({r.date})</span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-slate-500">No recent regulatory developments flagged.</div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Recent Financial News from Permitted Sources */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Recent Financial News (Permitted Sources)
+              </div>
+              {(sentimentResult.recent_news || []).length > 0 ? (
+                <div className="space-y-2">
+                  {sentimentResult.recent_news.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900 border border-slate-800 px-3 py-2.5 text-xs"
+                    >
+                      <div className="space-y-0.5 max-w-3xl">
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-white hover:text-indigo-300 underline-offset-2 hover:underline"
+                        >
+                          {item.title}
+                        </a>
+                        <div className="text-slate-400">
+                          Source: {item.publisher} · Published: {item.published_at}
+                          {item.is_uncertain && (
+                            <span className="ml-2 text-amber-300 font-medium">· Uncertain / Unconfirmed cues</span>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-medium ${
+                          item.sentiment === "Positive"
+                            ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                            : item.sentiment === "Negative"
+                            ? "bg-rose-950 text-rose-300 border border-rose-800"
+                            : "bg-amber-950 text-amber-300 border border-amber-800"
+                        }`}
+                      >
+                        {item.sentiment} ({item.sentiment_score >= 0 ? `+${item.sentiment_score}` : item.sentiment_score})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-400">No recent news articles returned for this ticker.</div>
+              )}
+            </div>
+
+            {/* Official Company Announcements Analysis */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Official Company Announcements Analysis &amp; Investor Relevance
+              </div>
+              {(sentimentResult.official_announcements || []).length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="text-slate-400 border-b border-slate-800">
+                      <tr>
+                        <th className="py-2 pr-3">Announcement Type</th>
+                        <th className="py-2 pr-3">Headline &amp; Investor Relevance</th>
+                        <th className="py-2 pr-3">Source &amp; Date</th>
+                        <th className="py-2">Sentiment</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sentimentResult.official_announcements.map((ann, idx) => (
+                        <tr key={idx} className="border-b border-slate-900">
+                          <td className="py-2 pr-3 font-semibold text-indigo-300 align-top">{ann.type}</td>
+                          <td className="py-2 pr-3 text-white align-top space-y-1">
+                            <a href={ann.link} target="_blank" rel="noreferrer" className="font-medium hover:text-indigo-300 hover:underline block">
+                              {ann.title}
+                            </a>
+                            <div className="text-slate-400">{ann.investor_relevance}</div>
+                          </td>
+                          <td className="py-2 pr-3 text-slate-300 align-top">
+                            <div>{ann.source}</div>
+                            <div className="text-slate-500">{ann.date}</div>
+                          </td>
+                          <td className="py-2 align-top">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 font-medium ${
+                                ann.impact === "Positive"
+                                  ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                                  : ann.impact === "Negative"
+                                  ? "bg-rose-950 text-rose-300 border border-rose-800"
+                                  : "bg-amber-950 text-amber-300 border border-amber-800"
+                              }`}
+                            >
+                              {ann.impact}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-400">
+                  No material earnings, acquisition, dividend, or regulatory announcements flagged in recent headlines.
+                </div>
+              )}
+            </div>
+
+            {/* Important Corporate Events Summary */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Important Corporate Events Summary
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {(sentimentResult.corporate_events || []).map((ev, idx) => (
+                  <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-indigo-300">{ev.event_type}</span>
+                      <span className="text-slate-400">{ev.date}</span>
+                    </div>
+                    <div className="text-white">{ev.details}</div>
+                    {ev.investor_relevance && (
+                      <div className="text-slate-400">Why it matters: {ev.investor_relevance}</div>
+                    )}
+                    <div className="text-slate-500">
+                      Source:{" "}
+                      {ev.link ? (
+                        <a href={ev.link} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline">
+                          {ev.source}
+                        </a>
+                      ) : (
+                        ev.source
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Conflicting Reports & Uncertain Information */}
+            <div className="rounded-xl bg-slate-950/70 border border-amber-800/50 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+                Conflicting Reports &amp; Uncertain Information Check
+              </div>
+              <div className="text-xs text-slate-200">
+                {sentimentResult.conflicting_and_uncertain?.conflict_summary}
+              </div>
+              {(sentimentResult.conflicting_and_uncertain?.conflicting_pairs || []).map((pair, idx) => (
+                <div key={idx} className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="rounded-lg bg-emerald-950/30 border border-emerald-800/50 p-3 space-y-1">
+                    <div className="font-semibold text-emerald-300">Positive Perspective</div>
+                    <a href={pair.positive_link} target="_blank" rel="noreferrer" className="text-white hover:underline block">
+                      {pair.positive_headline}
+                    </a>
+                    <div className="text-slate-400">{pair.positive_source}</div>
+                  </div>
+                  <div className="rounded-lg bg-rose-950/30 border border-rose-800/50 p-3 space-y-1">
+<div className="font-semibold text-rose-300">Negative Perspective</div>
+                    <a href={pair.negative_link} target="_blank" rel="noreferrer" className="text-white hover:underline block">
+                      {pair.negative_headline}
+                    </a>
+                    <div className="text-slate-400">{pair.negative_source}</div>
+                  </div>
+                </div>
+              ))}
+              {(sentimentResult.conflicting_and_uncertain?.uncertain_reports || []).length > 0 ? (
+                <div className="space-y-1.5 text-xs">
+                  <div className="font-semibold text-amber-300">Reports with Uncertain / Speculative Language:</div>
+                  {sentimentResult.conflicting_and_uncertain.uncertain_reports.map((u, idx) => (
+                    <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-2.5 text-slate-300">
+                      <a href={u.link} target="_blank" rel="noreferrer" className="font-medium text-white hover:underline">
+                        {u.title}
+                      </a>{" "}
+                      <span className="text-slate-500">({u.source} · {u.date})</span>
+                      <div className="text-amber-300/90 mt-0.5">{u.reason}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-xs text-slate-400">
+                  No speculative or unconfirmed reports flagged in the retrieved articles.
+                </div>
+              )}
+            </div>
+
+            <div className="text-sm leading-relaxed text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-4">
+              {sentimentResult.summary_text}
+            </div>
+          </section>
+        </main>
+      ) : showRiskPage && riskResult ? (
+        <main className="max-w-7xl mx-auto p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setShowRiskPage(false)}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 text-sm font-medium text-white"
+            >
+              ← Back to Dashboard
+            </button>
+            <span className="text-xs text-slate-400">
+              {riskResult.data_source} · Period: {riskResult.analysis_period}
+            </span>
+          </div>
+
+          <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-2xl font-bold text-white">{riskResult.company_name}</h2>
+                <p className="text-sm text-slate-400">
+                  Ticker: {riskResult.yf_symbol} · Overall Risk Profile:{" "}
+                  <span
+                    className={`font-semibold ${
+                      riskResult.overall_risk_rating === "High Risk"
+                        ? "text-rose-400"
+                        : riskResult.overall_risk_rating === "Moderate Risk"
+                        ? "text-amber-300"
+                        : "text-emerald-400"
+                    }`}
+                  >
+                    {riskResult.overall_risk_rating}
+                  </span>
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-slate-400">Latest Close ({riskResult.currency})</div>
+                <div className="text-xl font-bold text-white">
+                  {riskResult.drawdown_analysis?.latest_price?.toLocaleString() ?? "N/A"}
+                </div>
+              </div>
+            </div>
+
+            {/* Historical Volatility Analysis */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Historical Volatility Analysis
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Annualized Volatility</div>
+                  <div className="text-base font-bold text-white">
+                    {riskResult.volatility_analysis?.annualized_volatility_pct ?? "N/A"}%
+                  </div>
+                  <div className="text-indigo-300">{riskResult.volatility_analysis?.volatility_regime}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Daily Volatility (Std Dev)</div>
+                  <div className="text-base font-bold text-white">
+                    {riskResult.volatility_analysis?.daily_volatility_pct ?? "N/A"}%
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Downside Volatility (Annualized)</div>
+                  <div className="text-base font-bold text-amber-300">
+                    {riskResult.volatility_analysis?.downside_volatility_pct ?? "N/A"}%
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Daily 95% Value-at-Risk (VaR)</div>
+                  <div className="text-base font-bold text-rose-400">
+                    {riskResult.volatility_analysis?.daily_var_95_pct ?? "N/A"}%
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Maximum Drawdown Calculation & Chart */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-4">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Maximum Drawdown Calculation
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Maximum Drawdown</div>
+                  <div className="text-base font-bold text-rose-400">
+                    {riskResult.drawdown_analysis?.max_drawdown_pct ?? "N/A"}%
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Current Drawdown</div>
+                  <div className="text-base font-bold text-white">
+                    {riskResult.drawdown_analysis?.current_drawdown_pct ?? "N/A"}%
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Peak Before Trough</div>
+                  <div className="text-sm font-bold text-white">
+                    {riskResult.drawdown_analysis?.peak_price?.toLocaleString() ?? "—"} ({riskResult.drawdown_analysis?.peak_date})
+                  </div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3">
+                  <div className="text-slate-400">Lowest Trough</div>
+                  <div className="text-sm font-bold text-rose-300">
+                    {riskResult.drawdown_analysis?.trough_price?.toLocaleString() ?? "—"} ({riskResult.drawdown_analysis?.trough_date})
+                  </div>
+                </div>
+              </div>
+
+              {riskResult.drawdown_chart && (
+                <Plot
+                  data={[
+                    {
+                      x: riskResult.drawdown_chart.dates,
+                      y: riskResult.drawdown_chart.drawdown_pct,
+                      type: "scatter",
+                      mode: "lines",
+                      fill: "tozeroy",
+                      name: "Drawdown %",
+                      line: { color: "#f43f5e", width: 2 },
+                    },
+                  ]}
+                  layout={{
+                    autosize: true,
+                    height: 230,
+                    paper_bgcolor: "rgba(0,0,0,0)",
+                    plot_bgcolor: "rgba(0,0,0,0)",
+                    font: { color: "#cbd5e1", size: 11 },
+                    margin: { l: 45, r: 20, t: 15, b: 35 },
+                    xaxis: { gridcolor: "#1e293b" },
+                    yaxis: { title: "Drawdown (%)", gridcolor: "#1e293b" },
+                  }}
+                  useResizeHandler
+                  style={{ width: "100%" }}
+                />
+              )}
+            </div>
+
+            {/* Identification of Financial and Sector-Related Risks */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                Identification of Financial &amp; Sector-Related Risks
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="py-2 pr-3">Risk Category</th>
+                      <th className="py-2 pr-3">Severity</th>
+                      <th className="py-2">Risk Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(riskResult.financial_and_sector_risks || []).map((r, idx) => (
+                      <tr key={idx} className="border-b border-slate-900">
+                        <td className="py-2 pr-3 font-semibold text-white">{r.category}</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 font-medium ${
+                              r.severity === "High"
+                                ? "bg-rose-950 text-rose-300 border border-rose-800"
+                                : "bg-amber-950 text-amber-300 border border-amber-800"
+                            }`}
+                          >
+                            {r.severity}
+                          </span>
+                        </td>
+                        <td className="py-2 text-slate-300">{r.detail}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Detection of Conflicting Findings Across Agents */}
+            <div className="rounded-xl bg-slate-950/70 border border-amber-800/50 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+                Detection of Conflicting Findings Across Agents
+              </div>
+              <div className="space-y-2 text-xs">
+                {(riskResult.conflicting_findings || []).map((c, idx) => (
+                  <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-3 flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1 max-w-3xl">
+                      <div className="font-semibold text-white">{c.agents}</div>
+                      <div className="text-slate-300">{c.detail}</div>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-medium ${
+                        c.severity === "High"
+                          ? "bg-rose-950 text-rose-300 border border-rose-800"
+                          : c.severity === "Moderate"
+                          ? "bg-amber-950 text-amber-300 border border-amber-800"
+                          : "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                      }`}
+                    >
+                      {c.severity} Conflict
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Missing or Outdated Information + Alternative Scenarios */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                  Missing or Outdated Information Check
+                </div>
+                <ul className="space-y-1.5 text-xs text-slate-300 list-disc pl-4">
+                  {(riskResult.missing_or_outdated_info || []).map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                  Analysis of Alternative Scenarios
+                </div>
+                <div className="space-y-2 text-xs">
+                  {(riskResult.alternative_scenarios || []).map((sc, idx) => (
+                    <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                      <div className="font-semibold text-indigo-300">{sc.scenario}</div>
+                      <div className="text-slate-300">Condition: {sc.condition}</div>
+                      <div className="text-slate-400">Risk Impact: {sc.risk_impact}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Uncertainty & Limitations */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+                Uncertainty &amp; Limitations
+              </div>
+              <ul className="space-y-1 text-xs text-slate-400 list-disc pl-4">
+                {(riskResult.uncertainty_and_limitations || []).map((lim, idx) => (
+                  <li key={idx}>{lim}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="text-sm leading-relaxed text-slate-200 bg-slate-950 border border-slate-800 rounded-xl p-4">
+              {riskResult.summary_text}
             </div>
           </section>
         </main>
@@ -726,7 +1833,7 @@ const compareCustomPeer = async (e) => {
                           Market: {item.market} · Exchange: {item.exchange}
                           {item.latest_price ? ` · Last Close: ${item.latest_price} ${item.currency}` : ""}
                         </div>
-                      </div>
+</div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => addToWatchlist(item)}
@@ -747,7 +1854,8 @@ const compareCustomPeer = async (e) => {
                 </div>
               )}
             </section>
-{/* Market Data & OHLCV inside Search & Market Data */}
+
+            {/* Market Data & OHLCV inside Search & Market Data */}
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold text-white">
@@ -1082,6 +2190,15 @@ const compareCustomPeer = async (e) => {
             {loadingFundamental && (
               <div className="text-sm text-indigo-300">Running Fundamental Analysis Agent...</div>
             )}
+            {loadingTechnical && (
+              <div className="text-sm text-indigo-300">Running Technical Analysis Agent...</div>
+            )}
+            {loadingSentiment && (
+              <div className="text-sm text-indigo-300">Running News and Sentiment Analysis Agent...</div>
+            )}
+            {loadingRisk && (
+              <div className="text-sm text-indigo-300">Running Risk Analysis Agent...</div>
+            )}
 
             {fundamentalResult && activeAgent?.id === "fundamental" && (
               <div className="rounded-xl bg-slate-950/80 border border-indigo-800/60 p-5 space-y-4">
@@ -1165,7 +2282,7 @@ const compareCustomPeer = async (e) => {
 
                 {fundamentalResult.peer_comparison?.length > 0 && (
                   <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 overflow-x-auto text-xs">
-                    <div className="font-semibold text-indigo-300 mb-2">Peer Comparison</div>
+                    <div className="font-semibold text-indigo-300 mb-2">Peer Comparison (Comparable Companies)</div>
                     <table className="w-full text-left">
                       <thead className="text-slate-400 border-b border-slate-800">
                         <tr>
@@ -1192,7 +2309,8 @@ const compareCustomPeer = async (e) => {
                     </table>
                   </div>
                 )}
-{fundamentalResult.data_quality_issues?.length > 0 && (
+
+                {fundamentalResult.data_quality_issues?.length > 0 && (
                   <div className="rounded-lg bg-amber-950/30 border border-amber-800/60 p-3 text-xs text-amber-200 space-y-1">
                     <div className="font-semibold">Missing / Inconsistent Data Check:</div>
                     <ul className="list-disc list-inside space-y-0.5">
@@ -1438,4 +2556,4 @@ const compareCustomPeer = async (e) => {
       )}
     </div>
   );
-}                                                            
+}                                          

@@ -33,6 +33,9 @@ from app.services.market_data import (
     search_companies,
 )
 from app.services.fundamental_agent import run_fundamental_analysis
+from app.services.technical_agent import run_technical_analysis
+from app.services.sentiment_agent import run_sentiment_analysis
+from app.services.risk_agent import run_risk_analysis
 from app.services.research_graph import run_stock_research
 
 router = APIRouter(prefix="/api/workspace", tags=["Research Workspace"])
@@ -431,6 +434,54 @@ def run_fundamental_agent_endpoint(
 ):
     try:
         return run_fundamental_analysis(ticker=payload.ticker, market=payload.market or "NSE")
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.post("/agents/technical")
+def run_technical_agent_endpoint(
+    payload: ResearchRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        saved = db.query(SavedStock).filter(SavedStock.user_id == current_user.user_id).all()
+        watchlist_items = [(w.ticker, w.market) for w in saved]
+        return run_technical_analysis(
+            ticker=payload.ticker,
+            market=payload.market or "NSE",
+            analysis_period=payload.analysis_period or "1Y",
+            watchlist_items=watchlist_items,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.post("/agents/sentiment")
+def run_sentiment_agent_endpoint(
+    payload: ResearchRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return run_sentiment_analysis(
+            ticker=payload.ticker,
+            market=payload.market or "NSE",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.post("/agents/risk")
+def run_risk_agent_endpoint(
+    payload: ResearchRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return run_risk_analysis(
+            ticker=payload.ticker,
+            market=payload.market or "NSE",
+            analysis_period=payload.analysis_period or "1Y",
+        )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 

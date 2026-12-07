@@ -427,27 +427,53 @@ def run_fundamental_analysis(ticker: str, market: str = "NSE") -> dict[str, Any]
 
     income = stmts.get("income_statement") or []
     balance = stmts.get("balance_sheet") or []
+    cashflow = stmts.get("cash_flow") or []
 
     rev_latest, rev_prev, rev_series = _find_metric(income, ["Total Revenue", "TotalRevenue", "Operating Revenue", "Revenue"])
     ni_latest, ni_prev, ni_series = _find_metric(income, ["Net Income", "NetIncome", "Net Income Common Stockholders"])
     gp_latest, _, _ = _find_metric(income, ["Gross Profit", "GrossProfit"])
-    ebitda_latest, _, _ = _find_metric(income, ["EBITDA", "Normalized EBITDA"])
+    ebitda_latest, _, _ = _find_metric(income, ["EBITDA", "Normalized EBITDA", "NormalizedEBITDA"])
+    if ebitda_latest is None and info.get("ebitda"):
+        ebitda_latest = float(info["ebitda"])
     eps_latest, eps_prev, _ = _find_metric(income, ["Diluted EPS", "DilutedEPS", "Basic EPS", "BasicEPS"])
-    equity_latest, _, _ = _find_metric(balance, ["Stockholders Equity", "StockholdersEquity", "Total Equity", "Common Stock Equity"])
+    if eps_latest is None and info.get("trailingEps"):
+        eps_latest = round(float(info["trailingEps"]), 2)
+    equity_latest, _, eq_series = _find_metric(balance, ["Stockholders Equity", "StockholdersEquity", "Total Equity Gross Minority Interest", "Total Equity", "Common Stock Equity"])
     assets_latest, _, _ = _find_metric(balance, ["Total Assets", "TotalAssets"])
-    debt_latest, _, _ = _find_metric(balance, ["Total Debt", "TotalDebt", "Long Term Debt"])
+    debt_latest, _, debt_series = _find_metric(balance, ["Total Debt", "TotalDebt", "Long Term Debt", "LongTermDebt"])
     curr_assets, _, _ = _find_metric(balance, ["Current Assets", "CurrentAssets"])
     curr_liab, _, _ = _find_metric(balance, ["Current Liabilities", "CurrentLiabilities"])
+    fcf_latest, _, _ = _find_metric(cashflow, ["Free Cash Flow", "FreeCashFlow"])
+    if fcf_latest is None and info.get("freeCashflow"):
+        fcf_latest = float(info["freeCashflow"])
+    shares_out = info.get("sharesOutstanding")
+    fcf_per_share = round(float(fcf_latest) / float(shares_out), 2) if (fcf_latest is not None and shares_out and float(shares_out) > 0) else None
 
     rev_growth = _pct_change(rev_latest, rev_prev)
     ni_growth = _pct_change(ni_latest, ni_prev)
     eps_growth = _pct_change(eps_latest, eps_prev)
-    gross_margin = round((gp_latest / rev_latest) * 100.0, 2) if (gp_latest is not None and rev_latest) else None
+
+    rev_cagr = None
+    if len(rev_series) >= 2 and rev_series[-1][1] and rev_series[-1][1] > 0 and rev_series[0][1] > 0:
+        n_years = len(rev_series) - 1
+        rev_cagr = round((((rev_series[0][1] / rev_series[-1][1]) ** (1.0 / n_years)) - 1.0) * 100.0, 2)
+
+    if gp_latest is not None and gp_latest != 0 and rev_latest:
+        gross_margin = round((gp_latest / rev_latest) * 100.0, 2)
+    elif info.get("grossMargins") is not None and float(info["grossMargins"]) > 0:
+        gross_margin = round(float(info["grossMargins"]) * 100.0, 2)
+    else:
+        gross_margin = None
+
     net_margin = round((ni_latest / rev_latest) * 100.0, 2) if (ni_latest is not None and rev_latest) else None
-    roe = round((ni_latest / equity_latest) * 100.0, 2) if (ni_latest is not None and equity_latest) else (
-        round(float(info["returnOnEquity"]) * 100.0, 2) if info.get("returnOnEquity") else None
+    roe = round((ni_latest / equity_latest) * 100.0, 2) if (ni_latest is not None and equity_latest and equity_latest > 0) else (
+        round(float(info["returnOnEquity"]) * 100.0, 2) if info.get("returnOnEquity") is not None else None
     )
-    roa = round((ni_latest / assets_latest) * 100.0, 2) if (ni_latest is not None and assets_latest) else None
+    roa = round((ni_latest / assets_latest) * 100.0, 2) if (ni_latest is not None and assets_latest and assets_latest > 0) else (
+        round(float(info["returnOnAssets"]) * 100.0, 2) if info.get("returnOnAssets") is not None else None
+    )
+    invested_cap = (equity_latest or 0.0) + (debt_latest or 0.0)
+    roi = round((ni_latest / invested_cap) * 100.0, 2) if (ni_latest is not None and invested_cap > 0) else roa
 
     debt_to_equity = (
         round(debt_latest / equity_latest, 2)
@@ -481,18 +507,24 @@ def run_fundamental_analysis(ticker: str, market: str = "NSE") -> dict[str, Any]
     except Exception:
         pb_ratio = None
 
-    # Historical comparison from Yahoo Finance income statement periods
+    # Historical comparison from Yahoo Finance income statement & balance sheet periods
     ni_map = {p: v for p, v in ni_series}
+    eq_map = {p: v for p, v in eq_series}
+    debt_map = {p: v for p, v in debt_series}
     historical_comparison = []
     for p, rv in rev_series[:4]:
         nv = ni_map.get(p)
+        ev = eq_map.get(p)
+        dv = debt_map.get(p)
+        row_roe = round((nv / ev) * 100.0, 2) if (nv is not None and ev and ev > 0) else (roe if p == rev_series[0][0] else None)
+        row_de = round(dv / ev, 2) if (dv is not None and ev and ev > 0) else (debt_to_equity if p == rev_series[0][0] else None)
         historical_comparison.append({
             "period": p,
             "revenue": round(rv, 2),
             "net_income": round(nv, 2) if nv is not None else None,
             "net_margin_pct": round((nv / rv) * 100.0, 2) if (nv is not None and rv) else None,
-            "roe_pct": roe if p == rev_series[0][0] else None,
-            "debt_to_equity": debt_to_equity if p == rev_series[0][0] else None,
+            "roe_pct": row_roe,
+            "debt_to_equity": row_de,
         })
 
     # Identify missing / inconsistent fields from Yahoo Finance
@@ -550,6 +582,7 @@ def run_fundamental_analysis(ticker: str, market: str = "NSE") -> dict[str, Any]
             "latest_revenue": rev_latest,
             "previous_revenue": rev_prev,
             "revenue_yoy_growth_pct": rev_growth,
+            "revenue_cagr_pct": rev_cagr,
             "latest_net_income": ni_latest,
             "previous_net_income": ni_prev,
             "net_income_yoy_growth_pct": ni_growth,
@@ -562,6 +595,8 @@ def run_fundamental_analysis(ticker: str, market: str = "NSE") -> dict[str, Any]
             "net_profit_margin_pct": net_margin,
             "roe_pct": roe,
             "roa_pct": roa,
+            "roi_pct": roi,
+            "free_cash_flow_per_share": fcf_per_share,
         },
         "debt_and_stability": {
             "debt_to_equity_ratio": debt_to_equity,
@@ -583,4 +618,4 @@ def run_fundamental_analysis(ticker: str, market: str = "NSE") -> dict[str, Any]
         "retrieved_at": "Live",
     }
     _RESULT_CACHE[cache_key] = (time.time(), out)
-    return out  
+    return out

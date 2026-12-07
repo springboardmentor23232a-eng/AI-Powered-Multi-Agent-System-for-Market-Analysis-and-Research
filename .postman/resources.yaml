@@ -6,7 +6,7 @@ workspace:
 
 cloudResources:
   collections:
-    ../postman/collections/Multi-Agent Stock Research Analyst: 4e377270-d4d1-4d86-b452-8e123b5feb41
+    ../postman/collections/Multi-Agent Stock Research Analyst: 24d79ad2-b650-405f-98ee-5855b8523d24
 
 # All resources in the `postman/` folder are automatically registered in Local View.
 # Point to additional files outside the `postman/` folder to register them individually. Example:

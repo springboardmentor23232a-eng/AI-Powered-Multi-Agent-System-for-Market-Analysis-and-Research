@@ -172,7 +172,7 @@ def _parse_direct_statements(qs: dict[str, Any], history_key: str, list_key: str
                 continue
             label = "".join([" " + c if c.isupper() else c for c in k]).strip().title()
             metrics.setdefault(label, {})[end_date] = float(raw_val)
-    return [{"metric": m, "values": vals} for m, vals in list(metrics.items())[:10]]
+    return [{"metric": m, "values": vals} for m, vals in list(metrics.items())[:80]]
 
 
 def _fetch_history_df(yf_symbol: str, yf_period: str) -> tuple[pd.DataFrame, dict[str, Any]]:
@@ -264,17 +264,18 @@ def _get_profile_and_financials(yf_symbol: str) -> tuple[dict[str, Any], dict[st
     except Exception:
         info = {}
 
-    income = _serialize_statement(getattr(stock, "income_stmt", None), max_cols=3, max_rows=10)
-    balance = _serialize_statement(getattr(stock, "balance_sheet", None), max_cols=3, max_rows=10)
-    cashflow = _serialize_statement(getattr(stock, "cashflow", None), max_cols=3, max_rows=10)
+    income = _serialize_statement(getattr(stock, "income_stmt", None), max_cols=5, max_rows=80)
+    balance = _serialize_statement(getattr(stock, "balance_sheet", None), max_cols=5, max_rows=80)
+    cashflow = _serialize_statement(getattr(stock, "cashflow", None), max_cols=5, max_rows=80)
 
     # If yfinance info/statements hit 429, use direct quoteSummary with fresh cookie+crumb
-    if not info.get("sector") or not income:
+    if not info.get("sector") or not income or not balance:
         qs = _fetch_quote_summary_direct(yf_symbol)
         if qs:
             ap = qs.get("assetProfile") or {}
             sd = qs.get("summaryDetail") or {}
             ks = qs.get("defaultKeyStatistics") or {}
+            fd = qs.get("financialData") or {}
             info.setdefault("sector", ap.get("sector"))
             info.setdefault("industry", ap.get("industry"))
             info.setdefault("website", ap.get("website"))
@@ -286,6 +287,16 @@ def _get_profile_and_financials(yf_symbol: str) -> tuple[dict[str, Any], dict[st
             info.setdefault("forwardPE", _extract_raw(ks.get("forwardPE")))
             info.setdefault("fiftyTwoWeekHigh", _extract_raw(sd.get("fiftyTwoWeekHigh")))
             info.setdefault("fiftyTwoWeekLow", _extract_raw(sd.get("fiftyTwoWeekLow")))
+            info.setdefault("priceToBook", _extract_raw(ks.get("priceToBook")))
+            info.setdefault("trailingEps", _extract_raw(ks.get("trailingEps")))
+            info.setdefault("sharesOutstanding", _extract_raw(ks.get("sharesOutstanding")))
+            info.setdefault("returnOnEquity", _extract_raw(fd.get("returnOnEquity")))
+            info.setdefault("returnOnAssets", _extract_raw(fd.get("returnOnAssets")))
+            info.setdefault("debtToEquity", _extract_raw(fd.get("debtToEquity")))
+            info.setdefault("currentRatio", _extract_raw(fd.get("currentRatio")))
+            info.setdefault("grossMargins", _extract_raw(fd.get("grossMargins")))
+            info.setdefault("ebitda", _extract_raw(fd.get("ebitda")))
+            info.setdefault("freeCashflow", _extract_raw(fd.get("freeCashflow")))
 
             if not income:
                 income = _parse_direct_statements(qs, "incomeStatementHistory", "incomeStatementHistory")
@@ -466,7 +477,7 @@ def fetch_stock_history(ticker: str, market: str, analysis_period: str) -> dict[
             "latest_sma_20": round(float(df["SMA_20"].iloc[-1]), 2),
             "latest_sma_50": round(float(df["SMA_50"].iloc[-1]), 2),
             "latest_rsi_14": round(float(df["RSI_14"].iloc[-1]), 2),
-            "linear_trend_5d_target": round(projected_5d_price, 2),
+"linear_trend_5d_target": round(projected_5d_price, 2),
             "linear_trend_slope": round(slope_per_day, 4),
             "linear_trend_r2": round(r2_score, 4),
         },
@@ -481,4 +492,4 @@ def fetch_stock_history(ticker: str, market: str, analysis_period: str) -> dict[
             "sma_50": [round(float(v), 2) for v in df["SMA_50"].tolist()],
         },
         "financial_statements": financials,
-    }
+    }            

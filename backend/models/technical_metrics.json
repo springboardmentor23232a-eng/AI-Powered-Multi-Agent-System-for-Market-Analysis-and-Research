@@ -1,0 +1,11 @@
+{
+  "RandomForest": {
+    "accuracy_pct": 99.43
+  },
+  "GradientBoosting": {
+    "accuracy_pct": 99.86
+  },
+  "KNN": {
+    "accuracy_pct": 89.54
+  }
+}
