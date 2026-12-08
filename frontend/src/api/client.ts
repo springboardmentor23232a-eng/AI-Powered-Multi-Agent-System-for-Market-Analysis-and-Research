@@ -75,12 +75,14 @@ export const api = {
     await post("/auth/login", { email, password });
     return api.me();
   },
-  googleLogin: async (id_token?: string, code?: string, email?: string, name?: string): Promise<UserProfile> => {
+  googleNonce: () => post<{ nonce: string }>("/auth/google/nonce", {}),
+  googleLogin: async (id_token?: string, code?: string, email?: string, name?: string, nonce?: string): Promise<UserProfile> => {
     await post("/auth/google", {
       ...(id_token ? { id_token } : {}),
       ...(code ? { code } : {}),
       ...(email ? { email } : {}),
       ...(name ? { name } : {}),
+      ...(nonce ? { nonce } : {}),
     });
     return api.me();
   },
@@ -104,6 +106,11 @@ export const api = {
   claims: (id: string) => request<Claim[]>(`/research/${id}/claims`),
   contradictions: (id: string) => request<Contradiction[]>(`/research/${id}/contradictions`),
   report: (id: string) => request<{ content: string; summary: string }>(`/research/${id}/report`),
+  versions: (id: string) => request<TaskSummary[]>(`/research/${id}/versions`),
+  compare: (id: string, withTaskId?: string) =>
+    request<import("./types").ResearchComparison>(
+      `/research/${id}/compare${withTaskId ? `?with_task_id=${encodeURIComponent(withTaskId)}` : ""}`
+    ),
   watchlist: (sheet?: string) =>
     request<WatchItem[]>(sheet ? `/watchlist?sheet=${encodeURIComponent(sheet)}` : "/watchlist"),
   watch: (ticker: string, sheet?: string, market?: string) =>

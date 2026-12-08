@@ -18,6 +18,7 @@ from app.services import market_data
 from app.services.llm import build_llm
 from app.services.news import build_news_provider
 from app.services.research import execute_task
+from app.services.research_diff import compare_research_runs
 
 router = APIRouter(prefix="/research", tags=["research"])
 
@@ -200,3 +201,73 @@ def agent_output(task_id: uuid.UUID, name: str, db: Session = Depends(get_db), u
         raise HTTPException(404, "Agent result not found")
     return {"agent": name, "status": row.status.value, "attempts": row.attempts, "error": row.error_message,
             **(row.output_json or {})}
+
+
+@router.get("/{task_id}/versions", response_model=list[ResearchTaskOut])
+def task_versions(task_id: uuid.UUID, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    task = _own_task(db, user, task_id)
+    rows = db.scalars(
+        select(ResearchTask)
+        .where(
+            ResearchTask.user_id == user.user_id,
+            ResearchTask.ticker == task.ticker,
+            ResearchTask.market == task.market,
+            ResearchTask.status.in_([TaskStatus.completed, TaskStatus.partial]),
+        )
+        .order_by(ResearchTask.created_at.desc())
+    ).all()
+    univ = get_market_universe(task.market)
+    return [
+        ResearchTaskOut(
+            task_id=t.task_id,
+            ticker=t.ticker,
+            company_name=univ.get(t.ticker),
+            market=t.market,
+            requested_period=t.requested_period,
+            status=t.status.value if hasattr(t.status, "value") else str(t.status),
+            created_at=t.created_at,
+            completed_at=t.completed_at,
+            progress_percent=calculate_progress_percent(t),
+        )
+        for t in rows
+    ]
+
+
+@router.get("/{task_id}/compare")
+def compare_task(
+    task_id: uuid.UUID,
+    with_task_id: uuid.UUID | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+):
+    current = _own_task(db, user, task_id)
+    if with_task_id is not None:
+        baseline = _own_task(db, user, with_task_id)
+    else:
+        baseline = db.scalar(
+            select(ResearchTask)
+            .where(
+                ResearchTask.user_id == user.user_id,
+                ResearchTask.ticker == current.ticker,
+                ResearchTask.market == current.market,
+                ResearchTask.task_id != current.task_id,
+                ResearchTask.status.in_([TaskStatus.completed, TaskStatus.partial]),
+                ResearchTask.created_at <= current.created_at,
+            )
+            .order_by(ResearchTask.created_at.desc())
+            .limit(1)
+        )
+    if baseline is None:
+        return {
+            "has_prior": False,
+            "ticker": current.ticker,
+            "market": current.market,
+            "current_task_id": str(current.task_id),
+            "counts": {},
+            "incomparability_notes": [],
+            "findings": [],
+        }
+    try:
+        return compare_research_runs(db, baseline, current)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

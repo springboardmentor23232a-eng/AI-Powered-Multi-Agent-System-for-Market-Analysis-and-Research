@@ -13,7 +13,9 @@ describe("ResearchHubPage component", () => {
 
     expect(html).toContain("Multi-Agent Research Pipeline");
     expect(html).toContain("Launch New Stock Research");
-    expect(html).toContain("Fixed 20-Ticker Universe");
+    expect(html).toContain("20<!-- --> Equities");
+    expect(html).toContain("NSE");
+    expect(html).toContain("BSE");
     expect(html).toContain("TCS");
     expect(html).toContain("INFY");
     expect(html).toContain("Multi-Agent Workflow Stages");

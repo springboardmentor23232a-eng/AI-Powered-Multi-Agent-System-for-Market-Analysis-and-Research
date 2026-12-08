@@ -273,7 +273,7 @@ export default function StockResearchPage() {
             {/* Price & Change with Tabular Numerals */}
             <div className="mt-4 flex flex-wrap items-baseline gap-3">
               <span className="text-3xl font-extrabold font-mono text-white">
-                {overview?.last_close != null ? currency(overview.last_close) : "—"}
+                {overview?.last_close != null ? currency(overview.last_close, market) : "—"}
               </span>
               {overview?.change != null && (
                 <span
@@ -284,7 +284,7 @@ export default function StockResearchPage() {
                   }`}
                 >
                   {isUp ? "▲ +" : "▼ "}
-                  {currency(Math.abs(overview.change))}
+                  {currency(Math.abs(overview.change), market)}
                   {overview.change_pct != null && (
                     <span>({isUp ? "+" : ""}{overview.change_pct.toFixed(2)}%)</span>
                   )}
@@ -407,13 +407,13 @@ export default function StockResearchPage() {
               <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
                 <dt className="text-xs text-zinc-400">Last Completed Close</dt>
                 <dd className="mt-1 font-bold font-mono text-white">
-                  {overview?.last_close != null ? currency(overview.last_close) : "—"}
+                  {overview?.last_close != null ? currency(overview.last_close, market) : "—"}
                 </dd>
               </div>
               <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
                 <dt className="text-xs text-zinc-400">Previous Close</dt>
                 <dd className="mt-1 font-bold font-mono text-white">
-                  {overview?.prev_close != null ? currency(overview.prev_close) : "—"}
+                  {overview?.prev_close != null ? currency(overview.prev_close, market) : "—"}
                 </dd>
               </div>
               <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3">
@@ -421,7 +421,7 @@ export default function StockResearchPage() {
                 <dd className={`mt-1 font-bold font-mono ${isUp ? "text-emerald-400" : "text-rose-400"}`}>
                   {overview?.change != null ? (
                     <>
-                      {isUp ? "+" : ""}{currency(overview.change)}{" "}
+                      {isUp ? "+" : ""}{currency(overview.change, market)}{" "}
                       {overview.change_pct != null && `(${isUp ? "+" : ""}${overview.change_pct.toFixed(2)}%)`}
                     </>
                   ) : (
@@ -471,6 +471,7 @@ export default function StockResearchPage() {
               onRangeChange={setChartRange}
               loading={chartLoading}
               ticker={ticker}
+              market={market}
             />
             {priceRows.length > 0 && (
               <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-5 shadow-xl space-y-3">
@@ -661,7 +662,7 @@ export default function StockResearchPage() {
                       <dt className="text-xs text-zinc-400">Market Capitalisation</dt>
                       <dd className="mt-1 font-bold font-mono text-white">
                         {financials.data.profile.marketCap != null
-                          ? currency(financials.data.profile.marketCap)
+                          ? currency(financials.data.profile.marketCap, market)
                           : "—"}
                       </dd>
                     </div>
@@ -725,7 +726,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Revenue</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.revenue != null ? currency(row.revenue) : "—"}
+                              {row.revenue != null ? currency(row.revenue, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -733,7 +734,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Gross Profit</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.gross_profit != null ? currency(row.gross_profit) : "—"}
+                              {row.gross_profit != null ? currency(row.gross_profit, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -741,7 +742,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Income</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.operating_income != null ? currency(row.operating_income) : "—"}
+                              {row.operating_income != null ? currency(row.operating_income, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -749,7 +750,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Net Income</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right font-bold text-white">
-                              {row.net_income != null ? currency(row.net_income) : "—"}
+                              {row.net_income != null ? currency(row.net_income, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -763,7 +764,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Assets</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.total_assets != null ? currency(row.total_assets) : "—"}
+                              {row.total_assets != null ? currency(row.total_assets, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -771,7 +772,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Liabilities</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.total_liabilities != null ? currency(row.total_liabilities) : "—"}
+                              {row.total_liabilities != null ? currency(row.total_liabilities, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -779,7 +780,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Total Debt</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.total_debt != null ? currency(row.total_debt) : "—"}
+                              {row.total_debt != null ? currency(row.total_debt, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -787,7 +788,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Stockholders&apos; Equity</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.total_equity != null ? currency(row.total_equity) : "—"}
+                              {row.total_equity != null ? currency(row.total_equity, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -795,7 +796,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Cash &amp; Equivalents</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.cash != null ? currency(row.cash) : "—"}
+                              {row.cash != null ? currency(row.cash, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -809,7 +810,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Operating Cash Flow</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.operating_cash_flow != null ? currency(row.operating_cash_flow) : "—"}
+                              {row.operating_cash_flow != null ? currency(row.operating_cash_flow, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -817,7 +818,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Capital Expenditure</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right text-zinc-200">
-                              {row.capital_expenditure != null ? currency(row.capital_expenditure) : "—"}
+                              {row.capital_expenditure != null ? currency(row.capital_expenditure, market) : "—"}
                             </td>
                           ))}
                         </tr>
@@ -825,7 +826,7 @@ export default function StockResearchPage() {
                           <td className="py-2.5 px-4 font-semibold text-zinc-300 font-sans sticky left-0 bg-[#111318]">Free Cash Flow</td>
                           {financials.data.annual.map((row) => (
                             <td key={row.year} className="py-2.5 px-4 text-right font-bold text-white">
-                              {row.free_cash_flow != null ? currency(row.free_cash_flow) : "—"}
+                              {row.free_cash_flow != null ? currency(row.free_cash_flow, market) : "—"}
                             </td>
                           ))}
                         </tr>

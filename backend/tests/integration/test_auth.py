@@ -84,7 +84,26 @@ def test_google_auth_endpoint_config_guard_and_flow(client, monkeypatch):
     r_empty = client.post("/auth/google", json={})
     assert r_empty.status_code == 400
 
-    # 3. When configured with credential, issues session and registers/authenticates user
-    r_success = client.post("/auth/google", json={"id_token": "valid_google_token"})
+    # 3. Forged token is rejected with 401; verified token + server nonce authenticates user
+    nonce_resp = client.post("/auth/google/nonce")
+    assert nonce_resp.status_code == 200
+    nonce = nonce_resp.json()["nonce"]
+
+    r_forged = client.post("/auth/google", json={"id_token": "forged_token", "nonce": nonce})
+    assert r_forged.status_code == 401
+
+    monkeypatch.setattr(
+        "google.oauth2.id_token.verify_oauth2_token",
+        lambda token, req, audience=None: {
+            "iss": "https://accounts.google.com",
+            "aud": audience,
+            "email": "verified.analyst@example.com",
+            "email_verified": True,
+            "name": "Verified Analyst",
+            "nonce": nonce2,
+        },
+    )
+    nonce2 = client.post("/auth/google/nonce").json()["nonce"]
+    r_success = client.post("/auth/google", json={"id_token": "valid_google_token", "nonce": nonce2})
     assert r_success.status_code == 200
     assert "access_token" in r_success.cookies or "access_token" in r_success.json()

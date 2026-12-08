@@ -78,8 +78,104 @@ def ref_max_drawdown(values):
     return worst
 
 
+def ref_max_drawdown_detail(values, dates=None):
+    if len(values) < 2 or any(v is None or not math.isfinite(v) or v <= 0 for v in values):
+        return {
+            "max_drawdown": None,
+            "peak_date": None,
+            "trough_date": None,
+            "recovery_status": "insufficient_data",
+            "recovery_date": None,
+        }
+    if dates is not None and len(dates) != len(values):
+        raise ValueError("dates length must match values length")
+    fmt = lambda d: None if d is None else (d.strftime("%Y-%m-%d") if hasattr(d, "strftime") else str(d)[:10])
+    d_list = [fmt(d) for d in dates] if dates is not None else [None] * len(values)
+    peak_val, peak_idx = values[0], 0
+    best_peak_idx, trough_idx, worst = 0, 0, 0.0
+    for idx, v in enumerate(values):
+        if v > peak_val:
+            peak_val, peak_idx = v, idx
+        dd = v / peak_val - 1.0
+        if dd < worst:
+            worst = dd
+            best_peak_idx = peak_idx
+            trough_idx = idx
+    recovery_status, recovery_date = "not_recovered", None
+    if worst == 0.0:
+        recovery_status = "recovered"
+        recovery_date = d_list[trough_idx]
+    else:
+        target = values[best_peak_idx]
+        for idx in range(trough_idx + 1, len(values)):
+            if values[idx] >= target:
+                recovery_status = "recovered"
+                recovery_date = d_list[idx]
+                break
+    return {
+        "max_drawdown": worst,
+        "peak_date": d_list[best_peak_idx],
+        "trough_date": d_list[trough_idx],
+        "recovery_status": recovery_status,
+        "recovery_date": recovery_date,
+    }
+
+
 def ref_total_return(values):
     return values[-1] / values[0] - 1.0 if len(values) >= 2 and values[0] > 0 else None
+
+
+def ref_volatility_regime(values, window=20, trading_days=252):
+    if len(values) < max(window + 1, 21) or any(v is None or not math.isfinite(v) or v <= 0 for v in values):
+        return None
+    rets = [math.log(values[i] / values[i - 1]) for i in range(1, len(values))]
+    def _ann_std(xs):
+        m = _mean(xs)
+        return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1)) * math.sqrt(trading_days)
+    recent = _ann_std(rets[-window:])
+    base = _ann_std(rets)
+    ratio = recent / base if base > 0 else 1.0
+    if recent >= 0.40 or ratio >= 1.5:
+        regime = "high"
+    elif recent >= 0.25 or ratio >= 1.2:
+        regime = "elevated"
+    elif recent >= 0.12:
+        regime = "normal"
+    else:
+        regime = "low"
+    return {"regime": regime, "recent_volatility": recent, "baseline_volatility": base, "ratio": ratio}
+
+
+def ref_volume_price_divergence(closes, volumes, lookback=20):
+    if lookback <= 5 or len(closes) != len(volumes) or len(closes) < lookback + 1:
+        return None
+    if any(c is None or not math.isfinite(c) or c <= 0 for c in closes) or any(v is None or not math.isfinite(v) or v < 0 for v in volumes):
+        return None
+    pc = (closes[-1] / closes[-(lookback + 1)]) - 1.0
+    rv = _mean(volumes[-5:])
+    pv = _mean(volumes[-lookback:-5])
+    if pv <= 0:
+        return None
+    vr = rv / pv
+    if pc >= 0.03 and vr <= 0.80:
+        st = "bearish_volume_divergence"
+    elif pc >= 0.03 and vr >= 1.20:
+        st = "bullish_accumulation"
+    elif pc <= -0.03 and vr >= 1.20:
+        st = "distribution"
+    else:
+        st = "aligned"
+    return {"status": st, "price_change": pc, "volume_ratio": vr}
+
+
+def ref_support_resistance_levels(values, lookback=90):
+    if len(values) < 2 or any(v is None or not math.isfinite(v) or v <= 0 for v in values):
+        return None
+    w = values[-lookback:]
+    sup, res = min(w), max(w)
+    span = res - sup
+    pos = (values[-1] - sup) / span if span > 0 else 0.5
+    return {"support": sup, "resistance": res, "position_in_range": pos}
 
 
 def _ok(*xs):
@@ -101,8 +197,16 @@ def reference_value(function: str, inputs: dict):
         return ref_volatility(i["values"])
     if function == "max_drawdown":
         return ref_max_drawdown(i["values"])
+    if function == "max_drawdown_detail":
+        return ref_max_drawdown_detail(i["values"], i.get("dates"))
     if function == "total_return":
         return ref_total_return(i["values"])
+    if function == "volatility_regime":
+        return ref_volatility_regime(i["values"], i.get("window", 20), i.get("trading_days", 252))
+    if function == "volume_price_divergence":
+        return ref_volume_price_divergence(i["closes"], i["volumes"], i.get("lookback", 20))
+    if function == "support_resistance_levels":
+        return ref_support_resistance_levels(i["values"], i.get("lookback", 90))
     if function == "distance_from_extreme":
         vals = i["values"]
         if len(vals) < 2:

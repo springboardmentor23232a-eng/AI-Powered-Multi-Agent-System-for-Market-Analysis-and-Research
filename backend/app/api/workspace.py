@@ -89,7 +89,24 @@ def _get_user_watchlists(user: User, db: Session) -> tuple[dict[str, list[str]],
     return watchlists, active
 
 
-def _save_user_watchlists(user: User, db: Session, watchlists: dict[str, list[str]], active: str):
+def _normalize_market(market: str | None, fallback: str = "NSE") -> str:
+    mkt = (market or fallback or "NSE").strip().upper()
+    supported = supported_market_codes()
+    if mkt not in supported:
+        raise HTTPException(
+            422,
+            f"Market '{mkt}' is not supported. Supported exchanges: {', '.join(supported)}.",
+        )
+    return mkt
+
+
+def _save_user_watchlists(
+    user: User,
+    db: Session,
+    watchlists: dict[str, list[str]],
+    active: str,
+    ticker_markets: dict[str, str] | None = None,
+):
     prefs = dict(user.preferences or {})
     prefs["watchlists"] = watchlists
     prefs["active_watchlist"] = active
@@ -97,13 +114,17 @@ def _save_user_watchlists(user: User, db: Session, watchlists: dict[str, list[st
     flag_modified(user, "preferences")
     db.add(user)
 
+    default_market = (prefs.get("market") or "NSE").strip().upper()
     all_tickers = {t for sheet_tickers in watchlists.values() for t in sheet_tickers}
     existing_rows = db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id)).all()
     existing_map = {r.ticker: r for r in existing_rows}
 
     for t in all_tickers:
+        mkt = (ticker_markets or {}).get(t)
         if t not in existing_map:
-            db.add(SavedStock(user_id=user.user_id, ticker=t))
+            db.add(SavedStock(user_id=user.user_id, ticker=t, market=(mkt or default_market)))
+        elif mkt and existing_map[t].market != mkt:
+            existing_map[t].market = mkt
 
     for t, row in existing_map.items():
         if t not in all_tickers:
@@ -200,7 +221,6 @@ def set_active_watchlist_sheet(body: SheetActive, db: Session = Depends(get_db),
 def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)):
     watchlists, active = _get_user_watchlists(user, db)
     preferred_market = (user.preferences or {}).get("market", "NSE")
-    univ = get_market_universe(preferred_market)
 
     target_sheet = sheet if sheet is not None else active
     if target_sheet.lower() == "all":
@@ -208,7 +228,10 @@ def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user:
     else:
         tickers = watchlists.get(target_sheet, [])
 
-    symbols = [provider_symbol(t, preferred_market) for t in tickers]
+    saved_rows = db.scalars(select(SavedStock).where(SavedStock.user_id == user.user_id)).all()
+    market_by_ticker = {r.ticker: (r.market or preferred_market or "NSE").upper() for r in saved_rows}
+
+    symbols = list({provider_symbol(t, market_by_ticker.get(t, preferred_market)) for t in tickers})
     snapshots = {}
     if symbols:
         for s in db.scalars(
@@ -222,19 +245,22 @@ def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user:
 
     result = []
     for t in tickers:
-        symbol = provider_symbol(t, preferred_market)
+        item_market = market_by_ticker.get(t, preferred_market)
+        univ = get_market_universe(item_market)
+        symbol = provider_symbol(t, item_market)
         snap = snapshots.get(symbol)
-        if not snap and preferred_market != "NSE":
+        if not snap and item_market != "NSE":
             snap = db.scalar(
                 select(MarketSnapshot).where(
                     MarketSnapshot.symbol == provider_symbol(t, "NSE"),
                     MarketSnapshot.kind == "prices",
                 ).order_by(MarketSnapshot.retrieved_at.desc()).limit(1)
             )
-        calc = extract_last_completed_price(snap, market=preferred_market)
+        calc = extract_last_completed_price(snap, market=item_market)
         result.append({
             "ticker": t,
             "name": univ.get(t) or UNIVERSE.get(t),
+            "market": item_market,
             "sheet": target_sheet,
             "added_at": None,
             "last_close": calc["last_close"],
@@ -249,7 +275,7 @@ def get_watchlist(sheet: str | None = None, db: Session = Depends(get_db), user:
 def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db),
                      provider=Depends(get_provider), user: User = Depends(current_user)):
     t = normalize_ticker(body.ticker)
-    preferred_market = (body.market or (user.preferences or {}).get("market") or "NSE").upper()
+    preferred_market = _normalize_market(body.market, (user.preferences or {}).get("market") or "NSE")
     univ = get_market_universe(preferred_market)
     display_name = univ.get(t) or UNIVERSE.get(t)
     if t not in univ and t not in UNIVERSE:
@@ -269,8 +295,8 @@ def add_to_watchlist(body: WatchlistAdd, db: Session = Depends(get_db),
         raise HTTPException(409, f"'{t}' is already in {sheet_name}")
 
     watchlists[sheet_name].append(t)
-    _save_user_watchlists(user, db, watchlists, active)
-    return {"ticker": t, "name": display_name or t, "sheet": sheet_name}
+    _save_user_watchlists(user, db, watchlists, active, ticker_markets={t: preferred_market})
+    return {"ticker": t, "name": display_name or t, "market": preferred_market, "sheet": sheet_name}
 
 
 @router.delete("/watchlist/{ticker}", status_code=204)
@@ -313,7 +339,11 @@ def put_preferences(body: Preferences, db: Session = Depends(get_db), user: User
         raise HTTPException(422, f"Market '{market}' is not supported. Supported exchanges: {', '.join(supported)}.")
     if body.analysis_period not in ALLOWED_PERIODS:
         raise HTTPException(422, f"Analysis period '{body.analysis_period}' is not supported. Supported periods: {', '.join(ALLOWED_PERIODS)}")
-    user.preferences = {"market": market, "analysis_period": body.analysis_period}
+    prefs = dict(user.preferences or {})
+    prefs["market"] = market
+    prefs["analysis_period"] = body.analysis_period
+    user.preferences = prefs
+    flag_modified(user, "preferences")
     db.add(user)
     db.commit()
-    return user.preferences
+    return {"market": market, "analysis_period": body.analysis_period}

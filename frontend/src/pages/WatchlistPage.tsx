@@ -474,7 +474,7 @@ export default function WatchlistPage() {
                           )}
                         </td>
                         <td className="px-6 py-4 text-right font-semibold font-mono text-zinc-200">
-                          {hasPrice ? currency(item.last_close) : <span className="text-zinc-500">—</span>}
+                          {hasPrice ? currency(item.last_close, item.market) : <span className="text-zinc-500">—</span>}
                         </td>
                         <td className="px-6 py-4 text-right">
                           {item.change != null ? (
@@ -486,7 +486,7 @@ export default function WatchlistPage() {
                               }`}
                             >
                               {isUp ? "▲ +" : "▼ "}
-                              {currency(Math.abs(item.change))}
+                              {currency(Math.abs(item.change), item.market)}
                               {item.change_pct != null && (
                                 <span>({isUp ? "+" : ""}{item.change_pct.toFixed(2)}%)</span>
                               )}
@@ -545,7 +545,7 @@ export default function WatchlistPage() {
                       </div>
                       <div className="text-right">
                         <div className="font-bold font-mono text-sm text-zinc-200">
-                          {hasPrice ? currency(item.last_close) : "—"}
+                          {hasPrice ? currency(item.last_close, item.market) : "—"}
                         </div>
                         {item.change != null && (
                           <div className={`text-xs font-bold font-mono ${isUp ? "text-emerald-400" : "text-rose-400"}`}>

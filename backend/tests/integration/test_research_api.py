@@ -129,3 +129,69 @@ def test_stale_task_recovery(file_session_factory):
         assert updated.status == TaskStatus.failed
         assert "stale task recovery" in (updated.error_message or "")
         assert all(s["status"] == "failed" for s in updated.progress)
+
+
+def test_preferences_preserve_watchlists_and_unrelated_keys(api, file_session_factory):
+    from sqlalchemy import select
+    from app.models import User
+
+    h = login(api, email="prefs@example.com")
+
+    # Create custom watchlist sheet, activate it, and add tickers
+    assert api.post("/watchlist/sheets", json={"name": "Tech Picks"}, headers=h).status_code == 201
+    assert api.put("/watchlist/sheets/active", json={"name": "Tech Picks"}, headers=h).status_code == 200
+    assert api.post("/watchlist", json={"ticker": "TCS", "sheet": "Tech Picks", "market": "NSE"}, headers=h).status_code == 201
+
+    # Seed an unrelated preference key directly on User
+    with file_session_factory() as db:
+        u = db.scalar(select(User).where(User.email == "prefs@example.com"))
+        prefs = dict(u.preferences or {})
+        prefs["custom_theme_note"] = "keep-me"
+        u.preferences = prefs
+        db.commit()
+
+    # 1. Updating market preserves watchlists and active_watchlist
+    r1 = api.put("/preferences", json={"market": "NASDAQ", "analysis_period": "2y"}, headers=h)
+    assert r1.status_code == 200
+    assert r1.json() == {"market": "NASDAQ", "analysis_period": "2y"}
+
+    # 2. Updating analysis_period preserves active_watchlist & unrelated keys
+    r2 = api.put("/preferences", json={"market": "NASDAQ", "analysis_period": "5y"}, headers=h)
+    assert r2.status_code == 200
+
+    # 3. Validation remains intact
+    assert api.put("/preferences", json={"market": "LSE", "analysis_period": "5y"}, headers=h).status_code == 422
+    assert api.put("/preferences", json={"market": "NASDAQ", "analysis_period": "99y"}, headers=h).status_code == 422
+
+    # 4. Subsequent GET returns preserved and updated values
+    got = api.get("/preferences", headers=h).json()
+    assert got["market"] == "NASDAQ"
+    assert got["analysis_period"] == "5y"
+    assert got["active_watchlist"] == "Tech Picks"
+    assert got["custom_theme_note"] == "keep-me"
+    assert "TCS" in got["watchlists"]["Tech Picks"]
+
+    # 5. Watchlist operations continue working after preference updates
+    sheets = api.get("/watchlist/sheets", headers=h).json()
+    assert sheets["active"] == "Tech Picks"
+    assert "Tech Picks" in sheets["sheets"]
+    assert api.post("/watchlist", json={"ticker": "INFY", "sheet": "Tech Picks", "market": "NSE"}, headers=h).status_code == 201
+    assert api.delete("/watchlist/TCS?sheet=Tech%20Picks", headers=h).status_code == 204
+
+
+def test_preferences_when_null_or_empty(api, file_session_factory):
+    from sqlalchemy import select
+    from app.models import User
+
+    h = login(api, email="nullprefs@example.com")
+    with file_session_factory() as db:
+        u = db.scalar(select(User).where(User.email == "nullprefs@example.com"))
+        u.preferences = None
+        db.commit()
+
+    res = api.put("/preferences", json={"market": "NYSE", "analysis_period": "1y"}, headers=h)
+    assert res.status_code == 200
+    assert res.json() == {"market": "NYSE", "analysis_period": "1y"}
+    got = api.get("/preferences", headers=h).json()
+    assert got["market"] == "NYSE"
+    assert got["analysis_period"] == "1y"

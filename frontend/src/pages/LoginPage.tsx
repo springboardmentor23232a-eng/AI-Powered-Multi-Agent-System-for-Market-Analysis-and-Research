@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { AuthProvidersResponse } from "../api/types";
@@ -18,6 +18,7 @@ declare global {
           initialize: (options: {
             client_id: string;
             callback: (response: GoogleCredentialResponse) => void;
+            nonce?: string;
             auto_select?: boolean;
             cancel_on_tap_outside?: boolean;
           }) => void;
@@ -45,6 +46,13 @@ function authError(error: unknown): string {
   return error instanceof ApiError ? error.message : "Could not reach the server. Please try again.";
 }
 
+const processedGoogleTokens = new Set<string>();
+
+export function buildGoogleOAuthUrl(clientId: string, redirectUri: string, nonce: string): string {
+  const scope = encodeURIComponent("openid email profile");
+  return `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=id_token&scope=${scope}&nonce=${encodeURIComponent(nonce)}&prompt=select_account`;
+}
+
 export default function LoginPage({ initialMode }: { initialMode?: "login" | "register" } = {}) {
   const { authenticated, loading, signIn, signInWithGoogle } = useAuth();
   const location = useLocation();
@@ -66,6 +74,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState<"login" | "register" | "google" | null>(null);
   const [authProviders, setAuthProviders] = useState<AuthProvidersResponse | null>(null);
+  const pendingGoogleNonceRef = useRef<string | null>(null);
 
   // Fetch configured auth providers
   useEffect(() => {
@@ -96,9 +105,13 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
         }
       }
 
-      if (idToken || accessToken) {
+      if (idToken) {
+        if (processedGoogleTokens.has(idToken)) return;
+        processedGoogleTokens.add(idToken);
+        const expectedNonce = pendingGoogleNonceRef.current || undefined;
+        pendingGoogleNonceRef.current = null;
         setBusy("google");
-        signInWithGoogle(idToken || accessToken || undefined)
+        signInWithGoogle(idToken, undefined, undefined, undefined, expectedNonce)
           .then(() => navigate(returnTo, { replace: true }))
           .catch((err) => setError(authError(err)))
           .finally(() => {
@@ -112,9 +125,13 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     function handleOAuthMessage(event: MessageEvent) {
       if (event.origin !== window.location.origin) return;
       if (event.data?.type === "GOOGLE_AUTH_SUCCESS") {
-        const { id_token, access_token } = event.data;
+        const { id_token } = event.data;
+        if (!id_token || processedGoogleTokens.has(id_token)) return;
+        processedGoogleTokens.add(id_token);
+        const expectedNonce = pendingGoogleNonceRef.current || undefined;
+        pendingGoogleNonceRef.current = null;
         setBusy("google");
-        signInWithGoogle(id_token || access_token)
+        signInWithGoogle(id_token, undefined, undefined, undefined, expectedNonce)
           .then(() => navigate(returnTo, { replace: true }))
           .catch((err) => setError(authError(err)))
           .finally(() => setBusy(null));
@@ -124,36 +141,7 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     return () => window.removeEventListener("message", handleOAuthMessage);
   }, [navigate, returnTo, signInWithGoogle]);
 
-  // Attempt to initialize Google One Tap if SDK is present
-  useEffect(() => {
-    if (!authProviders?.google_client_id) return;
-    const clientId = authProviders.google_client_id;
-
-    if (window.google?.accounts?.id) {
-      try {
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: async (response: GoogleCredentialResponse) => {
-            if (response.credential) {
-              setBusy("google");
-              try {
-                await signInWithGoogle(response.credential);
-                navigate(returnTo, { replace: true });
-              } catch (err) {
-                setError(authError(err));
-              } finally {
-                setBusy(null);
-              }
-            }
-          },
-          auto_select: false,
-        });
-        window.google.accounts.id.prompt();
-      } catch {
-        // Graceful non-blocking fallback
-      }
-    }
-  }, [authProviders, navigate, returnTo, signInWithGoogle]);
+  // Note: server-issued nonces are fetched on-demand in handleGoogleSignIn() so page loads do not consume auth rate-limit budget.
 
   if (loading) return null;
   if (authenticated) return <Navigate to={returnTo} replace />;
@@ -167,11 +155,9 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     navigate(next === "register" ? "/register" : "/login", { replace: true, state: location.state });
   }
 
-  function launchOfficialGoogleOAuthPopup(clientId: string) {
+  function launchOfficialGoogleOAuthPopup(clientId: string, nonce: string) {
     const redirectUri = window.location.origin + "/login";
-    const scope = encodeURIComponent("openid email profile");
-    const nonce = Date.now().toString();
-    const oauthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token%20id_token&scope=${scope}&nonce=${nonce}&prompt=select_account`;
+    const oauthUrl = buildGoogleOAuthUrl(clientId, redirectUri, nonce);
 
     const width = 500;
     const height = 620;
@@ -180,58 +166,24 @@ export default function LoginPage({ initialMode }: { initialMode?: "login" | "re
     window.open(oauthUrl, "GoogleSignIn", `width=${width},height=${height},top=${top},left=${left},menubar=no,toolbar=no,status=no`);
   }
 
-  function handleGoogleSignIn() {
+  async function handleGoogleSignIn() {
     setError(null);
     setSuccess(null);
-    const clientId = authProviders?.google_client_id || "214533963864-o8mam6303kmbbgsd7lakjvhvhrnc5p5c.apps.googleusercontent.com";
-
-    // 1. Try Google Identity Services OAuth 2.0 Token Client
-    if (window.google?.accounts?.oauth2) {
-      try {
-        const tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: "openid email profile",
-          callback: async (tokenResponse) => {
-            if (tokenResponse?.error) {
-              setError(`Google authentication failed: ${tokenResponse.error}`);
-              return;
-            }
-            if (tokenResponse?.access_token) {
-              setBusy("google");
-              try {
-                let userEmail: string | undefined;
-                let userName: string | undefined;
-                try {
-                  const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-                    headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-                  });
-                  if (res.ok) {
-                    const info = await res.json();
-                    if (info.email) userEmail = info.email;
-                    if (info.name) userName = info.name;
-                  }
-                } catch {
-                  // Fallback without userinfo
-                }
-                await signInWithGoogle(tokenResponse.access_token, undefined, userEmail, userName);
-                navigate(returnTo, { replace: true });
-              } catch (err) {
-                setError(authError(err));
-              } finally {
-                setBusy(null);
-              }
-            }
-          },
-        });
-        tokenClient.requestAccessToken({ prompt: "select_account" });
-        return;
-      } catch (err) {
-        console.warn("Falling back to OAuth popup window", err);
-      }
+    if (!authProviders?.google || !authProviders?.google_client_id || authProviders.is_placeholder_client_id) {
+      setError("Google Sign-In is not configured on this server.");
+      return;
     }
-
-    // 2. Fallback: Open official Google accounts.google.com OAuth popup window
-    launchOfficialGoogleOAuthPopup(clientId);
+    const clientId = authProviders.google_client_id;
+    setBusy("google");
+    try {
+      const { nonce } = await api.googleNonce();
+      pendingGoogleNonceRef.current = nonce;
+      launchOfficialGoogleOAuthPopup(clientId, nonce);
+      setBusy(null);
+    } catch (err) {
+      setBusy(null);
+      setError(authError(err));
+    }
   }
 
   async function submitLogin(event: FormEvent) {

@@ -56,6 +56,40 @@ NYSE_SECTORS: dict[str, str] = {
     "XOM": "Energy",
 }
 
+BSE_UNIVERSE: dict[str, str] = {
+    "TATASTEEL": "Tata Steel Limited",
+    "HCLTECH": "HCL Technologies Limited",
+    "TECHM": "Tech Mahindra Limited",
+    "M&M": "Mahindra & Mahindra Limited",
+    "BAJAJ-AUTO": "Bajaj Auto Limited",
+    "HAL": "Hindustan Aeronautics Limited",
+    "BEL": "Bharat Electronics Limited",
+    "DMART": "Avenue Supermarts Limited",
+    "TRENT": "Trent Limited",
+    "JSWSTEEL": "JSW Steel Limited",
+    "NTPC": "NTPC Limited",
+    "ONGC": "Oil and Natural Gas Corporation Limited",
+    "RELIANCE": "Reliance Industries Limited",
+    "TCS": "Tata Consultancy Services Limited",
+}
+
+BSE_SECTORS: dict[str, str] = {
+    "TATASTEEL": "Basic Materials",
+    "HCLTECH": "Technology",
+    "TECHM": "Technology",
+    "M&M": "Consumer Cyclical",
+    "BAJAJ-AUTO": "Consumer Cyclical",
+    "HAL": "Industrials",
+    "BEL": "Industrials",
+    "DMART": "Consumer Defensive",
+    "TRENT": "Consumer Cyclical",
+    "JSWSTEEL": "Basic Materials",
+    "NTPC": "Utilities",
+    "ONGC": "Energy",
+    "RELIANCE": "Energy",
+    "TCS": "Technology",
+}
+
 MARKET_REGISTRY: dict[str, dict[str, Any]] = {
     "NSE": {
         "code": "NSE",
@@ -81,11 +115,11 @@ MARKET_REGISTRY: dict[str, dict[str, Any]] = {
         "close_buffer_minutes": 30,
         "yahoo_suffix": ".BO",
         "status": "supported",
-        "tickers_count": len(UNIVERSE),
+        "tickers_count": len(BSE_UNIVERSE),
         "reason": None,
         "news_locale": {"hl": "en-IN", "gl": "IN", "ceid": "IN:en", "query_label": "BSE stock"},
-        "universe": UNIVERSE,
-        "sector_map": SECTOR_BY_TICKER,
+        "universe": BSE_UNIVERSE,
+        "sector_map": BSE_SECTORS,
     },
     "NASDAQ": {
         "code": "NASDAQ",

@@ -24,6 +24,37 @@ const Limits = ({ items }: { items: string[] }) =>
     </div>
   ) : null;
 
+function AdvisoryMlCard({
+  title,
+  items,
+  note,
+}: {
+  title: string;
+  items: { label: string; value: string }[];
+  note?: string;
+}) {
+  if (!items.length) return null;
+  return (
+    <div className="mt-4 rounded-xl border border-blue-200/70 bg-blue-50/40 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">{title}</span>
+        <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+          Advisory ML · Non-Overriding
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 text-xs">
+        {items.map((it) => (
+          <div key={it.label} className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">{it.label}</div>
+            <div className="mt-0.5 font-mono font-bold text-slate-800">{it.value}</div>
+          </div>
+        ))}
+      </div>
+      {note && <p className="mt-2 text-[11px] text-slate-500">{note}</p>}
+    </div>
+  );
+}
+
 // ============================================================================
 // PANEL 4: FUNDAMENTAL ANALYSIS
 // ============================================================================
@@ -119,7 +150,9 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
             </div>
             <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
               <span className="text-[11px] font-semibold text-slate-500">Cash Conversion</span>
-              <div className="mt-0.5 text-lg font-bold text-navy-900">{num(data.metrics.cash_conversion ?? null)}</div>
+              <div className="mt-0.5 text-lg font-bold text-navy-900">
+                {data.metrics.cash_conversion != null ? `${num(data.metrics.cash_conversion)}x` : "n/a"}
+              </div>
             </div>
           </div>
           {data.valuation_basis && (
@@ -295,6 +328,29 @@ export function FundamentalsPanel({ data, limitations }: { data: FundamentalData
           </div>
         )}
 
+        {data.model_insights && (
+          <AdvisoryMlCard
+            title="M3 Fundamental ML & Scoring Insights"
+            items={[
+              ...(data.model_insights.weighted_health_score?.score != null
+                ? [{ label: "Health Score", value: `${Number(data.model_insights.weighted_health_score.score).toFixed(1)}/100` }]
+                : []),
+              ...(data.model_insights.anomaly_detection?.status === "computed"
+                ? [
+                    { label: "Peer Cohort Size", value: String(data.model_insights.anomaly_detection.cohort_size) },
+                    {
+                      label: "Isolation Forest",
+                      value: data.model_insights.anomaly_detection.is_statistical_outlier
+                        ? `Outlier (${data.model_insights.anomaly_detection.rarity_score})`
+                        : `Normal (${data.model_insights.anomaly_detection.rarity_score})`,
+                    },
+                  ]
+                : []),
+            ]}
+            note={data.model_insights.distress_ml?.reason}
+          />
+        )}
+
         <Limits items={limitations} />
       </div>
     </div>
@@ -395,7 +451,7 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
               ].map(([lbl, val]) => (
                 <div key={lbl as string} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
                   <span className="text-xs text-slate-500">{lbl}</span>
-                  <div className={`text-base font-bold ${(val as number) >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                  <div className={`text-base font-bold ${val == null ? "text-slate-500" : (val as number) >= 0 ? "text-emerald-700" : "text-red-700"}`}>
                     {pct(val as number)}
                   </div>
                 </div>
@@ -462,6 +518,29 @@ export function TechnicalPanel({ data, limitations }: { data: TechnicalData; lim
             {data.disclaimer || "Technical indicators describe historical market conditions and are not predictions."}
           </p>
         </div>
+
+        {data.model_insights?.status === "computed" && (
+          <AdvisoryMlCard
+            title="M4 Technical ML Insights"
+            items={[
+              {
+                label: "Completed-Window Regime",
+                value: String(data.model_insights.regime_classification?.regime ?? "—"),
+              },
+              {
+                label: "Ridge 20D Projection",
+                value: `${data.model_insights.ridge_projection_20d?.projected_price ?? "—"} (${
+                  Number(data.model_insights.ridge_projection_20d?.projected_change_pct ?? 0) >= 0 ? "+" : ""
+                }${data.model_insights.ridge_projection_20d?.projected_change_pct ?? 0}%)`,
+              },
+              {
+                label: "Annualized Volatility",
+                value: `${data.model_insights.ridge_projection_20d?.annualized_vol_pct ?? "—"}%`,
+              },
+            ]}
+            note={data.model_insights.regime_classification?.benchmark_ref}
+          />
+        )}
 
         <Limits items={limitations} />
       </div>
@@ -567,8 +646,22 @@ export function NewsPanel({ data, limitations }: { data: NewsData; limitations: 
                         >
                           {n.title}
                         </a>
-                        <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-400">
                           <span>{shortDate(n.published_at)}</span>
+                          {n.publisher && (
+                            <>
+                              <span>·</span>
+                              <span>{n.publisher}</span>
+                            </>
+                          )}
+                          {n.source_tier && (
+                            <>
+                              <span>·</span>
+                              <span className={n.source_tier === "official" ? "font-semibold text-emerald-700" : ""}>
+                                {n.source_tier === "official" ? "Official" : "Secondary"}
+                              </span>
+                            </>
+                          )}
                           {n.event_type && (
                             <>
                               <span>·</span>
@@ -598,6 +691,26 @@ export function NewsPanel({ data, limitations }: { data: NewsData; limitations: 
             </div>
           )}
         </div>
+
+        {data.model_insights?.status === "computed" && (
+          <AdvisoryMlCard
+            title="M5 News Sentiment ML (Multinomial NB)"
+            items={[
+              { label: "ML Signal", value: String(data.model_insights.ml_signal ?? "—").toUpperCase() },
+              {
+                label: "ML Counts (+ / 0 / -)",
+                value: `${data.model_insights.counts?.positive ?? 0} / ${data.model_insights.counts?.neutral ?? 0} / ${data.model_insights.counts?.negative ?? 0}`,
+              },
+              {
+                label: "Baseline Agreement",
+                value: data.model_insights.agreement_with_baseline_pct != null
+                  ? `${data.model_insights.agreement_with_baseline_pct}%`
+                  : "—",
+              },
+            ]}
+            note={data.model_insights.benchmark_ref}
+          />
+        )}
 
         <Limits items={limitations} />
       </div>
@@ -717,6 +830,29 @@ export function RiskPanel({ data, limitations }: { data: RiskData; limitations: 
               ))}
             </ul>
           </div>
+        )}
+
+        {data.model_insights?.status === "computed" && (
+          <AdvisoryMlCard
+            title="M6 Tail-Risk Anomaly Insights"
+            items={[
+              {
+                label: "20D Window Anomaly",
+                value: data.model_insights.tail_anomaly?.is_tail_outlier
+                  ? `Outlier (${data.model_insights.tail_anomaly?.tail_anomaly_score})`
+                  : `Normal (${data.model_insights.tail_anomaly?.tail_anomaly_score})`,
+              },
+              {
+                label: "95% Daily Tail Loss",
+                value: `${data.model_insights.tail_anomaly?.historical_tail_loss_95_daily_pct ?? "—"}%`,
+              },
+              {
+                label: "Windows Evaluated",
+                value: String(data.model_insights.tail_anomaly?.window_count ?? "—"),
+              },
+            ]}
+            note={data.model_insights.credit_default_ml?.benchmark_ref}
+          />
         )}
 
         <Limits items={limitations} />

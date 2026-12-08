@@ -8,14 +8,16 @@ from app.agents.base import AgentContext, ClaimBuilder
 from app.data.markets import get_market, get_market_universe
 from app.models import SourceDocument
 from app.schemas.agents import AgentResult, AgentStatus, NewsItem, NewsOutput, Signal
-from app.services.market_data import normalize_ticker
+from app.services.market_data import ProviderError, normalize_ticker
+from app.services.sec_edgar import SecEdgarProvider
 
 MAX_AGE_DAYS = 30
 EVENT_KEYWORDS = {
-    "earnings": ("earnings", "results", "profit", "revenue", "quarter", "q1", "q2", "q3", "q4", "margin", "nii", "income"),
+    "leadership": ("ceo", "cfo", "chief executive", "chief financial", "managing director", "chairman", "resign", "resignation", "appointed", "appointment"),
+    "earnings": ("earnings", "results", "profit", "revenue", "quarter", "q1", "q2", "q3", "q4", "margin", "nii", "income", "10-k", "10-q"),
     "acquisition": ("acquire", "acquisition", "merger", "takeover", "buyout"),
     "ownership_change": ("stake", "stake sale", "stake-sale", "bulk deal", "bulk deals", "block deal", "block deals"),
-    "regulatory": ("sebi", "rbi", "regulator", "penalty", "fine", "probe", "investigation", "ban", "tax notice"),
+    "regulatory": ("sebi", "rbi", "sec", "regulator", "penalty", "fine", "probe", "investigation", "ban", "tax notice", "8-k"),
 }
 
 # Compiled with word boundaries so "bank" does not match "ban", "refine" does not match "fine", etc.
@@ -81,6 +83,13 @@ PRICE_VERB_RE = re.compile(
 )
 PRICE_QUANT_OR_TIMEFRAME_RE = re.compile(
     r"\d[\d.,]*\s*%|(?:[₹\$]|rs\.?|inr)\s*[\d.,]+|\b(?:sessions?|straight\s+session|weeks?|week['’]s|intraday|day|close|high|low|levels?)\b|\bprice\s+action\b",
+    re.IGNORECASE,
+)
+
+SPECULATION_RE = re.compile(
+    r"\b(?:rumou?rs?|speculat(?:e|es|ed|ing|ion)|unconfirmed|chatter|buzz|"
+    r"may\s+(?:acquire|merge|announce|buy)|could\s+(?:acquire|merge|announce|buy)|"
+    r"expected\s+to|preview)\b",
     re.IGNORECASE,
 )
 
@@ -175,8 +184,27 @@ class NewsAgent:
         else:
             articles = ctx.news.fetch(query, limit=15)  # ProviderError propagates (supervisor retries)
 
+        extra_limitations: list[str] = []
+        filings_articles: list = []
+        if ctx.market_code in ("NASDAQ", "NYSE"):
+            filings_provider = ctx.filings
+            if filings_provider is None and getattr(ctx.news, "name", "") == "google-news-rss":
+                filings_provider = SecEdgarProvider()
+            if filings_provider is not None and hasattr(filings_provider, "fetch_filings"):
+                try:
+                    filings_articles = filings_provider.fetch_filings(ticker, limit=5)
+                except ProviderError as exc:
+                    extra_limitations.append(f"Official SEC EDGAR filings unavailable: {exc}")
+        else:
+            extra_limitations.append(
+                f"Official exchange announcement feed is not integrated for {ctx.market_code}; using permitted secondary news"
+            )
+
+        # Official filings first so they take precedence in source ordering
+        combined_articles = list(filings_articles) + list(articles)
+
         seen, kept, excluded_non_articles = set(), [], 0
-        for a in articles:
+        for a in combined_articles:
             key = a.url or a.title
             pub = a.published_at
             if pub is not None and pub.tzinfo is None:
@@ -189,7 +217,7 @@ class NewsAgent:
                 continue
             kept.append(a)
         if not kept:
-            limitations = [f"No news found for {ticker} in the last {MAX_AGE_DAYS} days"]
+            limitations = [f"No news found for {ticker} in the last {MAX_AGE_DAYS} days"] + extra_limitations
             if excluded_non_articles:
                 limitations.append(f"{excluded_non_articles} items excluded as non-article pages")
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
@@ -202,30 +230,103 @@ class NewsAgent:
             labels = ["neutral"] * len(scored)
         labels_by_index = {i: label for (i, _), label in zip(scored, labels)}
         b, items = ClaimBuilder(self.name), []
+        corporate_events: list[dict] = []
+        cluster_map: dict[str, dict] = {}
+        material_event_types = {"earnings", "acquisition", "ownership_change", "regulatory", "leadership"}
         for i, a in enumerate(kept):
             label = labels_by_index.get(i, "neutral")
+            is_official = (a.publisher or "").upper() == "SEC EDGAR"
+            source_tier = "official" if is_official else "secondary"
+            confidence = 0.95 if is_official else 0.75
+            ev_type = event_type(a.title, company, ticker)
             h = article_hash(a.title, a.url, a.published_at)
             source_document_id = None
             if ctx.task_id is not None:
                 source_document = SourceDocument(
-                    task_id=ctx.task_id, source_type="news", title=a.title, source_url=a.url,
-                    published_at=a.published_at, retrieved_at=now, content_hash=h,
-                    content_excerpt=f"{a.title} {a.snippet}".strip())
+                    task_id=ctx.task_id,
+                    source_type="announcement" if is_official else "news",
+                    title=a.title,
+                    source_url=a.url,
+                    published_at=a.published_at,
+                    retrieved_at=now,
+                    content_hash=h,
+                    content_excerpt=f"{a.title} {a.snippet}".strip(),
+                )
                 ctx.db.add(source_document)
                 ctx.db.flush()
                 source_document_id = source_document.source_id
-            date = a.published_at.date().isoformat() if a.published_at else "undated"
-            b.fact(f"{date}: {a.title}", h, a.title, url=a.url, source_document_id=source_document_id)
-            items.append(NewsItem(title=a.title, url=a.url, published_at=a.published_at, sentiment=label,
-                                  event_type=event_type(a.title, company, ticker), content_hash=h))
+            date_str = a.published_at.date().isoformat() if a.published_at else "undated"
+            cid = b.fact(
+                f"{date_str}: {a.title}",
+                h,
+                a.title,
+                url=a.url,
+                source_document_id=source_document_id,
+                reporting_period=date_str,
+                retrieved_at=now.isoformat(),
+            )
+            items.append(
+                NewsItem(
+                    title=a.title,
+                    url=a.url,
+                    published_at=a.published_at,
+                    sentiment=label,
+                    event_type=ev_type,
+                    content_hash=h,
+                    publisher=a.publisher,
+                    source_tier=source_tier,
+                    confidence=confidence,
+                )
+            )
+            if ev_type in material_event_types:
+                is_speculative = bool(SPECULATION_RE.search(a.title or ""))
+                ev_conf = 0.40 if is_speculative else confidence
+                ev_status = (
+                    "unconfirmed_speculative"
+                    if is_speculative
+                    else ("official_confirmed" if is_official else "secondary_reported")
+                )
+                corporate_events.append({
+                    "event_type": ev_type,
+                    "title": a.title,
+                    "event_date": date_str,
+                    "retrieved_at": now.isoformat(),
+                    "publisher": a.publisher,
+                    "source_tier": source_tier,
+                    "source_url": a.url,
+                    "sentiment": label,
+                    "confidence": ev_conf,
+                    "verification_status": ev_status,
+                    "is_speculative": is_speculative,
+                    "claim_id": cid,
+                })
+            norm_title = re.sub(r"[^a-z0-9 ]+", "", (a.title or "").lower()).strip()
+            if norm_title:
+                cluster = cluster_map.setdefault(norm_title, {
+                    "narrative": a.title,
+                    "event_type": ev_type,
+                    "count": 0,
+                    "sources": [],
+                    "has_official": False,
+                })
+                cluster["count"] += 1
+                cluster["sources"].append(a.url)
+                if is_official:
+                    cluster["has_official"] = True
         if ctx.task_id is not None:
             ctx.db.commit()
+
+        event_timeline = sorted(
+            corporate_events,
+            key=lambda e: (e["event_date"] == "undated", e["event_date"], 0 if e["source_tier"] == "official" else 1),
+        )
+        narrative_clusters = [c for c in cluster_map.values() if c["count"] > 1]
 
         scored_labels = list(labels_by_index.values())
         pos, neg = scored_labels.count("positive"), scored_labels.count("negative")
         net = (pos - neg) / len(scored_labels) if scored_labels else 0
         signal = Signal.bullish if net >= 0.3 else Signal.bearish if net <= -0.3 else Signal.neutral
-        limitations = ["Sentiment labels are AI-classified from headlines and snippets, not full articles"]
+        limitations = ["Sentiment labels are AI-classified from headlines and snippets, not full articles"] + extra_limitations
         if excluded_non_articles:
             limitations.append(f"{excluded_non_articles} items excluded as non-article pages")
         price_commentary_count = sum(item.event_type == "price_commentary" for item in items)
@@ -242,14 +343,32 @@ class NewsAgent:
                 "Name matching may misattribute headlines where a name fragment (e.g. 'L&T') "
                 "refers to a fund or index constituent rather than the researched company."
             )
-        for ev in ("earnings", "acquisition", "regulatory", "ownership_change"):
+        for ev in ("earnings", "acquisition", "regulatory", "ownership_change", "leadership"):
             sent = {i.sentiment for i in items if i.event_type == ev}
             if {"positive", "negative"} <= sent:
                 limitations.append(f"Conflicting reports on {ev} events: both positive and negative coverage")
+        spec_count = sum(1 for ev in corporate_events if ev.get("is_speculative"))
+        if spec_count:
+            limitations.append(
+                f"{spec_count} corporate-event item(s) contain speculative or rumour wording and are flagged as unconfirmed"
+            )
         summary = ctx.llm.summarize(self.name, {"headlines reviewed": str(len(items)), "positive": str(pos),
                                                 "negative": str(neg),
                                                 "neutral": str(len(scored_labels) - pos - neg)})
         b.interpret(summary, key="summary")
-        out = NewsOutput(items=items, signal=signal, summary=summary)
+        from app.algorithms.live_ml import news_ml_sentiment_insights
+
+        scored_titles = [items[idx].title for idx in sorted(labels_by_index.keys()) if idx < len(items)]
+        news_ml = news_ml_sentiment_insights(scored_titles, scored_labels)
+
+        out = NewsOutput(
+            items=items,
+            signal=signal,
+            summary=summary,
+            corporate_events=corporate_events,
+            event_timeline=event_timeline,
+            narrative_clusters=narrative_clusters,
+            model_insights=news_ml,
+        )
         return AgentResult(agent=self.name, status=AgentStatus.success, data=out.model_dump(mode="json"),
                            claims=b.claims, limitations=limitations)

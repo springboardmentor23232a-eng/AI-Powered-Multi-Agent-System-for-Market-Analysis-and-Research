@@ -17,6 +17,14 @@ NEGATIVE = ("fall", "drop", "loss", "probe", "penalty", "downgrade", "fraud", "s
             "plunge", "ban", "fine", "miss", "slide", "investigation")
 
 
+_NEGATION_PREFIX = r"(?:\b(?:not|no|never|without|fails?\s+to|failed\s+to)\s+)"
+_INFLECT = r"(?:s|es|ed|ing)?"
+_POS_RE = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in POSITIVE) + r")" + _INFLECT + r"\b", re.IGNORECASE)
+_NEG_RE = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in NEGATIVE) + r")" + _INFLECT + r"\b", re.IGNORECASE)
+_NEGATED_POS_RE = re.compile(_NEGATION_PREFIX + r"(?:" + "|".join(re.escape(w) for w in POSITIVE) + r")" + _INFLECT + r"\b", re.IGNORECASE)
+_NEGATED_NEG_RE = re.compile(_NEGATION_PREFIX + r"(?:" + "|".join(re.escape(w) for w in NEGATIVE) + r")" + _INFLECT + r"\b", re.IGNORECASE)
+
+
 class LLMClient(Protocol):
     tokens_used: int
 
@@ -37,9 +45,14 @@ class TemplateLLM:
     def classify_sentiment(self, headlines: list[str]) -> list[str]:
         out = []
         for h in headlines:
-            low = h.lower()
-            pos = sum(w in low for w in POSITIVE)
-            neg = sum(w in low for w in NEGATIVE)
+            text = (h or "").strip()
+            if not text:
+                out.append("neutral")
+                continue
+            negated_pos = len(_NEGATED_POS_RE.findall(text))
+            negated_neg = len(_NEGATED_NEG_RE.findall(text))
+            pos = len(_POS_RE.findall(text)) - negated_pos + negated_neg
+            neg = len(_NEG_RE.findall(text)) - negated_neg + negated_pos
             out.append("positive" if pos > neg else "negative" if neg > pos else "neutral")
         return out
 

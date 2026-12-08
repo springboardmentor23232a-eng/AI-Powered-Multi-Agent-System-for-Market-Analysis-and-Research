@@ -162,10 +162,60 @@ class TechnicalAgent:
             "macd_histogram": _clean(mac_df["histogram"]),
             "rolling_vol20": rolling_vol,
         }
+        volumes = [float(r.get("volume") or 0.0) for r in rows]
+        vol_regime = b.calc(
+            "Trailing 20-session volatility regime",
+            "volatility_regime",
+            {**v, "window": 20},
+            "volatility_regime",
+            methodology="20-session annualised log-return std vs full-window baseline",
+            reporting_period=f"{len(closes)}d",
+        )
+        vp_div = b.calc(
+            "20-session volume-price behaviour",
+            "volume_price_divergence",
+            {"closes": closes, "volumes": volumes, "lookback": 20},
+            "volume_price_divergence",
+            methodology="20-session price return vs 5d/15d average volume ratio",
+            reporting_period="20d",
+        )
+        sr_levels = b.calc(
+            "90-session historical support and resistance",
+            "support_resistance_levels",
+            {**v, "lookback": 90},
+            "support_resistance",
+            methodology="trailing min/max close over up to 90 sessions",
+            reporting_period=f"{min(len(closes), 90)}d",
+        )
+        unusual_moves = []
+        if len(closes) >= 21:
+            rets = [(closes[idx] / closes[idx - 1]) - 1.0 for idx in range(1, len(closes)) if closes[idx - 1] > 0]
+            if len(rets) >= 20:
+                mean_r = sum(rets) / len(rets)
+                std_r = (sum((x - mean_r) ** 2 for x in rets) / (len(rets) - 1)) ** 0.5
+                if std_r > 0:
+                    for idx in range(1, len(closes)):
+                        r_day = (closes[idx] / closes[idx - 1]) - 1.0 if closes[idx - 1] > 0 else 0.0
+                        if abs(r_day - mean_r) >= 3.0 * std_r:
+                            unusual_moves.append({"date": dates[idx], "return": round(r_day, 4)})
+        market_behaviour = {
+            "volatility_regime": vol_regime,
+            "volume_price_divergence": vp_div,
+            "support_resistance": sr_levels,
+            "unusual_moves": unusual_moves[-5:],
+            "observation_sessions": len(closes),
+        }
+
+        from app.algorithms.live_ml import technical_ml_insights
+
+        tech_ml = technical_ml_insights(closes, volumes)
+
         out = TechnicalOutput(
             indicators=ind, conditions=conditions, signal=signal, summary=summary, chart=chart,
             trend_label=trend_label, sections_summary=sections_summary,
             condition_results=condition_results, disclaimer=disclaimer,
+            market_behaviour=market_behaviour,
+            model_insights=tech_ml,
         )
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "claim_ids": b.index}, claims=b.claims,

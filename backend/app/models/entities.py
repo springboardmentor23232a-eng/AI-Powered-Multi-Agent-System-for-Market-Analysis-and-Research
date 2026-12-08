@@ -105,10 +105,11 @@ class ResearchReport(Base):
 
 class SavedStock(Base):
     __tablename__ = "saved_stocks"
-    __table_args__ = (UniqueConstraint("user_id", "ticker", name="uq_saved_user_ticker"),)
+    __table_args__ = (UniqueConstraint("user_id", "ticker", "market", name="uq_saved_user_ticker_market"),)
     saved_stock_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=_uuid)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.user_id"), index=True)
     ticker: Mapped[str] = mapped_column(String(32))
+    market: Mapped[str] = mapped_column(String(16), default="NSE", server_default="NSE")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

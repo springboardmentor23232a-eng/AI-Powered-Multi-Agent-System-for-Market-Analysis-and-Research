@@ -1,6 +1,8 @@
 import secrets
+import threading
+import time
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,30 @@ from app.models import User
 from app.schemas.research import GoogleAuthRequest, LoginRequest, RegisterRequest, TokenResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_NONCE_TTL_SECONDS = 600
+_NONCE_LOCK = threading.Lock()
+_PENDING_NONCES: dict[str, float] = {}
+
+
+def _issue_google_nonce() -> str:
+    now = time.monotonic()
+    nonce = secrets.token_urlsafe(32)
+    with _NONCE_LOCK:
+        expired = [k for k, exp in _PENDING_NONCES.items() if exp <= now]
+        for k in expired:
+            del _PENDING_NONCES[k]
+        _PENDING_NONCES[nonce] = now + _NONCE_TTL_SECONDS
+    return nonce
+
+
+def _consume_google_nonce(nonce: str | None) -> bool:
+    if not nonce:
+        return False
+    now = time.monotonic()
+    with _NONCE_LOCK:
+        exp = _PENDING_NONCES.pop(nonce, None)
+    return exp is not None and exp > now
 
 
 def set_auth_cookies(response: Response, token: str) -> str:
@@ -65,54 +91,75 @@ def login(body: LoginRequest, response: Response, db: Session = Depends(get_db))
     return TokenResponse(access_token=token, csrf_token=csrf)
 
 
-@router.post("/google", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
-def google_auth(body: GoogleAuthRequest, response: Response, db: Session = Depends(get_db)):
-    if not settings.google_client_id:
+@router.post("/google/nonce", dependencies=[Depends(auth_rate_limit)])
+def create_google_nonce(response: Response):
+    cid = (settings.google_client_id or "").strip()
+    if not cid or cid.startswith("dev-") or "placeholder" in cid.lower():
         raise HTTPException(
             status.HTTP_501_NOT_IMPLEMENTED,
             "Google Sign-In is not configured on this server. Please configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.",
         )
-    if not body.id_token and not body.code and not body.email:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google credential (id_token or code) is required")
+    nonce = _issue_google_nonce()
+    response.set_cookie(
+        key="google_oauth_nonce",
+        value=nonce,
+        max_age=_NONCE_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=settings.is_production,
+        path="/",
+    )
+    return {"nonce": nonce}
 
-    # In production/live deployment with GOOGLE_CLIENT_ID configured, verify token payload.
-    # In development or mock token flows, extract email and name from token or request body:
-    email = "google.analyst@example.com"
-    full_name = "Google Analyst"
 
-    if body.email:
-        email = str(body.email).strip().lower()
-    if body.name:
-        full_name = str(body.name).strip()
+@router.post("/google", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)])
+def google_auth(
+    body: GoogleAuthRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+    google_oauth_nonce: str | None = Cookie(default=None),
+):
+    cid = (settings.google_client_id or "").strip()
+    if not cid or cid.startswith("dev-") or "placeholder" in cid.lower():
+        raise HTTPException(
+            status.HTTP_501_NOT_IMPLEMENTED,
+            "Google Sign-In is not configured on this server. Please configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.",
+        )
+    if not body.id_token:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Google id_token is required")
+    if not body.nonce:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google login nonce is required")
+    if not google_oauth_nonce:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing Google login nonce cookie")
+    if google_oauth_nonce != body.nonce:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid Google login nonce binding")
+    if not _consume_google_nonce(body.nonce):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid, expired, or replayed Google login nonce")
+    response.delete_cookie(key="google_oauth_nonce", path="/", samesite="lax")
 
-    if body.id_token:
-        try:
-            import jwt
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token as google_id_token
 
-            payload = jwt.decode(body.id_token, options={"verify_signature": False})
-            if isinstance(payload, dict):
-                token_email = payload.get("email")
-                if token_email:
-                    email = str(token_email).strip().lower()
-                token_name = payload.get("name")
-                if token_name:
-                    full_name = str(token_name).strip()
-        except Exception:
-            try:
-                import base64
-                import json
+    try:
+        payload = google_id_token.verify_oauth2_token(
+            body.id_token,
+            google_requests.Request(),
+            audience=cid,
+        )
+    except Exception as exc:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired Google ID token") from exc
 
-                raw_str = body.id_token
-                if not raw_str.startswith("{"):
-                    raw_str = base64.b64decode(body.id_token).decode("utf-8")
-                data = json.loads(raw_str)
-                if isinstance(data, dict):
-                    if data.get("email"):
-                        email = str(data["email"]).strip().lower()
-                    if data.get("name"):
-                        full_name = str(data["name"]).strip()
-            except Exception:
-                pass
+    if not isinstance(payload, dict):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid Google ID token payload")
+    if payload.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid Google token issuer")
+    if payload.get("email_verified") is not True or not payload.get("email"):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google account email is not verified")
+    if payload.get("nonce") != body.nonce:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid Google token nonce")
+
+    email = str(payload["email"]).strip().lower()
+    full_name = str(payload.get("name") or email.split("@")[0]).strip()
 
     user = db.scalar(select(User).where(User.email == email))
     if not user:

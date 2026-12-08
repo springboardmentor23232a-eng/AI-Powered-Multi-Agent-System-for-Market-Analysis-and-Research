@@ -81,3 +81,80 @@ def distance_from_extreme(values, mode: str = "high", lookback: int = 252) -> fl
     if ext <= 0:
         return None
     return (float(s.iloc[-1]) - ext) / ext
+
+
+def volatility_regime(values, window: int = 20, trading_days: int = 252) -> dict | None:
+    """Classify recent annualised volatility relative to the trailing baseline."""
+    check_window(window)
+    s = as_series(values).dropna()
+    if len(s) < max(window + 1, 21) or (s <= 0).any():
+        return None
+    log_ret = np.log(s).diff().dropna()
+    recent_vol = float(log_ret.iloc[-window:].std(ddof=1) * np.sqrt(trading_days))
+    base_vol = float(log_ret.std(ddof=1) * np.sqrt(trading_days))
+    ratio = float(recent_vol / base_vol) if base_vol > 0 else 1.0
+    if recent_vol >= 0.40 or ratio >= 1.5:
+        regime = "high"
+    elif recent_vol >= 0.25 or ratio >= 1.2:
+        regime = "elevated"
+    elif recent_vol >= 0.12:
+        regime = "normal"
+    else:
+        regime = "low"
+    return {
+        "regime": regime,
+        "recent_volatility": recent_vol,
+        "baseline_volatility": base_vol,
+        "ratio": ratio,
+    }
+
+
+def volume_price_divergence(closes, volumes, lookback: int = 20) -> dict | None:
+    """Compare trailing price return with recent 5-session vs prior volume."""
+    check_window(lookback)
+    if lookback <= 5:
+        raise ValueError("lookback must exceed 5 sessions")
+    c = as_series(closes).dropna()
+    v = as_series(volumes).dropna()
+    if len(c) != len(v) or len(c) < lookback + 1 or (c <= 0).any() or (v < 0).any():
+        return None
+    start_price = float(c.iloc[-(lookback + 1)])
+    end_price = float(c.iloc[-1])
+    price_change = (end_price / start_price) - 1.0
+    recent_vol = float(v.iloc[-5:].mean())
+    prior_vol = float(v.iloc[-lookback:-5].mean())
+    if prior_vol <= 0:
+        return None
+    volume_ratio = recent_vol / prior_vol
+    if price_change >= 0.03 and volume_ratio <= 0.80:
+        status = "bearish_volume_divergence"
+    elif price_change >= 0.03 and volume_ratio >= 1.20:
+        status = "bullish_accumulation"
+    elif price_change <= -0.03 and volume_ratio >= 1.20:
+        status = "distribution"
+    else:
+        status = "aligned"
+    return {
+        "status": status,
+        "price_change": price_change,
+        "volume_ratio": volume_ratio,
+    }
+
+
+def support_resistance_levels(values, lookback: int = 90) -> dict | None:
+    """Historical support/resistance bounds over the trailing lookback window."""
+    check_window(lookback)
+    s = as_series(values).dropna()
+    if len(s) < 2 or (s <= 0).any():
+        return None
+    w = s.iloc[-lookback:]
+    support = float(w.min())
+    resistance = float(w.max())
+    latest = float(s.iloc[-1])
+    span = resistance - support
+    pos = (latest - support) / span if span > 0 else 0.5
+    return {
+        "support": support,
+        "resistance": resistance,
+        "position_in_range": float(pos),
+    }

@@ -4,8 +4,11 @@ import { currency, fiscalYearRange, formatChange, formatPeerMetric, isTerminal, 
 describe("format helpers", () => {
   it("formats currency and changes correctly", () => {
     expect(currency(3842.5)).toBe("₹3,842.50");
+    expect(currency(182.45, "NASDAQ")).toBe("$182.45");
+    expect(currency(182.45, "NYSE")).toBe("$182.45");
     expect(currency(null)).toBe("—");
     expect(formatChange(45.2, 1.19)).toBe("+₹45.20 (+1.19%)");
+    expect(formatChange(4.5, 2.1, "NASDAQ")).toBe("+$4.50 (+2.10%)");
     expect(formatChange(-12.5, -0.32)).toBe("₹12.50 (-0.32%)");
     expect(formatChange(null, null)).toBe("—");
   });

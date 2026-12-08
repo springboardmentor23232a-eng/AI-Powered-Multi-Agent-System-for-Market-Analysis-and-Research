@@ -60,7 +60,7 @@ class FakeNews:
 
 
 def article(title, days_ago=1, url=None, now=None):
-    now = now or datetime(2026, 11, 2, 12, tzinfo=timezone.utc)
+    now = now or datetime.now(timezone.utc)
     return Article(title=title, url=url or f"https://news.test/{abs(hash(title))}", snippet="snippet text",
                    published_at=now - timedelta(days=days_ago), publisher="Test")
 

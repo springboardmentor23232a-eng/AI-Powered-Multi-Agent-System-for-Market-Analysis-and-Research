@@ -27,6 +27,7 @@ class GoogleAuthRequest(BaseModel):
     code: str | None = None
     email: str | None = None
     name: str | None = None
+    nonce: str | None = None
 
 
 ALLOWED_PERIODS = ("1mo", "3mo", "6mo", "1y", "2y", "5y")

@@ -70,6 +70,7 @@ export interface FundamentalData {
   trend: Record<string, number[]>;
   signal: Signal;
   summary: string;
+  model_insights?: Record<string, any> | null;
 }
 
 export interface ChartSeries {
@@ -109,6 +110,7 @@ export interface TechnicalData {
   signal: Signal;
   summary: string;
   chart: ChartSeries;
+  model_insights?: Record<string, any> | null;
 }
 
 export interface NewsItem {
@@ -117,12 +119,16 @@ export interface NewsItem {
   published_at: string | null;
   sentiment: "positive" | "negative" | "neutral";
   event_type: string | null;
+  publisher?: string | null;
+  source_tier?: string;
+  confidence?: number | null;
 }
 
 export interface NewsData {
   items: NewsItem[];
   signal: Signal;
   summary: string;
+  model_insights?: Record<string, any> | null;
 }
 
 export interface Contradiction {
@@ -140,6 +146,7 @@ export interface RiskData {
   stale_or_missing: string[];
   contradictions: Contradiction[];
   summary: string;
+  model_insights?: Record<string, any> | null;
 }
 
 export interface AgentOutput<T> {
@@ -311,4 +318,48 @@ export interface AuthProvidersResponse {
   google_client_id?: string | null;
   is_placeholder_client_id?: boolean;
   email_password: boolean;
+}
+
+export type EvolutionStatus =
+  | "NEW"
+  | "RESOLVED"
+  | "PERSISTENT"
+  | "WORSENING"
+  | "IMPROVING"
+  | "CHANGED"
+  | "INCOMPARABLE";
+
+export interface EvolutionFinding {
+  dimension: string;
+  name: string;
+  status: EvolutionStatus;
+  before: string | null;
+  after: string | null;
+  detail: string;
+}
+
+export interface ComparisonTaskMeta {
+  task_id: string;
+  created_at: string;
+  completed_at: string | null;
+  status: string;
+  requested_period: string;
+  fiscal_year: number | null;
+  total_claims: number;
+  verified_claims: number;
+  evidence_percent: number;
+  source_count: number;
+  latest_retrieved_at: string | null;
+}
+
+export interface ResearchComparison {
+  has_prior: boolean;
+  ticker: string;
+  market: string;
+  current_task_id?: string;
+  baseline_task?: ComparisonTaskMeta;
+  current_task?: ComparisonTaskMeta;
+  counts: Record<string, number>;
+  incomparability_notes: string[];
+  findings: EvolutionFinding[];
 }

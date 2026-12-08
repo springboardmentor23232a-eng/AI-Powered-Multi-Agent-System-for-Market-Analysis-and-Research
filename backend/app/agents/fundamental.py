@@ -3,6 +3,8 @@ import math
 import logging
 
 from app.agents.base import AgentContext, ClaimBuilder, num, pct
+from app.algorithms.common.dataset import extract_feature_record
+from app.algorithms.fundamental.scoring import altman_z_score, weighted_health_score
 from app.data.markets import get_market_sectors, get_market_universe
 from app.schemas.agents import AgentResult, AgentStatus, FundamentalCriterion, FundamentalOutput, Signal
 from app.services import market_data as md
@@ -132,12 +134,17 @@ def _peer_number(value) -> float | None:
 
 
 def _peer_inputs(
-    ctx: AgentContext, sector: str, fiscal_year: int
-) -> tuple[list[dict], int, int, int, int, int, int]:
-    peers, unavailable, unclassified, missing_fiscal_year, duplicate_fiscal_year, malformed, failed = (
-        [], 0, 0, 0, 0, 0, 0
+    ctx: AgentContext, sector: str, fiscal_year: int, target_currency: str | None = None
+) -> tuple[list[dict], int, int, int, int, int, int, int]:
+    peers, unavailable, unclassified, currency_mismatch, missing_fiscal_year, duplicate_fiscal_year, malformed, failed = (
+        [], 0, 0, 0, 0, 0, 0, 0
     )
     target_sector = sector.strip().casefold()
+    norm_target_currency = (
+        target_currency.strip().casefold()
+        if isinstance(target_currency, str) and target_currency.strip()
+        else None
+    )
     target_ticker = md.normalize_ticker(ctx.ticker)
     univ = get_market_universe(ctx.market_code)
     sectors = get_market_sectors(ctx.market_code)
@@ -156,6 +163,15 @@ def _peer_inputs(
                 continue
             if peer_sector.strip().casefold() != target_sector:
                 unclassified += 1
+                continue
+            peer_currency = profile.get("currency") if isinstance(profile, dict) else None
+            if (
+                norm_target_currency is not None
+                and isinstance(peer_currency, str)
+                and peer_currency.strip()
+                and peer_currency.strip().casefold() != norm_target_currency
+            ):
+                currency_mismatch += 1
                 continue
 
             # Only same-sector peers are persisted as research sources.
@@ -187,7 +203,11 @@ def _peer_inputs(
                 "ticker": ticker,
                 "fiscal_year": fiscal_year,
                 "revenue": _peer_number(current.get("revenue")),
+                "gross_profit": _peer_number(current.get("gross_profit")),
+                "operating_income": _peer_number(current.get("operating_income")),
                 "net_income": _peer_number(current.get("net_income")),
+                "total_assets": _peer_number(current.get("total_assets")),
+                "assets_begin": _peer_number(previous.get("total_assets")),
                 "total_debt": _peer_number(current.get("total_debt")),
                 "total_equity": _peer_number(current.get("total_equity")),
                 "equity_begin": equity_begin,
@@ -199,7 +219,7 @@ def _peer_inputs(
         except Exception:
             logger.exception("Skipping malformed financial data for peer %s", ticker)
             failed += 1
-    return peers, unavailable, unclassified, missing_fiscal_year, duplicate_fiscal_year, malformed, failed
+    return peers, unavailable, unclassified, currency_mismatch, missing_fiscal_year, duplicate_fiscal_year, malformed, failed
 
 
 def _check_fundamental_consistency(annual: list[dict], ref_date: date) -> list[str]:
@@ -353,6 +373,7 @@ class FundamentalAgent:
                                      {"total_debt": cur.get("total_debt"), "total_assets": cur.get("total_assets")}, "debt_to_assets")
         m["fcf_margin"] = b.calc(f"FCF margin FY{fy}", "margin",
                                  {"numerator": cur.get("free_cash_flow"), "revenue": cur.get("revenue")}, "fcf_margin")
+        m["free_cash_flow"] = _peer_number(cur.get("free_cash_flow"))
         m["cash_conversion"] = b.calc(f"Cash conversion FY{fy}", "cash_conversion",
                                       {"operating_cash_flow": cur.get("operating_cash_flow"), "net_income": cur.get("net_income")}, "cash_conversion")
         m["roe"] = b.calc(f"Return on equity FY{fy}", "roe",
@@ -369,16 +390,20 @@ class FundamentalAgent:
         }
 
         sector = profile.get("sector")
-        peer_comparisons, peer_claim_ids, peer_ranks = {}, {}, {}
+        peer_comparisons, peer_claim_ids, peer_ranks, peer_sample_sizes = {}, {}, {}, {}
         if isinstance(sector, str) and sector.strip():
-            (peer_inputs, unavailable_peers, unclassified_peers, missing_peer_fy,
-             duplicate_peer_fy, malformed_peer_records, failed_peers) = _peer_inputs(ctx, sector, fy)
+            (peer_inputs, unavailable_peers, unclassified_peers, currency_mismatch_peers, missing_peer_fy,
+             duplicate_peer_fy, malformed_peer_records, failed_peers) = _peer_inputs(
+                ctx, sector, fy, target_currency=profile.get("currency"))
             if unavailable_peers:
                 limitations.append(
                     f"Peer comparison incomplete: {unavailable_peers} universe ticker(s) could not be retrieved")
             if unclassified_peers:
                 limitations.append(
                     f"Peer comparison incomplete: sector unavailable for {unclassified_peers} universe ticker(s)")
+            if currency_mismatch_peers:
+                limitations.append(
+                    f"Peer comparison incomplete: excluded {currency_mismatch_peers} peer(s) with incompatible reporting currency")
             if missing_peer_fy:
                 limitations.append(
                     f"Peer comparison incomplete: {missing_peer_fy} same-sector peer(s) lack FY{fy} financial data")
@@ -416,6 +441,7 @@ class FundamentalAgent:
                     )
                     if isinstance(rank_val, dict):
                         peer_ranks[metric] = rank_val
+                        peer_sample_sizes[metric] = max(0, int(rank_val["total"]) - 1)
                     if metric == "roe":
                         fallback_count = sum(
                             peer["roe_basis"] == "closing_equity_fallback"
@@ -574,6 +600,131 @@ class FundamentalAgent:
         b.interpret(lev_text, key="summary_leverage", supports=[b.index[k] for k in ("debt_to_equity", "debt_to_assets", "cash_conversion") if k in b.index])
         b.interpret(val_text, key="summary_valuation", supports=[b.index[k] for k in ("pe", "pb", "ps") if k in b.index])
 
+        # Stage 2: Financial Health Intelligence (deterministic, evidence-linked)
+        health_signals: list[dict] = []
+        if cur.get("net_income") is not None and cur["net_income"] > 0:
+            if m.get("cash_conversion") is not None and m["cash_conversion"] < 0.70 and "cash_conversion" in b.index:
+                msg = f"FY{fy} operating cash conversion is {m['cash_conversion']:.2f}x (< 0.70x), indicating accounting profit outpaced operating cash flow."
+                cid = b.interpret(msg, supports=[b.index["cash_conversion"]], key="health_cash_flow_divergence")
+                health_signals.append({
+                    "category": "cash_flow_divergence",
+                    "severity": "warning",
+                    "reporting_period": f"FY{fy}",
+                    "description": msg,
+                    "supporting_claim_ids": [b.index["cash_conversion"]],
+                    "claim_id": cid,
+                })
+            elif cur.get("operating_cash_flow") is not None and cur["operating_cash_flow"] < 0 and "net_margin" in b.index:
+                msg = f"FY{fy} reported positive net income alongside negative operating cash flow."
+                cid = b.interpret(msg, supports=[b.index["net_margin"]], key="health_negative_ocf")
+                health_signals.append({
+                    "category": "cash_flow_divergence",
+                    "severity": "high",
+                    "reporting_period": f"FY{fy}",
+                    "description": msg,
+                    "supporting_claim_ids": [b.index["net_margin"]],
+                    "claim_id": cid,
+                })
+
+        if m.get("net_margin") is not None and m.get("net_margin_prev") is not None and "net_margin" in b.index:
+            nm_delta = m["net_margin"] - m["net_margin_prev"]
+            if nm_delta <= -0.02:
+                msg = f"Net margin contracted by {abs(nm_delta) * 100:.1f} percentage points from FY{py} to FY{fy}."
+                cid = b.interpret(msg, supports=[b.index["net_margin"]], key="health_margin_deterioration")
+                health_signals.append({
+                    "category": "margin_deterioration",
+                    "severity": "warning",
+                    "reporting_period": f"FY{py}-FY{fy}",
+                    "description": msg,
+                    "supporting_claim_ids": [b.index["net_margin"]],
+                    "claim_id": cid,
+                })
+
+        if not financial_services:
+            if m.get("current_ratio") is not None and m["current_ratio"] < 1.0 and "current_ratio" in b.index:
+                msg = f"FY{fy} current ratio is {m['current_ratio']:.2f} (< 1.0x), indicating tight short-term liquidity."
+                cid = b.interpret(msg, supports=[b.index["current_ratio"]], key="health_liquidity_pressure")
+                health_signals.append({
+                    "category": "liquidity_pressure",
+                    "severity": "warning",
+                    "reporting_period": f"FY{fy}",
+                    "description": msg,
+                    "supporting_claim_ids": [b.index["current_ratio"]],
+                    "claim_id": cid,
+                })
+            prev_de = (
+                prev["total_debt"] / prev["total_equity"]
+                if prev.get("total_debt") is not None and prev.get("total_equity") not in (None, 0) and prev["total_equity"] > 0
+                else None
+            )
+            if (
+                m.get("debt_to_equity") is not None
+                and prev_de is not None
+                and m["debt_to_equity"] > prev_de
+                and m.get("interest_coverage") is not None
+                and m["interest_coverage"] < 3.0
+                and "debt_to_equity" in b.index
+                and "interest_coverage" in b.index
+            ):
+                msg = f"FY{fy} debt-to-equity rose to {m['debt_to_equity']:.2f} while interest coverage is {m['interest_coverage']:.2f}x (< 3.0x)."
+                sup = [b.index["debt_to_equity"], b.index["interest_coverage"]]
+                cid = b.interpret(msg, supports=sup, key="health_debt_coverage_warning")
+                health_signals.append({
+                    "category": "debt_liquidity_warning",
+                    "severity": "high",
+                    "reporting_period": f"FY{fy}",
+                    "description": msg,
+                    "supporting_claim_ids": sup,
+                    "claim_id": cid,
+                })
+
+        if (
+            m.get("revenue_growth") is not None
+            and m["revenue_growth"] > 0
+            and m.get("net_income_growth") is not None
+            and m["net_income_growth"] < -0.10
+            and "revenue_growth" in b.index
+            and "net_income_growth" in b.index
+        ):
+            msg = f"Revenue grew {m['revenue_growth'] * 100:.1f}% in FY{fy} while net income declined {abs(m['net_income_growth']) * 100:.1f}%."
+            sup = [b.index["revenue_growth"], b.index["net_income_growth"]]
+            cid = b.interpret(msg, supports=sup, key="health_earnings_quality")
+            health_signals.append({
+                "category": "earnings_quality_divergence",
+                "severity": "warning",
+                "reporting_period": f"FY{py}-FY{fy}",
+                "description": msg,
+                "supporting_claim_ids": sup,
+                "claim_id": cid,
+            })
+
+        from app.algorithms.live_ml import fundamental_cohort_anomaly
+
+        feature_rec = extract_feature_record(
+            ticker=ctx.ticker,
+            market=ctx.market_code,
+            profile=profile,
+            annual=annual,
+            provenance={"source_hash": fin.source.content_hash},
+        )
+        weighted_eval = weighted_health_score(m, sector)
+        altman_eval = altman_z_score(feature_rec.raw_inputs if feature_rec else {}, sector)
+        anomaly_eval = fundamental_cohort_anomaly(ctx.db, ctx.ticker, m, sector)
+        model_insights = {
+            "authoritative_baseline": "deterministic_ratios_and_rule_criteria",
+            "weighted_health_score": weighted_eval,
+            "altman_z_score": altman_eval,
+            "distress_ml": {
+                "status": "blocked",
+                "reason": (
+                    "91.01% ROC-AUC on UCI Polish Bankruptcy (2000-2013); kept experimental and "
+                    "not applied to live NSE/BSE/US equities."
+                ),
+            },
+            "anomaly_detection": anomaly_eval,
+            "feature_availability": feature_rec.feature_availability() if feature_rec else 0.0,
+        }
+
         out = FundamentalOutput(
             metrics={k: v for k, v in m.items()},
             trend={f: [y[f] for y in reversed(annual) if y.get(f) is not None] for f in ("revenue", "net_income")},
@@ -583,6 +734,8 @@ class FundamentalAgent:
             sections_summary=sections_summary,
             valuation_basis=val_basis,
             data_quality_issues=data_quality_issues,
+            health_signals=health_signals,
+            model_insights=model_insights,
         )
         return AgentResult(agent=self.name, status=AgentStatus.success,
                            data={**out.model_dump(mode="json"), "fiscal_year": fy, "claim_ids": b.index,
@@ -597,5 +750,6 @@ class FundamentalAgent:
                                  "company_overview_unavailable": overview_unavailable,
                                  "peer_comparisons": peer_comparisons,
                                  "peer_claim_ids": peer_claim_ids,
-                                 "peer_ranks": peer_ranks}, claims=b.claims,
+                                 "peer_ranks": peer_ranks,
+                                 "peer_sample_sizes": peer_sample_sizes}, claims=b.claims,
                            limitations=limitations)

@@ -17,6 +17,8 @@ class FactEvidence(BaseModel):
     source_document_id: UUID | None = None
     source_url: str | None = None
     quote: str = Field(description="Exact text from the source supporting the claim")
+    reporting_period: str | None = None
+    retrieved_at: str | None = None
 
 
 class CalcEvidence(BaseModel):
@@ -24,6 +26,9 @@ class CalcEvidence(BaseModel):
     function: str = Field(description="Name of the tool in app.tools, e.g. 'rsi'")
     inputs: dict
     result: float | dict | None = None
+    methodology: str | None = None
+    reporting_period: str | None = None
+    unit: str | None = None
 
 
 class InterpretationEvidence(BaseModel):
@@ -34,11 +39,13 @@ class InterpretationEvidence(BaseModel):
 class ClaimDraft(BaseModel):
     """A claim as emitted by an agent, before verification."""
 
+    schema_version: str = "2.0"
     claim_id: str
     agent: str
     type: ClaimType
     text: str
     evidence: FactEvidence | CalcEvidence | InterpretationEvidence
+    limitations: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def evidence_matches_type(self):

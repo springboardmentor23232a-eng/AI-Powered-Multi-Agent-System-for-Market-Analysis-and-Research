@@ -12,9 +12,12 @@ from app.tools import risk as r
 TOOLS = {
     "sma": ind.sma, "ema": ind.ema, "rsi": ind.rsi, "macd": ind.macd,
     "distance_from_extreme": ind.distance_from_extreme,
+    "volatility_regime": ind.volatility_regime,
+    "volume_price_divergence": ind.volume_price_divergence,
+    "support_resistance_levels": ind.support_resistance_levels,
     "condition_check": cond.condition_check,
     "historical_volatility": r.historical_volatility, "max_drawdown": r.max_drawdown,
-    "total_return": r.total_return,
+    "max_drawdown_detail": r.max_drawdown_detail, "total_return": r.total_return,
     "growth_rate": f.growth_rate, "cagr": f.cagr, "margin": f.margin,
     "debt_to_equity": f.debt_to_equity, "roe": f.roe, "eps": f.eps,
     "book_value_per_share": f.book_value_per_share, "pe_ratio": f.pe_ratio, "pb_ratio": f.pb_ratio,

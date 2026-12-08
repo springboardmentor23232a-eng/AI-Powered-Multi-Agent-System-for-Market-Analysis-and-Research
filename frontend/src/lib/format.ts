@@ -5,21 +5,33 @@ export const num = (x: number | null | undefined, digits = 2): string =>
   x === null || x === undefined ? "n/a" : x.toLocaleString("en-IN", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 
 export const formatPeerMetric = (metric: string, value: number): string =>
-  metric === "net_margin" || metric === "roe" ? pct(value) : num(value);
+  ["net_margin", "gross_margin", "operating_margin", "roe", "roa"].includes(metric) ? pct(value) : num(value);
 
 export const fiscalYearRange = (startYear: number | null | undefined, endYear: number | null | undefined): string =>
   startYear == null || endYear == null ? "Unavailable" : `FY${startYear} to FY${endYear}`;
 
 export const shortDate = (iso: string | null | undefined): string => (iso ? iso.slice(0, 10) : "undated");
 
-export const currency = (x: number | null | undefined): string =>
-  x == null ? "—" : `₹${x.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const isUsdMarket = (market?: string | null): boolean =>
+  market === "NASDAQ" || market === "NYSE";
 
-export const formatChange = (change: number | null | undefined, pct: number | null | undefined): string => {
+export const currencySymbol = (market?: string | null): string =>
+  isUsdMarket(market) ? "$" : "₹";
+
+export const currency = (x: number | null | undefined, market?: string | null): string => {
+  if (x == null) return "—";
+  const sym = currencySymbol(market);
+  const locale = isUsdMarket(market) ? "en-US" : "en-IN";
+  return `${sym}${x.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+export const formatChange = (change: number | null | undefined, pct: number | null | undefined, market?: string | null): string => {
   if (change == null) return "—";
   const sign = change > 0 ? "+" : "";
+  const sym = currencySymbol(market);
+  const locale = isUsdMarket(market) ? "en-US" : "en-IN";
   const pctStr = pct != null ? ` (${sign}${pct.toFixed(2)}%)` : "";
-  return `${sign}₹${Math.abs(change).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${pctStr}`;
+  return `${sign}${sym}${Math.abs(change).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${pctStr}`;
 };
 
 export const isTerminal = (status: string): boolean => !["queued", "running"].includes(status);

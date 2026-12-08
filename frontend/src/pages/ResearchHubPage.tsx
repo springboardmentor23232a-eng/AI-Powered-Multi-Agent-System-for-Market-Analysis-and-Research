@@ -39,9 +39,15 @@ const AGENT_PIPELINE = [
   { step: "07", name: "Dossier Synthesizer", desc: "Assembles structured Markdown report with evidence citations" },
 ] as const;
 
+const SUPPORTED_MARKETS = ["NSE", "BSE", "NASDAQ", "NYSE"] as const;
+
 export default function ResearchHubPage() {
   const navigate = useNavigate();
   const [tasks, setTasks] = useState<TaskSummary[]>([]);
+  const [selectedMarket, setSelectedMarket] = useState<string>("NSE");
+  const [universeItems, setUniverseItems] = useState<{ ticker: string; name: string; sector: string }[]>(
+    UNIVERSE_TICKERS.map((x) => ({ ...x })),
+  );
   const [selectedTicker, setSelectedTicker] = useState("TCS");
   const [asOfReplay, setAsOfReplay] = useState("");
   const [launching, setLaunching] = useState(false);
@@ -60,12 +66,25 @@ export default function ResearchHubPage() {
     loadTasks();
   }, [loadTasks]);
 
+  useEffect(() => {
+    api.universe(selectedMarket)
+      .then((res) => {
+        if (res.items.length > 0) {
+          setUniverseItems(res.items);
+          if (!res.items.some((item) => item.ticker === selectedTicker)) {
+            setSelectedTicker(res.items[0].ticker);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [selectedMarket]);
+
   async function handleLaunch() {
     if (!selectedTicker) return;
     setLaunching(true);
     setError(null);
     try {
-      const res = await api.startResearch(selectedTicker, asOfReplay || undefined);
+      const res = await api.startResearch(selectedTicker, asOfReplay || undefined, selectedMarket);
       navigate(`/research/${res.task_id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to launch research workflow");
@@ -111,12 +130,28 @@ export default function ResearchHubPage() {
 
       {/* Launch New Stock Research Card */}
       <div className="rounded-2xl border border-[#282D36] bg-[#111318] p-6 shadow-xl space-y-5">
-        <div className="flex items-center justify-between border-b border-[#282D36] pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#282D36] pb-3">
           <div>
             <h2 className="text-base font-bold text-white">Launch New Stock Research</h2>
-            <p className="text-xs text-zinc-400">Select any supported NSE company and initiate parallel multi-agent analysis.</p>
+            <p className="text-xs text-zinc-400">Select any supported {selectedMarket} company and initiate parallel multi-agent analysis.</p>
           </div>
-          <span className="text-xs font-semibold text-zinc-400">Fixed 20-Ticker Universe</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SUPPORTED_MARKETS.map((mkt) => (
+              <button
+                key={mkt}
+                type="button"
+                onClick={() => setSelectedMarket(mkt)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold border transition ${
+                  selectedMarket === mkt
+                    ? "bg-[#E50914] text-white border-[#E50914]"
+                    : "bg-[#171A20] text-zinc-300 border-[#282D36] hover:border-zinc-500"
+                }`}
+              >
+                {mkt}
+              </button>
+            ))}
+            <span className="text-xs font-semibold text-zinc-400 ml-1">{universeItems.length} Equities</span>
+          </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -130,7 +165,7 @@ export default function ResearchHubPage() {
               onChange={(e) => setSelectedTicker(e.target.value)}
               className="w-full rounded-xl border border-[#282D36] bg-[#171A20] py-2.5 px-3 text-sm text-white focus:border-[#E50914] focus:outline-none"
             >
-              {UNIVERSE_TICKERS.map((item) => (
+              {universeItems.map((item) => (
                 <option key={item.ticker} value={item.ticker}>
                   {item.ticker} — {item.name} ({item.sector})
                 </option>
@@ -172,9 +207,9 @@ export default function ResearchHubPage() {
 
         {/* Quick Stock Chips */}
         <div>
-          <span className="block text-xs font-semibold text-zinc-400 mb-2">Quick Select:</span>
+          <span className="block text-xs font-semibold text-zinc-400 mb-2">Quick Select ({selectedMarket}):</span>
           <div className="flex flex-wrap gap-1.5">
-            {UNIVERSE_TICKERS.map((t) => (
+            {universeItems.map((t) => (
               <button
                 key={t.ticker}
                 type="button"

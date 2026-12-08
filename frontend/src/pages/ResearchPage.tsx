@@ -9,14 +9,18 @@ import type {
   Contradiction,
   FundamentalData,
   NewsData,
+  ResearchComparison,
   RiskData,
   TaskDetail,
+  TaskSummary,
   TechnicalData,
 } from "../api/types";
 import { ClaimTag, EvidenceBadge, SignalPill, StatusPill } from "../components/Badges";
 import { TechnicalCharts } from "../components/Charts";
 import { ContradictionMatrix } from "../components/ContradictionMatrix";
+import { EvolutionPanel } from "../components/EvolutionPanel";
 import { ClaimsTable, FundamentalsPanel, NewsPanel, RiskPanel, TechnicalPanel } from "../components/Panels";
+import { ResearchReportView } from "../components/ResearchReportView";
 import { isTerminal, shortDate } from "../lib/format";
 import type { MatrixAgent } from "../lib/matrix";
 
@@ -30,7 +34,7 @@ interface Loaded {
   risk: AgentOutput<RiskData> | null;
 }
 
-const TABS = ["Summary", "Charts", "Fundamentals", "News", "Risk", "Claims"] as const;
+const TABS = ["Summary", "Charts", "Fundamentals", "News", "Risk", "Claims", "Evolution"] as const;
 type Tab = (typeof TABS)[number];
 
 const optional = <T,>(p: Promise<T>): Promise<T | null> => p.catch(() => null);
@@ -60,6 +64,10 @@ export default function ResearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showConsole, setShowConsole] = useState(true);
+  const [versions, setVersions] = useState<TaskSummary[]>([]);
+  const [comparison, setComparison] = useState<ResearchComparison | null>(null);
+  const [baselineId, setBaselineId] = useState<string>("");
+  const [loadingEvolution, setLoadingEvolution] = useState(false);
 
   useEffect(() => {
     let stop = false;
@@ -103,6 +111,27 @@ export default function ResearchPage() {
     };
   }, [id, status]);
 
+  useEffect(() => {
+    if (!status || !isTerminal(status) || status === "failed") return;
+    let stop = false;
+    setLoadingEvolution(true);
+    Promise.all([
+      optional(api.versions(id)),
+      optional(api.compare(id, baselineId || undefined)),
+    ])
+      .then(([vers, comp]) => {
+        if (stop) return;
+        if (vers) setVersions(vers);
+        setComparison(comp);
+      })
+      .finally(() => {
+        if (!stop) setLoadingEvolution(false);
+      });
+    return () => {
+      stop = true;
+    };
+  }, [id, status, baselineId]);
+
   const running = detail ? !isTerminal(detail.status) : false;
   const ok = (a: AgentOutput<{ signal?: never }> | AgentOutput<unknown> | null) => a?.status === "success";
 
@@ -139,7 +168,8 @@ export default function ResearchPage() {
   const progressPercent = Math.round(detail.progress_percent ?? (running ? 35 : 100));
 
   return (
-    <div className="space-y-6">
+    <>
+    <div className="space-y-6 print:hidden">
       {/* Back button & Breadcrumbs */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-zinc-400">
@@ -422,50 +452,64 @@ export default function ResearchPage() {
                 </div>
               </div>
 
-              {/* Rendered Executive Markdown Report */}
-              <article className="report print-report rounded-2xl border border-[#282D36] bg-[#111318] p-8 shadow-xl space-y-6">
+              {/* On-screen Website Summary & Report (follows website dark/light theme & full width) */}
+              <article className="report print:hidden w-full rounded-2xl border border-[#282D36] bg-[#111318] px-6 py-8 sm:px-10 sm:py-10 shadow-xl space-y-5">
                 <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
                     h1: ({ children }) => (
-                      <h1 className="text-2xl font-bold text-white border-b border-[#282D36] pb-3 mt-2 mb-4">
+                      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white border-b border-[#282D36] pb-3.5 mt-1 mb-5">
                         {children}
                       </h1>
                     ),
                     h2: ({ children }) => (
-                      <h2 className="text-lg font-bold text-white mt-6 mb-3 border-b border-[#1F232B] pb-2">
+                      <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-white mt-7 mb-3 border-b border-[#1F232B] pb-2">
                         {children}
                       </h2>
                     ),
                     h3: ({ children }) => (
-                      <h3 className="text-base font-bold text-zinc-200 mt-4 mb-2">{children}</h3>
+                      <h3 className="text-base font-semibold text-zinc-100 mt-5 mb-2">{children}</h3>
                     ),
                     p: ({ children }) => (
-                      <p className="text-sm leading-relaxed text-zinc-300 my-2">{children}</p>
+                      <p className="text-[14.5px] leading-[1.75] text-zinc-300 my-2.5">{children}</p>
                     ),
+                    strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
                     ul: ({ children }) => (
-                      <ul className="list-disc pl-5 space-y-1 text-sm text-zinc-300 my-2">{children}</ul>
+                      <ul className="list-disc pl-5 space-y-2 text-[14.5px] leading-[1.7] text-zinc-300 my-3">{children}</ul>
                     ),
                     ol: ({ children }) => (
-                      <ol className="list-decimal pl-5 space-y-1 text-sm text-zinc-300 my-2">{children}</ol>
+                      <ol className="list-decimal pl-5 space-y-2 text-[14.5px] leading-[1.7] text-zinc-300 my-3">{children}</ol>
+                    ),
+                    blockquote: ({ children }) => (
+                      <blockquote className="my-4 rounded-r-xl border-l-[3px] border-[#E50914] bg-[#171A20] px-4 py-3 text-sm text-zinc-200">
+                        {children}
+                      </blockquote>
+                    ),
+                    hr: () => <hr className="my-6 border-[#282D36]" />,
+                    a: ({ href, children }) => (
+                      <a href={href} target="_blank" rel="noreferrer" className="text-blue-400 underline underline-offset-2 hover:text-blue-300 transition">
+                        {children}
+                      </a>
                     ),
                     table: ({ children }) => (
-                      <div className="overflow-x-auto my-4 rounded-xl border border-[#282D36]">
-                        <table className="min-w-full divide-y divide-[#282D36] text-xs font-mono">{children}</table>
+                      <div className="overflow-x-auto my-5 rounded-xl border border-[#282D36]">
+                        <table className="min-w-full divide-y divide-[#282D36] text-xs font-mono tabular-nums">{children}</table>
                       </div>
                     ),
                     th: ({ children }) => (
-                      <th className="bg-[#171A20] px-3 py-2 text-left font-bold text-white font-sans">{children}</th>
+                      <th className="bg-[#171A20] px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-200 font-sans">
+                        {children}
+                      </th>
                     ),
                     td: ({ children }) => (
-                      <td className="px-3 py-2 border-t border-[#1F232B] text-zinc-300">{children}</td>
+                      <td className="px-3.5 py-2.5 border-t border-[#1F232B] text-zinc-300 align-top">{children}</td>
                     ),
                     code: ({ children }) => {
                       const m = /^\[(FACT|CALC|AI) · (.+)\]$/.exec(String(children));
-                      if (!m) return <code className="rounded bg-[#171A20] border border-[#282D36] px-1 py-0.5 font-mono text-xs text-zinc-300">{children}</code>;
+                      if (!m) return <code className="rounded bg-[#171A20] border border-[#282D36] px-1.5 py-0.5 font-mono text-xs text-zinc-300">{children}</code>;
                       const type = m[1] === "CALC" ? "CALCULATED" : m[1] === "AI" ? "INTERPRETATION" : "FACT";
                       return (
-                        <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap align-middle">
+                        <span className="ml-1.5 inline-flex items-center gap-1 whitespace-nowrap align-middle">
                           <ClaimTag type={type} />
                           <span className="font-mono text-[10px] text-zinc-400">{m[2]}</span>
                         </span>
@@ -476,7 +520,6 @@ export default function ResearchPage() {
                   {loaded.report}
                 </ReactMarkdown>
 
-                {/* Non-Investment Advice Disclaimer */}
                 <div className="mt-8 rounded-xl border border-[#282D36] bg-[#171A20] p-4 text-xs text-zinc-400 space-y-1">
                   <div className="font-bold text-zinc-200 uppercase tracking-wider">Regulatory Disclaimer</div>
                   <p>
@@ -492,7 +535,7 @@ export default function ResearchPage() {
             loaded.technical && ok(loaded.technical) ? (
               <div className="space-y-6">
                 <TechnicalPanel data={loaded.technical.data} limitations={loaded.technical.limitations} />
-                <TechnicalCharts chart={loaded.technical.data.chart} />
+                <TechnicalCharts chart={loaded.technical.data.chart} market={detail.market} />
               </div>
             ) : (
               <Unavailable agent={loaded.technical} name="Technical analysis" />
@@ -534,9 +577,38 @@ export default function ResearchPage() {
 
           {/* TAB 6: CLAIMS */}
           {tab === "Claims" && <ClaimsTable claims={loaded.claims} />}
+
+          {/* TAB 7: EVOLUTION */}
+          {tab === "Evolution" && (
+            <EvolutionPanel
+              comparison={comparison}
+              versions={versions}
+              currentTaskId={id}
+              selectedBaselineId={baselineId}
+              onSelectBaseline={setBaselineId}
+              loading={loadingEvolution}
+            />
+          )}
         </div>
       )}
     </div>
+
+    {loaded && (
+      <div className="pub-print-only">
+        <div className="pub-print-frame" aria-hidden="true" />
+        <ResearchReportView
+          detail={detail}
+          reportMarkdown={loaded.report}
+          claims={loaded.claims}
+          contradictions={loaded.contradictions}
+          fundamental={loaded.fundamental}
+          technical={loaded.technical}
+          news={loaded.news}
+          risk={loaded.risk}
+        />
+      </div>
+    )}
+    </>
   );
 }
 

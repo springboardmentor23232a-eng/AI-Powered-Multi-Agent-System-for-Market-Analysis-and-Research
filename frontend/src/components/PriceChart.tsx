@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { currency, shortDate } from "../lib/format";
+import { useTheme } from "../theme/ThemeContext";
 
 export type ChartRange = "1W" | "1M" | "3M" | "6M" | "1Y" | "5Y";
 
@@ -18,6 +19,7 @@ interface PriceChartProps {
   onRangeChange: (r: ChartRange) => void;
   loading?: boolean;
   ticker?: string;
+  market?: string;
   className?: string;
 }
 
@@ -27,6 +29,7 @@ export default function PriceChart({
   onRangeChange,
   loading = false,
   ticker,
+  market,
   className = "",
 }: PriceChartProps) {
   const gradientId = useId();
@@ -49,7 +52,7 @@ export default function PriceChart({
   }, [rows, range]);
 
   // Price calculations
-  const { minPrice, priceRange, isUp, netChange, netChangePct } = useMemo(() => {
+  const { minPrice, priceRange, netChange, netChangePct } = useMemo(() => {
     if (visibleRows.length === 0) {
       return { minPrice: 0, priceRange: 1, isUp: true, netChange: 0, netChangePct: 0 };
     }
@@ -122,8 +125,18 @@ export default function PriceChart({
     ? pointsData[hoverIndex]
     : pointsData[pointsData.length - 1];
 
+  const firstClose = visibleRows[0]?.close ?? 0;
+  const activeChange = activePoint ? activePoint.row.close - firstClose : netChange;
+  const activeChangePct = firstClose !== 0 ? (activeChange / firstClose) * 100 : netChangePct;
+  const activeIsUp = activeChange >= 0;
+
   // Green exclusively for positive movement, red for negative movement
-  const strokeColor = isUp ? "#10B981" : "#EF4444";
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const strokeColor = activeIsUp ? (isDark ? "#10B981" : "#059669") : (isDark ? "#EF4444" : "#dc2626");
+  const gridStroke = isDark ? "#1f232b" : "#e2e8f0";
+  const axisFill = isDark ? "#71717a" : "#64748b";
+  const dotRing = isDark ? "#ffffff" : "#0f172a";
 
   return (
     <div
@@ -138,23 +151,22 @@ export default function PriceChart({
               {ticker ? `${ticker} · Historical OHLCV` : "Historical OHLCV"}
             </span>
             <span className="rounded bg-[#171A20] px-2 py-0.5 text-[10px] font-bold text-zinc-300 border border-[#282D36]">
-              NSE Daily Close
+              {`${market || "NSE"} Daily Close`}
             </span>
           </div>
 
           <div className="mt-1 flex flex-wrap items-baseline gap-3">
             <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-mono" data-testid="chart-active-price">
-              {activePoint ? currency(activePoint.row.close) : "—"}
+              {activePoint ? currency(activePoint.row.close, market) : "—"}
             </span>
             {activePoint && (
               <span
                 className={`inline-flex items-center gap-1 text-xs font-bold ${
-                  isUp ? "text-emerald-400" : "text-rose-400"
+                  activeIsUp ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
-                <span>{isUp ? "▲ +" : "▼ "}</span>
-                <span>{currency(Math.abs(netChange))}</span>
-                <span>({isUp ? "+" : ""}{netChangePct.toFixed(2)}% in {range})</span>
+                <span>{`${activeIsUp ? "▲ +" : "▼ -"}${currency(Math.abs(activeChange), market)}`}</span>
+                <span>({activeIsUp ? "+" : ""}{activeChangePct.toFixed(2)}% {hoverIndex !== null ? `to ${shortDate(activePoint.row.date)}` : `in ${range}`})</span>
               </span>
             )}
             <span className="text-xs text-zinc-400">
@@ -220,14 +232,14 @@ export default function PriceChart({
                     y1={yVal}
                     x2={width - padding.right}
                     y2={yVal}
-                    stroke="#1f232b"
+                    stroke={gridStroke}
                     strokeWidth="1"
                     strokeDasharray="3 3"
                   />
                   <text
                     x={width - padding.right + 8}
                     y={yVal + 3}
-                    fill="#71717a"
+                    fill={axisFill}
                     fontSize="10"
                     fontFamily="var(--font-mono)"
                   >
@@ -265,7 +277,7 @@ export default function PriceChart({
                   y1={padding.top}
                   x2={activePoint.x}
                   y2={padding.top + chartHeight}
-                  stroke="#71717a"
+                  stroke={axisFill}
                   strokeWidth="1"
                   strokeDasharray="2 2"
                 />
@@ -274,7 +286,7 @@ export default function PriceChart({
                   cy={activePoint.y}
                   r="5"
                   fill={strokeColor}
-                  stroke="#ffffff"
+                  stroke={dotRing}
                   strokeWidth="2"
                 />
               </g>
@@ -284,7 +296,7 @@ export default function PriceChart({
             <text
               x={padding.left}
               y={height - 10}
-              fill="#71717a"
+              fill={axisFill}
               fontSize="10"
             >
               {visibleRows[0]?.date}
@@ -293,7 +305,7 @@ export default function PriceChart({
               x={padding.left + chartWidth / 2}
               y={height - 10}
               textAnchor="middle"
-              fill="#71717a"
+              fill={axisFill}
               fontSize="10"
             >
               {visibleRows[Math.floor(visibleRows.length / 2)]?.date}
@@ -302,7 +314,7 @@ export default function PriceChart({
               x={width - padding.right}
               y={height - 10}
               textAnchor="end"
-              fill="#71717a"
+              fill={axisFill}
               fontSize="10"
             >
               {visibleRows[visibleRows.length - 1]?.date}

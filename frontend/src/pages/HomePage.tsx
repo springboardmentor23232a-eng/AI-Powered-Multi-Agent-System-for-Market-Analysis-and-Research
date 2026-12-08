@@ -5,7 +5,7 @@ import type { SearchHit, TaskSummary, WatchItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import Icon from "../components/Icon";
 import { StatusPill } from "../components/Badges";
-import { shortDate } from "../lib/format";
+import { currency, shortDate } from "../lib/format";
 
 const UNIVERSE_TICKERS = [
   { ticker: "RELIANCE", name: "Reliance Industries", sector: "Energy" },
@@ -182,8 +182,8 @@ export default function HomePage() {
         <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 border-t border-[#282D36] pt-5">
           <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3.5">
             <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">Universe Scope</span>
-            <div className="mt-1 text-xl sm:text-2xl font-bold text-white font-mono">20</div>
-            <span className="text-[11px] text-zinc-500">Liquid NSE Large Caps</span>
+            <div className="mt-1 text-xl sm:text-2xl font-bold text-white font-mono">{universeItems.length}</div>
+            <span className="text-[11px] text-zinc-500">Featured {selectedMarket} Equities</span>
           </div>
 
           <div className="rounded-xl border border-[#282D36] bg-[#171A20] p-3.5">
@@ -444,9 +444,7 @@ export default function HomePage() {
                     </div>
                     <div className="text-right">
                       <span className="font-semibold text-xs sm:text-sm text-zinc-200 font-mono">
-                        {w.last_close != null
-                          ? `₹${w.last_close.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                          : "—"}
+                        {currency(w.last_close, w.market)}
                       </span>
                       {w.change != null && (
                         <span className={`block text-[11px] font-bold ${isUp ? "text-emerald-400" : "text-rose-400"}`}>
