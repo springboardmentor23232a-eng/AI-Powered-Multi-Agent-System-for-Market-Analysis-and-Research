@@ -1,0 +1,456 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.models import AgentResult, ResearchReport
+from app.services import fundamentals
+
+
+@compiles(JSONB, "sqlite")
+def compile_jsonb(element, compiler, **kwargs):
+    return "JSON"
+
+
+@pytest.fixture
+def database(monkeypatch):
+    from app.services import technical
+
+    def unavailable(*args):
+        raise OSError("Offline market-data fixture")
+
+    monkeypatch.setattr(technical, "recent_prices", unavailable)
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+
+    def sessions():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = sessions
+    try:
+        yield engine
+    finally:
+        app.dependency_overrides.pop(get_db)
+        engine.dispose()
+
+
+def login(client, address):
+    password = "Local-test-password-123!"
+    assert client.post("/api/auth/register", json={
+        "full_name": "Dataset Analyst", "email": address,
+        "password": password, "confirm_password": password,
+    }).status_code == 201
+    assert client.post("/api/auth/login", json={"email": address, "password": password}).status_code == 200
+
+
+def test_dataset_dashboard_and_history(database, monkeypatch):
+    raw = dict.fromkeys(fundamentals.FORECAST_TOTALS.values(), 10_000_000)
+    raw.update({
+        "Basic EPS": 2, "Current Assets": 20, "Current Liabilities": 10,
+        "Total Assets": 50_000_000, "Total Debt": 2_000_000,
+    })
+    monkeypatch.setattr(fundamentals, "forecast_statements", lambda *args: {
+        "data_source": "Yahoo Finance via yfinance",
+        "source_url": "https://finance.yahoo.com/quote/AAPL/financials/",
+        "retrieval_timestamp": "2026-12-04T00:00:00+00:00",
+        "financial_currency": "USD",
+        "raw_statements": {"2026-09-26": raw, "2025-09-27": {}},
+    })
+    client = TestClient(app)
+    assert client.get("/api/market/catalog").status_code == 401
+    login(client, "user@example.com")
+
+    companies = client.get("/api/market/catalog").json()
+    assert len(companies) == 12
+    assert client.get("/api/stocks/search?q=Apple").json()[0]["ticker"] == "AAPL"
+    assert client.get("/api/market/fundamentals/AAPL?year=2000").status_code == 404
+
+    data = client.get("/api/market/fundamentals/AAPL?year=2021").json()
+    latest = data["history"][0]
+    assert latest["year"] == 2021
+    assert latest["pe"] == pytest.approx(latest["market_cap"] * 1000 / latest["net_income"])
+    assert latest["pb"] == pytest.approx(latest["market_cap"] * 1000 / latest["equity"])
+    assert latest["investing_cash_flow"] < 0
+    assert {"MSFT", "GOOG"} <= {peer["ticker"] for peer in data["peers"]}
+    prediction = data["prediction"]
+    assert prediction["input_year"] == 2026 and prediction["target_year"] == 2027
+    assert prediction["class_id"] in (0, 1) and prediction["actual_class"] is None
+    assert prediction["inputs"]["Revenue"] == 10
+    assert prediction["source"]["period"] == "2026-09-26"
+    assert len(prediction["inputs"]) == 20
+    assert sum(item["score"] for item in prediction["votes"]) == pytest.approx(1)
+    assert prediction["tree_checks"]
+
+    payload = {"ticker": "AAPL", "company_name": "Apple Inc.", "fiscal_year": 2021}
+    assert client.post("/api/research-tasks", json=payload).status_code == 403
+    response = client.post("/api/research-tasks", json=payload, headers={
+        "X-CSRF-Token": client.cookies["csrf_token"],
+    })
+    assert response.status_code == 201, response.text
+    task = response.json()
+    assert task["status"] == "Completed"
+    assert task["analysis_period"] == "FY2021"
+    path = f"/api/research-tasks/{task['task_id']}/report"
+    report = client.get(path).json()
+    saved = json.loads(report["report_content"])
+    assert saved["year"] == 2021
+    assert "technical" in saved
+    with Session(database) as session:
+        result = session.scalar(select(AgentResult).where(AgentResult.agent_name == "Fundamental Analysis"))
+        assert result.status == "Completed" and result.result == saved
+        assert session.scalar(select(ResearchReport)).report_content == report["report_content"]
+
+    other = TestClient(app)
+    login(other, "other@example.com")
+    assert other.get(path).status_code == 404
+
+
+def test_headline_dataset_is_optional_and_filters_ticker_and_year(tmp_path, monkeypatch):
+    monkeypatch.setattr(fundamentals, "DATA_DIR", tmp_path)
+    assert fundamentals.news_summary("AAPL", 2022)["status"] == "missing"
+    (tmp_path / "news.csv").write_text(
+        "ticker,date,headline\n"
+        "AAPL,2022-10-10,Apple beats earnings expectations\n"
+        "AAPL,2022-10-01,Apple faces investigation\n"
+        "AAPL,2023-01-02,Future headline\n"
+        "MSFT,2022-10-02,Another company\n"
+        "AAPL,invalid,Invalid\n",
+        encoding="utf8",
+    )
+    assert [item["sentiment"] for item in fundamentals.news_summary("AAPL", 2022)["items"]] == [
+        "Positive", "Negative"
+    ]
+
+
+def test_missing_fy26_does_not_use_an_older_statement(monkeypatch):
+    monkeypatch.setattr(fundamentals, "forecast_statements", lambda *args: {
+        "data_source": "Yahoo Finance via yfinance",
+        "source_url": "https://finance.yahoo.com/quote/AAPL/financials/",
+        "retrieval_timestamp": "2026-12-04T00:00:00+00:00",
+        "financial_currency": "USD",
+        "raw_statements": {"2025-09-27": {"Total Revenue": 10_000_000}},
+    })
+    prediction = fundamentals.csv_report("AAPL")["prediction"]
+    assert prediction["target_year"] == 2027
+    assert prediction["class_id"] is None
+    assert "FY2026" in prediction["reason"]
+
+
+def test_price_analysis_paper_trading_and_pdf(database, tmp_path, monkeypatch):
+    from datetime import date, timedelta
+    from app.services import prices
+
+    monkeypatch.setattr(prices, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(fundamentals, "forecast_statements", lambda *args: {
+        "data_source": "Yahoo Finance via yfinance",
+        "source_url": "https://finance.yahoo.com/quote/AAPL/financials/",
+        "retrieval_timestamp": "2026-12-04T00:00:00+00:00",
+        "financial_currency": "USD",
+        "raw_statements": {},
+    })
+    client = TestClient(app)
+    login(client, "analyst@example.com")
+    assert client.get("/api/market/prices/AAPL").json()["status"] == "missing"
+    header = {"X-CSRF-Token": client.cookies["csrf_token"]}
+    order = {"ticker": "AAPL", "side": "BUY", "quantity": 4}
+    assert client.post("/api/paper/orders", json=order, headers=header).status_code == 422
+    rows = ["ticker,date,open,high,low,close,volume"]
+    for index in range(60):
+        day = date(2022, 1, 1) + timedelta(days=index)
+        close = 100 + index
+        rows.append(f"AAPL,{day},{close - 1},{close + 1},{close - 2},{close},500")
+    rows.extend([rows[-1], "AAPL,2022-03-15,120,80,100,110,500"])
+    (tmp_path / "prices.csv").write_text("\n".join(rows), encoding="utf8")
+    data = client.get("/api/market/prices/AAPL?period=3%20Months").json()
+    assert len(data["bars"]) == 60 and data["discarded"] == 2
+    assert data["metrics"]["sma50"] == 134.5
+    assert data["metrics"]["rsi14"] == 100
+    assert data["metrics"]["target_5d"] == pytest.approx(164)
+
+    placed = client.post("/api/paper/orders", json=order, headers=header)
+    assert placed.status_code == 201, placed.text
+    assert float(placed.json()["price"]) == 159
+    sell = {**order, "side": "SELL", "quantity": 5}
+    assert client.post("/api/paper/orders", json=sell, headers=header).status_code == 409
+    sell["quantity"] = 1
+    assert client.post("/api/paper/orders", json=sell, headers=header).status_code == 201
+    portfolio = client.get("/api/paper").json()
+    assert portfolio["holdings"][0]["quantity"] == 3
+    assert len(portfolio["orders"]) == 2
+    assert client.get("/api/market/model-metrics").json()["correct"] == 33
+
+    task = client.post("/api/research-tasks", headers=header, json={
+        "ticker": "AAPL", "company_name": "Apple", "fiscal_year": 2022,
+        "analysis_period": "3 Months",
+    }).json()
+    endpoint = f"/api/research-tasks/{task['task_id']}"
+    report = client.get(endpoint + "/report").json()
+    saved = json.loads(report["report_content"])
+    assert saved["technical"]["forecast"]["horizon_days"] == 30
+    assert saved["technical"]["forecast"]["next_session"] == saved["technical"]["forecast"]["scenario"][0]
+    pdf = client.get(endpoint + "/pdf")
+    assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+    sources = client.get("/api/sources").json()
+    assert {item["source"] for item in sources} == {"prices.csv", "Financial Statements.csv"}
+
+    other = TestClient(app)
+    login(other, "isolated@example.com")
+    assert other.get("/api/sources").json() == []
+    assert other.get("/api/paper").json()["holdings"] == []
+    assert other.get(endpoint + "/pdf").status_code == 404
+
+
+def test_live_market_routes(database, monkeypatch):
+    from app.services.yahoo_finance import yahoo_finance_service
+
+    monkeypatch.setattr(yahoo_finance_service, "search", lambda query, market: [{
+        "ticker": "INFY.NS", "company_name": "Infosys", "market": market,
+        "exchange": "NSE", "retrieved_at": "2026-12-04T00:00:00+00:00",
+    }])
+    monkeypatch.setattr(yahoo_finance_service, "collect_full_market_data", lambda **kwargs: {
+        "company_name": "Infosys", "data_source": "Yahoo Finance via yfinance",
+        "retrieval_timestamp": "2026-12-04T00:00:00+00:00",
+    })
+    client = TestClient(app)
+    assert client.get("/api/market/search?q=Infosys&market=NSE").status_code == 401
+    login(client, "market@example.com")
+    assert client.get("/api/market/search?q=Infosys&market=NSE").json()[0]["ticker"] == "INFY.NS"
+    payload = {"ticker": "INFY.NS", "market": "NSE", "company_name": "Infosys"}
+    assert client.post("/api/market/collect", json=payload).status_code == 403
+    response = client.post("/api/market/collect", json=payload, headers={
+        "X-CSRF-Token": client.cookies["csrf_token"],
+    })
+    assert response.status_code == 201, response.text
+    record_id = response.json()["record_id"]
+    assert client.get(f"/api/market/records/{record_id}").status_code == 200
+    other = TestClient(app)
+    login(other, "another-market@example.com")
+    assert other.get(f"/api/market/records/{record_id}").status_code == 404
+
+
+def test_live_fundamentals_and_report_for_symbol_outside_csv(database, monkeypatch):
+    def statements(ticker, market, cache_hour):
+        assert market == "NSE"
+        return {
+            "ticker": ticker, "company_name": "Infosys Limited", "financial_currency": "INR",
+            "data_source": "Yahoo Finance via yfinance",
+            "source_url": "https://finance.yahoo.com/quote/INFY.NS/financials/",
+            "retrieval_timestamp": "2026-12-04T00:00:00+00:00",
+            "raw_statements": {
+                "2026-03-31": {"Total Revenue": 2_000_000, "Net Income": 500_000},
+                "2025-03-31": {"Total Revenue": 1_000_000, "Net Income": 250_000},
+            },
+        }
+
+    monkeypatch.setattr(fundamentals, "forecast_statements", statements)
+    client = TestClient(app)
+    login(client, "live-fundamentals@example.com")
+    path = "/api/market/fundamentals/INFY.NS?market=NSE&source=live"
+    response = client.get(path)
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["company"]["currency"] == "INR"
+    assert report["fiscal_years"] == [2026, 2025]
+    assert report["history"][0]["revenue"] == 2
+    assert report["history"][0]["revenue_growth_pct"] == 100
+    assert report["prediction"]["target_year"] == 2027
+    assert report["prediction"]["class_id"] is None
+    assert client.get(path + "&year=2025").json()["history"][0]["year"] == 2025
+    assert client.get(path + "&year=2000").status_code == 404
+
+    response = client.post("/api/research-tasks", json={
+        "ticker": "INFY.NS", "market": "NSE", "company_name": "Infosys Limited",
+        "fiscal_year": 2026, "source": "live",
+    }, headers={"X-CSRF-Token": client.cookies["csrf_token"]})
+    assert response.status_code == 201, response.text
+    task_path = f"/api/research-tasks/{response.json()['task_id']}"
+    saved = json.loads(client.get(task_path + "/report").json()["report_content"])
+    assert saved["history"] == report["history"]
+    assert client.get(task_path + "/pdf").content.startswith(b"%PDF")
+
+
+def test_research_history_recovers_existing_task(database, monkeypatch):
+    from app.models import ResearchTask, User
+
+    monkeypatch.setattr(fundamentals, "forecast_statements", lambda *args: {
+        "data_source": "Yahoo Finance via yfinance", "source_url": "https://example.com/financials",
+        "retrieval_timestamp": "2026-12-04T00:00:00+00:00", "raw_statements": {},
+    })
+    client = TestClient(app)
+    login(client, "history-owner@example.com")
+    with Session(database) as session:
+        user = session.scalar(select(User).where(User.email == "history-owner@example.com"))
+        task = ResearchTask(
+            user_id=user.user_id, ticker="AAPL", company_name="Apple Inc.",
+            market="NASDAQ", analysis_period="FY2022", status="Pending",
+        )
+        session.add(task)
+        session.commit()
+        task_id = str(task.task_id)
+
+    path = f"/api/research-tasks/{task_id}/report"
+    headers = {"X-CSRF-Token": client.cookies["csrf_token"]}
+    assert client.get(path).status_code == 404
+    report = client.post(path, headers=headers)
+    assert report.status_code == 200, report.text
+    saved = json.loads(report.json()["report_content"])
+    assert saved["year"] == 2022
+    assert saved["prediction"]["target_year"] == 2027
+    assert any("Revenue was" in item for item in saved["fundamental"]["findings"])
+    assert any("Debt-to-equity" in item for item in saved["fundamental"]["findings"])
+    assert client.get(path).json() == report.json()
+    assert client.post(path, headers=headers).json()["report_id"] == report.json()["report_id"]
+    assert client.get("/api/research-tasks").json()[0]["status"] == "Completed"
+
+    other = TestClient(app)
+    login(other, "history-other@example.com")
+    assert other.post(path, headers={"X-CSRF-Token": other.cookies["csrf_token"]}).status_code == 404
+
+
+@pytest.mark.parametrize(("amplitude", "days"), [(0.003, 30), (0.03, 7)])
+def test_technical_model_horizon_and_next_session(amplitude, days):
+    from datetime import date, timedelta
+    import pandas as pd
+    from app.services.technical import calculate_technical, indicators, load_technical_model
+
+    bars = []
+    for index in range(100):
+        close = 100 + 0.05 * index + 100 * amplitude * (-1)**index
+        bars.append({"date": (date(2026, 1, 1) + timedelta(days=index)).isoformat(),
+                     "close": close, "high": close + 1, "low": close - 1})
+    snapshot = calculate_technical(bars)
+    result = snapshot["forecast"]
+    bundle = load_technical_model()
+    features = indicators(pd.DataFrame(bars))[bundle["feature_columns"]].tail(1)
+    expected = bundle["estimator"].predict_proba(features)[0, 1]
+    assert result["horizon_days"] == days
+    assert result["next_session"]["score_above"] == pytest.approx(expected)
+    assert result["next_session"] == result["scenario"][0]
+    last = date.fromisoformat(snapshot["as_of"])
+    assert all(0 < (date.fromisoformat(row["date"]) - last).days <= days for row in result["scenario"])
+    assert result["model"] == "Decision tree"
+
+
+def test_technical_25_percent_boundary_and_signal_summary():
+    from datetime import date, timedelta
+    from math import sqrt
+    from app.services.technical import calculate_technical
+
+    def build_bars(vol_target):
+        # 59 flat closes + 1 final step d gives exact 20-session sample std = d * sqrt(0.05)
+        d = vol_target / sqrt(12.6)
+        bars = []
+        for idx in range(60):
+            close = 100.0 * (1 + d) if idx == 59 else 100.0
+            bars.append({
+                "date": (date(2026, 1, 1) + timedelta(days=idx)).isoformat(),
+                "close": close, "high": close + 0.5, "low": close - 0.5,
+            })
+        return bars
+
+    exact_25 = calculate_technical(build_bars(0.25 + 1e-12))
+    assert exact_25["forecast"]["volatility_pct"] >= 25.0
+    assert exact_25["forecast"]["horizon_days"] == 7
+    assert exact_25["signal_summary"]["direction"] in {"upward", "downward", "mixed"}
+    assert exact_25["conditions"]
+
+    below_25 = calculate_technical(build_bars(0.2499))
+    assert below_25["forecast"]["volatility_pct"] < 25.0
+    assert below_25["forecast"]["horizon_days"] == 30
+
+
+def test_missing_price_data_and_insufficient_history(database, tmp_path, monkeypatch):
+    from datetime import date, timedelta
+    from app.services import prices, technical
+
+    monkeypatch.setattr(prices, "DATA_DIR", tmp_path)
+    empty = calculate = technical.calculate_technical([])
+    assert empty["status"] == "unavailable"
+    assert "No complete daily price bars" in empty["reason"]
+
+    short_bars = [
+        {"date": (date(2026, 1, 1) + timedelta(days=i)).isoformat(), "close": 100 + i, "high": 101 + i, "low": 99 + i}
+        for i in range(30)
+    ]
+    short = technical.calculate_technical(short_bars)
+    assert short["status"] == "ready"
+    assert short["forecast"] is None
+    assert "50" in short["reason"]
+
+    client = TestClient(app)
+    login(client, "missing-prices@example.com")
+    resp = client.get("/api/market/technical/MISSING?market=NASDAQ").json()
+    assert resp["status"] == "unavailable"
+    assert resp["fallback"] is True
+    assert "prices.csv" in resp["reason"]
+
+
+def test_technical_model_metrics_and_older_report_compatibility(database, monkeypatch):
+    import re
+    import zlib
+    from uuid import uuid4
+    from app.models import ResearchReport, ResearchTask, User
+
+    client = TestClient(app)
+    login(client, "eval-user@example.com")
+
+    metrics = client.get("/api/market/technical-model-metrics").json()
+    assert metrics["model_name"] == "Decision tree"
+    assert metrics["target"] == "Next-session close above next-session SMA50"
+    assert round(metrics["test_accuracy"] * 100, 2) == 93.51
+    assert round(metrics["persistence_test_accuracy"] * 100, 2) == 93.51
+    assert round(metrics["regime_change_accuracy"] * 100, 2) == 3.79
+    assert len(metrics["candidate_models"]) == 4
+
+    with Session(database) as session:
+        user = session.scalar(select(User).where(User.email == "eval-user@example.com"))
+        tid = uuid4()
+        task = ResearchTask(
+            task_id=tid,
+            user_id=user.user_id, ticker="AAPL", company_name="Apple Inc.",
+            market="NASDAQ", analysis_period="FY2022", status="Completed",
+        )
+        legacy_payload = {
+            "company": {"ticker": "AAPL", "company_name": "Apple Inc.", "market": "NASDAQ", "category": "IT", "currency": "USD"},
+            "year": 2022,
+            "history": [{"year": 2022, "revenue": 394328, "net_income": 99803, "operating_cash_flow": 122151, "net_margin": 25.31}],
+            "peers": [],
+        }
+        task.report = ResearchReport(report_id=uuid4(), report_content=json.dumps(legacy_payload))
+        session.add(task)
+        session.commit()
+        task_id = str(tid)
+
+    reopened = client.get(f"/api/research-tasks/{task_id}/report").json()
+    parsed = json.loads(reopened["report_content"])
+    assert "fundamental" in parsed
+    assert "technical" not in parsed
+    pdf = client.get(f"/api/research-tasks/{task_id}/pdf")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
+    streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", pdf.content, flags=re.S)
+    text = b"".join(zlib.decompress(s) for s in streams).decode("latin-1", "ignore")
+    assert "Module 3 - Fundamental Analysis" in text
+    assert "Module 4 - Technical Analysis" in text
+
+
+def test_fundamental_inconsistencies_and_yoy_gaps():
+    findings = fundamentals.fundamental_findings({
+        "company": {"ticker": "TEST", "category": "IT", "currency": "USD"},
+        "history": [
+            {"year": 2023, "revenue": 100.0, "net_income": 20.0, "net_margin": 35.0, "gross_profit": 120.0, "equity": 50.0, "roe": 40.0, "debt_equity": 1.0},
+            {"year": 2021, "revenue": 90.0, "net_income": -5.0},
+        ],
+        "peers": [],
+    })
+    joined = " ".join(findings["limitations"])
+    assert "FY2022 is missing" in joined
+    assert "reported net margin" in joined
+    assert "gross profit exceeds revenue" in joined
