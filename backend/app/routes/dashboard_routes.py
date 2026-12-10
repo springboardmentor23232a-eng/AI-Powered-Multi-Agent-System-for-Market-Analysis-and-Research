@@ -21,6 +21,7 @@ from app.schemas import (
 from app.dependencies import get_current_user
 from app.utils.fundamental_agent import analyze_fundamentals
 from app.utils.technical_agent import analyze_technicals
+from app.utils.news_agent import analyze_news_sentiment
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
@@ -488,6 +489,37 @@ def generate_synthesis_report(
             f"- **Note:** Live technical indicators could not be computed for {formatted_ticker}. Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
         )
 
+    # Fetch News and Sentiment Analysis Agent Findings
+    n_res = None
+    n_error = None
+    try:
+        n_res = analyze_news_sentiment(formatted_ticker)
+        n_overall = n_res.get("overall_sentiment", "Neutral")
+        n_score = n_res.get("sentiment_score", 50.0)
+        n_sb = n_res.get("sentiment_breakdown", {})
+        n_ev = n_res.get("event_breakdown", {})
+        n_ev_str = ", ".join(f"{k}: {v}" for k, v in n_ev.items()) if n_ev else "General coverage"
+        n_conflict = n_res.get("conflict_audit", {})
+        n_arts = n_res.get("articles", [])[:3]
+        n_sources_str = " | ".join(f"{a.get('publisher')} ({a.get('published_at')})" for a in n_arts) if n_arts else "yfinance / RSS"
+
+        news_section_text = (
+            f"### 4. News and Sentiment Summary\n"
+            f"- **Overall News Sentiment:** {n_overall} (Score: {n_score}/100)\n"
+            f"- **Sentiment Breakdown:** Positive: {n_sb.get('positive', 0)}, Neutral: {n_sb.get('neutral', 0)}, Negative: {n_sb.get('negative', 0)} across {n_res.get('total_articles', 0)} articles ({n_res.get('official_announcements_count', 0)} official announcements).\n"
+            f"- **Corporate Events Identified:** {n_ev_str}.\n"
+            f"- **Event & Investor Impact Summary:** {n_res.get('event_summary', '')}\n"
+            f"- **Conflicting Reports & Uncertainty:** [{n_conflict.get('conflict_level', 'Low')} Conflict] {n_conflict.get('notice', '')}\n"
+            f"- **Recent Sources & Dates:** {n_sources_str}.\n\n"
+        )
+    except Exception as e:
+        n_error = str(e)
+        news_section_text = (
+            f"### 4. News and Sentiment Summary\n"
+            f"- **Overall News Sentiment:** Neutral (Fallback)\n"
+            f"- **Note:** Live financial news feeds could not be retrieved for {formatted_ticker}.\n\n"
+        )
+
     content_text = (
         f"### 1. Company Overview\n"
         f"- **Enterprise Name:** {resolved_company} ({formatted_ticker})\n"
@@ -501,10 +533,7 @@ def generate_synthesis_report(
         f"- **Business Profile:** {biz_summary}\n\n"
         f"{fundamental_section_text}"
         f"{technical_section_text}"
-
-        f"### 4. News and Sentiment Summary [COMING SOON]\n"
-        f"- **Agent Status:** 📰 Coming Soon — News and Sentiment Agent in development\n"
-        f"- **Planned Analysis:** Financial media aggregation, company announcements, regulatory disclosures, and NLP-driven market sentiment scoring.\n\n"
+        f"{news_section_text}"
 
         f"### 5. Risk Assessment [COMING SOON]\n"
         f"- **Agent Status:** 🛡️ Coming Soon — Risk Analysis Agent in development\n"
@@ -529,11 +558,11 @@ def generate_synthesis_report(
 
     limitations_text = (
         f"Historical market price data covers {hist_count} trading sessions ({requested_period} lookback). "
-        "Factual market data retrieved via yfinance API. Fundamental and Technical Analysis Agents are active; "
-        "News/Sentiment and Risk Agents are currently under development. Technical indicators describe historical market conditions and should not be treated as guaranteed predictions."
+        "Factual market data and permitted financial news retrieved via yfinance API & RSS. Fundamental, Technical, and News/Sentiment Agents are active; "
+        "Risk Assessment Agent is currently under development. Technical indicators and news sentiment do not constitute guaranteed investment advice."
     )
 
-    return resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error
+    return resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error, n_res, n_error
 
 
 @router.post("/research", response_model=ResearchTaskOut, status_code=status.HTTP_201_CREATED)
@@ -550,7 +579,7 @@ def create_research_task(
     formatted_ticker = format_ticker_for_market(task_in.ticker, chosen_market)
     now = datetime.now(timezone.utc)
 
-    resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error = generate_synthesis_report(
+    resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error, n_res, n_error = generate_synthesis_report(
         ticker=formatted_ticker,
         market=chosen_market,
         requested_period=task_in.requested_period or "6 Months",
@@ -602,7 +631,22 @@ def create_research_task(
     )
     db.add(new_tech_result)
 
-    # 3. Persist data provenance into source_documents
+    # 2c. Persist News and Sentiment Analysis Agent output into agent_results
+    safe_news_json = None
+    if n_res is not None:
+        safe_news_json = json.loads(json.dumps(n_res, default=str))
+
+    new_news_result = AgentResult(
+        task_id=new_task.task_id,
+        agent_name="News and Sentiment Analysis Agent",
+        status="Completed" if not n_error else "Failed",
+        output_json=safe_news_json,
+        error_message=n_error,
+        created_at=now
+    )
+    db.add(new_news_result)
+
+    # 3. Persist data provenance + top news source links into source_documents
     new_source_doc = SourceDocument(
         task_id=new_task.task_id,
         source_type="yfinance API",
@@ -611,6 +655,16 @@ def create_research_task(
         retrieved_at=now
     )
     db.add(new_source_doc)
+
+    if n_res and n_res.get("articles"):
+        for art in n_res["articles"][:5]:
+            db.add(SourceDocument(
+                task_id=new_task.task_id,
+                source_type=f"News ({art.get('publisher', 'Financial Media')})",
+                title=art.get("title", "")[:250],
+                source_url=art.get("link"),
+                retrieved_at=now
+            ))
 
     # 4. Persist synthesized report into research_reports
     new_report = ResearchReport(

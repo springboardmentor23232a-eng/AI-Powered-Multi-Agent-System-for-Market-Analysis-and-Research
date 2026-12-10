@@ -72,6 +72,11 @@ export const stockService = {
     });
     return response.data;
   },
+
+  getNewsSentiment: async (ticker) => {
+    const response = await api.get(`/api/stocks/${encodeURIComponent(ticker)}/news`);
+    return response.data;
+  },
 };
 
 export const dashboardService = {

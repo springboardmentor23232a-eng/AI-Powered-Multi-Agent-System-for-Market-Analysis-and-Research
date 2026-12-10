@@ -30,6 +30,7 @@ import StockAnalyticsHub from '../components/StockAnalyticsHub';
 import StructuredReportViewer from '../components/StructuredReportViewer';
 import FundamentalAnalysisModal from '../components/FundamentalAnalysisModal';
 import TechnicalAnalysisModal from '../components/TechnicalAnalysisModal';
+import NewsSentimentModal from '../components/NewsSentimentModal';
 import { jsPDF } from 'jspdf';
 import { useAuth } from '../context/AuthContext';
 import { dashboardService } from '../services/api';
@@ -60,6 +61,8 @@ export const Dashboard = () => {
   const [fundamentalTicker, setFundamentalTicker] = useState('INFY.NS');
   const [isTechnicalModalOpen, setIsTechnicalModalOpen] = useState(false);
   const [technicalTicker, setTechnicalTicker] = useState('INFY.NS');
+  const [isNewsModalOpen, setIsNewsModalOpen] = useState(false);
+  const [newsTicker, setNewsTicker] = useState('INFY.NS');
   const [selectedTask, setSelectedTask] = useState(null);
   const [activeReport, setActiveReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
@@ -714,6 +717,10 @@ ${activeReport.limitations}
                 setTechnicalTicker(t);
                 setIsTechnicalModalOpen(true);
               }}
+              onOpenNews={(t) => {
+                setNewsTicker(t);
+                setIsNewsModalOpen(true);
+              }}
             />
           </section>
         )}
@@ -750,8 +757,14 @@ ${activeReport.limitations}
             />
             <AgentCard
               title="News and Sentiment Analysis Agent"
-              description="Analyzes financial news, company announcements, and market sentiment."
+              description="Analyzes financial news, official announcements, corporate events, sentiment, and conflicting reports."
               iconType="news"
+              status="active"
+              onClick={() => {
+                const defaultTicker = analyticsTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS');
+                setNewsTicker(defaultTicker);
+                setIsNewsModalOpen(true);
+              }}
             />
             <AgentCard
               title="Risk Analysis Agent"
@@ -1381,6 +1394,13 @@ ${activeReport.limitations}
         onClose={() => setIsTechnicalModalOpen(false)}
         initialTicker={technicalTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS')}
         initialWatchlistId={activeWatchlistId}
+      />
+
+      {/* ── MODAL 6: News & Sentiment Analysis Agent Screen ── */}
+      <NewsSentimentModal
+        isOpen={isNewsModalOpen}
+        onClose={() => setIsNewsModalOpen(false)}
+        initialTicker={newsTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS')}
       />
 
       {/* Footer */}

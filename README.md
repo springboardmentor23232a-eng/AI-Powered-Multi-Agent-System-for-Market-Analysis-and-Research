@@ -2,7 +2,7 @@
 
 > **Intern Name:** SANJANAA SRINIVASAN  
 > **Project Purpose:** Infosys Springboard Virtual Internship 7.0 Batch 5 Project  
-> **Module Milestone:** Module 1, Module 2, Module 3 & Module 4 – User Authentication, Research Workspace, Market Data Collection, Fundamental Analysis Agent & Technical Analysis Agent  
+> **Module Milestone:** Module 1, Module 2, Module 3, Module 4 & Module 5 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical & News Sentiment Analysis Agents  
 > **Tech Stack:** React.js, Tailwind CSS, Vite, FastAPI (Python 3.12), PostgreSQL 18, SQLAlchemy 2.0, Alembic, Docker/Uvicorn, yfinance, Scikit-Learn, Jupyter  
 
 ---
@@ -13,6 +13,7 @@
 3. [What is Done (Module 2 Achievements)](#3-what-is-done-module-2-achievements)
 4. [What is Done (Module 3 Achievements - Fundamental Analysis Agent)](#4-what-is-done-module-3-achievements---fundamental-analysis-agent)
    - [Module 4 Achievements - Technical Analysis Agent](#what-is-done-module-4-achievements---technical-analysis-agent)
+   - [Module 5 Achievements - News and Sentiment Analysis Agent](#what-is-done-module-5-achievements---news-and-sentiment-analysis-agent)
 5. [Machine Learning Engine (`ml_engine/`) Architecture](#5-machine-learning-engine-ml_engine-architecture)
 6. [System Architecture](#6-system-architecture)
 7. [User Interface Design & Layouts](#7-user-interface-design--layouts)
@@ -21,6 +22,7 @@
    - [Market Analytics & Financial Intelligence Hub Layout](#market-analytics--financial-intelligence-hub-layout)
    - [Fundamental Analysis Agent Screen Layout](#fundamental-analysis-agent-screen-layout)
    - [Technical Analysis Agent Screen Layout](#technical-analysis-agent-screen-layout)
+   - [News & Sentiment Analysis Agent Screen Layout](#news--sentiment-analysis-agent-screen-layout)
 8. [Prerequisites & Requirements](#8-prerequisites--requirements)
 9. [Step-by-Step Installation & Setup](#9-step-by-step-installation--setup)
 10. [Project Folder Structure & File-by-File Dictionary](#10-project-folder-structure--file-by-file-dictionary)
@@ -28,7 +30,7 @@
 12. [Implementation Guide (How It Was Built)](#12-implementation-guide-how-it-was-built)
 13. [Google & Apple OAuth 2.0 Configuration](#13-google--apple-oauth-20-configuration)
 14. [API Endpoints Reference](#14-api-endpoints-reference)
-15. [Automated Testing Suite (Modules 1, 2, 3 & 4)](#15-automated-testing-suite-modules-1-2-3--4)
+15. [Automated Testing Suite (Modules 1, 2, 3, 4 & 5)](#15-automated-testing-suite-modules-1-2-3-4--5)
 16. [License & Acknowledgments](#16-license--acknowledgments)
 
 ---
@@ -37,7 +39,7 @@
 
 The **AI-Powered Multi Agent System for Market Analysis and Research** is an enterprise-grade financial intelligence platform. Designed as part of the **Infosys Springboard Virtual Internship 7.0 (Batch 5)**, the system is designed to coordinate multiple specialized autonomous AI agents (Fundamental Analysis, Technical Analysis, News Sentiment Analysis, and Risk Assessment) to conduct rigorous stock market research across global exchanges (NSE, BSE, NASDAQ, NYSE).
 
-**Core System Milestones (Modules 1, 2, 3 & 4):**
+**Core System Milestones (Modules 1, 2, 3, 4 & 5):**
 - **Authentication Engine:** Multi-factor authentication with bcrypt 12-round password hashing and OAuth 2.0 (Google & Apple) identity federation.
 - **Session Security:** Cryptographically signed JSON Web Tokens (JWT) transmitted inside tamper-proof, HTTP-only cookies with strict CORS protection.
 - **Relational Data Layer:** PostgreSQL schema with 9 relational tables linked via UUIDs, foreign keys, and cascade deletion rules (including Multi-Watchlist support via `watchlists` & `saved_stocks`).
@@ -45,6 +47,7 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 - **Market Data Pipeline & Analytics Hub (Module 2):** Real-time market data ingestion across global exchanges (NSE, BSE, NASDAQ, NYSE), instant keystroke auto-suggest, multi-timeframe OHLCV historical candlestick data collection, Time Series Analysis (SMA 20, SMA 50, annualized rolling volatility, trend direction), return distribution histograms, company profiles, and multi-year financial statements.
 - **Fundamental Analysis Agent & ML Engine (Module 3):** Full-screen autonomous financial condition analysis across 7 core pillars (Revenue/Earnings Trajectory, Profitability Margins, Debt & Solvency Risk Gauges, Valuation Multiples, Historical Financial Statements Breakdown, Peer Benchmarking with Dual Search Autocomplete, and Transparent Data Audit). Powered by a structured Machine Learning repository (`ml_engine/`) containing financial ratio datasets, a training Jupyter notebook, and serialized model/scaler artifacts.
 - **Technical Analysis Agent & Watchlist ML Forecast (Module 4):** Full-screen historical price & trend analysis across all 8 core features (Historical Price Trend, SMA `20/50/200`, EMA `12/26/50`, RSI-14, MACD `12,26,9`, 20D/60D Annualized Historical Volatility, Interactive Price & Indicator Charts, and Predefined Technical Conditions). Powered by a Random Forest classifier trained on Kaggle S&P 500 OHLCV data (`all_stocks_5yr.csv`), plus a Multi-Watchlist Past vs. ML-Predicted Future line graph with volatility-adaptive horizons (`1 Week` for High Volatility `>=25%`, `1 Month` for Stable `<25%`) and historical-only disclaimers.
+- **News and Sentiment Analysis Agent & NLP Engine (Module 5):** Full-screen permitted financial news & corporate announcement analyzer covering all 7 core features (Permitted News Retrieval, Official Announcement Detection, Corporate Event Summaries, Earnings/Acquisitions/Regulatory Tagging, `positive`/`neutral`/`negative` ML Sentiment Classification, Source Links & Dates, and Conflicting Reports & Uncertainty Audit). Powered by a Word+Char TF-IDF **Calibrated Linear SVC (`88.33%` test accuracy)** trained on Kaggle `News and Sentiment Analysis Agent Data.csv`.
 
 ---
 
@@ -74,7 +77,7 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 ### 4. Fintech Research Workspace Dashboard
 - Personalized user greeting displaying the authenticated user's name derived strictly from the backend JWT session.
 - Frameless, seamless dark fintech aesthetic matching official UI specifications (`#05080a`, `#0b0f15`, `#00d084`).
-- **Research Agents Section:** 4 interactive agent cards with status indicators (**Fundamental Analysis Agent** and **Technical Analysis Agent** active; News and Risk agents scheduled).
+- **Research Agents Section:** 4 interactive agent cards with status indicators (**Fundamental Analysis Agent**, **Technical Analysis Agent**, and **News & Sentiment Analysis Agent** active; Risk agent scheduled).
 
 ### 5. Real Stock Search, Live Market Pricing & Currency Awareness
 - **Real-Time Ticker Search:** Search by company name or ticker symbol across NSE, BSE, NASDAQ, and NYSE (e.g., Apple `AAPL`, Reliance `RELIANCE`, Infosys `INFY`, Tata Consultancy Services `TCS`, Microsoft `MSFT`).
@@ -214,6 +217,17 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 - **Dual-Search Autocomplete & Multi-Watchlist Tabs:** Instant + live API search in the Technical Agent modal, custom Watchlist tabs (`watchlists` table in PostgreSQL), and a Watchlist dropdown selector in `StockSearch.jsx`.
 - **Database & Research Report Integration:** Populates **`### 3. Technical Analysis`** in `research_reports` and persists a `Technical Analysis Agent` row in `agent_results` on every research run.
 
+### What is Done (Module 5 Achievements - News and Sentiment Analysis Agent)
+- **7 Core News & Sentiment Features (`news_agent.py` & `NewsSentimentModal.jsx`):**
+  1. **Permitted News Retrieval (25 Articles):** Combines `yfinance` (`stock.news`, ~10 items) + **Yahoo Finance RSS** + **Google News Finance RSS** (deduplicated by title) so coverage expands from 10 to 25 articles per stock.
+  2. **Why Google News Finance RSS is Used:** `yfinance` alone caps at ~10 headlines and often misses Indian NSE/BSE corporate press releases; querying Google News's public, keyless RSS feed (`<Company> stock earnings acquisition regulatory`) captures PR Newswire, GlobeNewswire, Reuters, Economic Times, and Moneycontrol without scraping.
+  3. **Official Announcements vs. Financial Media:** Automatically tags press/exchange releases (`Official Announcement`) separately from media commentary (`Financial Media`).
+  4. **Corporate Event Identification & Investor Summary:** Tags **`Earnings & Guidance`**, **`Acquisition / M&A`**, **`Regulatory / Legal`**, and **`Official Announcement`**, providing a lead executive summary and per-article **"Why It Matters"** investor impact callouts.
+  5. **ML Sentiment Classification (`positive`, `neutral`, `negative`):** Uses a Word (1–3) + Char (3–5) TF-IDF `FeatureUnion` and **Calibrated Linear SVC (`88.33%` test accuracy)** trained on Kaggle `News and Sentiment Analysis Agent Data.csv`.
+  6. **Source Links & Uniform `UTC` Dates:** Normalizes all `yfinance` (`UTC`) and RSS (`GMT`) timestamps into uniform `YYYY-MM-DD HH:MM UTC` with clickable `Read Source` links.
+  7. **Conflicting Reports & Uncertainty Audit:** Flags opposing positive vs. negative coverage and uncertain/rumor language with a `Low` / `Moderate` / `High` conflict banner.
+- **Database & Research Report Integration:** Populates **`### 4. News and Sentiment Summary`** in `research_reports`, persists a `News and Sentiment Analysis Agent` row in `agent_results`, and stores up to 5 retrieved news URLs/titles in `source_documents`.
+
 ---
 
 ## 5. Machine Learning Engine (`ml_engine/`) Architecture
@@ -224,18 +238,23 @@ The project contains a dedicated Machine Learning and financial data modeling re
 MULTI-AGENT STOCK RESEARCH ANALYST/
 └── ml_engine/
     ├── data/
-    │   ├── Financial Statements.csv          <- Kaggle: Financial Statements of Major Companies (2009-2023)
-    │   └── all_stocks_5yr.csv                <- Kaggle: S&P 500 Historical Daily OHLCV (619,040 rows, 505 stocks)
+    │   ├── Financial Statements.csv                  <- Kaggle: Financial Statements of Major Companies (2009-2023)
+    │   ├── all_stocks_5yr.csv                        <- Kaggle: S&P 500 Historical Daily OHLCV (619,040 rows, 505 stocks)
+    │   └── News and Sentiment Analysis Agent Data.csv <- Kaggle: Financial Sentiment Analysis (5,842 rows)
     ├── notebooks/
     │   ├── Fundamental_Analysis_ML.ipynb     <- Module 3: EDA, Logistic Regression (96.97%) & validation
-    │   └── Technical_Analysis_ML.ipynb       <- Module 4: Technical indicators, Random Forest (99.17%) & charts
+    │   ├── Technical_Analysis_ML.ipynb       <- Module 4: Technical indicators, Random Forest (99.17%) & charts
+    │   └── News_Sentiment_ML.ipynb           <- Module 5: Word+Char TF-IDF, Calibrated Linear SVC (88.33%)
     └── models/
         ├── fundamental_analysis_model.pkl    <- Module 3: Trained Logistic Regression classifier
         ├── fundamental_features.pkl          <- Module 3: Serialized 8-feature schema
         ├── fundamental_scaler.pkl            <- Module 3: Pre-fitted StandardScaler
         ├── technical_analysis_model.pkl      <- Module 4: Trained Random Forest classifier
         ├── technical_features.pkl            <- Module 4: Serialized 10-feature scale-invariant schema
-        └── technical_scaler.pkl              <- Module 4: Pre-fitted StandardScaler
+        ├── technical_scaler.pkl              <- Module 4: Pre-fitted StandardScaler
+        ├── sentiment_analysis_model.pkl      <- Module 5: Trained Calibrated Linear SVC classifier
+        ├── sentiment_vectorizer.pkl          <- Module 5: Word (1-3) + Char (3-5) TF-IDF FeatureUnion
+        └── sentiment_labels.pkl              <- Module 5: 3-class sentiment schema (positive/neutral/negative)
 ```
 
 ### 1. Dataset (`ml_engine/data/Financial Statements.csv`)
@@ -273,7 +292,7 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 |  - Auth Pages (Login/Register) with Live 5-Rule Password Validation    |
 |  - Research Workspace (Watchlist, Preferences, Search, Recent Tasks)   |
 |  - Market Analytics Hub (Interactive Charts, OHLCV, Profile, Fin.)     |
-|  - Fundamental & Technical Agents (M3/M4) |
+|  - Fundamental, Technical & News (M3-5)|
 |  - Multi-Watchlist Tabs & Forecast Graph  |
 |  - Axios HTTP Client with withCredentials: true & jsPDF Report Export  |
 +-----------------------------------+------------------------------------+
@@ -282,7 +301,7 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 +------------------------------------------------------------------------+
 |             2. API GATEWAY & SECURITY (FastAPI + Uvicorn)              |
 |  - Routers: /api/auth, /api/stocks, /api/dashboard                     |
-|  - Agents: /fundamental (M3) & /technical (M4) + /watchlists (CRUD)    |
+|  - Agents: /fundamental (M3), /technical (M4), /news (M5) & /watchlists|
 |  - Bcrypt 12-Round Salt Password Hashing & Verification                |
 |  - JWT Cookie Session Guard: Set-Cookie (HttpOnly, SameSite=Lax)       |
 |  - Dependency Injection: get_current_user Authenticated Principal      |
@@ -293,9 +312,9 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 |     3. RELATIONAL DATA LAYER       | |    4. EXTERNAL INTEGRATIONS   | |     5. MACHINE LEARNING       |
 |         (PostgreSQL 18)            | |                               | |       ENGINE (ml_engine/)     |
 |  - SQLAlchemy 2.0 ORM Engine       | |  - Google Cloud Identity      | |  - Financial Statements.csv   |
-|  - 9 Connected Relational Tables   | |    OAuth 2.0 Redirect & Code  | |    & all_stocks_5yr.csv (S&P) |
-|    incl. watchlists & saved_stocks| |  - Apple Sign-In OAuth Flow   | |  - Fundamental & Technical NB |
-|  - agent_results (M3 + M4 JSONB)   | |  - Live Stock Market Feeds    | |  - LR (96.97%) & RF (99.17%)  |
+|  - 9 Connected Relational Tables   | |    OAuth 2.0 Redirect & Code  | |    all_stocks_5yr & News CSV  |
+|    incl. watchlists & saved_stocks| |  - Apple Sign-In OAuth Flow   | |  - M3, M4 & M5 Notebooks      |
+|  - agent_results (M3, M4 & M5)     | |  - yfinance, Yahoo & GoogleRSS| |  - LR, RF & Linear SVC Models |
 +------------------------------------+ +-------------------------------+ +-------------------------------+
 ```
 
@@ -442,6 +461,26 @@ The full-stack application follows a decoupled 5-layer integration architecture:
 +---------------------------------------------------------------------------------+
 ```
 
+### News & Sentiment Analysis Agent Screen Layout
+```
++---------------------------------------------------------------------------------+
+| [<- Back to Dashboard]  News & Sentiment Analysis Agent   [Dual Search] [Analyze]
++---------------------------------------------------------------------------------+
+| Executive Header: Company (Ticker) | Lead Event Summary | Overall Sentiment Pill |
+| KPI Cards: Permitted News (25) | Official Releases | Event Types | Conflict Level |
+|---------------------------------------------------------------------------------|
+| [Market Sentiment Gauge (0-100)]     | [Corporate Events Detected Bar Chart]    |
+|  Clickable Positive/Neutral/Negative |  Clickable Earnings / M&A / Regulatory   |
+|---------------------------------------------------------------------------------|
+| [!] Conflicting Reports & Uncertainty Audit Banner (Low / Moderate / High)      |
+|---------------------------------------------------------------------------------|
+| Showing X of 25 articles [Clear Filters] | Source: [All | Official | Media]     |
+|---------------------------------------------------------------------------------|
+| [News Card] Sentiment% | Event Tag | Official/Media | Publisher | UTC Date      |
+| Headline & Summary + [Why It Matters to Investors] + [Read Source ->]           |
++---------------------------------------------------------------------------------+
+```
+
 ---
 
 ## 8. Prerequisites & Requirements
@@ -579,13 +618,15 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |   |-- oauth.py                           # Google & Apple OAuth flow helpers and token exchange
 |   |   |-- utils/
 |   |   |   |-- fundamental_agent.py           # Module 3 Fundamental Analysis Agent & ratio engine
+|   |   |   |-- technical_agent.py             # Module 4 Technical Analysis Agent & ML forecast
+|   |   |   |-- news_agent.py                  # Module 5 News & Sentiment Agent (yfinance + RSS)
 |   |   |   `-- time_series_analysis.py        # TSA engine (SMA 20/50, volatility, histogram bins)
 |   |   `-- routes/
 |   |       |-- __init__.py                    # Route package marker
 |   |       |-- auth_routes.py                 # /register, /login, /logout, /me endpoints
 |   |       |-- oauth_routes.py                # Google & Apple login and callback redirect endpoints
-|   |       |-- stock_routes.py                # /search, /historical, /profile, /financials, /fundamental
-|   |       `-- dashboard_routes.py            # /watchlist, /research, and /preferences endpoints
+|   |       |-- stock_routes.py                # /search, /historical, /profile, /financials, /fundamental, /technical, /news
+|   |       `-- dashboard_routes.py            # /watchlists, /watchlist, /research, and /preferences endpoints
 |   |-- alembic.ini                            # Alembic database migration settings
 |   |-- requirements.txt                       # Backend Python dependencies list
 |   |-- .env.example                           # Sample template for backend environment variables
@@ -594,7 +635,8 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |-- test_e2e_full.py                       # Automated test suite with 14 end-to-end integration tests
 |   |-- test_module_2.py                       # Module 2 verification suite (OHLCV, TSA, Profile, Fin.)
 |   |-- test_module_3.py                       # Module 3 verification suite (Fundamental Agent & 7 features)
-|   `-- test_module_4.py                       # Module 4 verification suite (Technical Agent, ML & DB)
+|   |-- test_module_4.py                       # Module 4 verification suite (Technical Agent, ML & DB)
+|   `-- test_module_5.py                       # Module 5 verification suite (News & Sentiment Agent)
 |
 |-- frontend/
 |   |-- public/
@@ -611,6 +653,7 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |   |   |-- StockAnalyticsHub.jsx          # Multi-tab financial analytics hub modal (Module 2)
 |   |   |   |-- FundamentalAnalysisModal.jsx   # Module 3 Fundamental Agent Interface (7 features & tabs)
 |   |   |   |-- TechnicalAnalysisModal.jsx     # Module 4 Technical Agent Interface (8 features + ML Forecast)
+|   |   |   |-- NewsSentimentModal.jsx         # Module 5 News & Sentiment Interface (7 features + Gauge)
 |   |   |   |-- StructuredReportViewer.jsx     # Clean 8-section research report viewer
 |   |   |   `-- SocialLogin.jsx                # "Continue with Google" and "Sign in with Apple" buttons
 |   |   |-- pages/
@@ -633,20 +676,25 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |
 |-- ml_engine/                                 # Machine Learning & Financial Modeling Engine
 |   |-- data/
-|   |   |-- Financial Statements.csv           # Kaggle: Financial Statements of Major Companies (2009-2023) - Module 3
-|   |   `-- all_stocks_5yr.csv                 # Kaggle: S&P 500 Historical Daily OHLCV (619,040 rows) - Module 4
+|   |   |-- Financial Statements.csv                  # Kaggle: Financial Statements of Major Companies (2009-2023) - Module 3
+|   |   |-- all_stocks_5yr.csv                        # Kaggle: S&P 500 Historical Daily OHLCV (619,040 rows) - Module 4
+|   |   `-- News and Sentiment Analysis Agent Data.csv # Kaggle: Financial Sentiment Analysis (5,842 rows) - Module 5
 |   |-- notebooks/
 |   |   |-- Fundamental_Analysis_ML.ipynb      # Module 3: EDA, preprocessing, scaling, Logistic Regression
-|   |   `-- Technical_Analysis_ML.ipynb        # Module 4: Technical indicators, Random Forest (99.17%), charts
+|   |   |-- Technical_Analysis_ML.ipynb        # Module 4: Technical indicators, Random Forest (99.17%), charts
+|   |   `-- News_Sentiment_ML.ipynb            # Module 5: Word+Char TF-IDF, Calibrated Linear SVC (88.33%)
 |   `-- models/
 |       |-- fundamental_analysis_model.pkl     # Module 3: Trained Logistic Regression estimator
 |       |-- fundamental_features.pkl           # Module 3: Serialized 8-feature column schema
 |       |-- fundamental_scaler.pkl             # Module 3: Pre-fitted StandardScaler
 |       |-- technical_analysis_model.pkl       # Module 4: Trained Random Forest trend classifier
 |       |-- technical_features.pkl             # Module 4: Serialized 10-feature scale-invariant schema
-|       `-- technical_scaler.pkl               # Module 4: Pre-fitted StandardScaler
+|       |-- technical_scaler.pkl               # Module 4: Pre-fitted StandardScaler
+|       |-- sentiment_analysis_model.pkl       # Module 5: Trained Calibrated Linear SVC classifier
+|       |-- sentiment_vectorizer.pkl           # Module 5: Word+Char TF-IDF FeatureUnion vectorizer
+|       `-- sentiment_labels.pkl               # Module 5: 3-class sentiment label schema
 |
-|-- generate_diagrams.py                       # Automated diagram engine generating 11 PNG diagrams in Document/images/
+|-- generate_diagrams.py                       # Automated diagram engine generating 12 PNG diagrams in Document/images/
 |-- .gitignore                                 # Git ignore file for Python cache, node_modules, and .env
 `-- README.md                                  # Complete Project Master Documentation
 ```
@@ -665,9 +713,9 @@ The PostgreSQL database `multi_agent_stock_db` stores all information using rela
 | `watchlists` | `watchlist_id` (UUID) | `user_id` -> `users.user_id`<br>`UNIQUE(user_id, name)` | Multi-watchlist container table (Module 4). Stores custom named watchlist tabs per user (default `"Default Watchlist"`) for organizing stocks and plotting watchlist-wide ML trajectories. |
 | `saved_stocks` | `saved_stock_id` (UUID) | `user_id` -> `users.user_id`<br>`watchlist_id` -> `watchlists.watchlist_id`<br>`UNIQUE(watchlist_id, ticker)` | User saved stocks table. Links each saved stock ticker to its specific `watchlist_id` tab, allowing the same ticker across different custom watchlists while preventing duplicates per tab. |
 | `research_tasks` | `task_id` (UUID) | `user_id` -> `users.user_id` | Research execution audit table. Tracks stock research requests launched by users, storing the ticker, exchange, requested period, execution status (Pending, Completed, Failed), and timestamps. |
-| `research_reports` | `report_id` (UUID) | `task_id` -> `research_tasks.task_id` | Research synthesis storage table. Stores the comprehensive research report content, executive summary, analytical limitations, and data source timestamps. Sections 2 (Fundamental) & 3 (Technical) are populated live. |
-| `agent_results` | `result_id` (UUID) | `task_id` -> `research_tasks.task_id` | Agent payload table. Actively persisted on `POST /api/dashboard/research` storing rows for both `Fundamental Analysis Agent` and `Technical Analysis Agent` (`status` + JSONB `output_json`). |
-| `source_documents` | `source_id` (UUID) | `task_id` -> `research_tasks.task_id` | Provenance and source audit table. Actively persisted on `POST /api/dashboard/research` storing `source_type="yfinance API"`, `title`, `source_url`, and `retrieved_at` timestamps. |
+| `research_reports` | `report_id` (UUID) | `task_id` -> `research_tasks.task_id` | Research synthesis storage table. Stores the comprehensive research report content, executive summary, analytical limitations, and data source timestamps. Sections 2 (Fundamental), 3 (Technical), and 4 (News & Sentiment) are populated live. |
+| `agent_results` | `result_id` (UUID) | `task_id` -> `research_tasks.task_id` | Agent payload table. Actively persisted on `POST /api/dashboard/research` storing rows for `Fundamental Analysis Agent`, `Technical Analysis Agent`, and `News and Sentiment Analysis Agent` (`status` + JSONB `output_json`). |
+| `source_documents` | `source_id` (UUID) | `task_id` -> `research_tasks.task_id` | Provenance and source audit table. Actively persisted on `POST /api/dashboard/research` storing `yfinance API` plus up to 5 retrieved news article titles, publisher `source_type`, `source_url`, and `retrieved_at` timestamps. |
 
 ---
 
@@ -724,7 +772,7 @@ The PostgreSQL database `multi_agent_stock_db` stores all information using rela
 
 ## 14. API Endpoints Reference
 
-The FastAPI backend exposes **27 unique REST API endpoints** structured across 6 logical route groups (with `10e` documenting the optional `?peer=` query mode):
+The FastAPI backend exposes **28 unique REST API endpoints** structured across 7 logical route groups (with `10e` documenting the optional `?peer=` query mode):
 
 ### 1. Root & Health Check (1 Endpoint)
 | # | HTTP Method | Endpoint URL | Description | Access Level |
@@ -766,6 +814,11 @@ The FastAPI backend exposes **27 unique REST API endpoints** structured across 6
 |---|---|---|---|---|
 | 10f | `GET` | `/api/stocks/{ticker}/technical?period={period}` | Historical price trends, SMA (`20/50/200`), EMA (`12/26/50`), RSI-14, MACD, 20D/60D Volatility, Conditions & ML Trajectory Forecast | Public |
 
+### 7. News and Sentiment Analysis Agent (`/api/stocks`) (1 Endpoint - Module 5)
+| # | HTTP Method | Endpoint URL | Description | Access Level |
+|---|---|---|---|---|
+| 10g | `GET` | `/api/stocks/{ticker}/news` | Permitted financial news, official announcements, corporate events, ML Sentiment (`88.33%`), source links/dates & conflict audit | Public |
+
 ### 7. Dashboard, Multi-Watchlist & Research Workspace (`/api/dashboard`) (12 Endpoints)
 | # | HTTP Method | Endpoint URL | Description | Access Level |
 |---|---|---|---|---|
@@ -782,14 +835,14 @@ The FastAPI backend exposes **27 unique REST API endpoints** structured across 6
 | 17 | `GET` | `/api/dashboard/preferences` | Load user's default market exchange and horizon | Authenticated |
 | 18 | `PUT` | `/api/dashboard/preferences` | Update and persist user preferences in database | Authenticated |
 
-> **Endpoint Summary:** **27 Unique Endpoints** (14 Public, 13 Protected by JWT Cookie Guard) — tested across **7 folders & 33 requests** in `Document/postman_collection.json`.  
+> **Endpoint Summary:** **28 Unique Endpoints** (15 Public, 13 Protected by JWT Cookie Guard) — tested across **8 folders & 35 requests** in `Document/postman_collection.json`.  
 > **Automated API Testing:** All endpoints are verified in Postman and automated Python test suites.
 
 ---
 
-## 15. Automated Testing Suite (Modules 1, 2, 3 & 4)
+## 15. Automated Testing Suite (Modules 1, 2, 3, 4 & 5)
 
-The project includes 4 standalone automated integration verification suites:
+The project includes 5 standalone automated integration verification suites:
 
 ### 1. Module 1: Core E2E & Authentication Suite (`test_e2e_full.py`):
 ```bash
@@ -851,6 +904,12 @@ ALL MODULE 3 AUTOMATED INTEGRATION TESTS PASSED SUCCESSFULLY! (100%)
 python test_module_4.py
 ```
 - Verifies live `yfinance` technical indicator computation (SMA `20/50/200`, EMA `12/26/50`, RSI-14, MACD, 20D/60D Volatility), Random Forest ML classification (`Upward Trend` / `Downward Trend` / `Mixed Signals`), `GET /api/stocks/{ticker}/technical`, and `### 3. Technical Analysis` synthesis + PostgreSQL `agent_results` persistence.
+
+### 5. Module 5: News and Sentiment Analysis Agent Verification Suite (`test_module_5.py`):
+```bash
+python test_module_5.py
+```
+- Verifies permitted multi-source news retrieval (`yfinance` + Yahoo Finance RSS + Google News Finance RSS, 25 articles), official announcement tagging, corporate event detection, Calibrated Linear SVC sentiment scoring (`88.33%`), uniform `UTC` timestamps, conflict audit, `GET /api/stocks/{ticker}/news`, and `### 4. News and Sentiment Summary` + PostgreSQL `agent_results` / `source_documents` persistence.
 
 ---
 

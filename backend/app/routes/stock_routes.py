@@ -13,6 +13,7 @@ from app.schemas import (
 from app.utils.time_series_analysis import compute_time_series_analysis
 from app.utils.fundamental_agent import analyze_fundamentals
 from app.utils.technical_agent import analyze_technicals
+from app.utils.news_agent import analyze_news_sentiment
 
 router = APIRouter(prefix="/api/stocks", tags=["Stock Search"])
 
@@ -635,6 +636,31 @@ def get_technical_analysis(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Technical analysis failed for '{cleaned_ticker}': {str(e)}"
+        )
+
+
+@router.get("/{ticker}/news", response_model=dict)
+def get_news_sentiment_analysis(ticker: str):
+    """
+    News and Sentiment Analysis Agent (Module 5):
+    Retrieves recent financial news from permitted sources, analyzes official
+    announcements, identifies earnings/acquisitions/regulatory events, classifies
+    sentiment (positive/negative/neutral), attaches source links & dates, and
+    flags conflicting or uncertain reports.
+    """
+    cleaned_ticker = ticker.strip().upper()
+    try:
+        result = analyze_news_sentiment(cleaned_ticker)
+        return result
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"News sentiment analysis failed for '{cleaned_ticker}': {str(e)}"
         )
 
 
