@@ -40,7 +40,9 @@ def test_relevance_age_and_duplicates(agent):
     assert result.articles_excluded == 2
     assert not any("Global markets" in t for t in titles(result))
     probe = next(a for a in result.articles if "probe" in a.title)
-    assert probe.also_reported_by == ["Other Wire"]
+    # Both outlets are kept; which copy is shown first depends on publication time.
+    assert {probe.publisher, *probe.also_reported_by} == {"Test Wire", "Other Wire"}
+    assert len(probe.also_reported_by) == 1
 
 
 def test_each_story_is_scored_and_explained(agent):
