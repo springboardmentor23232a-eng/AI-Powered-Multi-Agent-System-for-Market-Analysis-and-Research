@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     # Market data (Module 2): fetched prices and statements are reused for this many seconds.
     market_data_cache_seconds: int = Field(default=900, ge=0)
 
+    # Official filings (Module 5). The SEC asks every automated client to identify
+    # itself in the User-Agent header; put your project name and a contact email here.
+    sec_user_agent: str = "StockResearchAnalyst/0.5 (student research project)"
+    sec_enabled: bool = True
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_must_be_long_enough(cls, value: str) -> str:
