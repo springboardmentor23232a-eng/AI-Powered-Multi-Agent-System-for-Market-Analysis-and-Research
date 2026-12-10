@@ -1,6 +1,6 @@
 # Veritas Equity Research Platform
 
-Multi-agent, evidence-audited equity research for NSE-listed stocks (React, FastAPI, LangGraph, PostgreSQL).
+Multi-agent, evidence-audited equity research for **NSE, BSE, NASDAQ, and NYSE** equities (React, FastAPI, LangGraph, PostgreSQL, Google Gemini).
 
 Every sentence in a report is a typed claim: `FACT` (sourced data), `CALC` (reproducible computation, stored as
 `CALCULATED`) or `AI` (interpretation, stored as `INTERPRETATION`). A verifier blocks any claim it cannot check, and cross-agent disagreements are shown in a
@@ -21,6 +21,8 @@ cd frontend && npm ci && npm test && npm run dev
 - Primary live provider: `LLM_PROVIDER=gemini` using the official `google-genai` SDK with `GEMINI_MODEL=gemini-3.8-flash` (verified 2026-12-10 against Google AI Studio / Gemini Developer API docs for free-tier eligibility, schema-constrained JSON `response_schema`, and `usage_metadata` token counts).
 - Set `GEMINI_API_KEY=<your-key>` in `.env` (never commit keys). For offline deterministic execution without an API key, set `LLM_PROVIDER=template`. Optional paid Anthropic support remains available via `LLM_PROVIDER=anthropic` and `LLM_API_KEY`.
 - **Free-tier & privacy notes:** Google AI Studio free-tier quotas (RPM/RPD/TPM) are project-scoped and subject to change; on `429` quota exhaustion after bounded retries, agents preserve deterministic `FACT`/`CALC` results and disclose LLM unavailability rather than falling back silently. Under Google AI Studio free-tier terms, inputs may be used by Google to improve models—do not send PII, secrets, or confidential data. Live free-tier Gemini requests record `cost_usd=None` (never fabricated).
+- **Per-agent telemetry:** Concurrency-safe `ScopedLLMClient` tracks per-agent `input_tokens`, `output_tokens`, `tokens_used`, and task totals (`alembic` `0007`) without double-counting retries, and uses bounded exponential backoff with jitter, `retryDelay` parsing, and execution deadlines.
+- **Advisory ML disclosures (M3–M7):** Deterministic `FACT`/`CALC` tools, `Verifier`, and LangGraph routing remain authoritative; advisory ML insights (Peer Isolation Forest, experimental Ridge scenario cone, Multinomial NB sentiment, 20D tail-risk Isolation Forest, and orchestration telemetry) are strictly informational and disclosed via `MlDisclaimerBanner`.
 
 ## Layout
 - `backend/app/core` config, security (argon2, JWT), database
@@ -56,7 +58,13 @@ citation coverage and correctness, completion rate, latency, cost per report, re
 five failure drills, and replay calibration of the technical signal.
 
 ## Scope decision
-Veritas intentionally focuses on a fixed universe of **20 liquid Indian equities listed on the National Stock Exchange (NSE)** (e.g., `RELIANCE`, `TCS`, `HDFCBANK`, `INFY`). This choice guarantees that corporate filings, market holidays, Indian market trading sessions (closing at 15:30 IST, finalized at 16:00 IST), and currency formatting (₹ Lakh/Crore) are modeled consistently without international exchange fragmentation. Symbols from US exchanges (such as `AAPL`, `TSLA`, or `MSFT`) or unsupported markets are rejected with a clear 404/422 explanation directing the user to the 20 supported NSE tickers. Benchmark index tiles were removed because the research pipeline exclusively queries company equity data. Daily OHLCV `Close` prices are **unadjusted** (`auto_adjust=False`).
+Veritas supports four exchanges with market-appropriate currency, trading-session, and news-locale rules:
+- **NSE** (`20` curated large-cap Indian equities, `.NS`, `INR`, `15:30 IST` close)
+- **BSE** (`14` curated Indian equities, `.BO`, `INR`, `15:30 IST` close)
+- **NASDAQ** (`10` curated US equities, `USD`)
+- **NYSE** (`9` curated US equities, `USD`)
+
+Unsupported markets (e.g. `LSE`) are rejected with `HTTP 422`, and unlisted symbols are rejected with `HTTP 404` unless verified by the configured market provider. Daily OHLCV `Close` prices are **unadjusted** (`auto_adjust=False`).
 
 ## Module 1 demo walkthrough
 
@@ -81,13 +89,13 @@ Module 1 (*User Authentication and Research Workspace*) implements a complete au
    - Query isolation ensures analysts can only retrieve and access their own research tasks.
 
 4. **Stock Search & Watchlist (`/` and `/watchlist`):**
-   - Debounced search bar over the validated 20 liquid NSE companies universe with clear scope guidance.
-   - Tickers outside the 20 NSE large-cap universe (e.g., `AAPL`, `TSLA`) return HTTP 404 with helpful universe instructions.
-   - "Add to Watchlist" persists tickers to PostgreSQL `saved_stocks` with unique constraints preventing duplicate additions (HTTP 409 Conflict).
+   - Debounced search bar across the supported **NSE, BSE, NASDAQ, and NYSE** universes with clear scope guidance.
+   - Unsupported markets return `HTTP 422` and unlisted symbols return `HTTP 404`.
+   - "Add to Watchlist" persists tickers per market (`user_id`, `ticker`, `market`) to PostgreSQL `saved_stocks` with unique constraints preventing duplicate additions (HTTP 409 Conflict).
    - Sidebar displays live watchlist items with current prices and one-click removal (`DELETE /watchlist/:ticker`).
 
 5. **User Preferences (`/preferences`):**
-   - Allows users to configure default exchange (`NSE` supported; `BSE`, `NASDAQ`, `NYSE` rejected with explicit rationale) and analysis periods (`1mo`, `3mo`, `6mo`, `1y`, `2y`, `5y`).
+   - Allows users to configure default exchange (`NSE`, `BSE`, `NASDAQ`, `NYSE` supported; unsupported exchanges such as `LSE` rejected with `HTTP 422`) and analysis periods (`1mo`, `3mo`, `6mo`, `1y`, `2y`, `5y`).
    - Preferences are stored in PostgreSQL JSON column (`users.preferences`) and automatically loaded on login.
 
 6. **Logout & Session Expiration:**
@@ -100,4 +108,6 @@ Module 1 (*User Authentication and Research Workspace*) implements a complete au
    - **Traceability Verification:** Run `pytest backend/tests/unit/test_traceability_citations.py` to parse `docs/MODULE1_TRACEABILITY.md` and verify that every cited source file and pytest test function exists.
 
 ## Status
-Backend, dashboard, evaluation harness and production deployment config complete. Verified on PostgreSQL 16 (migrations, concurrent workflows). Next: live-API verification, the real 20-ticker evaluation run, a first deploy.
+- **Modules M1–M10:** Functional implementation, dashboard, M3–M7 advisory ML disclosures, M8 report generation (Markdown + print-to-PDF), M9 history/watchlists, and M10 Alembic `0001–0007` + Gemini `3.8-flash` integration complete.
+- **Verified locally:** Backend SQLite suite (`247 passed, 2 skipped`), PostgreSQL 16 integration (`2 passed`, concurrent workflows & `alembic upgrade head`), Frontend (`41 passed`, `tsc --noEmit && vite build`), live `gemini-3.8-flash` E2E workflow (`75/75` claims verified, `429` graceful degradation observed), and Docker Compose / Caddyfile config validation.
+- **External host verification remaining:** Public DNS, live Caddy Let's Encrypt HTTPS certificate issuance, and live Google OAuth origin/redirect verification on the target production server.
