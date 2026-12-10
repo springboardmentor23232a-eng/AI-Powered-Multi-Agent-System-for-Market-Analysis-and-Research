@@ -163,6 +163,38 @@ describe('Stock page (overview)', () => {
     await waitFor(() => expect(state.requests.some((r) => r.kind === 'technical' && r.period === '3M')).toBe(true))
   })
 
+  it('shows news sentiment, events, conflicts and filters stories', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    await user.click(await screen.findByRole('tab', { name: 'News' }))
+    expect(await screen.findByText('Positive news flow')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '2 positive, 0 neutral, 1 negative' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sentiment by day' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Key events' })).toHaveTextContent('Earnings / results')
+    expect(screen.getByRole('list', { name: 'Conflicting reports' })).toHaveTextContent('Revenue missed')
+
+    const stories = screen.getByRole('list', { name: 'News stories' })
+    expect(within(stories).getAllByRole('listitem')).toHaveLength(4)
+    expect(stories).toHaveTextContent('unconfirmed: “in talks”')
+    expect(stories).toHaveTextContent('also reported by Other Wire')
+    expect(stories).toHaveTextContent('Why: profit rose (+)')
+
+    await user.click(screen.getByRole('tab', { name: 'Negative' }))
+    expect(within(screen.getByRole('list', { name: 'News stories' })).getAllByRole('listitem')).toHaveLength(1)
+    await user.click(screen.getByRole('tab', { name: 'Official filings' }))
+    expect(screen.getByRole('list', { name: 'News stories' })).toHaveTextContent('8-K')
+  })
+
+  it('says when there is no news instead of inventing any', async () => {
+    installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/QUIETCO')
+    await user.click(await screen.findByRole('tab', { name: 'News' }))
+    expect(await screen.findByText(/Nothing is invented to fill the gap/)).toBeInTheDocument()
+  })
+
   it('links watchlist entries to their stock page', async () => {
     const { state } = installFakeBackend()
     state.watchlist.push({ saved_stock_id: 9, ticker: 'AAPL', market: 'NASDAQ', created_at: '2026-01-01T00:00:00Z' })

@@ -87,6 +87,43 @@ function fundamentalResult(market, ticker) {
   }
 }
 
+function newsResult(market, ticker) {
+  const base = {
+    agent: 'news_sentiment', version: '1.0', ticker, market, generated_at: '2026-12-11T10:00:00Z', lookback_days: 30,
+    limitations: ['Sentiment describes how the news reads, not where the share price will go.'], sources: [SOURCE],
+    method: 'Rule-based finance sentiment. Accuracy on the Financial PhraseBank: 82.1%.',
+  }
+  if (ticker === 'QUIETCO') {
+    return {
+      ...base, status: 'unavailable', summary: 'News analysis is unavailable: no news about QUIETCO was found in the last 30 days. Nothing is invented to fill the gap.',
+      findings: [], data_issues: [{ code: 'no_relevant_news', severity: 'warning', message: 'no news found' }],
+      overall_sentiment: 'insufficient_data', average_score: null, counts: { positive: 0, neutral: 0, negative: 0 },
+      articles_found: 0, articles_used: 0, articles_excluded: 0, official_filings: 0, articles: [], events: [], conflicts: [], timeline: [],
+    }
+  }
+  const article = (title, sentiment, score, extra = {}) => ({
+    title, summary: `${title} summary.`, publisher: 'Test Wire', url: `https://news.example.com/${encodeURIComponent(title)}`,
+    published_at: '2026-12-10T08:00:00Z', kind: 'news', relevance: 'headline', sentiment, sentiment_score: score,
+    sentiment_reasons: [], events: [], uncertain: false, uncertainty_terms: [], also_reported_by: [], ...extra,
+  })
+  return {
+    ...base, status: 'success', overall_sentiment: 'positive', average_score: 0.31,
+    summary: '3 news stories about Reliance from the last 30 days read positive overall. Sentiment describes the tone of the news, not a price forecast.',
+    counts: { positive: 2, neutral: 0, negative: 1 }, articles_found: 8, articles_used: 3, articles_excluded: 5, official_filings: 1,
+    articles: [
+      article('Reliance profit rose 12%', 'positive', 0.5, { events: ['earnings'], sentiment_reasons: ['profit rose (+)'] }),
+      article('Reliance in talks to buy a startup', 'positive', 0.3, { events: ['merger_acquisition'], uncertain: true, uncertainty_terms: ['in talks'] }),
+      article('Reliance faces probe', 'negative', -0.4, { events: ['legal_regulatory'], also_reported_by: ['Other Wire'] }),
+      article('8-K: Results of operations (item 2.02)', 'neutral', 0, { kind: 'official', relevance: 'official', publisher: 'SEC EDGAR', events: ['earnings'] }),
+    ],
+    events: [{ category: 'earnings', label: 'Earnings / results', date: '2026-12-10', title: 'Reliance profit rose 12%', url: 'https://news.example.com/a', kind: 'news', sentiment: 'positive', uncertain: false }],
+    conflicts: [{ topic: 'Earnings / results', description: 'Stories about earnings / results disagree.', positive_title: 'Profit beat', positive_url: 'https://x/1', negative_title: 'Revenue missed', negative_url: 'https://x/2' }],
+    timeline: [{ date: '2026-12-09', average_score: -0.4, articles: 1 }, { date: '2026-12-10', average_score: 0.4, articles: 2 }],
+    findings: [{ category: 'Coverage', text: '3 relevant stories.', kind: 'calculated', signal: 'neutral' }],
+    data_issues: [{ code: 'no_official_source', severity: 'info', message: 'Official NSE/BSE announcements have no permitted free API.' }],
+  }
+}
+
 function technicalResult(market, ticker, period) {
   const dates = ['2026-12-01', '2026-12-02', '2026-12-03']
   const line = (a, b, c) => [a, b, c]
@@ -189,6 +226,10 @@ export function installFakeBackend() {
     // ---- Module 3: fundamental analysis agent ----
     const fundamental = path.match(/^\/agents\/fundamental\/([A-Z]+)\/([^/]+)$/)
     if (fundamental) return json(200, fundamentalResult(fundamental[1], fundamental[2]))
+
+    // ---- Module 5: news and sentiment agent ----
+    const news = path.match(/^\/agents\/news\/([A-Z]+)\/([^/]+)$/)
+    if (news) return json(200, newsResult(news[1], news[2]))
 
     // ---- Module 4: technical analysis agent ----
     const technical = path.match(/^\/agents\/technical\/([A-Z]+)\/([^/]+)$/)

@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
 import FundamentalPanel from '../components/analysis/FundamentalPanel'
+import NewsPanel from '../components/analysis/NewsPanel'
 import TechnicalPanel from '../components/analysis/TechnicalPanel'
 import AppHeader from '../components/AppHeader'
 import PriceChart from '../components/charts/PriceChart'
@@ -21,6 +22,7 @@ const TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'fundamentals', label: 'Fundamentals' },
   { key: 'technical', label: 'Technical' },
+  { key: 'news', label: 'News' },
 ]
 
 function periodStats(bars) {
@@ -118,7 +120,7 @@ export default function StockPage() {
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <div aria-label="Analysis period" className={`flex gap-1 text-sm ${tab === 'fundamentals' ? 'invisible' : ''}`}>
+            <div aria-label="Analysis period" className={`flex gap-1 text-sm ${tab === 'fundamentals' || tab === 'news' ? 'invisible' : ''}`}>
               {ANALYSIS_PERIODS.map((p) => (
                 <button key={p.value} type="button" onClick={() => setChosenPeriod(p.value)} aria-pressed={period === p.value}
                   className={`rounded-md px-2.5 py-1 ${period === p.value ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
@@ -168,6 +170,7 @@ export default function StockPage() {
         )}
         {tab === 'fundamentals' && <FundamentalPanel market={market} ticker={ticker} />}
         {tab === 'technical' && period && <TechnicalPanel market={market} ticker={ticker} period={period} />}
+        {tab === 'news' && <NewsPanel market={market} ticker={ticker} />}
       </main>
     </div>
   )
