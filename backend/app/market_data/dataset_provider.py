@@ -122,6 +122,9 @@ class DatasetProvider:
         self._rows(ticker, market)
         raise TickerNotFoundError("The NIFTY-50 dataset has no financial statements; use the yfinance provider")
 
+    def get_news(self, ticker: str, market: Market, limit: int = 20):
+        raise TickerNotFoundError("The NIFTY-50 dataset has no news")
+
 
 @lru_cache
 def get_dataset_provider(path: str) -> DatasetProvider:

@@ -1,0 +1,17 @@
+{
+ "rows_read": 4846,
+ "empty_or_invalid_removed": 0,
+ "conflicting_label_sentences_removed": 2,
+ "duplicate_rows_removed": 6,
+ "rows_kept": 4836,
+ "class_counts_raw": {
+  "neutral": 2879,
+  "positive": 1363,
+  "negative": 604
+ },
+ "class_counts_clean": {
+  "neutral": 2871,
+  "positive": 1361,
+  "negative": 604
+ }
+}

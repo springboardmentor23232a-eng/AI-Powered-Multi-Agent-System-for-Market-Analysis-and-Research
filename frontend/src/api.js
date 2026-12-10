@@ -88,6 +88,8 @@ export const Market = {
     api(`/api/market/${encodeURIComponent(ticker)}/similar?${new URLSearchParams({ market, period })}`),
   technicals: (ticker, market, period) =>
     api(`/api/market/${encodeURIComponent(ticker)}/technicals?${new URLSearchParams({ market, period })}`),
+  news: (ticker, market, limit = 20) =>
+    api(`/api/market/${encodeURIComponent(ticker)}/news?${new URLSearchParams({ market, limit })}`),
 }
 
 export const Research = {
@@ -104,6 +106,10 @@ export const Research = {
     a.click()
     URL.revokeObjectURL(url)
   },
+}
+
+export const Sources = {
+  list: (type) => api(`/api/sources${type ? `?${new URLSearchParams({ type })}` : ''}`),
 }
 
 export const History = {

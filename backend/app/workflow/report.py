@@ -10,9 +10,7 @@ from typing import Any
 
 from app.market_data.markets import MARKET_LABELS, PERIOD_LABELS, AnalysisPeriod, Market
 
-PENDING_MODULES = (
-    "News and sentiment (Module 5) and risk analysis (Module 6) are not part of this workflow yet."
-)
+PENDING_MODULES = "Risk analysis (Module 6) is not part of this workflow yet."
 
 
 METRIC_NAMES = {
@@ -43,6 +41,131 @@ def _big(v: float | None) -> str:
     return f"{sign}{a:,.0f}"
 
 
+def _fmt_day(iso: str | None) -> str:
+    if not iso:
+        return "date not given"
+    d = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    return f"{d.day} {d:%b %Y}"
+
+
+def _link(url: str | None) -> str:
+    return f"({url})" if url else "(no link given)"
+
+
+def _figure_text(figures: dict | None) -> str:
+    if not figures:
+        return ""
+    labels = [f["text"] for k in ("money", "percentages", "eps") for f in figures.get(k, [])] + figures.get("periods", [])
+    return ", ".join(labels)
+
+
+def _news_section(news, failures, limitations, ticker) -> list[str]:
+    lines = ["## News and sentiment", ""]
+    if news is None:
+        lines += [f"News analysis unavailable: {failures.get('news_analysis', 'unknown error')}", ""]
+        limitations.append("News analysis could not be completed; no news was used.")
+        return lines
+    items = news["items"]
+    limitations.extend(f"News: {g}" for g in news.get("data_gaps", []))
+    if not items:
+        lines += [f"No recent news found on Yahoo Finance for {ticker}, so there is no sentiment reading.", ""]
+        lines += _also_mentions(news)
+        return lines
+    lines += [
+        # Not italic on purpose: the PDF drops whole-line italics except the final disclaimer
+        "**Labels:** **Fact** = taken from the source, with its link and date. **Calculated** = counted or extracted "
+        "by code. **Automated interpretation** = sentiment, event tags and explanations produced by rules or a "
+        "trained model.",
+        "",
+    ]
+    ov = news["overall"]
+    lines += [
+        f"**Calculated:** {ov['positive']} positive, {ov['negative']} negative and {ov['neutral']} neutral of "
+        f"{ov['total']} items; {ov['date_range']}.",
+        "",
+        f"**Automated interpretation - overall reading: {ov['label']}** (sentiment method: "
+        f"{news.get('sentiment_method', 'lexicon')}; {news.get('sentiment_model', '')}).",
+        "",
+    ]
+    if news["event_summaries"]:
+        lines += ["### Key events (automated interpretation of the items below)", ""]
+        for e in news["event_summaries"]:
+            pub = f" - {e['latest_publisher']}" if e.get("latest_publisher") else ""
+            links = "; ".join(f"{_fmt_day(s['published_at'])} {s['url']}" for s in e["sources"] if s.get("url"))
+            lines.append(
+                f"- **{e['label']}** - {e['item_count']} item{'s' if e['item_count'] != 1 else ''} ({e['date_range']}). "
+                f"From the source: {e['key_sentence']}{pub}. "
+                f"_Why it may matter to investors: {e['why_it_matters']}_"
+                + (f" Sources: {links}" if links else "")
+            )
+        lines.append("")
+    lines += ["### Official announcements (press releases issued by the company)", ""]
+    if not news.get("announcements"):
+        lines += ["No official company announcements in the retrieved news.", ""]
+    else:
+        for a in news["announcements"]:
+            it = a["item"]
+            tags = [a["sentiment"]["label"]] + ([a["event"].replace("_", " ")] if a.get("event") else [])
+            figs = _figure_text(a.get("figures"))
+            lines.append(
+                f"- [{(it['published_at'] or '')[:10] or 'date n/a'}] {it['title']} - {it['publisher'] or 'unknown publisher'} "
+                f"{_link(it['url'])} · " + " · ".join(tags)
+            )
+            lines.append(
+                f"  Summary from the release: {a['summary']}"
+                + (f" Key figures (calculated): {figs}." if figs else "")
+                + f" _Why it may matter: {a['why_it_matters']}_"
+            )
+        lines.append("")
+    lines += ["### Recent news and press releases (headline, publisher, link and date are facts from the source)", ""]
+    oldest = "0000"
+    for i in sorted(items, key=lambda x: x["published_at"] or oldest, reverse=True):
+        tags = [i["sentiment"]["label"], *[e.replace("_", " ") for e in i["events"]]]
+        if i["content_type"] == "press_release":
+            tags.append("official press release")
+        elif i["content_type"] == "third_party_release":
+            tags.append("third-party release")
+        if i["uncertain"]:
+            tags.append("unconfirmed")
+        figs = _figure_text(i.get("figures"))
+        if figs:
+            tags.append(f"figures: {figs}")
+        lines.append(
+            f"- [{(i['published_at'] or '')[:10] or 'date n/a'}] {i['title']} - {i['publisher'] or 'unknown publisher'} "
+            f"{_link(i['url'])} \u00b7 " + " \u00b7 ".join(tags)
+        )
+    lines.append("")
+    if news["conflicts"] or news["uncertain_count"]:
+        lines += ["### Conflicting or uncertain reports (automated)", ""]
+        for c in news["conflicts"]:
+            refs = "; ".join(f"{_fmt_day(x['published_at'])} {x['url'] or 'no link given'}" for x in c.get("items", []))
+            lines.append(f"- **Conflict:** {c['description']}" + (f" Sources: {refs}" if refs else ""))
+        for u in news.get("uncertain_items", []):
+            phrases = next((i["uncertain_phrases"] for i in items if i["id"] == u["id"]), [])
+            lines.append(
+                f"- **Unconfirmed:** {u['title']} (uses: {', '.join(phrases)}; {_fmt_day(u['published_at'])}, "
+                f"{u['publisher'] or 'unknown'}) {_link(u['url'])}"
+            )
+        lines.append("")
+    lines += _also_mentions(news)
+    lines += [f"**Note:** {news.get('disclaimer', '')}", ""]
+    return lines
+
+
+def _also_mentions(news) -> list[str]:
+    """Items that only mention the stock in passing: listed for transparency, never counted."""
+    items = news.get("also_mentions") or []
+    if not items:
+        return []
+    lines = [f"### Also mentions {news.get('subject') or 'the stock'} (not counted in sentiment, events or conflicts)", ""]
+    for i in items:
+        lines.append(
+            f"- [{(i['published_at'] or '')[:10] or 'date n/a'}] {i['title']} - {i['publisher'] or 'unknown publisher'} "
+            f"{_link(i['url'])}"
+        )
+    return lines + [""]
+
+
 def build_report(
     ticker: str,
     market: str,
@@ -53,6 +176,7 @@ def build_report(
     failures: dict[str, str],
     sources: list[dict[str, Any]],
     technical: dict[str, Any] | None = None,
+    news: dict[str, Any] | None = None,
 ) -> tuple[str, str, str]:
     """Return (markdown, summary, limitations)."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -268,6 +392,8 @@ def build_report(
             f"{name} closed at {_num(s.get('last_close'))} on {s.get('last_date')}, "
             f"a {_pct(s.get('period_return'))} change over the analysis period."
         )
+
+    lines += _news_section(news, failures, limitations, ticker)
 
     limitations.append(PENDING_MODULES)
 

@@ -177,6 +177,15 @@ class SourceDocumentOut(BaseModel):
     content_hash: str
 
 
+class StoredSourceOut(SourceDocumentOut):
+    """A stored source plus the research task it was collected for."""
+
+    task_id: int
+    ticker: str
+    market: str
+    company_name: str | None = None
+
+
 class ResearchReportOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

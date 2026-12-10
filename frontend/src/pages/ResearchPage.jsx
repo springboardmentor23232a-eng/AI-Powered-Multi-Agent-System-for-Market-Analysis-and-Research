@@ -5,6 +5,7 @@ import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
 import { StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
+import NewsPanel from '../components/NewsPanel'
 import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Spinner, StatusBadge } from '../components/ui'
@@ -82,6 +83,8 @@ export default function ResearchPage() {
   const f = fundamentalResult?.output_json
   const technicalResult = results.technical_analysis
   const t = technicalResult?.output_json
+  const newsResult = results.news_analysis
+  const news = newsResult?.output_json
   const running = ['Pending', 'Processing'].includes(task.status)
 
   return (
@@ -128,6 +131,12 @@ export default function ResearchPage() {
       {f && <FundamentalSummary f={f} />}
       {f && detailed && <FundamentalDetails f={f} />}
       {f && !detailed && <FundamentalSimple f={f} />}
+      {news && <NewsPanel news={news} detailed={detailed} limit={detailed ? null : 5} />}
+      {newsResult?.status === 'failed' && (
+        <Card title="News & sentiment">
+          <p className="text-sm text-beige-300">News analysis unavailable: {newsResult.error_message}. No news was used in this report.</p>
+        </Card>
+      )}
       {!detailed && (t || f) && (
         <Card title="New to these terms?">
           <Glossary keys={['trend', 'rsi', 'macd', 'pe', 'roe', 'debt', 'stability']} />
@@ -169,7 +178,7 @@ export default function ResearchPage() {
       {task.source_documents.length > 0 && (
         <Card title="Sources">
           <ul className="space-y-1.5 text-sm">
-            {task.source_documents.map((s) => (
+            {task.source_documents.filter((s) => !['news', 'press_release'].includes(s.source_type)).map((s) => (
               <li key={s.source_id} className="flex flex-wrap justify-between gap-2">
                 <span>
                   <span className="mr-2 rounded bg-ink-800 px-1.5 py-0.5 text-xs text-beige-300">{label(s.source_type)}</span>
@@ -199,6 +208,7 @@ const STEPS = [
   ['market_data', 'Market data', 'Fetching and validating prices'],
   ['technical_analysis', 'Technical analysis', 'Indicators and trend model'],
   ['fundamental_analysis', 'Fundamental analysis', 'Financial statements, peers and stability model (the slowest step)'],
+  ['news_analysis', 'News & sentiment', 'Yahoo Finance headlines and press releases'],
 ]
 
 // Shown while the agents run, so the page is never just blank

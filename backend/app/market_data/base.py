@@ -7,7 +7,7 @@ where it came from and when it was retrieved.
 import hashlib
 import json
 from datetime import datetime, timezone
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -33,6 +33,7 @@ class SourceInfo(BaseModel):
     url: str | None = None
     retrieved_at: datetime = Field(default_factory=utcnow)
     content_hash: str | None = None  # SHA-256 of the data this source describes
+    published_at: datetime | None = None  # when the source itself was published (news, press releases)
 
 
 class SearchResult(BaseModel):
@@ -97,6 +98,21 @@ class FinancialStatements(BaseModel):
     source: SourceInfo
 
 
+class NewsItem(BaseModel):
+    """One news article or press release. url and published_at can be missing in Yahoo's data; such items
+    are kept (the agent flags them as data gaps) and are never given a made-up link or date."""
+
+    id: str
+    title: str
+    publisher: str | None = None
+    url: str | None = None
+    published_at: datetime | None = None  # UTC
+    summary: str | None = None
+    content_type: Literal["news", "press_release"] = "news"
+    related_tickers: list[str] = []
+    source: SourceInfo
+
+
 class MarketDataProvider(Protocol):
     name: str
 
@@ -108,6 +124,8 @@ class MarketDataProvider(Protocol):
 
     def get_financials(self, ticker: str, market: Market) -> FinancialStatements: ...
 
+    def get_news(self, ticker: str, market: Market, limit: int = 20) -> list[NewsItem]: ...
+
 
 def content_hash(data: Any) -> str:
     """Stable SHA-256 of JSON-serialisable data, used to fingerprint stored sources."""
@@ -117,7 +135,7 @@ def content_hash(data: Any) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def with_content_hash(model: "PriceHistory | CompanyProfile | FinancialStatements"):
+def with_content_hash(model: "PriceHistory | CompanyProfile | FinancialStatements | NewsItem"):
     """Fingerprint the data (excluding its source metadata) and store the hash on its source."""
     model.source.content_hash = content_hash(model)
     return model

@@ -12,7 +12,7 @@ const AGENTS = [
   { module: 2, name: 'Market Data', text: 'Prices, profiles, data checks', live: true },
   { module: 3, name: 'Fundamental', text: 'Financials + stability model', live: true },
   { module: 4, name: 'Technical', text: 'Indicators + trend model', live: true },
-  { module: 5, name: 'News & Sentiment', text: 'News intelligence', live: false },
+  { module: 5, name: 'News & Sentiment', text: 'Headlines + sentiment', live: true },
   { module: 6, name: 'Risk', text: 'Risk assessment', live: false },
 ]
 
@@ -167,8 +167,8 @@ export default function Dashboard() {
         </h1>
         <p className="mt-1 text-lg font-medium text-beige-200">Multi-Agent Stock Research Analyst</p>
         <p className="mt-2 max-w-2xl text-beige-300">
-          Stock research by a team of AI agents: market data, financial analysis and technical trends, with news and risk
-          analysis coming next. Researching {prefs.market} stocks over{' '}
+          Stock research by a team of AI agents: market data, financial analysis, technical trends and news sentiment, with
+          risk analysis coming next. Researching {prefs.market} stocks over{' '}
           {options.periods.find((p) => p.value === prefs.analysis_period)?.label.toLowerCase()} by default.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">

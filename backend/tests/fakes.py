@@ -2,11 +2,12 @@
 
 import math
 import random
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from app.market_data.base import (
     CompanyProfile,
     FinancialStatements,
+    NewsItem,
     PriceBar,
     PriceHistory,
     SearchResult,
@@ -53,6 +54,49 @@ COMPANIES = {
         },
     },
 }
+
+def _news(i, title, publisher, day, summary="", kind="news", tickers=("ACME",), url=None):
+    url = url or f"https://example.com/news/{i}"
+    published = datetime(2025, 6, day, 14, 0, tzinfo=timezone.utc)
+    return with_content_hash(NewsItem(
+        id=i, title=title, publisher=publisher, url=url, published_at=published, summary=summary or None,
+        content_type=kind, related_tickers=list(tickers),
+        source=SourceInfo(provider="Fake provider", source_type="press_release" if kind == "press_release" else "news",
+                          title=title, url=url, published_at=published),
+    ))
+
+
+# Raw (unfiltered) Yahoo-style news for ACME: 14 items. 3 are dropped (duplicate x2, other stock), 1 mentions Acme
+# only in passing, 10 are analysed (2 official press releases, 1 third-party release).
+FAKE_NEWS = [
+    _news("n1", "Acme beats estimates as quarterly profit jumps to $120 million", "Reuters", 26,
+          "Acme Corp reported strong quarterly results, with revenue growth of 12%."),
+    _news("n2", "Acme misses estimates as quarterly profit slumps to $95 million", "Bloomberg", 27,
+          "Acme Corp posted weak quarterly results and revenue fell 4%."),
+    _news("n3", "Acme to acquire Widget Labs for $500 million in cash deal", "CNBC", 24,
+          "Acme Corp said the acquisition is expected to boost its cloud business. Terms were not disclosed."),
+    _news("n4", "Acme reportedly in talks to buy chipmaker Silica for $2 billion, sources said", "MarketWire", 25),
+    _news("n5", "Regulator opens probe into Acme over data privacy violations", "Financial Times", 20),
+    _news("n6", "Acme Corp announces quarterly dividend of $0.25 per share", "Business Wire", 18,
+          kind="press_release"),
+    _news("n7", "Acme to acquire Widget Labs for $500 million in cash deal", "CNBC", 24,
+          url="https://example.com/news/n3?utm_source=feed"),  # duplicate of n3
+    _news("n8", "Oil prices steady ahead of OPEC meeting", "Reuters", 26, tickers=("XOM",)),  # about another stock
+    _news("n9", "Acme names new chief financial officer", "Wall Street Journal", 10),
+    _news("n10", "Acme raises full-year outlook on strong cloud demand", "Barron's", 15),
+    _news("n12", "Acme Corp reports second quarter results", "Business Wire", 12,
+          "Acme Corp today reported second quarter results, with EPS of $1.52 and revenue growth of 9%.",
+          kind="press_release"),
+    _news("n13", "Global Cloud Software Market Forecast to Reach $90 Billion by 2030, Profiling Acme and 20 Other Key Players",
+          "GlobeNewswire", 20,
+          "DUBLIN, June 20, 2025 (GLOBE NEWSWIRE) -- The \"Cloud Software Market\" report has been added to ResearchAndMarkets.com's offering.",
+          kind="press_release"),  # a press-release feed item NOT issued by Acme
+    _news("n14", "Five software stocks analysts like for 2026", "Seeking Alpha", 22,
+          "Analysts favour Globex and Initech this year. Acme shares plunge on weak guidance, one note said.",
+          tickers=("ACME", "GLBX")),  # Acme is named only in the second sentence
+    _news("n11", "Acme to acquire Widget Labs for $500 million in cash deal", "CNBC", 24,
+          url="https://example.com/other-path"),  # near-identical title, different URL
+]
 
 FIELD_NAMES = (
     ("income", "Total Revenue"), ("income", "Gross Profit"), ("income", "Operating Income"), ("income", "Net Income"),
@@ -143,3 +187,10 @@ class FakeProvider:
             income_statement=income, balance_sheet=balance, cash_flow=cash,
             source=SourceInfo(provider=self.name, source_type="financial_statements", title=f"{ticker} financials", url=f"https://example.com/{ticker}/financials"),
         ))
+
+    def get_news(self, ticker, market, limit=20):
+        self.calls.append(("news", ticker, market))
+        self._company(ticker, market)  # unknown ticker -> TickerNotFoundError
+        if normalize_ticker(ticker, market) != "ACME":
+            return []  # other fake companies have no news: exercises the "no news" path
+        return sorted(FAKE_NEWS, key=lambda n: n.published_at, reverse=True)[:limit]

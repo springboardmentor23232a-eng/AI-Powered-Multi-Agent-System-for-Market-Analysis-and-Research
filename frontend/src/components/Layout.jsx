@@ -35,6 +35,9 @@ export default function Layout({ children }) {
             <NavLink to="/compare" className={navClass}>
               Compare
             </NavLink>
+            <NavLink to="/sources" className={navClass}>
+              Data sources
+            </NavLink>
             <span className="mx-2 hidden text-sm text-beige-400 sm:inline">{user?.full_name}</span>
             <button onClick={signOut} className="glass glass-ghost rounded-md px-3 py-1.5 text-sm">
               Sign out

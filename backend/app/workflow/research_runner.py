@@ -1,10 +1,11 @@
 """Runs one research task end to end and records every step in the database.
 
-Current steps (Modules 2-4):
+Current steps (Modules 2-5):
   1. market_data           - price history + validation
   2. technical_analysis    - Technical Analysis Agent
   3. fundamental_analysis  - Fundamental Analysis Agent
-  4. report                - Markdown report from the results above
+  4. news_analysis         - News and Sentiment Agent
+  5. report                - Markdown report from the results above
 
 Module 7 replaces this sequence with the LangGraph Supervisor Agent; the
 database records it writes stay the same.
@@ -18,6 +19,8 @@ from app import database
 from app.agents.fundamental_agent import AGENT_NAME as FUNDAMENTAL_AGENT
 from app.agents.fundamental_agent import FundamentalAgentError, FundamentalAnalysisAgent
 from app.agents.llm import StructuredLLM, get_llm
+from app.agents.news_agent import AGENT_NAME as NEWS_AGENT
+from app.agents.news_agent import NewsAgentError, NewsAnalysisAgent
 from app.agents.technical_agent import AGENT_NAME as TECHNICAL_AGENT
 from app.agents.technical_agent import TechnicalAgentError, TechnicalAnalysisAgent
 from app.config import get_settings
@@ -48,7 +51,7 @@ def _add_source(db, task: ResearchTask, src: SourceInfo, seen: set[tuple]) -> No
             source_type=src.source_type,
             title=src.title[:500],
             source_url=src.url,
-            published_at=None,
+            published_at=src.published_at,
             retrieved_at=src.retrieved_at,
             content_hash=src.content_hash or content_hash(src.model_dump(mode="json")),
         )
@@ -147,15 +150,34 @@ def run_research_task(
             )
         db.commit()
 
-        # ---- Step 4: report ----
+        # ---- Step 4: news and sentiment ----
+        news_output: dict[str, Any] | None = None
+        try:
+            news = NewsAnalysisAgent(provider).run(task.ticker, market, company_name=task.company_name)
+            news_output = news.model_dump(mode="json")
+            db.add(AgentResult(task_id=task.task_id, agent_name=NEWS_AGENT, status="completed", output_json=news_output))
+            for src in news.sources:
+                _add_source(db, task, src, seen_sources)
+        except NewsAgentError as exc:
+            failures[NEWS_AGENT] = str(exc)
+            db.add(AgentResult(task_id=task.task_id, agent_name=NEWS_AGENT, status="failed", error_message=str(exc)))
+        except Exception as exc:
+            log.exception("News agent crashed for task %s", task_id)
+            failures[NEWS_AGENT] = f"Unexpected error: {exc}"
+            db.add(AgentResult(task_id=task.task_id, agent_name=NEWS_AGENT, status="failed", error_message=failures[NEWS_AGENT]))
+        db.commit()
+
+        # ---- Step 5: report ----
         db.refresh(task)
+        # News items are listed with their links and dates in the news section, not repeated under Sources
         sources = [
             {"title": s.title, "source_url": s.source_url, "retrieved_at": s.retrieved_at.isoformat()}
             for s in task.source_documents
+            if s.source_type not in ("news", "press_release", "third_party_release")
         ]
         markdown, summary, limitations = build_report(
             task.ticker, task.market, task.requested_period, task.company_name,
-            market_output, fundamental_output, failures, sources, technical=technical_output,
+            market_output, fundamental_output, failures, sources, technical=technical_output, news=news_output,
         )
         db.add(ResearchReport(task_id=task.task_id, report_content=markdown, summary=summary, limitations=limitations))
         task.status = TaskStatus.COMPLETED

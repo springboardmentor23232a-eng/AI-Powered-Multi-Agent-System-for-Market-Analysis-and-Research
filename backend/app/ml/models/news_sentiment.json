@@ -1,0 +1,87 @@
+{
+  "name": "Financial news sentiment (positive / neutral / negative)",
+  "algorithm": "TF-IDF + Linear SVM",
+  "labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "dataset": "Sentiment Analysis for Financial News / Financial PhraseBank (Kaggle), English sentences about Finnish listed companies",
+  "n_train": 3868,
+  "n_test": 968,
+  "split": "stratified 80/20, random_state=42; 5-fold stratified CV on the training set only",
+  "selection_rule": "highest 5-fold cross-validation accuracy on the training set among the trained models; test set not used",
+  "cv_accuracy": 0.7789581181410057,
+  "test_accuracy": 0.7820247933884298,
+  "test_macro_f1": 0.7333190180474528,
+  "baselines": {
+    "majority_class_test_accuracy": 0.59400826446281,
+    "lexicon_test_accuracy": 0.7045454545454546,
+    "lexicon_test_macro_f1": 0.5991892221884938
+  },
+  "all_results": {
+    "TF-IDF + Linear SVM": {
+      "cv_accuracy": 0.7789581181410057,
+      "test_accuracy": 0.7820247933884298,
+      "test_macro_f1": 0.7333190180474528
+    },
+    "Voting (hard)": {
+      "cv_accuracy": 0.7753378728468233,
+      "test_accuracy": 0.7696280991735537,
+      "test_macro_f1": 0.7096979287704485
+    },
+    "Voting (soft)": {
+      "cv_accuracy": 0.7750771349585995,
+      "test_accuracy": 0.78099173553719,
+      "test_macro_f1": 0.7243767636341817
+    },
+    "TF-IDF + Logistic Regression": {
+      "cv_accuracy": 0.7730129600101621,
+      "test_accuracy": 0.7768595041322314,
+      "test_macro_f1": 0.7306526941639339
+    },
+    "TF-IDF + Random Forest": {
+      "cv_accuracy": 0.7375913836156323,
+      "test_accuracy": 0.7417355371900827,
+      "test_macro_f1": 0.6431837165002678
+    },
+    "TF-IDF + Naive Bayes": {
+      "cv_accuracy": 0.7350050643320598,
+      "test_accuracy": 0.737603305785124,
+      "test_macro_f1": 0.6448140974458104
+    },
+    "Lexicon (the app's word lists)": {
+      "cv_accuracy": 0.6918304033092038,
+      "test_accuracy": 0.7045454545454546,
+      "test_macro_f1": 0.5991892221884938
+    },
+    "Majority class": {
+      "cv_accuracy": 0.5935885221844487,
+      "test_accuracy": 0.59400826446281,
+      "test_macro_f1": 0.2484337869950313
+    }
+  },
+  "cleaning": {
+    "rows_read": 4846,
+    "empty_or_invalid_removed": 0,
+    "conflicting_label_sentences_removed": 2,
+    "duplicate_rows_removed": 6,
+    "rows_kept": 4836,
+    "class_counts_raw": {
+      "neutral": 2879,
+      "positive": 1363,
+      "negative": 604
+    },
+    "class_counts_clean": {
+      "neutral": 2871,
+      "positive": 1361,
+      "negative": 604
+    }
+  },
+  "sklearn_version": "1.9.1",
+  "caveats": [
+    "Trained on sentences about Finnish companies (2000s); modern US and Indian headlines differ, so accuracy in the app is likely lower than the test score.",
+    "Sentiment describes the tone of a sentence, not whether a stock will rise or fall.",
+    "Short headlines carry less context than the full sentences the model was trained on."
+  ]
+}

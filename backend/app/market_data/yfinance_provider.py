@@ -6,11 +6,15 @@ Notes
   for Indian companies. Everything downstream must handle missing values.
 """
 
+import hashlib
+import inspect
 import logging
 import math
+import re
 import threading
 import time
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Any, TypeVar
 
 import pandas as pd
@@ -19,6 +23,7 @@ import yfinance as yf
 from app.market_data.base import (
     CompanyProfile,
     FinancialStatements,
+    NewsItem,
     PriceBar,
     PriceHistory,
     ProviderError,
@@ -63,6 +68,91 @@ def _frame_to_statement(df: pd.DataFrame | None) -> Statement:
         period = pd.Timestamp(col).date().isoformat()
         out[period] = {str(item): _clean(df.at[item, col]) for item in df.index}
     return out
+
+
+_TAG_RE = re.compile(r"<[^>]+>")
+SUMMARY_MAX_CHARS = 600
+# yfinance >= 0.2.5x accepts tab="news" | "press releases"; older versions only have Ticker.news
+_NEWS_TABS = (("press releases", "press_release"), ("news", "news"))
+
+
+def _parse_time(value: Any) -> datetime | None:
+    """Yahoo gives ISO strings ("2026-12-08T15:42:46Z") or epoch seconds; returns UTC or None."""
+    if value is None or value == "":
+        return None
+    try:
+        if isinstance(value, (int, float)):
+            return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (ValueError, OSError, OverflowError):
+        return None
+    return dt.astimezone(timezone.utc) if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _text(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = re.sub(r"\s+", " ", _TAG_RE.sub(" ", value)).strip()
+    return cleaned or None
+
+
+def parse_yahoo_news_item(
+    raw: dict, content_type: str = "news", provider_name: str = PROVIDER_NAME
+) -> NewsItem | None:
+    """Parse one Yahoo news item in either format; None only if it has no title.
+    A missing link or date stays None (flagged later as a data gap, never invented).
+
+    New: {"id", "content": {"title", "summary", "pubDate", "provider": {"displayName"},
+          "canonicalUrl": {"url"}, "clickThroughUrl": {"url"}, "contentType",
+          "finance": {"stockTickers": [{"symbol"}]}}}
+    Old: {"uuid", "title", "publisher", "link", "providerPublishTime", "relatedTickers"}
+    """
+    if not isinstance(raw, dict):
+        return None
+    content = raw.get("content")
+    if isinstance(content, dict):
+        if str(content.get("contentType", "")).upper() == "VIDEO":
+            return None
+        title = _text(content.get("title"))
+        summary = _text(content.get("summary") or content.get("description"))
+        published = _parse_time(content.get("pubDate") or content.get("displayTime"))
+        provider = content.get("provider") or {}
+        publisher = provider.get("displayName") if isinstance(provider, dict) else None
+        url = next(
+            (u["url"] for key in ("canonicalUrl", "clickThroughUrl")
+             if isinstance(u := content.get(key), dict) and u.get("url")),
+            None,
+        )
+        tickers = [t.get("symbol") for t in (content.get("finance") or {}).get("stockTickers") or [] if isinstance(t, dict)]
+        raw_id = raw.get("id") or content.get("id")
+    else:
+        title = _text(raw.get("title"))
+        summary = _text(raw.get("summary"))
+        published = _parse_time(raw.get("providerPublishTime"))
+        publisher = raw.get("publisher")
+        url = raw.get("link")
+        tickers = list(raw.get("relatedTickers") or [])
+        raw_id = raw.get("uuid") or raw.get("id")
+    if not title:
+        return None
+    item = NewsItem(
+        id=str(raw_id or hashlib.sha1(f"{title}|{url}".encode("utf-8")).hexdigest()[:16]),
+        title=title,
+        publisher=publisher or None,
+        url=url,
+        published_at=published,
+        summary=summary[:SUMMARY_MAX_CHARS] if summary else None,
+        content_type=content_type,
+        related_tickers=[str(t) for t in tickers if t],
+        source=SourceInfo(
+            provider=provider_name,
+            source_type="press_release" if content_type == "press_release" else "news",
+            title=title,
+            url=url,
+            published_at=published,
+        ),
+    )
+    return with_content_hash(item)
 
 
 class _TTLCache:
@@ -247,3 +337,60 @@ class YFinanceProvider:
                 url=f"https://finance.yahoo.com/quote/{symbol}/financials",
             ),
         ))
+
+    # ----- news and press releases -----
+    MIN_TICKER_NEWS = 3  # fewer items than this (common for NSE/BSE) triggers the company-name search
+
+    def _company_query(self, symbol: str, ticker: str) -> str:
+        try:
+            info = self._cache.get_or_set(("info", symbol), lambda: yf.Ticker(symbol).get_info() or {})
+            return info.get("longName") or info.get("shortName") or ticker
+        except Exception:
+            return ticker
+
+    def get_news(self, ticker: str, market: Market, limit: int = 20) -> list[NewsItem]:
+        symbol = to_yahoo_symbol(ticker, market)
+        limit = max(1, min(limit, 50))
+
+        def fetch(tab: str) -> list[dict]:
+            t = yf.Ticker(symbol)
+            if "tab" in inspect.signature(t.get_news).parameters:
+                return t.get_news(count=limit, tab=tab) or []
+            return (t.news or [])[:limit] if tab == "news" else []
+
+        items: list[NewsItem] = []
+        errors: list[str] = []
+        attempts = len(_NEWS_TABS)
+        for tab, content_type in _NEWS_TABS:
+            try:
+                raw = self._cache.get_or_set(("news", symbol, tab, limit), lambda tab=tab: fetch(tab))
+            except Exception as exc:  # network / rate limit / Yahoo format change
+                errors.append(f"{tab}: {exc}")
+                continue
+            items += [i for r in raw if (i := parse_yahoo_news_item(r, content_type, self.name))]
+
+        if len(items) < self.MIN_TICKER_NEWS:
+            # Yahoo often has little under the ticker itself for Indian stocks; search by company name.
+            # These items are only kept if the relevance filter finds them to be about the stock.
+            query = self._company_query(symbol, ticker)
+            attempts += 1
+            try:
+                raw = self._cache.get_or_set(
+                    ("news-search", query.lower(), limit),
+                    lambda: yf.Search(query, max_results=1, news_count=20, lists_count=0, raise_errors=True).news,
+                )
+                items += [i for r in raw or [] if (i := parse_yahoo_news_item(r, "news", self.name))]
+            except Exception as exc:
+                errors.append(f"search: {exc}")
+        if len(errors) == attempts:  # every source failed, so this is an outage, not an empty result
+            raise ProviderError(f"News download failed for {symbol}: {'; '.join(errors)}")
+
+        seen: set[str] = set()
+        unique: list[NewsItem] = []
+        oldest = datetime.min.replace(tzinfo=timezone.utc)
+        for i in sorted(items, key=lambda x: x.published_at or oldest, reverse=True):
+            keys = {i.id, *([i.url] if i.url else [])}
+            if not keys & seen:
+                seen |= keys
+                unique.append(i)
+        return unique[:limit]

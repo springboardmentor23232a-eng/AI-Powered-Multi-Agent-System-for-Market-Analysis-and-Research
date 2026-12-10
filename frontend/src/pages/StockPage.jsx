@@ -5,6 +5,7 @@ import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
 import { TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
+import NewsPanel from '../components/NewsPanel'
 import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Select, Spinner } from '../components/ui'
@@ -26,6 +27,8 @@ export default function StockPage() {
   const [prices, setPrices] = useState(null)
   const [tech, setTech] = useState(null)
   const [techError, setTechError] = useState('')
+  const [news, setNews] = useState(null)
+  const [newsError, setNewsError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(null)
   const [saved, setSaved] = useState(null)
@@ -57,6 +60,19 @@ export default function StockPage() {
       .then((items) => setSaved(items.find((s) => s.ticker === ticker.toUpperCase() && s.market === market) || null))
       .catch(() => {})
     return () => record(null)
+  }, [ticker, market])
+
+  // News does not depend on the analysis period, so it loads on its own and never blocks the page
+  useEffect(() => {
+    let live = true
+    setNews(null)
+    setNewsError('')
+    Market.news(ticker, market, 20)
+      .then((n) => live && setNews(n))
+      .catch((e) => live && setNewsError(e.message))
+    return () => {
+      live = false
+    }
   }, [ticker, market])
 
   useEffect(() => {
@@ -247,6 +263,18 @@ export default function StockPage() {
       {!detailed && tech && (
         <Card title="New to these terms?">
           <Glossary keys={['trend', 'ema', 'rsi', 'macd', 'volatility']} />
+        </Card>
+      )}
+
+      {news ? (
+        <NewsPanel news={news} detailed={detailed} limit={5} />
+      ) : (
+        <Card title="News & sentiment">
+          {newsError ? (
+            <p className="text-sm text-beige-300">News analysis unavailable: {newsError}. Nothing has been estimated in its place.</p>
+          ) : (
+            <Spinner />
+          )}
         </Card>
       )}
 

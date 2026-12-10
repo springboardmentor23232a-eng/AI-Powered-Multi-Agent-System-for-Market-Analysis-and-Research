@@ -82,6 +82,20 @@ def _info(meta: dict, accuracy_key: str) -> ModelInfo:
     )
 
 
+def load_news_sentiment() -> tuple[Any, ModelInfo] | None:
+    """The text-classification pipeline from notebook 04 and its metadata, or None if it is not there
+    (the News Agent then uses its lexicon)."""
+    try:
+        loaded = _load("news_sentiment")
+        if loaded is None:
+            return None
+        model, meta = loaded
+        return model, _info(meta, "test_accuracy")
+    except Exception:  # a corrupt or incompatible model file must not break news analysis
+        log.exception("news_sentiment model could not be loaded; using the lexicon")
+        return None
+
+
 def trend_model_available() -> bool:
     return _load("trend_model") is not None
 

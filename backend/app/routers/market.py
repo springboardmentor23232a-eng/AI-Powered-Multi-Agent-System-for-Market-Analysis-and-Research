@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.agents.news_agent import NewsAgentError, NewsAnalysisAgent
 from app.deps import get_current_user, get_provider
 from app.market_data.base import MarketDataProvider, ProviderError, TickerNotFoundError
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
@@ -123,6 +124,24 @@ def financials(
         return provider.get_financials(normalize_ticker(ticker, market), market).model_dump(mode="json")
     except (InvalidTickerError, ProviderError) as exc:
         raise _handle(exc) from exc
+
+
+@router.get("/{ticker}/news")
+def news(
+    ticker: str,
+    market: Market,
+    limit: int = Query(default=20, ge=1, le=50),
+    _: User = Depends(get_current_user),
+    provider: MarketDataProvider = Depends(get_provider),
+):
+    """Recent Yahoo Finance news and press releases with rule-based sentiment (not stored)."""
+    try:
+        symbol = normalize_ticker(ticker, market)
+        return NewsAnalysisAgent(provider).run(symbol, market, limit=limit).model_dump(mode="json")
+    except InvalidTickerError as exc:
+        raise _handle(exc) from exc
+    except NewsAgentError as exc:
+        raise HTTPException(status_code=404 if exc.not_found else 502, detail=str(exc)) from exc
 
 
 @router.get("/{ticker}/technicals")

@@ -7,6 +7,7 @@ import Layout from './components/Layout'
 import { Spinner } from './components/ui'
 import { Login, Register } from './pages/AuthPages'
 import ComparePage from './pages/ComparePage'
+import SourcesPage from './pages/SourcesPage'
 import Dashboard from './pages/Dashboard'
 import Landing from './pages/Landing'
 import ResearchPage from './pages/ResearchPage'
@@ -43,6 +44,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="/stock/:market/:ticker" element={<StockPage />} />
             <Route path="/research/:id" element={<ResearchPage />} />
             <Route path="/compare" element={<ComparePage />} />
+            <Route path="/sources" element={<SourcesPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

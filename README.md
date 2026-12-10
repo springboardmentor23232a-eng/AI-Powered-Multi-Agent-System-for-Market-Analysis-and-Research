@@ -6,7 +6,7 @@ A stock research platform where a team of AI agents collects market data, analys
 financials and technical trends, and explains the results. Built with React, FastAPI, PostgreSQL,
 LangGraph and scikit-learn.
 
-**Status: Modules 1-4 complete** (branch `modules-1-4`).
+**Status: Modules 1-5 complete** (branch `modules-1-4`).
 
 | Module | What it does | Machine learning |
 |---|---|---|
@@ -14,8 +14,9 @@ LangGraph and scikit-learn.
 | **2. Stock search & market data** | Search by name or ticker, OHLCV history, company profiles, financial statements (Yahoo Finance via `yfinance`), NSE/BSE/NASDAQ/NYSE, data validation, sources with timestamps and hashes | Notebook 1 cleans the Kaggle NIFTY-50 dataset |
 | **3. Fundamental Analysis Agent** | Revenue & earnings, profitability, debt & stability, P/E, P/B, ROE and more, history, peer comparison (e.g. Infosys vs TCS, Wipro), missing/inconsistent data flags | Notebook 2: financial-stability classifier, **96.0%** test accuracy |
 | **4. Technical Analysis Agent** | SMA, EMA, RSI, MACD, volatility, trend, predefined conditions, indicator charts, **multi-stock comparison chart** and **similar-companies suggestions** | Notebook 3: Rising / Stable / Dropping classifier, **94.3%** test accuracy |
+| **5. News & Sentiment Agent** | Yahoo Finance news and **official press releases** (no API key; company-name search fallback when a ticker has little news): relevance filter and de-duplication, **positive / negative / neutral** sentiment with negation handling, event tags (earnings, acquisition, regulatory, dividend, management, deal, guidance), key figures (money, %, EPS, quarters), per-event summaries with a fixed *why it may matter to investors* line and source links, announcement analysis, **unconfirmed-language flags and conflicting-report detection**. Every item keeps its link and date; no news means "unavailable", never invented items. The report labels each part as Fact / Calculated / Automated interpretation. New **Data sources** page lists every stored source | Notebook 4: news sentiment, TF-IDF + Linear SVM, **78.2%** test accuracy (lexicon fallback: 70.5%) |
 | Dashboard | "Welcome to StockIT", agent overview, black / orange / beige theme, simple vs detailed view | - |
-| 5-10 | News, risk, supervisor, reports, deployment | coming |
+| 6-10 | Risk, supervisor, reports, deployment | coming |
 
 
 ## Quick start
@@ -54,6 +55,16 @@ The model classifies the trend of the last 20 trading days. Using the same featu
 next 20 days scores 38%, below the 40% from always guessing the most common class. So the
 app presents the label as a description of the recent trend, never as a prediction.
 
+**News sentiment model (Module 5)** - Financial PhraseBank, 4,836 sentences, stratified 80/20 split, 5-fold CV on the training set only; the model is chosen by CV accuracy, never by test accuracy:
+
+| Majority class | Lexicon (app fallback) | Naive Bayes | Random Forest | Logistic Regression | Voting (hard) | Voting (soft) | Linear SVM |
+|---|---|---|---|---|---|---|---|
+| 59.4% | 70.5% | 73.8% | 74.2% | 77.7% | 77.0% | 78.1% | **78.2%** (deployed) |
+
+Macro-F1 of the deployed model is 0.73. The training sentences are 2000s news about Finnish
+companies, so expect lower accuracy on modern US and Indian headlines; the app shows the sentiment method
+used and treats the result as an automated reading, not a fact. If the model file is missing the lexicon is used.
+
 **Financial stability model (Module 3)** - 6,819 Taiwanese companies, 20% stratified test set:
 
 | Features | KNN | Decision Tree | Random Forest | Gradient Boosting | Logistic Regression | Ensemble |
@@ -77,7 +88,7 @@ backend/app/
   agents/         Fundamental and Technical Analysis Agents (LangGraph), optional LLM wrapper, grounding check
   workflow/       research task runner and Markdown report
 backend/tests/    97 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
-notebooks/        01 data cleaning, 02 financial stability model, 03 trend model
+notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
 ```
@@ -93,6 +104,8 @@ frontend/src/     React pages (dashboard, stock, compare, research) and componen
 | GET | `/api/market/search?q=&market=` | Company / ticker search |
 | GET | `/api/market/{ticker}/prices`, `/profile`, `/financials` | Market data with validation and sources |
 | GET | `/api/market/{ticker}/technicals?market=&period=` | Indicators, conditions, trend-model label |
+| GET | `/api/market/{ticker}/news?market=&limit=` | News and sentiment (agent output, not stored) |
+| GET | `/api/sources?type=prices\|profile\|financials\|news` | Your stored sources with the research task that used them |
 | GET | `/api/market/compare?tickers=INFY,TCS&market=NSE&period=1Y` | Several stocks on one chart, each Rising / Stable / Dropping |
 | GET | `/api/market/{ticker}/similar?market=&period=` | Same-sector companies to suggest below an analysis |
 | POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history |
