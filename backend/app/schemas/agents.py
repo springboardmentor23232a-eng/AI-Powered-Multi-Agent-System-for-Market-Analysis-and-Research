@@ -175,6 +175,105 @@ class NewsAnalysis(AgentOutputBase):
     method: str = Field(description="How sentiment was measured and how accurate that method is")
 
 
+# ---------- Risk Analysis Agent (Module 6) ----------
+
+Severity = Literal["high", "medium", "low"]
+
+
+class RiskMetric(BaseModel):
+    key: str
+    label: str
+    value: float | None
+    unit: Literal["percent", "ratio", "currency", "days"]
+    formula: str
+    explanation: str
+
+
+class RiskComponent(BaseModel):
+    """One part of the overall risk score, shown so the score can be checked."""
+
+    key: str
+    label: str
+    shown_value: str
+    score: int = Field(ge=0, le=100)
+    weight: float
+    explanation: str
+
+
+class DrawdownInfo(BaseModel):
+    max_drawdown: float
+    peak_date: date | None
+    trough_date: date | None
+    recovery_date: date | None
+    days_peak_to_trough: int | None
+    current_drawdown: float
+
+
+class BenchmarkInfo(BaseModel):
+    symbol: str
+    name: str
+    beta: float | None
+    correlation: float | None
+    days_compared: int
+    stock_return: float | None
+    benchmark_return: float | None
+
+
+class Scenario(BaseModel):
+    name: Literal["bear", "base", "bull", "worst_past", "best_past", "repeat_max_drawdown"]
+    label: str
+    horizon_days: int
+    price: float
+    change: float
+    explanation: str
+
+
+class RiskFactor(BaseModel):
+    category: Literal["market", "financial", "sector", "news", "data"]
+    severity: Severity
+    title: str
+    detail: str
+    source_agent: str
+
+
+class AgentConflict(BaseModel):
+    agents: list[str]
+    description: str
+    evidence: list[str]
+
+
+class AgentSummary(BaseModel):
+    agent: str
+    status: AgentStatus
+    stance: Literal["bullish", "bearish", "neutral", "unavailable"]
+    verdict: str
+
+
+class RiskChart(BaseModel):
+    dates: list[date]
+    close: list[float]
+    drawdown: list[float]
+    daily_returns: list[float] = Field(description="Daily returns for the histogram (first day has none)")
+
+
+class RiskAnalysis(AgentOutputBase):
+    period: AnalysisPeriod
+    as_of: date | None
+    currency: str
+    price: float | None
+    risk_score: int | None = Field(description="0 (very low risk) to 100 (very high)")
+    risk_level: Literal["low", "moderate", "high", "insufficient_data"]
+    components: list[RiskComponent]
+    metrics: list[RiskMetric]
+    drawdown: DrawdownInfo | None
+    benchmark: BenchmarkInfo | None
+    scenarios: list[Scenario]
+    risk_factors: list[RiskFactor]
+    conflicts: list[AgentConflict]
+    agents: list[AgentSummary]
+    chart: RiskChart
+
+
 # ---------- Technical Analysis Agent (Module 4) ----------
 
 

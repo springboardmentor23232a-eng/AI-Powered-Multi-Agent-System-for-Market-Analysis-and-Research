@@ -26,6 +26,7 @@ from app.schemas.market import (
 from app.services.market_data import statements as stmt
 from app.services.market_data.provider import MarketDataProvider, NewsItem, SymbolNotFoundError
 from app.services.market_data.symbols import (
+    BENCHMARK,
     MARKET_CURRENCY,
     PERIOD_DAYS,
     YAHOO_PERIOD,
@@ -160,6 +161,23 @@ class MarketDataService:
             start = clean.index[-1] - timedelta(days=days_needed)
             clean = clean[clean.index >= start]
         return clean, report, self._source(ticker, market, retrieved_at)
+
+    def get_benchmark_frame(self, market: Market, period: AnalysisPeriod) -> tuple[pd.DataFrame, str, str, DataSource]:
+        """Validated daily prices of the market index used as the benchmark (Module 6).
+
+        Returns (frame, index symbol, index name, source).
+        """
+        symbol, name = BENCHMARK[market]
+        provider_period = YAHOO_PERIOD[period]
+        raw, retrieved_at = self._download(
+            f"history:{provider_period}", symbol, lambda: self.provider.history(symbol, provider_period)
+        )
+        clean, report = validate_ohlcv(raw)
+        if not report.usable:
+            raise SymbolNotFoundError(f"No usable data for the {name} index")
+        source = DataSource(provider=self.provider.name, url=f"https://finance.yahoo.com/quote/{symbol}",
+                            retrieved_at=retrieved_at, note=f"{name} index, used as the benchmark")
+        return clean, symbol, name, source
 
     def get_price_history(self, ticker: str, market: Market, period: AnalysisPeriod) -> PriceHistory:
         frame, report, source = self.get_history_frame(ticker, market, period)

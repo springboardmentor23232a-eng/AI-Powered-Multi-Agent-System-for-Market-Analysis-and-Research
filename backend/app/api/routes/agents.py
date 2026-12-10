@@ -8,11 +8,12 @@ from fastapi import APIRouter
 
 from app.agents.fundamental import FundamentalAnalysisAgent
 from app.agents.news import NewsSentimentAgent
+from app.agents.risk import RiskAnalysisAgent
 from app.agents.technical import TechnicalAnalysisAgent
 from app.api.deps import CurrentUser, Filings, MarketData, market_data_errors
 from app.api.routes.stocks import TickerPath, clean_ticker
 from app.models.enums import AnalysisPeriod, Market
-from app.schemas.agents import FundamentalAnalysis, NewsAnalysis, TechnicalAnalysis
+from app.schemas.agents import FundamentalAnalysis, NewsAnalysis, RiskAnalysis, TechnicalAnalysis
 from app.services.market_data import MarketDataError
 
 router = APIRouter(prefix="/agents", tags=["agents"])
@@ -58,5 +59,24 @@ def news_sentiment(market: Market, ticker: TickerPath, _user: CurrentUser, marke
     """
     try:
         return NewsSentimentAgent(market_data, filings).run(clean_ticker(ticker), market)
+    except MarketDataError as exc:
+        raise market_data_errors(exc) from None
+
+
+@router.get("/risk/{market}/{ticker}", response_model=RiskAnalysis)
+def risk_analysis(
+    market: Market,
+    ticker: TickerPath,
+    _user: CurrentUser,
+    market_data: MarketData,
+    filings: Filings,
+    period: AnalysisPeriod = AnalysisPeriod.ONE_YEAR,
+):
+    """Volatility, drawdown, VaR, beta and scenarios over the period, plus the risks and
+    disagreements found by the fundamental, technical and news agents (run in parallel),
+    combined into a 0-100 risk score whose parts are all shown.
+    """
+    try:
+        return RiskAnalysisAgent(market_data, filings).run(clean_ticker(ticker), market, period)
     except MarketDataError as exc:
         raise market_data_errors(exc) from None

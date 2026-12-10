@@ -61,6 +61,15 @@ PERIOD_DAYS = {
 }
 
 
+# Market index each stock is compared with for beta (Module 6).
+BENCHMARK = {
+    Market.NSE: ("^NSEI", "NIFTY 50"),
+    Market.BSE: ("^NSEI", "NIFTY 50"),
+    Market.NYSE: ("^GSPC", "S&P 500"),
+    Market.NASDAQ: ("^GSPC", "S&P 500"),
+}
+
+
 def to_yahoo_symbol(ticker: str, market: Market) -> str:
     return f"{ticker.upper()}{YAHOO_SUFFIX[market]}"
 
