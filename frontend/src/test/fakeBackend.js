@@ -87,6 +87,43 @@ function fundamentalResult(market, ticker) {
   }
 }
 
+function riskResult(market, ticker, period) {
+  const metric = (key, label, value, unit = 'percent') => ({ key, label, value, unit, formula: `${key} formula`, explanation: `${label} explained.` })
+  return {
+    agent: 'risk_analysis', version: '1.0', ticker, market, status: 'success', generated_at: '2026-12-11T10:00:00Z',
+    period, as_of: '2026-12-10', currency: 'INR', price: 1335.7, risk_score: 43, risk_level: 'moderate',
+    summary: 'Risk score 43/100 (moderate). Past risk is not a guarantee of future risk.',
+    components: [
+      { key: 'volatility', label: 'Volatility', shown_value: '24.3%', score: 45, weight: 0.27, explanation: 'Below 20% = 20 points.' },
+      { key: 'drawdown', label: 'Maximum drawdown', shown_value: '32.1%', score: 70, weight: 0.18, explanation: 'Above 30% = 70.' },
+      { key: 'beta', label: 'Market sensitivity (beta)', shown_value: '1.28', score: 70, weight: 0.13, explanation: 'beta rule' },
+      { key: 'financial', label: 'Financial risk', shown_value: '0 flag(s)', score: 15, weight: 0.18, explanation: 'no flags' },
+      { key: 'news', label: 'News risk', shown_value: 'neutral', score: 40, weight: 0.14, explanation: 'neutral' },
+      { key: 'disagreement', label: 'Disagreement between agents', shown_value: '1 conflict(s)', score: 50, weight: 0.10, explanation: 'one' },
+    ],
+    metrics: [metric('volatility', 'Volatility (annualised)', 0.243), metric('var_95', 'Value at Risk, 1 day, 95%', 0.023), metric('beta', 'Beta vs NIFTY 50', 1.28, 'ratio')],
+    drawdown: { max_drawdown: 0.321, peak_date: '2026-01-02', trough_date: '2026-10-27', recovery_date: null, days_peak_to_trough: 298, current_drawdown: 0.135 },
+    benchmark: { symbol: '^NSEI', name: 'NIFTY 50', beta: 1.28, correlation: 0.78, days_compared: 245, stock_return: -0.125, benchmark_return: 0.05 },
+    scenarios: [
+      { name: 'bear', label: 'Bear case (5th percentile)', horizon_days: 63, price: 1050, change: -0.21, explanation: '1 chance in 20 of ending lower.' },
+      { name: 'base', label: 'Base case (median)', horizon_days: 63, price: 1290, change: -0.03, explanation: 'Middle outcome.' },
+      { name: 'bull', label: 'Bull case (95th percentile)', horizon_days: 63, price: 1580, change: 0.18, explanation: '1 chance in 20 of ending higher.' },
+    ],
+    risk_factors: [
+      { category: 'market', severity: 'medium', title: 'Deep drawdown', detail: 'Fell 32% from its peak.', source_agent: 'risk_analysis' },
+      { category: 'data', severity: 'low', title: 'No official source', detail: 'News only.', source_agent: 'news_sentiment' },
+    ],
+    conflicts: [{ agents: ['technical_analysis', 'fundamental_analysis'], description: 'The price trend is upward, but the fundamentals show weakening profitability.', evidence: ['net income growth was -18.0% in FY2026'] }],
+    agents: [
+      { agent: 'fundamental_analysis', status: 'success', stance: 'bearish', verdict: 'Fundamentals: weak' },
+      { agent: 'technical_analysis', status: 'success', stance: 'bullish', verdict: 'Technical trend: upward' },
+      { agent: 'news_sentiment', status: 'success', stance: 'neutral', verdict: 'News tone: neutral' },
+    ],
+    chart: { dates: ['2026-12-08', '2026-12-09', '2026-12-10'], close: [1300, 1320, 1335.7], drawdown: [-0.15, -0.14, -0.135], daily_returns: [0.015, 0.012] },
+    findings: [], data_issues: [], limitations: ['Past risk is not a guarantee of future risk.'], sources: [SOURCE],
+  }
+}
+
 function newsResult(market, ticker) {
   const base = {
     agent: 'news_sentiment', version: '1.0', ticker, market, generated_at: '2026-12-11T10:00:00Z', lookback_days: 30,
@@ -226,6 +263,14 @@ export function installFakeBackend() {
     // ---- Module 3: fundamental analysis agent ----
     const fundamental = path.match(/^\/agents\/fundamental\/([A-Z]+)\/([^/]+)$/)
     if (fundamental) return json(200, fundamentalResult(fundamental[1], fundamental[2]))
+
+    // ---- Module 6: risk agent ----
+    const risk = path.match(/^\/agents\/risk\/([A-Z]+)\/([^/]+)$/)
+    if (risk) {
+      const period = new URL(url).searchParams.get('period')
+      state.requests.push({ kind: 'risk', market: risk[1], ticker: risk[2], period })
+      return json(200, riskResult(risk[1], risk[2], period))
+    }
 
     // ---- Module 5: news and sentiment agent ----
     const news = path.match(/^\/agents\/news\/([A-Z]+)\/([^/]+)$/)

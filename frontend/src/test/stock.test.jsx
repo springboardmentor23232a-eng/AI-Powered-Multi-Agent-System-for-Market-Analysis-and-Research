@@ -195,6 +195,33 @@ describe('Stock page (overview)', () => {
     expect(await screen.findByText(/Nothing is invented to fill the gap/)).toBeInTheDocument()
   })
 
+  it('shows the risk score, its parts, conflicts and scenarios', async () => {
+    const { state } = installFakeBackend()
+    const user = userEvent.setup()
+    renderAt('/stocks/NSE/RELIANCE')
+
+    await user.click(await screen.findByRole('tab', { name: 'Risk' }))
+    expect(await screen.findByLabelText('Risk score')).toHaveTextContent('43/100')
+    expect(screen.getByText('Moderate risk')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Score components' })).getAllByRole('listitem')).toHaveLength(6)
+    expect(screen.getByText('70 pts × 18%')).toBeInTheDocument()
+
+    const views = screen.getByRole('list', { name: 'Agent views' })
+    expect(views).toHaveTextContent('Technical trend: upward')
+    expect(within(views).getByText('bearish')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Conflicting findings' })).toHaveTextContent('weakening profitability')
+
+    expect(screen.getByRole('img', { name: 'Drawdown chart' })).toHaveAttribute('data-traces', 'Drawdown,Price')
+    expect(screen.getByRole('img', { name: 'Daily returns histogram' })).toBeInTheDocument()
+    expect(screen.getByText(/not recovered yet/)).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'Scenarios' })).getAllByRole('row')).toHaveLength(4)
+    expect(screen.getByText('Deep drawdown:')).toBeInTheDocument()
+    expect(screen.getByText('Compared with the NIFTY 50')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '2Y' }))
+    await waitFor(() => expect(state.requests.some((r) => r.kind === 'risk' && r.period === '2Y')).toBe(true))
+  })
+
   it('links watchlist entries to their stock page', async () => {
     const { state } = installFakeBackend()
     state.watchlist.push({ saved_stock_id: 9, ticker: 'AAPL', market: 'NASDAQ', created_at: '2026-01-01T00:00:00Z' })
