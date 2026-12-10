@@ -3,11 +3,12 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.4.0  (Modules 1-4 of 10 complete)
+Current version : 0.5.0  (Modules 1-5 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
                   Module 3 - Fundamental Analysis Agent                 - DONE
                   Module 4 - Technical Analysis Agent                   - DONE
+                  Module 5 - News and Sentiment Analysis Agent          - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -123,6 +124,30 @@ Indicators are checked by hand, against a second implementation and against
 the open-source "ta" library. Details: docs/sprints/module-04.md
 
 -------------------------------------------------------------------------------
+2e. MODULE 5 - NEWS AND SENTIMENT ANALYSIS AGENT
+-------------------------------------------------------------------------------
+What works now (stock page -> News tab, or the API below):
+  - Recent stories from the Yahoo Finance news feed (last 30 days), each
+    with publisher, publication time and a link to the original article.
+  - Only stories that actually name the company are used; the same story
+    from several outlets is merged.
+  - Sentiment per story (positive / neutral / negative, score -1..+1) with
+    the words that decided it. Measured accuracy on the Financial
+    PhraseBank: 82.1% (always-neutral 61.4%, VADER 63.2%).
+  - Event detection: earnings, mergers and acquisitions, legal and
+    regulatory news, guidance, analyst ratings, management changes,
+    dividends / buybacks, contracts.
+  - Unconfirmed wording ("reportedly", "in talks") and conflicting reports
+    on the same topic are flagged.
+  - Official filings for US companies from SEC EDGAR (10-K, 10-Q, 8-K with
+    its item numbers). NSE/BSE have no permitted free API for
+    announcements, so Indian stocks use news only (stated in the result).
+  - Recency-weighted overall sentiment and a sentiment-by-day chart.
+  - No relevant news -> status "unavailable"; nothing is invented.
+Optional setting in backend/.env: SEC_USER_AGENT (the SEC asks automated
+clients to identify themselves). Details: docs/sprints/module-05.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -160,10 +185,12 @@ stock-research-analyst/
     app/agents/
       fundamental/         Module 3: ratios.py, peers.py, agent.py
       technical/           Module 4: indicators.py, conditions.py, agent.py
+      news/                Module 5: sentiment.py, events.py, agent.py
+    app/services/filings.py  Module 5: SEC EDGAR official filings
       api/deps.py          "who is the logged-in user?" dependency
       api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 196 automated backend tests (fake_market.py = offline data,
+    tests/                 246 automated backend tests (fake_market.py = offline data,
                            data/ = reference dataset for the ratio checks)
     alembic.ini
     pytest.ini
@@ -176,10 +203,10 @@ stock-research-analyst/
       auth/                login state, protected routes
       components/          Watchlist, Preferences, Research history, StockSearch,
                            AppHeader, charts/ (Plotly), stock/ (stock page cards),
-                           analysis/ (Fundamentals and Technical tabs)
+                           analysis/ (Fundamentals, Technical and News tabs)
       hooks/               useApiData (loading data for a page)
       pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                26 automated frontend tests
+      test/                28 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
@@ -264,7 +291,8 @@ box, open INFY (NSE), switch between 1M and 5Y and look at the Data quality
 and Financial statements cards. Open RELIANCE on BSE to see a data quality
 warning for incomplete provider history. Finally open the Fundamentals tab
 of INFY and expand "How it is calculated" on any metric, and the Technical
-tab of AAPL (try 6M and 2Y, and switch the moving averages on and off).
+tab of AAPL (try 6M and 2Y, and switch the moving averages on and off), and
+the News tab of AAPL (filter to "Official filings") and of RELIANCE.
 
 API endpoints (all under /api/v1):
   POST   /auth/register           create account
@@ -283,6 +311,7 @@ API endpoints (all under /api/v1):
   GET    /stocks/{market}/{ticker}/financials                  [token needed]
   GET    /agents/fundamental/{market}/{ticker}                 [token needed]
   GET    /agents/technical/{market}/{ticker}   ?period=1Y      [token needed]
+  GET    /agents/news/{market}/{ticker}                        [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -312,8 +341,8 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  196 passed
-  npm test       ->  Tests  26 passed (26)
+  pytest         ->  246 passed
+  npm test       ->  Tests  28 passed (28)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
@@ -327,14 +356,14 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [x] Module 2  Stock Search and Market Data Collection
   [x] Module 3  Fundamental Analysis Agent
   [x] Module 4  Technical Analysis Agent
-  [ ] Module 5  News and Sentiment Analysis Agent
+  [x] Module 5  News and Sentiment Analysis Agent
   [ ] Module 6  Risk Analysis Agent
   [ ] Module 7  Supervisor Agent and Multi-Agent Orchestration
   [ ] Module 8  AI-Powered Research Report Generation
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md to module-04.md
+Known issues: see docs/sprints/module-01.md to module-05.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
