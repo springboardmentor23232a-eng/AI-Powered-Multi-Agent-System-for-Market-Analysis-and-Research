@@ -63,6 +63,27 @@ Both agents share one output pattern (`AgentOutputBase`): `status` (success / un
 directly and never invent numbers: missing data gives `status = unavailable` or a `None`
 value with a note.
 
+## What Modules 5 and 6 added
+
+| Layer | Added |
+|---|---|
+| Frontend | News and Risk tabs (`components/analysis/NewsPanel.jsx`, `RiskPanel.jsx`) |
+| API | `/agents/news/{market}/{ticker}`, `/agents/risk/{market}/{ticker}?period=` |
+| Agents | `agents/news/` (sentiment, events, agent) and `agents/risk/` (metrics, crosscheck, agent) |
+| Services | `MarketDataService.get_news()` and `get_benchmark_frame()`; `services/filings.py` (SEC EDGAR) |
+
+```
+                         ┌── FundamentalAnalysisAgent ──┐
+RiskAnalysisAgent ──runs─┼── TechnicalAnalysisAgent ────┼──> MarketDataService ──> Yahoo Finance
+   (or receives)         └── NewsSentimentAgent ────────┘          │
+        │                          └──> SEC EDGAR (US filings)     └── benchmark index (^NSEI / ^GSPC)
+        └── metrics.py (prices) + crosscheck.py (the three results) ──> RiskAnalysis
+```
+
+The Risk Agent is the first agent that reads other agents' outputs. It accepts them as
+arguments, which is exactly how the LangGraph Supervisor (Module 7) will call it: run the
+three analysis agents once, pass their results to the Risk Agent, then to the report.
+
 ## Request flow example: adding a stock to the watchlist
 
 1. The React `WatchlistCard` calls `api.addToWatchlist(token, "RELIANCE", "NSE")`.

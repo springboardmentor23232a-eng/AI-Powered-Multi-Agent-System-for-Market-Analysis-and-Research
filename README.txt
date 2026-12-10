@@ -3,12 +3,13 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.5.0  (Modules 1-5 of 10 complete)
+Current version : 0.6.0  (Modules 1-6 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
                   Module 3 - Fundamental Analysis Agent                 - DONE
                   Module 4 - Technical Analysis Agent                   - DONE
                   Module 5 - News and Sentiment Analysis Agent          - DONE
+                  Module 6 - Risk Analysis Agent                        - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -148,6 +149,26 @@ Optional setting in backend/.env: SEC_USER_AGENT (the SEC asks automated
 clients to identify themselves). Details: docs/sprints/module-05.md
 
 -------------------------------------------------------------------------------
+2f. MODULE 6 - RISK ANALYSIS AGENT
+-------------------------------------------------------------------------------
+What works now (stock page -> Risk tab, or the API below):
+  - Market risk from prices: volatility, downside deviation, maximum
+    drawdown (with peak, trough and recovery dates), Value at Risk 95%
+    (historical and normal model), expected shortfall, Sharpe, Sortino.
+  - Beta and correlation against NIFTY 50 (Indian stocks) or the S&P 500
+    (US stocks).
+  - Scenarios for the next three months (bear / base / bull) plus the
+    worst and best real three months and a repeat of the maximum drawdown.
+  - Reads the fundamental, technical and news agents' results (it runs
+    them in parallel): financial red flags, sector notes, negative or
+    legal news, and missing or outdated information.
+  - Conflicts between the agents are highlighted, e.g. an upward price
+    trend while profits are falling (the PDF's example).
+  - A 0-100 risk score (low / moderate / high) built from six weighted
+    parts; every part, its points, its weight and its rule are shown.
+Details: docs/sprints/module-06.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -186,11 +207,12 @@ stock-research-analyst/
       fundamental/         Module 3: ratios.py, peers.py, agent.py
       technical/           Module 4: indicators.py, conditions.py, agent.py
       news/                Module 5: sentiment.py, events.py, agent.py
+      risk/                Module 6: metrics.py, crosscheck.py, agent.py
     app/services/filings.py  Module 5: SEC EDGAR official filings
       api/deps.py          "who is the logged-in user?" dependency
       api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 246 automated backend tests (fake_market.py = offline data,
+    tests/                 280 automated backend tests (fake_market.py = offline data,
                            data/ = reference dataset for the ratio checks)
     alembic.ini
     pytest.ini
@@ -203,10 +225,10 @@ stock-research-analyst/
       auth/                login state, protected routes
       components/          Watchlist, Preferences, Research history, StockSearch,
                            AppHeader, charts/ (Plotly), stock/ (stock page cards),
-                           analysis/ (Fundamentals, Technical and News tabs)
+                           analysis/ (Fundamentals, Technical, News and Risk tabs)
       hooks/               useApiData (loading data for a page)
       pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                28 automated frontend tests
+      test/                29 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
@@ -292,7 +314,9 @@ and Financial statements cards. Open RELIANCE on BSE to see a data quality
 warning for incomplete provider history. Finally open the Fundamentals tab
 of INFY and expand "How it is calculated" on any metric, and the Technical
 tab of AAPL (try 6M and 2Y, and switch the moving averages on and off), and
-the News tab of AAPL (filter to "Official filings") and of RELIANCE.
+the News tab of AAPL (filter to "Official filings") and of RELIANCE, and
+the Risk tab of JPM (see "How the score is built" and "Conflicting
+findings").
 
 API endpoints (all under /api/v1):
   POST   /auth/register           create account
@@ -312,6 +336,7 @@ API endpoints (all under /api/v1):
   GET    /agents/fundamental/{market}/{ticker}                 [token needed]
   GET    /agents/technical/{market}/{ticker}   ?period=1Y      [token needed]
   GET    /agents/news/{market}/{ticker}                        [token needed]
+  GET    /agents/risk/{market}/{ticker}        ?period=1Y      [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -341,8 +366,8 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  246 passed
-  npm test       ->  Tests  28 passed (28)
+  pytest         ->  280 passed
+  npm test       ->  Tests  29 passed (29)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
@@ -357,13 +382,13 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [x] Module 3  Fundamental Analysis Agent
   [x] Module 4  Technical Analysis Agent
   [x] Module 5  News and Sentiment Analysis Agent
-  [ ] Module 6  Risk Analysis Agent
+  [x] Module 6  Risk Analysis Agent
   [ ] Module 7  Supervisor Agent and Multi-Agent Orchestration
   [ ] Module 8  AI-Powered Research Report Generation
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md to module-05.md
+Known issues: see docs/sprints/module-01.md to module-06.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
