@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
+from app.services.filings import FilingsSource, get_filings_source
 from app.services.market_data import (
     MarketDataError,
     MarketDataService,
@@ -43,6 +44,7 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSessio
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 MarketData = Annotated[MarketDataService, Depends(get_market_data_service)]
+Filings = Annotated[FilingsSource | None, Depends(get_filings_source)]
 
 
 def market_data_errors(exc: MarketDataError) -> HTTPException:

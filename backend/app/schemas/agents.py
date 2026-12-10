@@ -109,6 +109,72 @@ class FundamentalAnalysis(AgentOutputBase):
     peers: PeerComparison
 
 
+# ---------- News and Sentiment Analysis Agent (Module 5) ----------
+
+SentimentLabel = Literal["positive", "neutral", "negative"]
+
+
+class NewsArticle(BaseModel):
+    title: str
+    summary: str
+    publisher: str
+    url: str
+    published_at: datetime
+    kind: Literal["news", "official"] = Field(description="official = a filing made by the company itself")
+    relevance: Literal["headline", "summary", "official"] = Field(
+        description="Where the company is named: in the headline (full weight) or only in the summary (half weight)"
+    )
+    sentiment: SentimentLabel
+    sentiment_score: float = Field(description="-1 (very negative) to +1 (very positive)")
+    sentiment_reasons: list[str] = Field(description="The words that decided the score")
+    events: list[str] = Field(description="Event categories, most important first")
+    uncertain: bool
+    uncertainty_terms: list[str]
+    also_reported_by: list[str] = Field(default_factory=list, description="Other publishers with the same story")
+
+
+class NewsEvent(BaseModel):
+    category: str
+    label: str
+    date: date
+    title: str
+    url: str
+    kind: Literal["news", "official"]
+    sentiment: SentimentLabel
+    uncertain: bool
+
+
+class NewsConflict(BaseModel):
+    topic: str
+    description: str
+    positive_title: str
+    positive_url: str
+    negative_title: str
+    negative_url: str
+
+
+class SentimentPoint(BaseModel):
+    date: date
+    average_score: float
+    articles: int
+
+
+class NewsAnalysis(AgentOutputBase):
+    lookback_days: int
+    overall_sentiment: SentimentLabel | Literal["insufficient_data"]
+    average_score: float | None = Field(description="Recency-weighted average sentiment score, -1 to +1")
+    counts: dict[str, int] = Field(description="Articles per sentiment label")
+    articles_found: int
+    articles_used: int
+    articles_excluded: int = Field(description="Stories tagged with the stock that do not name the company, or too old")
+    official_filings: int
+    articles: list[NewsArticle]
+    events: list[NewsEvent]
+    conflicts: list[NewsConflict]
+    timeline: list[SentimentPoint]
+    method: str = Field(description="How sentiment was measured and how accurate that method is")
+
+
 # ---------- Technical Analysis Agent (Module 4) ----------
 
 

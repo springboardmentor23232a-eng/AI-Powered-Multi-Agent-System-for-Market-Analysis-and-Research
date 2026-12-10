@@ -7,11 +7,12 @@ these endpoints let each agent be used and checked on its own.
 from fastapi import APIRouter
 
 from app.agents.fundamental import FundamentalAnalysisAgent
+from app.agents.news import NewsSentimentAgent
 from app.agents.technical import TechnicalAnalysisAgent
-from app.api.deps import CurrentUser, MarketData, market_data_errors
+from app.api.deps import CurrentUser, Filings, MarketData, market_data_errors
 from app.api.routes.stocks import TickerPath, clean_ticker
 from app.models.enums import AnalysisPeriod, Market
-from app.schemas.agents import FundamentalAnalysis, TechnicalAnalysis
+from app.schemas.agents import FundamentalAnalysis, NewsAnalysis, TechnicalAnalysis
 from app.services.market_data import MarketDataError
 
 router = APIRouter(prefix="/agents", tags=["agents"])
@@ -44,5 +45,18 @@ def technical_analysis(
     """
     try:
         return TechnicalAnalysisAgent(market_data).run(clean_ticker(ticker), market, period)
+    except MarketDataError as exc:
+        raise market_data_errors(exc) from None
+
+
+@router.get("/news/{market}/{ticker}", response_model=NewsAnalysis)
+def news_sentiment(market: Market, ticker: TickerPath, _user: CurrentUser, market_data: MarketData, filings: Filings):
+    """Recent news and (for US stocks) official SEC filings: sentiment per story, key events,
+    unconfirmed reports and conflicting coverage, with links and dates.
+
+    No relevant news returns status "unavailable"; nothing is invented.
+    """
+    try:
+        return NewsSentimentAgent(market_data, filings).run(clean_ticker(ticker), market)
     except MarketDataError as exc:
         raise market_data_errors(exc) from None

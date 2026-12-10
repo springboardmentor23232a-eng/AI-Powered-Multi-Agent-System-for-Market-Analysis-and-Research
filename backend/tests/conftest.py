@@ -20,8 +20,9 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base, build_engine, get_db
 from app.main import app
+from app.services.filings import get_filings_source
 from app.services.market_data import MarketDataService, get_market_data_service
-from tests.fake_market import FakeMarketProvider
+from tests.fake_market import FakeFilings, FakeMarketProvider
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 API = "/api/v1"
@@ -67,7 +68,13 @@ def fake_market():
 
 
 @pytest.fixture()
-def client(db_session, fake_market):
+def fake_filings():
+    """Offline SEC EDGAR: no filings unless a test adds some."""
+    return FakeFilings()
+
+
+@pytest.fixture()
+def client(db_session, fake_market, fake_filings):
     def _override_get_db():
         session = TestingSession()
         try:
@@ -78,6 +85,7 @@ def client(db_session, fake_market):
     market_service = MarketDataService(fake_market, cache_seconds=0)
     app.dependency_overrides[get_db] = _override_get_db
     app.dependency_overrides[get_market_data_service] = lambda: market_service
+    app.dependency_overrides[get_filings_source] = lambda: fake_filings
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
