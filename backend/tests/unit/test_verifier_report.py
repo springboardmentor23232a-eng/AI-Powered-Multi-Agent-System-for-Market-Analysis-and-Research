@@ -206,3 +206,234 @@ def test_report_completeness_marks_legacy_report_incomplete(db):
     assert "## Company Overview" in result["required_sections"]
     assert result["reports"] == 2
     assert result["complete_percent"] == 50.0
+
+
+def test_anthropic_llm_token_telemetry(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import httpx
+    from app.services.llm import AnthropicLLM, ScopedLLMClient, TemplateLLM, compute_cost_usd
+
+    assert TemplateLLM().tokens_used == 0
+    assert TemplateLLM().cost_usd is None
+
+    # 1. Unknown model pricing returns None (never 0.0)
+    assert compute_cost_usd("unknown-unlisted-model", 1000, 500) is None
+    # 2. Active claude-sonnet-5-5 ($2/M in, $10/M out) & retired claude-3-5-haiku-20241022 ($1/M in, $5/M out)
+    from app.services.llm import MODEL_PRICING_PER_MTOK
+    assert MODEL_PRICING_PER_MTOK["claude-sonnet-5-5"]["status"] == "active"
+    assert MODEL_PRICING_PER_MTOK["claude-3-5-haiku-20241022"]["status"] == "retired"
+    assert compute_cost_usd("claude-sonnet-5-5", 1_000_000, 1_000_000) == 12.0
+    assert compute_cost_usd("claude-3-5-haiku-20241022", 1_000_000, 1_000_000) == 6.0
+    assert compute_cost_usd("claude-3-5-sonnet-20241022", 1_000_000, 1_000_000) == 18.0
+
+    class FakeResp:
+        def __init__(self, body):
+            self._body = body
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._body
+
+    # 3. Multiple calls from one agent + concurrent agents sharing one AnthropicLLM
+    def fake_post(*args, **kwargs):
+        return FakeResp({
+            "usage": {"input_tokens": 100, "output_tokens": 50},
+            "content": [{"type": "text", "text": "Summary with 10.5% growth."}],
+        })
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    shared = AnthropicLLM(api_key="test-key", model="claude-3-5-sonnet-20241022")
+
+    def run_agent(n_calls: int):
+        scoped = ScopedLLMClient(shared)
+        for _ in range(n_calls):
+            scoped.summarize("fundamental", {"growth": "10.5%"})
+        return scoped.input_tokens, scoped.output_tokens, scoped.tokens_used, scoped.cost_usd
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(run_agent, 1)
+        f2 = pool.submit(run_agent, 2)
+        r1, r2 = f1.result(), f2.result()
+
+    assert r1 == (100, 50, 150, 0.00105)
+    assert r2 == (200, 100, 300, 0.0021)
+    assert shared.tokens_used == 450
+
+    # 4. Unknown pricing model records tokens but keeps cost_usd=None
+    unpriced = ScopedLLMClient(AnthropicLLM(api_key="test-key", model="unknown-unlisted-model"))
+    unpriced.summarize("risk", {"growth": "10.5%"})
+    assert unpriced.tokens_used == 150
+    assert unpriced.cost_usd is None
+
+    # 5. Missing provider usage metadata keeps tokens_used=None and cost_usd=None
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **kw: FakeResp({"content": [{"type": "text", "text": "Summary with 10.5% growth."}]}),
+    )
+    missing_usage = ScopedLLMClient(AnthropicLLM(api_key="test-key", model="claude-3-5-sonnet-20241022"))
+    missing_usage.summarize("technical", {"growth": "10.5%"})
+    assert missing_usage.tokens_used is None
+    assert missing_usage.cost_usd is None
+
+
+def test_task_persists_per_agent_and_aggregated_tokens(db, monkeypatch):
+    import httpx
+    from sqlalchemy import select
+    from app.graph.workflow import Deps
+    from app.models import AgentResult as AgentResultRow
+    from app.services.llm import AnthropicLLM
+    from app.services.research import execute_task
+    from tests.fakes import FIN, FakeNews, FakeProvider, article, make_ohlcv
+
+    def fake_post(*args, **kwargs):
+        body = kwargs.get("json", {})
+        if "Classify each headline" in body.get("system", ""):
+            return type("R", (), {
+                "raise_for_status": lambda s: None,
+                "json": lambda s: {"usage": {"input_tokens": 40, "output_tokens": 10},
+                                   "content": [{"type": "text", "text": '["positive"]'}]},
+            })()
+        return type("R", (), {
+            "raise_for_status": lambda s: None,
+            "json": lambda s: {"usage": {"input_tokens": 100, "output_tokens": 20},
+                               "content": [{"type": "text", "text": "Summary."}]},
+        })()
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    u = User(email="tok@x.com", password_hash="x"); db.add(u); db.commit()
+    t = ResearchTask(user_id=u.user_id, ticker="TCS"); db.add(t); db.commit()
+
+    from sqlalchemy.orm import sessionmaker
+    factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+    execute_task(
+        t.task_id,
+        Deps(
+            session_factory=factory,
+            market=FakeProvider(df=make_ohlcv(400), financials=FIN),
+            news=FakeNews([article("TCS wins deal", 1)]),
+            llm=AnthropicLLM(api_key="k", model="claude-3-5-sonnet-20241022"),
+            backoff_seconds=0,
+        ),
+    )
+    db.expire_all()
+    task_row = db.get(ResearchTask, t.task_id)
+    agent_rows = {a.agent_name: a for a in db.scalars(select(AgentResultRow).where(AgentResultRow.task_id == t.task_id))}
+    # fundamental(120) + technical(120) + news(50+120=170) + risk(120) = 530
+    assert agent_rows["fundamental"].input_tokens == 100
+    assert agent_rows["fundamental"].output_tokens == 20
+    assert agent_rows["fundamental"].tokens_used == 120
+    assert agent_rows["technical"].tokens_used == 120
+    assert agent_rows["news"].input_tokens == 140
+    assert agent_rows["news"].output_tokens == 30
+    assert agent_rows["news"].tokens_used == 170
+    assert agent_rows["risk"].tokens_used == 120
+    assert all(a.cost_usd is not None and a.cost_usd > 0 for a in agent_rows.values())
+    assert task_row.tokens_used == sum(a.tokens_used for a in agent_rows.values()) == 530
+
+
+def test_execute_task_all_unknown_and_empty_results_no_nameerror(db):
+    from sqlalchemy.orm import sessionmaker
+    from app.graph.workflow import Deps
+    from app.models import AgentResult as AgentResultRow, TaskStatus
+    from app.services.market_data import ProviderError
+    from app.services.research import execute_task
+    from tests.fakes import FIN, FakeNews, FakeProvider, article, make_ohlcv
+
+    class UnknownUsageLLM:
+        tokens_used = None
+
+        def summarize(self, agent, facts):
+            return f"{agent} summary"
+
+        def classify_sentiment(self, headlines):
+            return ["neutral"] * len(headlines)
+
+    u = User(email="unk@x.com", password_hash="x"); db.add(u); db.commit()
+    t1 = ResearchTask(user_id=u.user_id, ticker="TCS"); db.add(t1); db.commit()
+    factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+
+    # 1. All agents return unknown token usage -> task.tokens_used stays None (not 0 or NameError)
+    execute_task(
+        t1.task_id,
+        Deps(
+            session_factory=factory,
+            market=FakeProvider(df=make_ohlcv(400), financials=FIN),
+            news=FakeNews([article("TCS deal", 1)]),
+            llm=UnknownUsageLLM(),
+            backoff_seconds=0,
+        ),
+    )
+    db.expire_all()
+    assert db.get(ResearchTask, t1.task_id).tokens_used is None
+    for row in db.query(AgentResultRow).filter(AgentResultRow.task_id == t1.task_id).all():
+        assert row.input_tokens is None and row.output_tokens is None and row.tokens_used is None
+
+    # 2. All providers fail -> task fails gracefully with tokens_used=None (no NameError)
+    t2 = ResearchTask(user_id=u.user_id, ticker="INFY"); db.add(t2); db.commit()
+    execute_task(
+        t2.task_id,
+        Deps(
+            session_factory=factory,
+            market=FakeProvider(fail=True),
+            news=FakeNews(fail=True),
+            llm=UnknownUsageLLM(),
+            max_retries=0,
+            backoff_seconds=0,
+        ),
+    )
+    db.expire_all()
+    t2_row = db.get(ResearchTask, t2.task_id)
+    assert t2_row.status == TaskStatus.failed
+    assert t2_row.tokens_used is None
+
+
+def test_retry_accounting_counts_actual_calls_once(monkeypatch):
+    import httpx
+    from app.graph.workflow import Deps, run_with_retry
+    from app.services.llm import AnthropicLLM, ScopedLLMClient
+    from app.services.market_data import ProviderError
+
+    monkeypatch.setattr(
+        httpx,
+        "post",
+        lambda *a, **kw: type("R", (), {
+            "raise_for_status": lambda s: None,
+            "json": lambda s: {"usage": {"input_tokens": 60, "output_tokens": 15},
+                               "content": [{"type": "text", "text": "Summary."}]},
+        })(),
+    )
+    shared = AnthropicLLM(api_key="k", model="claude-sonnet-5-5")
+    scoped = ScopedLLMClient(shared)
+    deps = Deps(session_factory=lambda: None, market=None, news=None, llm=shared, max_retries=2, backoff_seconds=0)  # type: ignore[arg-type]
+
+    # Attempt 1 makes 1 LLM call then raises ProviderError; Attempt 2 succeeds with 1 LLM call
+    calls = {"n": 0}
+
+    def attempt_succeeds_on_retry():
+        calls["n"] += 1
+        scoped.summarize("fundamental", {"rev": "10"})
+        if calls["n"] == 1:
+            raise ProviderError("transient")
+        return AgentResult(
+            agent="fundamental",
+            status=AgentStatus.success,
+            data={"metrics": {}, "signal": "neutral", "summary": "ok"},
+        )
+
+    res = run_with_retry("fundamental", attempt_succeeds_on_retry, deps)
+    assert res.status == AgentStatus.success and res.attempts == 2
+    assert scoped.input_tokens == 120 and scoped.output_tokens == 30 and scoped.tokens_used == 150
+    assert shared.tokens_used == 150
+
+    # Exhausting retries without LLM call does not fabricate usage
+    scoped_fail = ScopedLLMClient(shared)
+
+    def attempt_always_fails():
+        raise ProviderError("down")
+
+    res_fail = run_with_retry("news", attempt_always_fails, deps)
+    assert res_fail.status == AgentStatus.unavailable and res_fail.attempts == 3
+    assert scoped_fail.tokens_used is None and scoped_fail.cost_usd is None

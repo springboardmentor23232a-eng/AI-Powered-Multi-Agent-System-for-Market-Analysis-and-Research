@@ -21,6 +21,10 @@ class AgentResult(BaseModel):
     error: str | None = None
     attempts: int = 1
     latency_ms: int | None = None
+    tokens_used: int | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_usd: float | None = None
 
 
 class Signal(str, Enum):

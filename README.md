@@ -17,6 +17,11 @@ cd backend  && pip install -r requirements.txt -r requirements-dev.txt && pytest
 cd frontend && npm ci && npm test && npm run dev
 ```
 
+## LLM Provider (Google Gemini Free-Tier)
+- Primary live provider: `LLM_PROVIDER=gemini` using the official `google-genai` SDK with `GEMINI_MODEL=gemini-3.8-flash` (verified 2026-12-10 against Google AI Studio / Gemini Developer API docs for free-tier eligibility, schema-constrained JSON `response_schema`, and `usage_metadata` token counts).
+- Set `GEMINI_API_KEY=<your-key>` in `.env` (never commit keys). For offline deterministic execution without an API key, set `LLM_PROVIDER=template`. Optional paid Anthropic support remains available via `LLM_PROVIDER=anthropic` and `LLM_API_KEY`.
+- **Free-tier & privacy notes:** Google AI Studio free-tier quotas (RPM/RPD/TPM) are project-scoped and subject to change; on `429` quota exhaustion after bounded retries, agents preserve deterministic `FACT`/`CALC` results and disclose LLM unavailability rather than falling back silently. Under Google AI Studio free-tier terms, inputs may be used by Google to improve models—do not send PII, secrets, or confidential data. Live free-tier Gemini requests record `cost_usd=None` (never fabricated).
+
 ## Layout
 - `backend/app/core` config, security (argon2, JWT), database
 - `backend/app/models`, `schemas` 10 tables and the claim and agent contracts

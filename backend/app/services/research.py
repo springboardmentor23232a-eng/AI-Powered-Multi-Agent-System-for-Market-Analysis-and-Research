@@ -114,6 +114,10 @@ def execute_task(task_id, deps: Deps) -> None:
                                     error_message=r.error,
                                     attempts=r.attempts,
                                     latency_ms=r.latency_ms,
+                                    input_tokens=r.input_tokens,
+                                    output_tokens=r.output_tokens,
+                                    tokens_used=r.tokens_used,
+                                    cost_usd=r.cost_usd,
                                 ))
                                 db.commit()
                 elif node_name == "verify":
@@ -175,6 +179,10 @@ def execute_task(task_id, deps: Deps) -> None:
                     error_message=r.error,
                     attempts=r.attempts,
                     latency_ms=r.latency_ms,
+                    input_tokens=r.input_tokens,
+                    output_tokens=r.output_tokens,
+                    tokens_used=r.tokens_used,
+                    cost_usd=r.cost_usd,
                 ))
         if report:
             for c in accumulated.get("claims", []):
@@ -225,5 +233,6 @@ def execute_task(task_id, deps: Deps) -> None:
 
         task.completed_at = datetime.now(timezone.utc)
         task.latency_ms = int((time.perf_counter() - t0) * 1000)
-        task.tokens_used = deps.llm.tokens_used
+        agent_tokens = [r.tokens_used for r in results.values() if r.tokens_used is not None]
+        task.tokens_used = sum(agent_tokens) if agent_tokens else None
         db.commit()

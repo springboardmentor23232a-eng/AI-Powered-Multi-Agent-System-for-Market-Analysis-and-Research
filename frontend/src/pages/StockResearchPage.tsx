@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
+import MlDisclaimerBanner from "../components/MlDisclaimerBanner";
 import type {
   AgentOutput,
   CompanyFinancialsResponse,
@@ -939,6 +940,8 @@ export default function StockResearchPage() {
           )}
         </div>
       )}
+
+      <MlDisclaimerBanner />
     </div>
   );
 }

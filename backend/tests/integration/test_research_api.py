@@ -95,7 +95,7 @@ def test_watchlist_and_preferences(api):
     assert t_info["period"] == "6mo"      # preference applied
     assert t_info["market"] == "BSE"      # preference applied
     hist = api.get("/research", headers=h).json()
-    assert len(hist) > 0 and hist[0]["company_name"] == "Tata Consultancy Services"
+    assert len(hist) > 0 and hist[0]["company_name"] == "Tata Consultancy Services Limited"
     assert hist[0]["requested_period"] == "6mo"
     assert api.put("/preferences", json={"market": "LSE"}, headers=h).status_code == 422
 

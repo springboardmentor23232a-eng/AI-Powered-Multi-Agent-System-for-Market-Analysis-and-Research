@@ -25,7 +25,7 @@ from app.evaluation.replay import forward_return, score_calls, technical_signal
 from app.evaluation.synthetic import SyntheticMarket, SyntheticNews
 from app.graph.workflow import Deps
 from app.models import EvaluationRun, ResearchTask, User
-from app.services.llm import build_llm
+from app.services.llm import TemplateLLM, build_llm
 from app.services.market_data import YahooProvider, provider_symbol
 from app.services.news import build_news_provider
 from app.services.research import execute_task
@@ -81,7 +81,8 @@ def run_evaluation(args) -> dict:
         uid = user.user_id
 
     def deps():
-        return Deps(session_factory=factory, market=market, news=news, llm=build_llm(),
+        llm_client = TemplateLLM() if getattr(args, "provider", "") == "synthetic" else build_llm()
+        return Deps(session_factory=factory, market=market, news=news, llm=llm_client,
                     max_retries=args.max_retries, backoff_seconds=args.backoff)
 
     task_ids, wall0 = [], time.perf_counter()

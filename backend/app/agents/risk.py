@@ -2,6 +2,7 @@ from app.agents.base import AgentContext, ClaimBuilder, pct
 from app.agents.contradictions import detect_contradictions
 from app.schemas.agents import AgentResult, AgentStatus, RiskOutput
 from app.services import market_data as md
+from app.services.llm import safe_llm_summarize
 
 MAX_HISTORY = 520
 
@@ -177,9 +178,15 @@ class RiskAgent:
             if r is not None:
                 limitations += [f"{name}: {l}" for l in r.limitations[:3]]
         limitations.append("Risk metrics describe past behaviour and do not forecast future losses")
-        summary = ctx.llm.summarize(self.name, {"volatility": pct(vol), "max drawdown": pct(mdd),
-                                                "risk flags": str(len(risks)), "contradictions": str(len(contradictions))})
-        b.interpret(summary, key="summary")
+        summary, has_llm_summary = safe_llm_summarize(
+            ctx.llm,
+            self.name,
+            {"volatility": pct(vol), "max drawdown": pct(mdd),
+             "risk flags": str(len(risks)), "contradictions": str(len(contradictions))},
+            limitations,
+        )
+        if has_llm_summary:
+            b.interpret(summary, key="summary")
         from app.algorithms.live_ml import risk_ml_insights
 
         risk_ml = risk_ml_insights(closes)

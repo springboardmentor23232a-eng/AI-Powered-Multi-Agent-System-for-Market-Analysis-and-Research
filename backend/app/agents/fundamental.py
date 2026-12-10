@@ -8,6 +8,7 @@ from app.algorithms.fundamental.scoring import altman_z_score, weighted_health_s
 from app.data.markets import get_market_sectors, get_market_universe
 from app.schemas.agents import AgentResult, AgentStatus, FundamentalCriterion, FundamentalOutput, Signal
 from app.services import market_data as md
+from app.services.llm import safe_llm_summarize
 from app.services.market_data import ProviderError
 
 LABELS = {
@@ -554,8 +555,9 @@ class FundamentalAgent:
         facts["fiscal year used"] = f"FY{fy}"
         signal = score_fundamentals(m, sector)
         criteria = evaluate_fundamental_criteria(m, sector)
-        summary = ctx.llm.summarize(self.name, facts)
-        b.interpret(summary, key="summary")
+        summary, has_llm_summary = safe_llm_summarize(ctx.llm, self.name, facts, limitations)
+        if has_llm_summary:
+            b.interpret(summary, key="summary")
 
         # M3-8: four-part labelled INTERPRETATION claims (avoid "unavailable" in claim text; gaps are in limitations)
         growth_parts = [f"revenue growth {pct(m['revenue_growth'])}" if m.get("revenue_growth") is not None else "revenue growth N/A"]

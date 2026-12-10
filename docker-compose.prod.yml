@@ -26,8 +26,15 @@ services:
       DATABASE_URL: postgresql+psycopg2://veritas:${POSTGRES_PASSWORD}@db:5432/veritas
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ random characters)}
       CORS_ORIGINS: https://${DOMAIN:?set DOMAIN}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     # One worker on purpose: the auth rate limiter and background tasks are in-process.
     # The backend is not published, so trusting the proxy's forwarded headers is safe here.

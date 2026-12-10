@@ -13,9 +13,14 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    llm_provider: str = "gemini"  # "gemini", "anthropic", or "template"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
     llm_api_key: str = ""
     news_api_key: str = ""
     llm_model: str = "claude-sonnet-5-5"
+    llm_timeout_seconds: int = 30
+    llm_max_retries: int = 2
     max_node_retries: int = 2
     environment: str = "development"  # set to "production" on the server
     log_level: str = "INFO"

@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { SearchHit, TaskSummary, WatchItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import Icon from "../components/Icon";
+import MlDisclaimerBanner from "../components/MlDisclaimerBanner";
 import { StatusPill } from "../components/Badges";
 import { currency, shortDate } from "../lib/format";
 
@@ -459,6 +460,8 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      <MlDisclaimerBanner />
     </div>
   );
 }

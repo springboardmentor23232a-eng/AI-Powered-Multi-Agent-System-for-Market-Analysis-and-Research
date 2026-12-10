@@ -21,7 +21,7 @@ from app.models import SourceDocument
 from app.schemas.agents import (AgentResult, AgentStatus, FundamentalOutput, NewsOutput, RiskOutput,
                                 TechnicalOutput)
 from app.services import market_data as md
-from app.services.llm import LLMClient
+from app.services.llm import LLMClient, ScopedLLMClient
 from app.services.market_data import MarketDataProvider, ProviderError
 from app.services.news import NewsProvider
 from app.services.report import build_report
@@ -85,8 +85,8 @@ def run_with_retry(name: str, attempt_fn: Callable[[], AgentResult], deps: Deps)
 
 
 def build_graph(deps: Deps):
-    def ctx_for(db, state) -> AgentContext:
-        return AgentContext(db=db, market=deps.market, news=deps.news, llm=deps.llm, ticker=state["ticker"],
+    def ctx_for(db, state, llm: LLMClient | None = None) -> AgentContext:
+        return AgentContext(db=db, market=deps.market, news=deps.news, llm=llm or deps.llm, ticker=state["ticker"],
                             market_code=state["market"], period=state["period"], as_of=state.get("as_of"),
                             task_id=state["task_id"], now=deps.now)
 
@@ -111,17 +111,31 @@ def build_graph(deps: Deps):
                     agent=agent.name, status=AgentStatus.unavailable,
                     limitations=[f"{agent.name} analysis skipped by the research plan (not available in replay mode)"])}}
 
+            scoped_llm = ScopedLLMClient(deps.llm)
+
             def attempt():
                 with deps.session_factory() as db:
-                    return agent.run(ctx_for(db, state))
-            return {"results": {agent.name: run_with_retry(agent.name, attempt, deps)}}
+                    return agent.run(ctx_for(db, state, llm=scoped_llm))
+            res = run_with_retry(agent.name, attempt, deps)
+            res.tokens_used = scoped_llm.tokens_used
+            res.input_tokens = scoped_llm.input_tokens
+            res.output_tokens = scoped_llm.output_tokens
+            res.cost_usd = scoped_llm.cost_usd
+            return {"results": {agent.name: res}}
         return node
 
     def risk(state: ResearchState):
+        scoped_llm = ScopedLLMClient(deps.llm)
+
         def attempt():
             with deps.session_factory() as db:
-                return RiskAgent().run(ctx_for(db, state), state["results"])
-        return {"results": {"risk": run_with_retry("risk", attempt, deps)}}
+                return RiskAgent().run(ctx_for(db, state, llm=scoped_llm), state["results"])
+        res = run_with_retry("risk", attempt, deps)
+        res.tokens_used = scoped_llm.tokens_used
+        res.input_tokens = scoped_llm.input_tokens
+        res.output_tokens = scoped_llm.output_tokens
+        res.cost_usd = scoped_llm.cost_usd
+        return {"results": {"risk": res}}
 
     def route(state: ResearchState):
         return "verify" if any(r.status == AgentStatus.success for r in state["results"].values()) else END
@@ -146,6 +160,15 @@ def build_graph(deps: Deps):
                            results=results, claims=state["claims"], contradictions=contradictions, sources=sources,
                            company_name=get_market_universe(state.get("market", "NSE")).get(state["ticker"].upper()))
         rep["contradictions"] = contradictions
+        from app.algorithms.live_ml import supervisor_orchestration_insights
+
+        rep["orchestration_insights"] = supervisor_orchestration_insights(
+            plan=state.get("plan", []),
+            results=results,
+            claims=state["claims"],
+            contradictions=contradictions,
+            max_retries=deps.max_retries,
+        )
         return {"report": rep}
 
     g = StateGraph(ResearchState)

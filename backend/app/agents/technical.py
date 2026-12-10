@@ -5,6 +5,7 @@ import pandas as pd
 from app.agents.base import AgentContext, ClaimBuilder, num, pct
 from app.schemas.agents import AgentResult, AgentStatus, Signal, TechnicalOutput
 from app.services import market_data as md
+from app.services.llm import safe_llm_summarize
 from app.tools import ema, macd, rsi, sma
 from app.tools.conditions import CONDITIONS_CATALOG
 from app.tools.risk import historical_volatility
@@ -121,10 +122,12 @@ class TechnicalAgent:
             "1Y return": pct(ind.get("return_1y")),
         }
         facts = {k: v for k, v in facts.items() if v != "n/a"}
-        summary = f"{trend_label} trend. " + ctx.llm.summarize(self.name, facts)
+        llm_summary, has_llm_summary = safe_llm_summarize(ctx.llm, self.name, facts, limitations)
+        summary = f"{trend_label} trend. " + llm_summary
         if conditions:
             summary += " " + "; ".join(conditions) + "."
-        b.interpret(summary, key="summary")
+        if has_llm_summary:
+            b.interpret(summary, key="summary")
 
         # M4-7: four-part labelled INTERPRETATION claims
         sections_summary = {

@@ -154,8 +154,11 @@ def test_full_module1_registration_to_history_flow(api):
     assert "Supported exchanges:" in bad_mkt.json()["detail"]
 
     # --- Step 19-24, 50: Research Execution & History ---
-    # Start research (applies user preference "1y")
-    r_task = api.post("/research", json={"ticker": "INFY"}, headers=headers)
+    # Unlisted BSE symbol is rejected rather than silently redirected to NSE
+    assert api.post("/research", json={"ticker": "INFY"}, headers=headers).status_code == 404
+
+    # Start research on a valid BSE-listed ticker (applies user preference "1y" and "BSE")
+    r_task = api.post("/research", json={"ticker": "TCS"}, headers=headers)
     assert r_task.status_code == 202
     task_id = r_task.json()["task_id"]
 
@@ -163,15 +166,15 @@ def test_full_module1_registration_to_history_flow(api):
     detail = api.get(f"/research/{task_id}", headers=headers).json()
     assert detail["status"] == "completed"
     assert detail["period"] == "1y"
-    assert detail["ticker"] == "INFY"
+    assert detail["ticker"] == "TCS"
     assert detail["evidence"]["percent"] == 100.0
 
     # Retrieve history
     history = api.get("/research", headers=headers).json()
     assert len(history) >= 1
     h_item = next(h for h in history if h["task_id"] == task_id)
-    assert h_item["company_name"] == "Infosys"
-    assert h_item["ticker"] == "INFY"
+    assert h_item["company_name"] == "Tata Consultancy Services Limited"
+    assert h_item["ticker"] == "TCS"
     assert h_item["market"] == "BSE"
     assert h_item["requested_period"] == "1y"
     assert h_item["status"] in ("completed", "partial")

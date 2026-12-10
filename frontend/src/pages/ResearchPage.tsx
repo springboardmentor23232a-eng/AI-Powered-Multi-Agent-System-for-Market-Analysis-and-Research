@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { api, downloadReport } from "../api/client";
+import MlDisclaimerBanner from "../components/MlDisclaimerBanner";
 import type {
   AgentOutput,
   Claim,
@@ -589,6 +590,8 @@ export default function ResearchPage() {
               loading={loadingEvolution}
             />
           )}
+
+          <MlDisclaimerBanner />
         </div>
       )}
     </div>

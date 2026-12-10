@@ -8,6 +8,7 @@ from app.agents.base import AgentContext, ClaimBuilder
 from app.data.markets import get_market, get_market_universe
 from app.models import SourceDocument
 from app.schemas.agents import AgentResult, AgentStatus, NewsItem, NewsOutput, Signal
+from app.services.llm import safe_llm_classify_sentiment, safe_llm_summarize
 from app.services.market_data import ProviderError, normalize_ticker
 from app.services.sec_edgar import SecEdgarProvider
 
@@ -223,11 +224,10 @@ class NewsAgent:
             return AgentResult(agent=self.name, status=AgentStatus.unavailable,
                                limitations=limitations)
 
+        limitations = ["Sentiment labels are AI-classified from headlines and snippets, not full articles"] + extra_limitations
         sentiment_excluded = {"roundup", "price_commentary", "market_wide"}
         scored = [(i, a) for i, a in enumerate(kept) if event_type(a.title, company, ticker) not in sentiment_excluded]
-        labels = ctx.llm.classify_sentiment([a.title for _, a in scored]) if scored else []
-        if len(labels) != len(scored):
-            labels = ["neutral"] * len(scored)
+        labels = safe_llm_classify_sentiment(ctx.llm, [a.title for _, a in scored], limitations) if scored else []
         labels_by_index = {i: label for (i, _), label in zip(scored, labels)}
         b, items = ClaimBuilder(self.name), []
         corporate_events: list[dict] = []
@@ -326,7 +326,6 @@ class NewsAgent:
         pos, neg = scored_labels.count("positive"), scored_labels.count("negative")
         net = (pos - neg) / len(scored_labels) if scored_labels else 0
         signal = Signal.bullish if net >= 0.3 else Signal.bearish if net <= -0.3 else Signal.neutral
-        limitations = ["Sentiment labels are AI-classified from headlines and snippets, not full articles"] + extra_limitations
         if excluded_non_articles:
             limitations.append(f"{excluded_non_articles} items excluded as non-article pages")
         price_commentary_count = sum(item.event_type == "price_commentary" for item in items)
@@ -352,10 +351,15 @@ class NewsAgent:
             limitations.append(
                 f"{spec_count} corporate-event item(s) contain speculative or rumour wording and are flagged as unconfirmed"
             )
-        summary = ctx.llm.summarize(self.name, {"headlines reviewed": str(len(items)), "positive": str(pos),
-                                                "negative": str(neg),
-                                                "neutral": str(len(scored_labels) - pos - neg)})
-        b.interpret(summary, key="summary")
+        summary, has_llm_summary = safe_llm_summarize(
+            ctx.llm,
+            self.name,
+            {"headlines reviewed": str(len(items)), "positive": str(pos),
+             "negative": str(neg), "neutral": str(len(scored_labels) - pos - neg)},
+            limitations,
+        )
+        if has_llm_summary:
+            b.interpret(summary, key="summary")
         from app.algorithms.live_ml import news_ml_sentiment_insights
 
         scored_titles = [items[idx].title for idx in sorted(labels_by_index.keys()) if idx < len(items)]

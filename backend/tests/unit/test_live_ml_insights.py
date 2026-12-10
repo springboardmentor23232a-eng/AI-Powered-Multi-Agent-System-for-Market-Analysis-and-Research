@@ -6,9 +6,11 @@ from app.algorithms.live_ml import (
     fundamental_cohort_anomaly,
     news_ml_sentiment_insights,
     risk_ml_insights,
+    supervisor_orchestration_insights,
     technical_ml_insights,
 )
 from app.models import MarketSnapshot
+from app.schemas.agents import AgentResult, AgentStatus
 
 
 def test_technical_ml_insights_computes_regime_and_ridge():
@@ -71,3 +73,37 @@ def test_fundamental_cohort_anomaly_with_cached_peers(db):
     assert res["status"] == "computed"
     assert res["cohort_size"] == 9
     assert isinstance(res["is_statistical_outlier"], bool)
+
+
+def test_supervisor_orchestration_insights_tracks_agents_and_coherence():
+    class _Claim:
+        def __init__(self, agent, text, verified=True):
+            self.agent = agent
+            self.text = text
+            self.verified = verified
+
+    results = {
+        "fundamental": AgentResult(agent="fundamental", status=AgentStatus.success, attempts=1),
+        "technical": AgentResult(agent="technical", status=AgentStatus.success, attempts=1),
+        "news": AgentResult(agent="news", status=AgentStatus.unavailable, attempts=3),
+        "risk": AgentResult(agent="risk", status=AgentStatus.success, attempts=1),
+    }
+    claims = [
+        _Claim("fundamental", "Revenue growth and net margin expanded year over year"),
+        _Claim("technical", "Price closed above SMA 50 with RSI 14 at 58"),
+        _Claim("risk", "Annualised volatility and maximum drawdown over the last 120 sessions"),
+    ]
+    res = supervisor_orchestration_insights(
+        plan=["fundamental", "technical", "news"],
+        results=results,
+        claims=claims,
+        contradictions=[],
+        max_retries=2,
+    )
+    assert res["status"] == "computed"
+    assert res["succeeded_agents"] == ["fundamental", "technical", "risk"]
+    assert res["unavailable_agents"] == ["news"]
+    assert res["total_attempts"] == 6
+    assert res["verification_rate_pct"] == 100.0
+    if res["routing_coherence_pct"] is not None:
+        assert res["routing_coherence_pct"] >= 66.0

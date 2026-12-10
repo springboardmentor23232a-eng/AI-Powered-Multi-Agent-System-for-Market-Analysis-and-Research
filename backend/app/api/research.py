@@ -15,7 +15,7 @@ from app.graph.workflow import Deps
 from app.models import (AgentResult, Claim, Contradiction, ResearchReport, ResearchTask, TaskStatus, User)
 from app.schemas.research import ResearchRequest, ResearchTaskOut
 from app.services import market_data
-from app.services.llm import build_llm
+from app.services.llm import LLMConfigurationError, build_llm
 from app.services.news import build_news_provider
 from app.services.research import execute_task
 from app.services.research_diff import compare_research_runs
@@ -35,7 +35,10 @@ def get_news_provider():
 
 
 def get_llm():
-    return build_llm()
+    try:
+        return build_llm()
+    except LLMConfigurationError as exc:
+        raise HTTPException(503, str(exc)) from exc
 
 
 def _enforce_quotas(db: Session, user: User) -> None:

@@ -10,6 +10,7 @@ import type {
   TechnicalData,
 } from "../api/types";
 import { currency, pct, shortDate } from "../lib/format";
+import MlDisclaimerBanner from "./MlDisclaimerBanner";
 
 export interface ResearchReportViewProps {
   detail: TaskDetail;
@@ -821,7 +822,10 @@ export function ResearchReportView({
         </table>
       </section>
 
-      {/* 11. REGULATORY DISCLAIMER */}
+      {/* 11. REGULATORY & ML METHODOLOGY DISCLAIMER */}
+      <div className="mb-4">
+        <MlDisclaimerBanner compact />
+      </div>
       <footer className="pub-disclaimer">
         <div className="pub-disclaimer-head">
           <span>REGULATORY DISCLAIMER</span>

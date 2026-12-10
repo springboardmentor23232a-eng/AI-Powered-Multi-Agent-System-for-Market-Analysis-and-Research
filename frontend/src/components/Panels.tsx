@@ -51,6 +51,9 @@ function AdvisoryMlCard({
         ))}
       </div>
       {note && <p className="mt-2 text-[11px] text-slate-500">{note}</p>}
+      <p className="mt-1.5 text-[10px] text-slate-500/90 border-t border-blue-200/50 pt-1.5">
+        Advisory ML signal only — informational context, non-overriding over FACT/CALC metrics, and not investment advice.
+      </p>
     </div>
   );
 }
