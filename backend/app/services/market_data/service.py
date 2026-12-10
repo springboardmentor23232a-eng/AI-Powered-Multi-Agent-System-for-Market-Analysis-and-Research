@@ -24,7 +24,7 @@ from app.schemas.market import (
     StockSearchResult,
 )
 from app.services.market_data import statements as stmt
-from app.services.market_data.provider import MarketDataProvider, SymbolNotFoundError
+from app.services.market_data.provider import MarketDataProvider, NewsItem, SymbolNotFoundError
 from app.services.market_data.symbols import (
     MARKET_CURRENCY,
     PERIOD_DAYS,
@@ -202,6 +202,20 @@ class MarketDataService:
             note=f"{from_currency}/{to_currency} exchange rate of {closes.index[-1].date()}",
         )
         return float(closes.iloc[-1]), source
+
+    # ---------- news (Module 5) ----------
+
+    def get_news(self, ticker: str, market: Market, limit: int = 25) -> tuple[list[NewsItem], DataSource]:
+        """Recent stories from the provider's news feed for this stock, newest first."""
+        symbol = to_yahoo_symbol(ticker, market)
+        items, retrieved_at = self._download("news", symbol, lambda: self.provider.news(symbol, limit))
+        source = DataSource(
+            provider=f"{self.provider.name} news feed",
+            url=f"https://finance.yahoo.com/quote/{symbol}/news",
+            retrieved_at=retrieved_at,
+            note="Each article links to its original publisher",
+        )
+        return sorted(items, key=lambda item: item.published_at, reverse=True), source
 
     # ---------- company information ----------
 

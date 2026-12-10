@@ -5,15 +5,41 @@ same numbers and no test ever needs the internet.
 """
 
 import math
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 
 from app.services.market_data.provider import (
+    NewsItem,
     ProviderUnavailableError,
     SearchMatch,
     SymbolNotFoundError,
 )
+
+
+def story(title, days_ago, summary="", publisher="Test Wire", url=None, tickers=()):
+    """A news item published `days_ago` days before now."""
+    return NewsItem(
+        title=title,
+        summary=summary,
+        publisher=publisher,
+        url=url or f"https://news.example.com/{abs(hash((title, publisher))) % 10**8}",
+        published_at=datetime.now(UTC) - timedelta(days=days_ago, hours=1),
+        tickers=tuple(tickers),
+    )
+
+
+def default_news(name: str, symbol: str) -> list[NewsItem]:
+    """A small, varied news feed: clear good news, bad news, an unconfirmed report,
+    the same story from two publishers, an unrelated story and an old one."""
+    return [
+        story(f"{name} quarterly profit rose 12% and beat estimates", 1, "Revenue grew in every segment.", tickers=[symbol]),
+        story(f"{name} in talks to acquire a software startup, sources said", 2, "No decision has been made.", tickers=[symbol]),
+        story(f"{name} faces regulatory probe over data practices", 3, "The regulator opened an investigation.", tickers=[symbol]),
+        story(f"{name} faces regulatory probe over data practices", 3, "Same story, second outlet.", publisher="Other Wire", tickers=[symbol]),
+        story("Global markets: oil prices steady ahead of central bank meeting", 1, "Broad market wrap.", tickers=[symbol]),
+        story(f"{name} opens new office", 60, "Too old for the 30-day window.", tickers=[symbol]),
+    ]
 
 # symbol -> (name, exchange code, exchange name, base price, daily trend)
 KNOWN = {
@@ -126,6 +152,7 @@ class FakeMarketProvider:
         self.history_override: dict[str, pd.DataFrame] = {}
         self.statements_override: dict[str, dict] = {}
         self.info_override: dict[str, dict] = {}
+        self.news_override: dict[str, list[NewsItem]] = {}
 
     def _check(self, kind, symbol):
         self.calls.append((kind, symbol))
@@ -193,3 +220,31 @@ class FakeMarketProvider:
             return {"income": empty, "balance": empty, "cashflow": empty}
         _n, _c, _d, base, _t = known
         return make_statements(scale=base * 1_000_000, shares=1_000_000)
+
+    def news(self, symbol: str, limit: int) -> list[NewsItem]:
+        self._check("news", symbol)
+        if symbol in self.news_override:
+            return self.news_override[symbol][:limit]
+        if lookup(symbol) is None:
+            return []
+        name = lookup(symbol)[0].split()[0]  # "Infosys", "Apple", ...
+        return default_news(name, symbol)[:limit]
+
+
+class FakeFilings:
+    """Offline stand-in for SEC EDGAR."""
+
+    name = "Fake SEC (tests)"
+
+    def __init__(self, filings=None, unavailable=False):
+        self.filings = filings or {}
+        self.unavailable = unavailable
+        self.calls = []
+
+    def recent_filings(self, ticker: str, days: int):
+        from app.services.filings import FilingsUnavailableError
+
+        self.calls.append((ticker, days))
+        if self.unavailable:
+            raise FilingsUnavailableError("SEC is down (simulated)")
+        return self.filings.get(ticker, [])

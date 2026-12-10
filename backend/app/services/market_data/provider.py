@@ -7,6 +7,7 @@ Nasdaq). Tests use a fake provider with fixed data, so they never touch the netw
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 import pandas as pd
@@ -40,6 +41,16 @@ class SearchMatch:
     quote_type: str | None
 
 
+@dataclass(frozen=True)
+class NewsItem:
+    title: str
+    summary: str
+    publisher: str
+    url: str
+    published_at: datetime
+    tickers: tuple[str, ...] = ()  # symbols the provider tagged the story with
+
+
 class MarketDataProvider(Protocol):
     name: str
 
@@ -58,6 +69,10 @@ class MarketDataProvider(Protocol):
 
         Rows are line items, columns are fiscal year end dates (newest first).
         """
+        ...
+
+    def news(self, symbol: str, limit: int) -> list[NewsItem]:
+        """Recent news stories about the symbol, newest first (Module 5)."""
         ...
 
 
@@ -143,3 +158,34 @@ class YahooFinanceProvider:
         except Exception as exc:
             logger.warning("Yahoo statements failed for %s: %s", symbol, exc)
             raise ProviderUnavailableError("Financial statements are unavailable right now") from exc
+
+    def news(self, symbol: str, limit: int) -> list[NewsItem]:
+        import yfinance as yf
+
+        try:
+            raw = yf.Ticker(symbol).get_news(count=limit) or []
+        except Exception as exc:
+            logger.warning("Yahoo news failed for %s: %s", symbol, exc)
+            raise ProviderUnavailableError("News is unavailable right now") from exc
+
+        items = []
+        for entry in raw:
+            content = entry.get("content") or {}
+            title = (content.get("title") or "").strip()
+            published = content.get("pubDate")
+            # The original publisher's page is preferred over Yahoo's copy.
+            url = (content.get("canonicalUrl") or {}).get("url") or (content.get("clickThroughUrl") or {}).get("url")
+            if not title or not published or not url:
+                continue  # an item without a title, date or link cannot be cited
+            tickers = tuple(
+                t.get("symbol") for t in ((content.get("finance") or {}).get("stockTickers") or []) if t.get("symbol")
+            )
+            items.append(NewsItem(
+                title=title,
+                summary=(content.get("summary") or "").strip(),
+                publisher=(content.get("provider") or {}).get("displayName") or "Unknown publisher",
+                url=url,
+                published_at=datetime.fromisoformat(published.replace("Z", "+00:00")),
+                tickers=tickers,
+            ))
+        return items
