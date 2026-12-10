@@ -177,6 +177,16 @@ body {
   --g-ring: var(--color-orange-300);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
 }
+/* True orange accent (the app's orange-* tokens are lime): selected filter chips */
+@utility glass-flame {
+  --g-bg: rgb(249 115 22 / 0.9);
+  --g-bg-hover: rgb(251 146 60 / 0.95);
+  --g-fg: #1a0b02;
+  --g-border: rgb(255 255 255 / 0.3);
+  --g-shadow: rgb(154 52 18 / 0.35);
+  --g-ring: #fdba74;
+  font-weight: 600;
+}
 /* Public pages */
 @utility glass-lime {
   --g-bg: rgb(215 242 90 / 0.85);

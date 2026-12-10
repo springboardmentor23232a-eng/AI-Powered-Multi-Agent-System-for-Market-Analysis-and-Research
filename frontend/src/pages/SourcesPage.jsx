@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Sources } from '../api'
 import { Alert, Card, Empty, Spinner } from '../components/ui'
-import { dateOnly, label } from '../format'
+import { label } from '../format'
 
 const FILTERS = [
   ['', 'All'],
@@ -19,6 +19,31 @@ const TYPE_NAMES = {
   press_release: 'Press release',
   third_party_release: 'Third-party release',
 }
+
+const NEWS_TYPES = ['news', 'press_release', 'third_party_release']
+const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+// Dates from the backend are UTC; show them as that calendar day in every time zone
+const day = (iso) => dayFmt.format(new Date(iso))
+const retrievedFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+// What the "Published" column shows: the article date for news, the date the data covers for market data
+export function publishedCell(r) {
+  if (NEWS_TYPES.includes(r.source_type)) {
+    return r.published_at
+      ? { text: day(r.published_at) }
+      : { text: 'Not provided by source', warn: true, title: 'Yahoo Finance gave no publication date for this item (flagged as a data gap in the report)' }
+  }
+  if (r.source_type === 'price_history') {
+    return r.data_as_of ? { text: `Data up to ${day(r.data_as_of)}` } : { text: 'Live snapshot' }
+  }
+  if (r.source_type === 'financial_statements') {
+    return r.data_as_of ? { text: `Period ${day(r.data_as_of)}` } : { text: 'Live snapshot' }
+  }
+  return { text: 'Live snapshot' } // company profile
+}
+
+const PUBLISHED_TIP =
+  'Publication date for news; for market data, the date the data covers. Retrieved = when StockIT fetched it.'
 
 export default function SourcesPage() {
   const [type, setType] = useState('')
@@ -55,7 +80,7 @@ export default function SourcesPage() {
                 key={value}
                 aria-pressed={type === value}
                 onClick={() => setType(value)}
-                className={`glass rounded-md px-3 py-1 text-xs font-medium ${type === value ? 'glass-orange' : 'glass-ghost'}`}
+                className={`glass rounded-md px-3 py-1 text-xs font-medium ${type === value ? 'glass-flame' : 'glass-ghost'}`}
               >
                 {text}
               </button>
@@ -81,13 +106,20 @@ export default function SourcesPage() {
                 <tr>
                   <th className="py-2 pr-3 font-medium">Type</th>
                   <th className="py-2 pr-3 font-medium">Title</th>
-                  <th className="py-2 pr-3 font-medium">Published</th>
-                  <th className="py-2 pr-3 font-medium">Retrieved</th>
+                  <th className="py-2 pr-3 font-medium" title={PUBLISHED_TIP}>
+                    <span className="cursor-help underline decoration-dotted underline-offset-4">Published</span>{' '}
+                    <span aria-label={PUBLISHED_TIP} className="cursor-help text-beige-500">ⓘ</span>
+                  </th>
+                  <th className="py-2 pr-3 font-medium" title={PUBLISHED_TIP}>
+                    Retrieved
+                  </th>
                   <th className="py-2 pr-3 font-medium">Research task</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-700">
-                {rows.map((r) => (
+                {rows.map((r) => {
+                  const published = publishedCell(r)
+                  return (
                   <tr key={r.source_id} className="align-top">
                     <td className="py-2 pr-3">
                       <span className="rounded bg-ink-800 px-1.5 py-0.5 text-xs text-beige-300">
@@ -103,8 +135,10 @@ export default function SourcesPage() {
                         <span className="text-beige-200">{r.title}</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap py-2 pr-3 text-beige-300">{r.published_at ? dateOnly(r.published_at) : '—'}</td>
-                    <td className="whitespace-nowrap py-2 pr-3 text-beige-400">{dateOnly(r.retrieved_at)}</td>
+                    <td className={`whitespace-nowrap py-2 pr-3 ${published.warn ? 'text-amber-300' : 'text-beige-300'}`} title={published.title}>
+                      {published.text}
+                    </td>
+                    <td className="whitespace-nowrap py-2 pr-3 text-beige-400">{retrievedFmt.format(new Date(r.retrieved_at))}</td>
                     <td className="py-2 pr-3">
                       <Link to={`/research/${r.task_id}`} className="text-orange-400 hover:underline">
                         {r.ticker}
@@ -112,7 +146,8 @@ export default function SourcesPage() {
                       <span className="text-xs text-beige-500"> · {r.market} · #{r.task_id}</span>
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

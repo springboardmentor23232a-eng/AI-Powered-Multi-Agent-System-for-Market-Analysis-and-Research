@@ -161,7 +161,10 @@ def validate_price_history(history: PriceHistory) -> tuple[PriceHistory, Validat
         last_date=last,
         coverage_ratio=coverage,
     )
-    return history.model_copy(update={"bars": cleaned}), report
+    out = history.model_copy(update={"bars": cleaned})
+    if cleaned:  # the stored source says what the data covers after cleaning
+        out.source = history.source.model_copy(update={"data_as_of": cleaned[-1].date})
+    return out, report
 
 
 def summarize_prices(history: PriceHistory) -> dict:

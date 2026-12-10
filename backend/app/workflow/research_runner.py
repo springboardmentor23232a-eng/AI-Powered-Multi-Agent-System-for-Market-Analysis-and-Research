@@ -52,6 +52,7 @@ def _add_source(db, task: ResearchTask, src: SourceInfo, seen: set[tuple]) -> No
             title=src.title[:500],
             source_url=src.url,
             published_at=src.published_at,
+            data_as_of=src.data_as_of,
             retrieved_at=src.retrieved_at,
             content_hash=src.content_hash or content_hash(src.model_dump(mode="json")),
         )

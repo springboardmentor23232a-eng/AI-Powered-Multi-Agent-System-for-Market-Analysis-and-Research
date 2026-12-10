@@ -34,6 +34,7 @@ class SourceInfo(BaseModel):
     retrieved_at: datetime = Field(default_factory=utcnow)
     content_hash: str | None = None  # SHA-256 of the data this source describes
     published_at: datetime | None = None  # when the source itself was published (news, press releases)
+    data_as_of: str | None = None  # ISO date the data covers up to: last price bar, latest statement period
 
 
 class SearchResult(BaseModel):
@@ -138,4 +139,10 @@ def content_hash(data: Any) -> str:
 def with_content_hash(model: "PriceHistory | CompanyProfile | FinancialStatements | NewsItem"):
     """Fingerprint the data (excluding its source metadata) and store the hash on its source."""
     model.source.content_hash = content_hash(model)
+    if isinstance(model, PriceHistory) and model.bars:
+        model.source.data_as_of = max(b.date for b in model.bars)
+    elif isinstance(model, FinancialStatements):
+        periods = {*model.income_statement, *model.balance_sheet, *model.cash_flow}
+        if periods:
+            model.source.data_as_of = max(periods)
     return model

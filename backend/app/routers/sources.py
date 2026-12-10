@@ -43,7 +43,7 @@ def list_sources(
     return [
         StoredSourceOut(
             source_id=s.source_id, source_type=s.source_type, title=s.title, source_url=s.source_url,
-            published_at=s.published_at, retrieved_at=s.retrieved_at, content_hash=s.content_hash,
+            published_at=s.published_at, retrieved_at=s.retrieved_at, content_hash=s.content_hash, data_as_of=s.data_as_of,
             task_id=t.task_id, ticker=t.ticker, market=t.market, company_name=t.company_name,
         )
         for s, t in db.execute(stmt)

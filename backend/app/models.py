@@ -143,9 +143,10 @@ class SourceDocument(Base):
     source_type: Mapped[str] = mapped_column(String(32))  # price_history | company_profile | financial_statements | ...
     title: Mapped[str] = mapped_column(String(500))
     source_url: Mapped[str | None] = mapped_column(String(1000))
-    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime())  # news and press releases
     retrieved_at: Mapped[datetime] = mapped_column(UTCDateTime())
     content_hash: Mapped[str] = mapped_column(String(64))
+    data_as_of: Mapped[str | None] = mapped_column(String(10))  # market data: last price date / latest statement period
 
     task: Mapped[ResearchTask] = relationship(back_populates="source_documents")
 

@@ -738,3 +738,76 @@ def test_agent_looks_up_the_company_name_when_not_given():
 
     degraded = NewsAnalysisAgent(NoProfile()).run("ACME", Market.NASDAQ)  # falls back to the ticker alone
     assert degraded.subject == "ACME" and degraded.items == [] and len(degraded.also_mentions) >= 1
+
+
+# ----- Data sources: what each stored source covers (data_as_of) -----
+def test_providers_record_what_the_data_covers():
+    from app.market_data.markets import AnalysisPeriod
+    from app.market_data.validation import validate_price_history
+
+    fake = FakeProvider()
+    hist = fake.get_price_history("ACME", Market.NASDAQ, AnalysisPeriod.ONE_MONTH)
+    assert hist.source.data_as_of == hist.bars[-1].date == "2025-06-30"
+    fin = fake.get_financials("ACME", Market.NASDAQ)
+    assert fin.source.data_as_of == "2024-12-31"  # latest statement period
+    assert fake.get_profile("ACME", Market.NASDAQ).source.data_as_of is None  # a live snapshot, no period
+    # a trailing invalid bar is cleaned away, and the stored source reflects the cleaned data
+    bad = hist.model_copy(update={"bars": [*hist.bars, hist.bars[-1].model_copy(update={"date": "2025-07-01", "close": -5.0})]})
+    cleaned, _ = validate_price_history(bad)
+    assert cleaned.source.data_as_of == cleaned.bars[-1].date and cleaned.source.data_as_of <= "2025-07-01"
+    assert hist.source.data_as_of == "2025-06-30"  # the original source is not mutated
+
+
+def test_sources_endpoint_returns_data_as_of_and_published_at(auth_client):
+    auth_client.post("/api/research", json={"ticker": "ACME", "market": "NASDAQ"}, headers=csrf(auth_client))
+    rows = auth_client.get("/api/sources").json()
+    by_type: dict[str, list] = {}
+    for r in rows:
+        by_type.setdefault(r["source_type"], []).append(r)
+    assert {r["data_as_of"] for r in by_type["price_history"]} == {"2025-06-30"}
+    assert {r["data_as_of"] for r in by_type["financial_statements"]} == {"2024-12-31"}
+    assert {r["data_as_of"] for r in by_type["company_profile"]} == {None}
+    for kind in ("news", "press_release", "third_party_release"):
+        assert by_type[kind] and all(r["published_at"] and r["data_as_of"] is None for r in by_type[kind])
+    assert all(r["published_at"] is None for t in ("price_history", "financial_statements", "company_profile") for r in by_type[t])
+
+
+def test_undated_news_is_stored_without_a_date_and_flagged(auth_client, provider):
+    original = provider.get_news
+
+    def undated(ticker, market, limit=20):
+        items = original(ticker, market, limit)
+        first = items[0].model_copy(update={"published_at": None})
+        first.source = first.source.model_copy(update={"published_at": None})  # as the Yahoo parser would build it
+        return [first, *items[1:]]
+
+    provider.get_news = undated
+    task = auth_client.post("/api/research", json={"ticker": "ACME", "market": "NASDAQ"}, headers=csrf(auth_client)).json()
+    detail = auth_client.get(f"/api/research/{task['task_id']}").json()
+    news = next(a for a in detail["agent_results"] if a["agent_name"] == "news_analysis")["output_json"]
+    assert any("without a publication date" in g for g in news["data_gaps"])  # the data-gap flag stays
+    rows = auth_client.get("/api/sources", params={"type": "news"}).json()
+    undated_rows = [r for r in rows if r["published_at"] is None]
+    assert len(undated_rows) == 1 and all(r["published_at"] for r in rows if r not in undated_rows)
+
+
+def test_old_databases_get_the_data_as_of_column(tmp_path):
+    import sqlite3
+
+    from sqlalchemy import inspect
+
+    from app import database
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    con = sqlite3.connect(tmp_path / "old.db")
+    con.execute("CREATE TABLE source_documents (source_id INTEGER PRIMARY KEY, task_id INTEGER, source_type VARCHAR(32), "
+                "title VARCHAR(500), source_url VARCHAR(1000), published_at DATETIME, retrieved_at DATETIME, content_hash VARCHAR(64))")
+    con.execute("INSERT INTO source_documents VALUES (1, 1, 'price_history', 'old row', NULL, NULL, '2026-01-01 00:00:00', 'x')")
+    con.commit()
+    con.close()
+    database.init_engine(url)
+    database.create_tables()
+    database.create_tables()  # running it again is harmless
+    assert "data_as_of" in {c["name"] for c in inspect(database.engine).get_columns("source_documents")}
+    with database.engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT title, data_as_of FROM source_documents").fetchall() == [("old row", None)]

@@ -175,6 +175,7 @@ class SourceDocumentOut(BaseModel):
     published_at: datetime | None
     retrieved_at: datetime
     content_hash: str
+    data_as_of: str | None = None
 
 
 class StoredSourceOut(SourceDocumentOut):
