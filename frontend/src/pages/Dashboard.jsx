@@ -1,43 +1,82 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
   marketAPI,
+  stockService,
   watchlistAPI,
   preferencesAPI,
   researchAPI,
+  agentsAPI,
 } from '../services/api';
 import {
   TrendingUp,
   TrendingDown,
   BarChart3,
-  Newspaper,
-  ShieldAlert,
-  Bot,
   Search,
   Plus,
   Trash2,
   ExternalLink,
   Clock,
   CheckCircle2,
-  AlertCircle,
-  Play,
+  AlertTriangle,
   SlidersHorizontal,
-  ChevronRight,
   Sparkles,
   RefreshCw,
   Database,
+  Building2,
+  Bookmark,
+  History,
+  FileSpreadsheet,
+  Table2,
+  LayoutDashboard,
+  ShieldCheck,
+  ChevronsRight,
+  ChevronsLeft,
   Globe2,
+  Newspaper,
 } from 'lucide-react';
+import StockPriceChart from '../components/StockPriceChart';
+import FundamentalAnalysisView from '../components/FundamentalAnalysisView';
+import TechnicalAnalysisView from '../components/TechnicalAnalysisView';
+import NewsSentimentView from '../components/NewsSentimentView';
+
+const SIDEBAR_SECTIONS = [
+  { id: 'overview', label: 'Market Overview', icon: LayoutDashboard, desc: 'Live Quote, Chart & Profile' },
+  { id: 'ohlcv', label: 'OHLCV & Validation', icon: Table2, desc: 'Open, High, Low, Close, Vol' },
+  { id: 'financials', label: 'Financial Statements', icon: FileSpreadsheet, desc: 'Income, Balance, Cash Flow' },
+  { id: 'fundamental', label: 'Fundamental Agent', icon: BarChart3, desc: 'Ratios, History & Peers' },
+  { id: 'technical', label: 'Technical Agent', icon: TrendingUp, desc: 'SMA, EMA, RSI, MACD Charts' },
+  { id: 'news', label: 'News & Sentiment', icon: Newspaper, desc: 'Events, Polarity & Conflicts' },
+  { id: 'watchlist', label: 'Watchlist', icon: Bookmark, desc: 'Saved Stocks & Live Feed' },
+  { id: 'history', label: 'Research History', icon: History, desc: 'Saved Research Tasks' },
+  { id: 'preferences', label: 'Preferences', icon: SlidersHorizontal, desc: 'Market & Timeframe' },
+];
+
+const PERIOD_OPTIONS = ['1 Month', '3 Months', '6 Months', '1 Year', '5 Years'];
 
 const Dashboard = () => {
   const { user } = useAuth();
   const { isDark } = useTheme();
 
-  // Active Stock Overview State (Initial dynamic skeleton before live feed loads)
+  // Collapsible Sidebar State (collapsed by default; expands on >> click)
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [activeSection, setActiveSection] = useState('overview');
+
+  // Dynamic Company / Ticker Search State (Module 2)
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchMarketFilter, setSearchMarketFilter] = useState('ALL');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const searchRef = useRef(null);
+
+  // Active Stock State
   const [activeStock, setActiveStock] = useState({
-    ticker: 'Loading...',
+    ticker: 'RELIANCE',
     company_name: 'Connecting to Market Feed...',
+    website: '',
+    description: '',
     market: 'NSE',
     sector: 'Equities // Market',
     price: '--',
@@ -52,69 +91,107 @@ const Dashboard = () => {
     high52w: '--',
     low52w: '--',
     retrieved_at: new Date().toISOString(),
-    data_source: 'Live Exchange Feed',
+    data_source: 'Yahoo Finance (yfinance live feed)',
   });
 
-  // Real Technical Indicators calculated dynamically from historical prices
-  const [techSignals, setTechSignals] = useState({
-    sma_50: '--',
-    sma_200: '--',
-    rsi_14: '--',
-    macd: '--',
-    volatility: '--',
-    trend_summary: 'Analyzing...',
-    crossover: 'Pending Data',
-    period_analyzed: '1 Year',
-  });
+  // Historical OHLCV + Data Validation + Profile + Financial Statements (Module 2)
+  const [historicalCandles, setHistoricalCandles] = useState([]);
+  const [ohlcvDetails, setOhlcvDetails] = useState(null);
+  const [companyProfile, setCompanyProfile] = useState(null);
+  const [financialStatements, setFinancialStatements] = useState(null);
+  const [financialSubTab, setFinancialSubTab] = useState('income'); // income | balance | cashflow
 
-  // Real Risk Metrics calculated dynamically from daily returns & drawdown
-  const [riskMetrics, setRiskMetrics] = useState({
-    max_drawdown: '--',
-    volatility_annualized: '--',
-    conflict_status: 'CONVERGENT',
-    risk_level: 'MODERATE',
-    period_analyzed: '1 Year',
-    period_return: '--',
-    period_high: null,
-    period_low: null,
-  });
+  // Module 3: Fundamental Analysis Agent State
+  const [fundamentalReport, setFundamentalReport] = useState(null);
+  const [loadingFundamental, setLoadingFundamental] = useState(false);
 
-  // Real Live Financial News from Yahoo Finance (Empty until live articles arrive)
-  const [liveNews, setLiveNews] = useState([]);
+  // Module 4: Technical Analysis Agent State
+  const [technicalReport, setTechnicalReport] = useState(null);
+  const [loadingTechnical, setLoadingTechnical] = useState(false);
 
+  // Module 5: News & Sentiment Analysis Agent State
+  const [newsReport, setNewsReport] = useState(null);
+  const [loadingNews, setLoadingNews] = useState(false);
+
+  // Loading states
+  const [savingTask, setSavingTask] = useState(false);
+  const [taskSavedNotice, setTaskSavedNotice] = useState(false);
   const [loadingActiveStock, setLoadingActiveStock] = useState(false);
   const [refreshingWatchlist, setRefreshingWatchlist] = useState(false);
 
-  // User Preferences State (Module 1 Guide Section 6)
+  // User Preferences State (Module 1)
   const [preferences, setPreferences] = useState({
     market: 'NSE',
     analysis_period: '1 Year',
   });
   const [prefNotification, setPrefNotification] = useState(false);
 
-  // Active Tab: technical | fundamental | news | risk
-  const [activeTab, setActiveTab] = useState('technical');
-
-  // Watchlist State (Zerodha Kite Style - Module 1 Guide Section 5)
+  // Watchlist State (Module 1)
   const [watchlist, setWatchlist] = useState([]);
-  const [newTickerInput, setNewTickerInput] = useState('');
   const [watchlistError, setWatchlistError] = useState('');
   const [addingStock, setAddingStock] = useState(false);
 
-  // Research Tasks History (Module 1 Guide Section 4)
+  // Research History State (Module 1)
   const [researchHistory, setResearchHistory] = useState([]);
+
+  // Close search dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setShowSearchDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Debounced Dynamic Yahoo Finance Search (by Company Name or Ticker)
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const results = await marketAPI.search(q, searchMarketFilter, 10);
+        setSearchResults(results || []);
+        setShowSearchDropdown(true);
+      } catch (err) {
+        console.warn('Live search notice:', err);
+        setSearchResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, searchMarketFilter]);
 
   // Format currency helper
   const formatPrice = (val, currency = 'INR') => {
-    if (!val && val !== 0) return 'N/A';
+    if (val === null || val === undefined || val === '') return 'N/A';
     const symbol = currency === 'USD' ? '$' : '₹';
     return `${symbol}${Number(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   };
 
-  // 1. Initial Load: Load Preferences, Watchlist, and Live Quotes
+  const formatLargeNumber = (val, currency = 'INR') => {
+    if (val === null || val === undefined || isNaN(val)) return 'N/A';
+    const num = Number(val);
+    const symbol = currency === 'USD' ? '$' : '₹';
+    if (currency === 'USD') {
+      if (Math.abs(num) >= 1e9) return `${symbol}${(num / 1e9).toFixed(2)}B`;
+      if (Math.abs(num) >= 1e6) return `${symbol}${(num / 1e6).toFixed(2)}M`;
+      return `${symbol}${num.toLocaleString()}`;
+    }
+    if (Math.abs(num) >= 1e7) return `${symbol}${(num / 1e7).toFixed(2)} Cr`;
+    if (Math.abs(num) >= 1e5) return `${symbol}${(num / 1e5).toFixed(2)} L`;
+    return `${symbol}${num.toLocaleString('en-IN')}`;
+  };
+
+  // Initial Workspace Load (Preferences, Watchlist, Research History)
   useEffect(() => {
     const initializeWorkspace = async () => {
-      // Load Preferences from PostgreSQL
       let initialMarket = 'NSE';
       let initialPeriod = '1 Year';
       try {
@@ -122,25 +199,21 @@ const Dashboard = () => {
         if (prefRes) {
           initialMarket = prefRes.market || 'NSE';
           initialPeriod = prefRes.analysis_period || '1 Year';
-          setPreferences({
-            market: initialMarket,
-            analysis_period: initialPeriod,
-          });
+          setPreferences({ market: initialMarket, analysis_period: initialPeriod });
         }
       } catch (err) {
         console.warn('Preferences load error:', err);
       }
 
-      // Determine default stock based on loaded market preference
       let defaultTicker = 'RELIANCE';
       if (initialMarket === 'NASDAQ') defaultTicker = 'AAPL';
       else if (initialMarket === 'NYSE') defaultTicker = 'JPM';
 
-      // Load Watchlist from PostgreSQL
       try {
         const savedRes = await watchlistAPI.getWatchlist();
         if (savedRes && savedRes.length > 0) {
-          // Fetch quotes for each saved stock
+          defaultTicker = savedRes[0].ticker;
+          initialMarket = savedRes[0].market || initialMarket;
           const enrichedWatchlist = await Promise.all(
             savedRes.map(async (item) => {
               try {
@@ -154,7 +227,7 @@ const Dashboard = () => {
                   market: item.market || 'NSE',
                   price: formatPrice(quote.price, currency),
                   change: `${isPositive ? '+' : ''}${quote.change_percent.toFixed(2)}%`,
-                  isPositive: isPositive,
+                  isPositive,
                 };
               } catch {
                 return {
@@ -175,71 +248,105 @@ const Dashboard = () => {
         console.warn('Watchlist load error:', err);
       }
 
-      // Load Research History from PostgreSQL
       try {
         const historyRes = await researchAPI.getHistory();
-        if (historyRes) {
-          setResearchHistory(historyRes);
-        }
+        if (historyRes) setResearchHistory(historyRes);
       } catch (err) {
         console.warn('Research history load error:', err);
       }
 
-      // Fetch complete live analysis for default stock based on saved preferences
       fetchCompleteAnalysis(defaultTicker, initialMarket, initialPeriod);
     };
 
     initializeWorkspace();
   }, []);
 
-  // Fetch Live Real-Time Analysis from Yahoo Finance (Quote, Technicals, Risk, News)
+  // Fetch Complete Live Market Data for a Ticker (Module 2)
   const fetchCompleteAnalysis = async (ticker, market = preferences.market, period = preferences.analysis_period) => {
     setLoadingActiveStock(true);
     try {
-      const data = await marketAPI.getAnalysis(ticker, market, period);
-      const quote = data.quote;
+      const quote = await marketAPI.getQuote(ticker, market);
       const isPositive = quote.change >= 0;
       const currency = quote.currency || (market === 'NSE' || market === 'BSE' ? 'INR' : 'USD');
 
       setActiveStock({
         ticker: quote.ticker,
         company_name: quote.company_name || ticker,
+        website: quote.website || '',
+        description: quote.description || '',
         market: quote.market || market,
         sector: `${quote.sector || 'Equities'} // ${quote.industry || 'Market'}`,
         price: formatPrice(quote.price, currency),
         change: `${isPositive ? '+' : ''}${quote.change.toFixed(2)}`,
         changePercent: `${isPositive ? '+' : ''}${quote.change_percent.toFixed(2)}%`,
-        isPositive: isPositive,
+        isPositive,
         peRatio: quote.pe_ratio ? quote.pe_ratio.toFixed(2) : 'N/A',
         pbRatio: quote.pb_ratio ? quote.pb_ratio.toFixed(2) : 'N/A',
         roe: quote.roe ? `${quote.roe.toFixed(2)}%` : 'N/A',
         debtToEquity: quote.debt_to_equity ? quote.debt_to_equity.toFixed(2) : 'N/A',
-        marketCap: quote.market_cap ? formatPrice((quote.market_cap / 1e12).toFixed(2), currency) + 'T' : 'N/A',
+        marketCap: quote.market_cap ? formatLargeNumber(quote.market_cap, currency) : 'N/A',
         high52w: formatPrice(quote.fifty_two_week_high, currency),
         low52w: formatPrice(quote.fifty_two_week_low, currency),
         retrieved_at: quote.retrieved_at,
-        data_source: quote.data_source,
+        data_source: quote.data_source || 'Yahoo Finance (yfinance live feed)',
       });
 
-      if (data.technical) {
-        setTechSignals(data.technical);
-      }
-      if (data.risk) {
-        setRiskMetrics(data.risk);
-      }
-      setLiveNews(data.news || []);
+      // Fetch OHLCV + Data Validation + Chart Candles
+      stockService.getHistorical(ticker, period, market)
+        .then((histRes) => {
+          if (histRes) {
+            setOhlcvDetails(histRes);
+            if (Array.isArray(histRes.ohlcv)) setHistoricalCandles(histRes.ohlcv);
+          }
+        })
+        .catch((e) => {
+          console.warn('OHLCV fetch notice:', e);
+          marketAPI.getHistory(ticker, market, period).then((c) => {
+            if (Array.isArray(c)) setHistoricalCandles(c);
+          }).catch(() => {});
+        });
+
+      // Fetch Company Profile & Executives
+      stockService.getProfile(ticker, market)
+        .then((profRes) => setCompanyProfile(profRes))
+        .catch((e) => console.warn('Profile fetch notice:', e));
+
+      // Fetch Financial Statements (Income Statement, Balance Sheet, Cash Flow)
+      stockService.getFinancials(ticker, market)
+        .then((finRes) => setFinancialStatements(finRes))
+        .catch((e) => console.warn('Financials fetch notice:', e));
+
+      // Module 3: Fetch Fundamental Analysis Agent Report
+      setLoadingFundamental(true);
+      agentsAPI.getFundamental(ticker, market, period)
+        .then((fundRes) => setFundamentalReport(fundRes))
+        .catch((e) => console.warn('Fundamental agent notice:', e))
+        .finally(() => setLoadingFundamental(false));
+
+      // Module 4: Fetch Technical Analysis Agent Report
+      setLoadingTechnical(true);
+      agentsAPI.getTechnical(ticker, market, period)
+        .then((techRes) => setTechnicalReport(techRes))
+        .catch((e) => console.warn('Technical agent notice:', e))
+        .finally(() => setLoadingTechnical(false));
+
+      // Module 5: Fetch News & Sentiment Analysis Agent Report
+      setLoadingNews(true);
+      agentsAPI.getNews(ticker, market, period)
+        .then((newsRes) => setNewsReport(newsRes))
+        .catch((e) => console.warn('News agent notice:', e))
+        .finally(() => setLoadingNews(false));
     } catch (err) {
-      console.error('Failed to fetch complete analysis:', err);
+      console.error('Failed to fetch live market data:', err);
     } finally {
       setLoadingActiveStock(false);
     }
   };
 
-  // Handle Add Stock to Watchlist (Yahoo Finance + PostgreSQL)
-  const handleAddStock = async (e) => {
-    e.preventDefault();
+  // Add Stock to Watchlist (from Search Result or Active Stock)
+  const handleAddToWatchlist = async (tickerToAdd, companyName = '', marketToUse = preferences.market) => {
     setWatchlistError('');
-    const ticker = newTickerInput.trim().toUpperCase();
+    const ticker = tickerToAdd.trim().toUpperCase();
     if (!ticker) return;
 
     if (watchlist.some((s) => s.ticker === ticker)) {
@@ -249,74 +356,51 @@ const Dashboard = () => {
 
     setAddingStock(true);
     try {
-      // 1. Fetch live real-time quote from Yahoo Finance
-      const quote = await marketAPI.getQuote(ticker, preferences.market);
+      const quote = await marketAPI.getQuote(ticker, marketToUse);
       const isPositive = quote.change >= 0;
-      const currency = quote.currency || (preferences.market === 'NSE' || preferences.market === 'BSE' ? 'INR' : 'USD');
+      const currency = quote.currency || (marketToUse === 'NSE' || marketToUse === 'BSE' ? 'INR' : 'USD');
 
-      // 2. Persist to PostgreSQL saved_stocks table
-      let savedId = Date.now();
-      try {
-        const savedRes = await watchlistAPI.addToWatchlist({
-          ticker: ticker,
-          company_name: quote.company_name || ticker,
-          market: preferences.market,
-        });
-        if (savedRes && savedRes.saved_stock_id) {
-          savedId = savedRes.saved_stock_id;
-        }
-      } catch (dbErr) {
-        console.warn('Saved to UI; DB notice:', dbErr);
-      }
+      const savedRes = await watchlistAPI.addToWatchlist({
+        ticker,
+        company_name: companyName || quote.company_name || ticker,
+        market: marketToUse,
+      });
 
       const newItem = {
-        saved_stock_id: savedId,
-        ticker: ticker,
-        name: quote.company_name || ticker,
-        market: preferences.market,
+        saved_stock_id: savedRes?.saved_stock_id || Date.now(),
+        ticker,
+        name: companyName || quote.company_name || ticker,
+        market: marketToUse,
         price: formatPrice(quote.price, currency),
         change: `${isPositive ? '+' : ''}${quote.change_percent.toFixed(2)}%`,
-        isPositive: isPositive,
+        isPositive,
       };
 
       setWatchlist([newItem, ...watchlist]);
-      setNewTickerInput('');
-
-      // Also set as active stock
-      fetchCompleteAnalysis(ticker, preferences.market, preferences.analysis_period);
     } catch (err) {
-      setWatchlistError(`Could not find '${ticker}' on ${preferences.market}. Please verify ticker symbol.`);
+      setWatchlistError(err.response?.data?.detail || `Could not add '${ticker}' (${marketToUse}).`);
     } finally {
       setAddingStock(false);
     }
   };
 
-  // Handle Select Stock to Inspect
-  const handleSelectStock = (stock) => {
-    fetchCompleteAnalysis(stock.ticker, stock.market || preferences.market, preferences.analysis_period);
-  };
-
-  // Handle Remove Stock from Watchlist
-  const handleRemoveStock = async (ticker, saved_stock_id, e) => {
-    e.stopPropagation();
+  const handleRemoveStock = async (ticker, e) => {
+    if (e) e.stopPropagation();
     try {
       await watchlistAPI.removeFromWatchlist(ticker);
     } catch (err) {
-      console.warn('Removed locally; API notice:', err);
+      console.warn('Remove watchlist notice:', err);
     }
     setWatchlist(watchlist.filter((s) => s.ticker !== ticker));
   };
 
-  // Save Preferences to PostgreSQL & Immediately Recalculate Analysis
-  const handleSavePreferences = async (updatedMarket, updatedPeriod) => {
+  // Save Preferences to PostgreSQL & Refresh Active Analysis
+  const handleSavePreferences = async (updatedMarket, updatedPeriod, keepCurrentTicker = false) => {
     const marketChanged = updatedMarket && updatedMarket !== preferences.market;
     const newMarket = updatedMarket || preferences.market;
     const newPeriod = updatedPeriod || preferences.analysis_period;
 
-    const newPrefs = {
-      market: newMarket,
-      analysis_period: newPeriod,
-    };
+    const newPrefs = { market: newMarket, analysis_period: newPeriod };
     setPreferences(newPrefs);
 
     try {
@@ -327,768 +411,801 @@ const Dashboard = () => {
       console.warn('Could not persist preferences:', err);
     }
 
-    // Determine target stock
     let targetTicker = activeStock.ticker;
-    let targetMarket = newMarket;
-
-    // If exchange changed, switch active stock to standard liquid benchmark stock
-    if (marketChanged) {
+    let targetMarket = activeStock.market;
+    if (marketChanged && !keepCurrentTicker) {
+      targetMarket = newMarket;
       if (newMarket === 'NASDAQ') targetTicker = 'AAPL';
       else if (newMarket === 'NYSE') targetTicker = 'JPM';
-      else if (newMarket === 'BSE' || newMarket === 'NSE') targetTicker = 'RELIANCE';
+      else targetTicker = 'RELIANCE';
     }
-
-    // Instantly refresh live quantitative analysis with the newly chosen period & market
     await fetchCompleteAnalysis(targetTicker, targetMarket, newPeriod);
   };
 
-  // Handle Refresh Live Prices from Yahoo Finance
-  const handleRefreshLivePrices = async () => {
+  // Refresh Watchlist Live Prices
+  const handleRefreshWatchlist = async () => {
     setRefreshingWatchlist(true);
-    await fetchCompleteAnalysis(activeStock.ticker, activeStock.market, preferences.analysis_period);
-    setRefreshingWatchlist(false);
+    try {
+      const refreshed = await Promise.all(
+        watchlist.map(async (item) => {
+          try {
+            const quote = await marketAPI.getQuote(item.ticker, item.market || 'NSE');
+            const isPositive = quote.change >= 0;
+            const currency = quote.currency || (item.market === 'NSE' || item.market === 'BSE' ? 'INR' : 'USD');
+            return {
+              ...item,
+              price: formatPrice(quote.price, currency),
+              change: `${isPositive ? '+' : ''}${quote.change_percent.toFixed(2)}%`,
+              isPositive,
+            };
+          } catch {
+            return item;
+          }
+        })
+      );
+      setWatchlist(refreshed);
+    } finally {
+      setRefreshingWatchlist(false);
+    }
   };
 
-  // Run Multi-Agent Research Pipeline (Save to PostgreSQL research_tasks)
-  const handleRunResearch = async () => {
+  // Save Research Task to PostgreSQL History (Module 1)
+  const handleSaveResearchTask = async () => {
+    setSavingTask(true);
     try {
-      const newTask = await researchAPI.startTask({
+      await researchAPI.startTask({
         ticker: activeStock.ticker,
         market: activeStock.market,
         requested_period: preferences.analysis_period,
       });
-      if (newTask) {
-        setResearchHistory([newTask, ...researchHistory]);
-      }
-      alert(`Research task completed for ${activeStock.ticker} (${activeStock.market}). Comprehensive audit dossier generated.`);
+      const historyRes = await researchAPI.getHistory();
+      if (historyRes) setResearchHistory(historyRes);
+      setTaskSavedNotice(true);
+      setTimeout(() => setTaskSavedNotice(false), 2500);
     } catch (err) {
-      alert(`Research Task started for ${activeStock.ticker}.`);
+      console.error('Save research task error:', err);
+    } finally {
+      setSavingTask(false);
     }
   };
 
+  const activeCurrency = activeStock.market === 'NSE' || activeStock.market === 'BSE' ? 'INR' : 'USD';
+  const isAlreadyInWatchlist = watchlist.some((s) => s.ticker === activeStock.ticker);
+
+  // Render Financial Statement Table Helper
+  const renderFinancialTable = (records) => {
+    if (!records || records.length === 0) {
+      return (
+        <div className={`p-8 text-center text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+          No financial statement records available for this symbol.
+        </div>
+      );
+    }
+    const dateCols = Object.keys(records[0]).filter((k) => k !== 'metric');
+    return (
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs font-mono">
+          <thead>
+            <tr className={`border-b uppercase ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+              <th className="py-2.5 px-3">Line Item</th>
+              {dateCols.map((d) => (
+                <th key={d} className="py-2.5 px-3 text-right">{d}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className={`divide-y ${isDark ? 'divide-slate-800/60' : 'divide-slate-100'}`}>
+            {records.map((row, idx) => (
+              <tr key={idx} className={isDark ? 'hover:bg-slate-800/30' : 'hover:bg-slate-50'}>
+                <td className={`py-2.5 px-3 font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{row.metric}</td>
+                {dateCols.map((d) => (
+                  <td key={d} className={`py-2.5 px-3 text-right ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                    {row[d] !== null && row[d] !== undefined ? formatLargeNumber(row[d], financialStatements?.currency || activeCurrency) : 'N/A'}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  };
+
   return (
-    <div className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
+    <div className={`min-h-[calc(100vh-5.5rem)] flex flex-col font-sans transition-colors duration-200 ${
       isDark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900'
     }`}>
-      {/* 1. Terminal Sub-Header (Clean Consumer Style) */}
-      <div className={`border-b px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-4 transition-colors ${
-        isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
+      {/* 1. TOP COMMAND BAR: User Session + Prominent Live Search + Quick Actions */}
+      <div className={`sticky top-0 z-30 border-b px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4 backdrop-blur-md transition-colors ${
+        isDark ? 'bg-slate-900/95 border-slate-800' : 'bg-white/95 border-slate-200 shadow-xs'
       }`}>
-        {/* User Workspace Info */}
+        {/* User Workspace Badge */}
         <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-500 font-bold text-xs uppercase">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white font-bold text-xs uppercase shadow-sm">
             {user?.full_name?.charAt(0) || 'U'}
           </div>
-          <div>
+          <div className="hidden sm:block">
             <div className="flex items-center space-x-2">
               <span className={`font-bold text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {user?.full_name || 'Active User'}
+                {user?.full_name || 'Researcher'}
               </span>
-              <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2 py-0.5 rounded font-semibold flex items-center space-x-1">
+              <span className="text-[10px] font-mono bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 px-2 py-0.5 rounded-full font-semibold flex items-center space-x-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>ACTIVE SESSION</span>
+                <span>LIVE</span>
               </span>
             </div>
-            <span className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              {user?.email || 'user@example.com'}
+            <span className={`text-[11px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {user?.email || ''}
             </span>
           </div>
         </div>
 
-        {/* Global Market & Timeframe Preference Bar (Module 1 Guide Section 6) */}
-        <div className={`flex items-center space-x-3 p-1.5 rounded-xl border transition-colors ${
-          isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'
-        }`}>
-          <div className={`flex items-center space-x-1.5 px-2 text-xs font-mono border-r ${
-            isDark ? 'text-slate-400 border-slate-800' : 'text-slate-600 border-slate-300'
+        {/* Prominent Global Stock Search Bar (Always Accessible Across All Sections) */}
+        <div ref={searchRef} className="relative flex-1 min-w-[260px] max-w-2xl">
+          <div className={`flex items-center rounded-xl border transition focus-within:ring-2 focus-within:ring-sky-500 ${
+            isDark ? 'bg-slate-950 border-slate-700' : 'bg-slate-50 border-slate-300'
           }`}>
-            <SlidersHorizontal className="h-3.5 w-3.5 text-sky-500" />
-            <span className="hidden sm:inline">Preferences:</span>
+            <Search className="h-4 w-4 text-sky-500 ml-3 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onFocus={() => { if (searchResults.length > 0) setShowSearchDropdown(true); }}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search any company or ticker (e.g. Infosys, Tata Steel, Reliance, Nvidia, AAPL)..."
+              className={`w-full bg-transparent px-3 py-2 text-xs font-mono focus:outline-none ${
+                isDark ? 'text-slate-100 placeholder-slate-500' : 'text-slate-900 placeholder-slate-400'
+              }`}
+            />
+            {searching && <RefreshCw className="h-3.5 w-3.5 animate-spin text-sky-400 mr-2 shrink-0" />}
+            <select
+              value={searchMarketFilter}
+              onChange={(e) => setSearchMarketFilter(e.target.value)}
+              className={`text-[11px] font-mono font-bold px-2.5 py-2 border-l bg-transparent focus:outline-none cursor-pointer ${
+                isDark ? 'border-slate-800 text-sky-400' : 'border-slate-300 text-sky-600'
+              }`}
+              title="Filter search by exchange"
+            >
+              <option value="ALL">All Markets</option>
+              <option value="NSE">NSE</option>
+              <option value="BSE">BSE</option>
+              <option value="NASDAQ">NASDAQ</option>
+              <option value="NYSE">NYSE</option>
+            </select>
           </div>
 
-          {/* Market Dropdown */}
-          <select
-            value={preferences.market}
-            onChange={(e) => handleSavePreferences(e.target.value, preferences.analysis_period)}
-            className={`border text-xs font-mono font-semibold rounded-lg px-2.5 py-1 focus:outline-none transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-slate-900 border-slate-700 text-sky-400'
-                : 'bg-white border-slate-300 text-sky-600 shadow-2xs'
-            }`}
-          >
-            <option value="NSE">NSE (India)</option>
-            <option value="BSE">BSE (India)</option>
-            <option value="NASDAQ">NASDAQ (US)</option>
-            <option value="NYSE">NYSE (US)</option>
-          </select>
+          {/* Live Yahoo Finance Search Dropdown */}
+          {showSearchDropdown && searchResults.length > 0 && (
+            <div className={`absolute left-0 right-0 mt-1.5 rounded-xl border shadow-2xl z-50 max-h-80 overflow-y-auto ${
+              isDark ? 'bg-slate-900 border-slate-700' : 'bg-white border-slate-200'
+            }`}>
+              {searchResults.map((item) => (
+                <div
+                  key={item.resolved_symbol}
+                  className={`px-3.5 py-2.5 flex items-center justify-between border-b last:border-b-0 transition ${
+                    isDark ? 'border-slate-800 hover:bg-slate-800/70' : 'border-slate-100 hover:bg-slate-50'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSearchDropdown(false);
+                      setSearchQuery('');
+                      fetchCompleteAnalysis(item.ticker, item.market, preferences.analysis_period);
+                    }}
+                    className="flex-1 text-left cursor-pointer"
+                  >
+                    <div className="flex items-center space-x-2.5">
+                      <span className="font-mono font-bold text-xs text-sky-500">{item.ticker}</span>
+                      <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-semibold ${
+                        isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {item.market}
+                      </span>
+                      <span className={`text-xs font-medium truncate ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
+                        {item.company_name}
+                      </span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddToWatchlist(item.ticker, item.company_name, item.market)}
+                    className="ml-2 text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-500 hover:bg-sky-500/20 border border-sky-500/20 cursor-pointer shrink-0"
+                  >
+                    + Watchlist
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-          {/* Timeframe Dropdown */}
-          <select
-            value={preferences.analysis_period}
-            onChange={(e) => handleSavePreferences(preferences.market, e.target.value)}
-            className={`border text-xs font-mono rounded-lg px-2.5 py-1 focus:outline-none transition-colors cursor-pointer ${
-              isDark
-                ? 'bg-slate-900 border-slate-700 text-slate-300'
-                : 'bg-white border-slate-300 text-slate-700 shadow-2xs'
-            }`}
-          >
-            <option value="1 Month">1 Month</option>
-            <option value="3 Months">3 Months</option>
-            <option value="6 Months">6 Months</option>
-            <option value="1 Year">1 Year (Default)</option>
-            <option value="5 Years">5 Years</option>
-          </select>
-
-          {prefNotification && (
-            <span className="text-[10px] font-mono text-emerald-500 animate-pulse px-2 font-bold">
-              Saved!
+        {/* Save Research Task Button & Notifications */}
+        <div className="flex items-center space-x-3">
+          {(prefNotification || taskSavedNotice) && (
+            <span className="text-[11px] font-mono text-emerald-500 flex items-center space-x-1">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>{taskSavedNotice ? 'Task Saved' : 'Preferences Saved'}</span>
             </span>
           )}
+          <button
+            onClick={handleSaveResearchTask}
+            disabled={savingTask}
+            className={`font-bold text-xs px-4 py-2 rounded-xl shadow-md transition flex items-center space-x-2 cursor-pointer ${
+              savingTask
+                ? 'bg-slate-700 text-slate-300 cursor-not-allowed'
+                : 'bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white'
+            }`}
+          >
+            <Sparkles className={`h-3.5 w-3.5 ${savingTask ? 'animate-spin' : ''}`} />
+            <span>{savingTask ? 'Saving...' : 'Save Research Task'}</span>
+          </button>
         </div>
       </div>
 
-      {/* 2. Main Workspace Layout: Left Watchlist Drawer + Right Multi-Agent Intelligence */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
-        {/* Left Side: Zerodha Kite-style Watchlist Panel (Module 1 Guide Section 5) */}
-        <div className={`w-full lg:w-80 border-b lg:border-b-0 lg:border-r flex flex-col transition-colors ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}>
-          {/* Watchlist Header & Search */}
-          <div className={`p-3.5 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-            <div className="flex items-center justify-between mb-2">
-              <span className={`text-xs font-mono font-bold tracking-wider uppercase ${
-                isDark ? 'text-slate-300' : 'text-slate-700'
-              }`}>
-                WATCHLIST ({watchlist.length})
-              </span>
-              <button
-                onClick={handleRefreshLivePrices}
-                className="text-[10px] font-mono text-sky-500 hover:text-sky-600 flex items-center space-x-1 cursor-pointer"
-                title="Refresh Real-Time Market Quotes"
-              >
-                <RefreshCw className={`h-3 w-3 ${refreshingWatchlist ? 'animate-spin' : ''}`} />
-                <span>LIVE FEED</span>
-              </button>
-            </div>
+      {/* 2. MAIN WORKSPACE: Collapsible Left Rail (>> / <<) + Polished Main Content */}
+      <div className="flex-1 flex overflow-hidden">
+        {/* COLLAPSIBLE LEFT SIDEBAR */}
+        <aside
+          className={`border-r flex flex-col justify-between transition-all duration-200 shrink-0 ${
+            sidebarExpanded ? 'w-60' : 'w-16'
+          } ${isDark ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200'}`}
+        >
+          <div className="p-2 space-y-1.5">
+            {/* Toggle >> / << Button */}
+            <button
+              type="button"
+              onClick={() => setSidebarExpanded(!sidebarExpanded)}
+              className={`w-full flex items-center ${
+                sidebarExpanded ? 'justify-between px-3' : 'justify-center'
+              } py-2.5 rounded-xl border transition cursor-pointer mb-2 ${
+                isDark
+                  ? 'bg-slate-950 border-slate-800 text-sky-400 hover:bg-slate-800'
+                  : 'bg-slate-100 border-slate-200 text-sky-600 hover:bg-slate-200'
+              }`}
+              title={sidebarExpanded ? 'Collapse Sidebar' : 'Expand Sidebar (>>)'}
+            >
+              {sidebarExpanded && (
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                  Navigation
+                </span>
+              )}
+              {sidebarExpanded ? <ChevronsLeft className="h-4 w-4" /> : <ChevronsRight className="h-4 w-4" />}
+            </button>
 
-            <form onSubmit={handleAddStock} className="relative">
-              <input
-                type="text"
-                placeholder={`Search ${preferences.market} (e.g. INFY, TCS)...`}
-                value={newTickerInput}
-                onChange={(e) => setNewTickerInput(e.target.value)}
-                disabled={addingStock}
-                className={`w-full rounded-lg pl-8 pr-16 py-1.5 text-xs font-mono uppercase transition border focus:outline-none focus:ring-1 focus:ring-sky-500 ${
-                  isDark
-                    ? 'bg-slate-950 border-slate-800 text-slate-100 placeholder-slate-600'
-                    : 'bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400'
-                }`}
-              />
-              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-              <button
-                type="submit"
-                disabled={addingStock}
-                className="absolute right-1.5 top-1 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-[10px] font-bold px-2 py-1 rounded flex items-center space-x-1 cursor-pointer"
-              >
-                {addingStock ? (
-                  <RefreshCw className="h-2.5 w-2.5 animate-spin" />
-                ) : (
-                  <span>+ ADD</span>
-                )}
-              </button>
-            </form>
-
-            {watchlistError && (
-              <p className="text-[10px] text-rose-500 mt-1 font-mono">{watchlistError}</p>
-            )}
-          </div>
-
-          {/* Watchlist Items List */}
-          <div className={`flex-1 overflow-y-auto divide-y max-h-[300px] lg:max-h-none ${
-            isDark ? 'divide-slate-800/60' : 'divide-slate-100'
-          }`}>
-            {watchlist.map((stock) => {
-              const isSelected = activeStock.ticker === stock.ticker;
+            {/* Section Buttons */}
+            {SIDEBAR_SECTIONS.map((sec) => {
+              const Icon = sec.icon;
+              const isActive = activeSection === sec.id;
               return (
-                <div
-                  key={stock.ticker}
-                  onClick={() => handleSelectStock(stock)}
-                  className={`p-3 cursor-pointer flex items-center justify-between transition group ${
-                    isSelected
+                <button
+                  key={sec.id}
+                  onClick={() => setActiveSection(sec.id)}
+                  title={!sidebarExpanded ? `${sec.label} — ${sec.desc}` : undefined}
+                  className={`w-full flex items-center ${
+                    sidebarExpanded ? 'space-x-3 px-3' : 'justify-center px-0'
+                  } py-2.5 rounded-xl text-left transition cursor-pointer ${
+                    isActive
                       ? isDark
-                        ? 'bg-sky-500/10 border-l-2 border-sky-500'
-                        : 'bg-sky-50 border-l-2 border-sky-600'
+                        ? 'bg-sky-500/15 text-sky-400 border border-sky-500/30 shadow-xs'
+                        : 'bg-sky-50 text-sky-700 border border-sky-200 font-semibold shadow-2xs'
                       : isDark
-                      ? 'hover:bg-slate-800/50'
-                      : 'hover:bg-slate-50'
+                      ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-transparent'
                   }`}
                 >
-                  <div className="flex flex-col">
-                    <div className="flex items-center space-x-2">
-                      <span className={`font-mono font-bold text-xs group-hover:text-sky-500 transition ${
-                        isDark ? 'text-white' : 'text-slate-900'
-                      }`}>
-                        {stock.ticker}
-                      </span>
-                      <span className={`text-[9px] font-mono px-1 rounded ${
-                        isDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-200 text-slate-600'
-                      }`}>
-                        {stock.market || preferences.market}
+                  <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-sky-500' : ''}`} />
+                  {sidebarExpanded && (
+                    <div className="flex flex-col overflow-hidden">
+                      <span className="text-xs font-semibold truncate">{sec.label}</span>
+                      <span className={`text-[10px] truncate ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                        {sec.desc}
                       </span>
                     </div>
-                    <span className={`text-[11px] truncate max-w-[140px] ${
-                      isDark ? 'text-slate-400' : 'text-slate-500'
-                    }`}>
-                      {stock.name}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center space-x-3">
-                    <div className="text-right">
-                      <span className={`font-mono font-bold text-xs block ${
-                        isDark ? 'text-white' : 'text-slate-900'
-                      }`}>
-                        {stock.price}
-                      </span>
-                      <span
-                        className={`text-[10px] font-mono font-semibold ${
-                          stock.isPositive ? 'text-emerald-500' : 'text-rose-500'
-                        }`}
-                      >
-                        {stock.change}
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={(e) => handleRemoveStock(stock.ticker, stock.saved_stock_id, e)}
-                      className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500 p-1 transition cursor-pointer"
-                      title="Remove stock from Watchlist"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
+                  )}
+                </button>
               );
             })}
           </div>
-        </div>
 
-        {/* Right Side: Active Stock Overview & Specialized Multi-Agent Intelligence */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
-          {/* 1. Active Stock Header Ribbon (Real-Time from Yahoo Finance) */}
-          <div className={`border rounded-2xl p-5 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 transition-colors ${
-            isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          {sidebarExpanded && (
+            <div className={`p-3 m-2 rounded-xl border text-[10px] font-mono ${
+              isDark ? 'bg-slate-950 border-slate-800 text-slate-400' : 'bg-slate-50 border-slate-200 text-slate-500'
+            }`}>
+              <div className="font-bold text-emerald-500 flex items-center space-x-1">
+                <Globe2 className="h-3 w-3" />
+                <span>Live Market Feed</span>
+              </div>
+              <div className="mt-1">Yahoo Finance (yfinance)</div>
+            </div>
+          )}
+        </aside>
+
+        {/* MAIN CONTENT AREA */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 overflow-y-auto space-y-6">
+          {/* Active Stock Hero Card (Polished FinTech Header + Quick Timeframe Pills) */}
+          <div className={`border rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 transition-colors ${
+            isDark
+              ? 'bg-gradient-to-r from-slate-900 via-slate-900 to-slate-900/80 border-slate-800'
+              : 'bg-white border-slate-200'
           }`}>
             <div>
-              <div className="flex items-center space-x-3">
-                <h1 className={`text-2xl font-black tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className={`text-2xl sm:text-3xl font-black tracking-tight font-mono ${isDark ? 'text-white' : 'text-slate-900'}`}>
                   {activeStock.ticker}
                 </h1>
-                <span className="bg-sky-500/10 text-sky-500 border border-sky-500/30 text-xs font-mono font-bold px-2 py-0.5 rounded">
+                <span className="bg-sky-500/15 text-sky-500 border border-sky-500/30 text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg">
                   {activeStock.market}
                 </span>
-                <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 text-xs font-mono font-bold px-2 py-0.5 rounded">
-                  {preferences.analysis_period}
-                </span>
-                <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                   {activeStock.company_name}
                 </span>
               </div>
-              <div className="flex items-center space-x-2 mt-1">
-                <span className={`text-xs font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{activeStock.sector}</span>
-                <span className="text-[10px] text-slate-400 font-mono">•</span>
-                <span className="text-[10px] font-mono text-emerald-500 flex items-center space-x-1">
-                  <Globe2 className="h-3 w-3 inline" />
+              <div className="flex flex-wrap items-center gap-2.5 mt-2 text-[11px] font-mono">
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{activeStock.sector}</span>
+                <span className="text-slate-500">•</span>
+                <span className="text-emerald-500 flex items-center space-x-1 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                  <Database className="h-3 w-3" />
                   <span>{activeStock.data_source}</span>
                 </span>
+                <span className="text-slate-500">•</span>
+                <span className={`flex items-center space-x-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                  <Clock className="h-3 w-3" />
+                  <span>{activeStock.retrieved_at ? new Date(activeStock.retrieved_at).toLocaleString() : 'Live'}</span>
+                </span>
+                {activeStock.website && (
+                  <>
+                    <span className="text-slate-500">•</span>
+                    <a
+                      href={activeStock.website.startsWith('http') ? activeStock.website : `https://${activeStock.website}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sky-400 hover:text-sky-300 underline underline-offset-2 inline-flex items-center space-x-1"
+                    >
+                      <span>Official Website</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </>
+                )}
               </div>
             </div>
 
-            <div className="flex items-center space-x-6">
+            <div className="flex flex-wrap items-center gap-4">
+              {/* Quick Timeframe Horizon Selector */}
+              <div className={`inline-flex rounded-xl p-1 border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'}`}>
+                {PERIOD_OPTIONS.map((p) => {
+                  const shortLabel = p.replace(' Month', 'M').replace(' Months', 'M').replace(' Year', 'Y').replace(' Years', 'Y');
+                  const selected = preferences.analysis_period === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => handleSavePreferences(preferences.market, p, true)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold cursor-pointer transition ${
+                        selected
+                          ? 'bg-sky-600 text-white shadow-xs'
+                          : isDark
+                          ? 'text-slate-400 hover:text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="text-right">
                 <span className={`text-2xl font-black font-mono block ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  {loadingActiveStock ? (
-                    <span className="text-slate-400 animate-pulse text-lg">Fetching LTP...</span>
-                  ) : (
-                    activeStock.price
-                  )}
+                  {loadingActiveStock ? 'Loading...' : activeStock.price}
                 </span>
-                <span
-                  className={`text-xs font-mono font-bold flex items-center justify-end space-x-1 ${
-                    activeStock.isPositive ? 'text-emerald-500' : 'text-rose-500'
-                  }`}
-                >
+                <span className={`text-xs font-mono font-bold flex items-center justify-end space-x-1 ${
+                  activeStock.isPositive ? 'text-emerald-500' : 'text-rose-500'
+                }`}>
                   {activeStock.isPositive ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
                   <span>{activeStock.changePercent} ({activeStock.change})</span>
                 </span>
               </div>
 
-              {/* Run Multi-Agent Research Action */}
-              <button
-                onClick={handleRunResearch}
-                className="bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2 cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4" />
-                <span>Run Agent Research</span>
-              </button>
+              {!isAlreadyInWatchlist && (
+                <button
+                  onClick={() => handleAddToWatchlist(activeStock.ticker, activeStock.company_name, activeStock.market)}
+                  disabled={addingStock}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-bold flex items-center space-x-1.5 shadow-sm cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Save</span>
+                </button>
+              )}
             </div>
           </div>
 
-          {/* 2. Key Financial Ratios Ribbon */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div className={`border p-3 rounded-xl transition-colors ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
-            }`}>
-              <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>P/E RATIO</span>
-              <span className={`text-sm font-bold font-mono mt-1 block ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeStock.peRatio}</span>
-              <span className="text-[10px] text-emerald-500 font-mono">Trailing P/E</span>
-            </div>
-            <div className={`border p-3 rounded-xl transition-colors ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
-            }`}>
-              <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>P/B RATIO</span>
-              <span className={`text-sm font-bold font-mono mt-1 block ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeStock.pbRatio}</span>
-              <span className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Price to Book</span>
-            </div>
-            <div className={`border p-3 rounded-xl transition-colors ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
-            }`}>
-              <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ROE</span>
-              <span className="text-sm font-bold font-mono text-emerald-500 mt-1 block">{activeStock.roe}</span>
-              <span className="text-[10px] text-emerald-500 font-mono">Return on Equity</span>
-            </div>
-            <div className={`border p-3 rounded-xl transition-colors ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
-            }`}>
-              <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>DEBT / EQUITY</span>
-              <span className={`text-sm font-bold font-mono mt-1 block ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeStock.debtToEquity}</span>
-              <span className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Solvency Ratio</span>
-            </div>
-            <div className={`border p-3 rounded-xl transition-colors ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
-            }`}>
-              <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {preferences.analysis_period === '1 Year' ? '52W HIGH / LOW' : `${preferences.analysis_period} HIGH / LOW`}
-              </span>
-              <span className={`text-xs font-bold font-mono mt-1 block truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {riskMetrics.period_high && riskMetrics.period_low
-                  ? `${formatPrice(riskMetrics.period_high, activeStock.market === 'NSE' || activeStock.market === 'BSE' ? 'INR' : 'USD')} / ${formatPrice(riskMetrics.period_low, activeStock.market === 'NSE' || activeStock.market === 'BSE' ? 'INR' : 'USD')}`
-                  : `${activeStock.high52w} / ${activeStock.low52w}`}
-              </span>
-              <span className="text-[10px] text-sky-500 font-mono">
-                {preferences.analysis_period} Range
-              </span>
-            </div>
-            <div className={`border p-3 rounded-xl transition-colors ${
-              isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-white border-slate-200 shadow-2xs'
-            }`}>
-              <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>MARKET CAP</span>
-              <span className={`text-sm font-bold font-mono mt-1 block ${isDark ? 'text-white' : 'text-slate-900'}`}>{activeStock.marketCap}</span>
-              <span className={`text-[10px] font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Market Size</span>
-            </div>
-          </div>
-
-          {/* 3. Multi-Agent Intelligence Tabs */}
-          <div className={`border rounded-2xl overflow-hidden shadow-sm transition-colors ${
-            isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-          }`}>
-            {/* Tab Navigation */}
-            <div className={`flex border-b overflow-x-auto ${
-              isDark ? 'border-slate-800 bg-slate-950/60' : 'border-slate-200 bg-slate-100/60'
-            }`}>
-              <button
-                onClick={() => setActiveTab('technical')}
-                className={`flex items-center space-x-2 px-5 py-3.5 text-xs font-mono font-bold tracking-wider uppercase transition whitespace-nowrap border-b-2 cursor-pointer ${
-                  activeTab === 'technical'
-                    ? 'border-sky-500 text-sky-500 bg-sky-500/10'
-                    : isDark
-                    ? 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/40'
-                }`}
-              >
-                <TrendingUp className="h-4 w-4 text-sky-500" />
-                <span>Technical Signals</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('fundamental')}
-                className={`flex items-center space-x-2 px-5 py-3.5 text-xs font-mono font-bold tracking-wider uppercase transition whitespace-nowrap border-b-2 cursor-pointer ${
-                  activeTab === 'fundamental'
-                    ? 'border-emerald-500 text-emerald-500 bg-emerald-500/10'
-                    : isDark
-                    ? 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/40'
-                }`}
-              >
-                <BarChart3 className="h-4 w-4 text-emerald-500" />
-                <span>Fundamental Health</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('news')}
-                className={`flex items-center space-x-2 px-5 py-3.5 text-xs font-mono font-bold tracking-wider uppercase transition whitespace-nowrap border-b-2 cursor-pointer ${
-                  activeTab === 'news'
-                    ? 'border-amber-500 text-amber-500 bg-amber-500/10'
-                    : isDark
-                    ? 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/40'
-                }`}
-              >
-                <Newspaper className="h-4 w-4 text-amber-500" />
-                <span>News & Sentiment</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab('risk')}
-                className={`flex items-center space-x-2 px-5 py-3.5 text-xs font-mono font-bold tracking-wider uppercase transition whitespace-nowrap border-b-2 cursor-pointer ${
-                  activeTab === 'risk'
-                    ? 'border-rose-500 text-rose-500 bg-rose-500/10'
-                    : isDark
-                    ? 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-200/40'
-                }`}
-              >
-                <ShieldAlert className="h-4 w-4 text-rose-500" />
-                <span>Risk & Volatility</span>
-              </button>
-            </div>
-
-            {/* Tab Body */}
-            <div className="p-6">
-              {/* Technical Agent Tab */}
-              {activeTab === 'technical' && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className={`font-bold text-sm font-mono uppercase tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        QUANTITATIVE INDICATORS // {activeStock.ticker}
-                      </h3>
-                      <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        Moving Averages, RSI (14) & Volatility Calculated dynamically for {techSignals.period_analyzed || preferences.analysis_period}
-                      </p>
-                    </div>
-                    <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-xs font-mono px-2.5 py-1 rounded-md font-semibold">
-                      {techSignals.trend_summary}
-                    </span>
+          {/* SECTION 1: MARKET OVERVIEW */}
+          {activeSection === 'overview' && (
+            <div className="space-y-6">
+              {/* Key Ratios Ribbon */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {[
+                  { label: 'P/E RATIO', val: activeStock.peRatio, sub: 'Trailing P/E' },
+                  { label: 'P/B RATIO', val: activeStock.pbRatio, sub: 'Price to Book' },
+                  { label: 'ROE', val: activeStock.roe, sub: 'Return on Equity', highlight: 'text-emerald-500' },
+                  { label: 'DEBT / EQUITY', val: activeStock.debtToEquity, sub: 'Solvency Ratio' },
+                  { label: '52W HIGH / LOW', val: `${activeStock.high52w} / ${activeStock.low52w}`, sub: '52-Week Range' },
+                  { label: 'MARKET CAP', val: activeStock.marketCap, sub: 'Market Size' },
+                ].map((card, i) => (
+                  <div key={i} className={`border p-3.5 rounded-2xl shadow-2xs transition ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                    <span className={`text-[10px] font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{card.label}</span>
+                    <span className={`text-sm font-bold font-mono mt-1 block truncate ${card.highlight || (isDark ? 'text-white' : 'text-slate-900')}`}>{card.val}</span>
+                    <span className={`text-[10px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>{card.sub}</span>
                   </div>
+                ))}
+              </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>SMA 50 / SMA 200</span>
-                      <span className={`text-base font-bold font-mono mt-1 block ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        ₹{techSignals.sma_50} / ₹{techSignals.sma_200}
-                      </span>
-                      <span className="text-[11px] text-emerald-500 font-mono mt-1 block">
-                        {techSignals.crossover}
-                      </span>
-                    </div>
+              {/* Interactive Plotly OHLCV + Volume Histogram */}
+              <StockPriceChart
+                candles={historicalCandles}
+                ticker={activeStock.ticker}
+                currency={activeCurrency}
+                period={preferences.analysis_period}
+                isDark={isDark}
+              />
 
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>RSI (14-DAY)</span>
-                      <span className="text-lg font-bold font-mono text-sky-500 mt-1 block">
-                        {techSignals.rsi_14}
-                      </span>
-                      <span className={`text-[11px] font-mono mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        {Number(techSignals.rsi_14) > 70 ? 'Overbought (>70)' : Number(techSignals.rsi_14) < 30 ? 'Oversold (<30)' : 'Neutral (30-70)'}
-                      </span>
-                    </div>
-
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>MACD (12, 26, 9)</span>
-                      <span className="text-lg font-bold font-mono text-emerald-500 mt-1 block">
-                        {techSignals.macd}
-                      </span>
-                      <span className="text-[11px] text-emerald-500 font-mono mt-1 block">
-                        Momentum Convergence
-                      </span>
-                    </div>
-
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>ANNUALIZED VOLATILITY</span>
-                      <span className="text-lg font-bold font-mono text-amber-500 mt-1 block">
-                        {techSignals.volatility}
-                      </span>
-                      <span className={`text-[11px] font-mono mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Historical Price Fluctuation
-                      </span>
-                    </div>
-                  </div>
+              {/* Company Profile & Executives */}
+              <div className={`border rounded-2xl p-5 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-center space-x-2 mb-3">
+                  <Building2 className="h-4 w-4 text-sky-500" />
+                  <h2 className="text-xs font-mono font-bold uppercase tracking-wider">Company Profile & Business Overview</h2>
                 </div>
-              )}
-
-              {/* Fundamental Agent Tab */}
-              {activeTab === 'fundamental' && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className={`font-bold text-sm font-mono uppercase tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        FINANCIAL STATEMENT AUDIT // {activeStock.ticker}
-                      </h3>
-                      <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        Real-time valuation metrics from audited corporate filings
-                      </p>
-                    </div>
-                    <span className="bg-sky-500/10 text-sky-500 border border-sky-500/20 text-xs font-mono px-2.5 py-1 rounded-md font-semibold">
-                      VALUATION MULTIPLE: {activeStock.peRatio}x
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>VALUATION ASSESSMENT</span>
-                      <p className={`text-xs mt-2 leading-relaxed font-mono ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                        Trading at {activeStock.peRatio}x Trailing P/E and {activeStock.pbRatio}x Price-to-Book. Enterprise Capitalization stands at {activeStock.marketCap}.
-                      </p>
-                    </div>
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>CAPITAL RETURN EFFICIENCY</span>
-                      <p className={`text-xs mt-2 leading-relaxed font-mono ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                        Return on Equity (ROE) of {activeStock.roe}. Reflects efficiency in deploying shareholder capital into profit generation.
-                      </p>
-                    </div>
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>BALANCE SHEET LEVERAGE</span>
-                      <p className={`text-xs mt-2 leading-relaxed font-mono ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                        Debt-to-Equity ratio of {activeStock.debtToEquity}. Solvency indicators suggest manageable borrowing relative to operating cash flows.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* News & Sentiment Agent Tab */}
-              {activeTab === 'news' && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className={`font-bold text-sm font-mono uppercase tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        LIVE NEWS INTELLIGENCE // {activeStock.ticker}
-                      </h3>
-                      <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        Real-time financial news stream with verified source links
-                      </p>
-                    </div>
-                    <span className="bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-xs font-mono px-2.5 py-1 rounded-md font-semibold">
-                      {liveNews.length} ARTICLES RETRIEVED
-                    </span>
-                  </div>
-
-                  {liveNews.length > 0 ? (
-                    <div className="space-y-3">
-                      {liveNews.map((article, idx) => (
-                        <div
-                          key={idx}
-                          className={`p-3.5 rounded-xl border flex items-start justify-between gap-4 transition-colors ${
-                            isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center space-x-2">
-                              <span
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded font-bold ${
-                                  article.sentiment === 'POSITIVE'
-                                    ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
-                                    : article.sentiment === 'NEGATIVE'
-                                    ? 'bg-rose-500/10 text-rose-500 border border-rose-500/20'
-                                    : 'bg-slate-200 text-slate-700'
-                                }`}
-                              >
-                                {article.sentiment}
-                              </span>
-                              <span className={`text-xs font-mono ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                {article.publisher} • {article.published_at}
-                              </span>
-                            </div>
-                            <h4 className={`text-xs font-bold mt-1.5 leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                              {article.title}
-                            </h4>
-                          </div>
-                          <a
-                            href={article.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-slate-400 hover:text-sky-500 p-1 flex-shrink-0 cursor-pointer"
-                            title="Open Verified Source Link"
-                          >
-                            <ExternalLink className="h-4 w-4" />
-                          </a>
+                <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                  {companyProfile?.summary || activeStock.description || 'Business summary unavailable for this symbol.'}
+                </p>
+                {companyProfile?.executives && companyProfile.executives.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-slate-800/40">
+                    <span className="text-[11px] font-mono font-bold uppercase text-slate-400 block mb-2">Key Leadership</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {companyProfile.executives.map((ex, i) => (
+                        <div key={i} className={`p-2.5 rounded-xl border text-xs ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                          <div className="font-semibold">{ex.name}</div>
+                          <div className="text-[11px] text-slate-400 truncate">{ex.title}</div>
                         </div>
                       ))}
                     </div>
-                  ) : (
-                    <div className={`p-8 text-center rounded-xl border border-dashed font-mono text-xs ${
-                      isDark ? 'border-slate-800 text-slate-500' : 'border-slate-300 text-slate-400'
-                    }`}>
-                      No breaking wire stories reported for {activeStock.ticker} on this exchange session.
-                    </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
-              {/* Risk & Conflict Agent Tab */}
-              {activeTab === 'risk' && (
-                <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className={`font-bold text-sm font-mono uppercase tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        RISK ASSESSMENT & STRESS TESTING // {activeStock.ticker}
-                      </h3>
-                      <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        Historical Drawdown, Volatility Spectrum, and Downside Exposure
-                      </p>
-                    </div>
-                    <span
-                      className={`text-xs font-mono px-2.5 py-1 rounded-md font-semibold border ${
-                        riskMetrics.risk_level === 'HIGH'
-                          ? 'bg-rose-500/10 text-rose-500 border-rose-500/20'
-                          : 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+          {/* SECTION 2: OHLCV & DATA VALIDATION */}
+          {activeSection === 'ohlcv' && (
+            <div className="space-y-6">
+              <div className={`border rounded-2xl p-5 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                    <h2 className="text-xs font-mono font-bold uppercase tracking-wider">Market Data Validation Audit — {activeStock.ticker}</h2>
+                  </div>
+                  <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                    {ohlcvDetails?.data_validation?.validation_status || 'Verified & Clean'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs font-mono">
+                  <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                    <span className="text-[10px] text-slate-400 block">RAW ROWS</span>
+                    <span className="text-base font-bold">{ohlcvDetails?.data_validation?.total_raw_rows ?? historicalCandles.length}</span>
+                  </div>
+                  <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                    <span className="text-[10px] text-slate-400 block">VALID ROWS</span>
+                    <span className="text-base font-bold text-emerald-500">{ohlcvDetails?.data_validation?.valid_rows ?? historicalCandles.length}</span>
+                  </div>
+                  <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                    <span className="text-[10px] text-slate-400 block">DUPLICATES REMOVED</span>
+                    <span className="text-base font-bold">{ohlcvDetails?.data_validation?.duplicates_removed ?? 0}</span>
+                  </div>
+                  <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                    <span className="text-[10px] text-slate-400 block">MISSING (NaN) DROPPED</span>
+                    <span className="text-base font-bold">{ohlcvDetails?.data_validation?.missing_values_dropped ?? 0}</span>
+                  </div>
+                  <div className={`p-3 rounded-xl border ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'}`}>
+                    <span className="text-[10px] text-slate-400 block">INCONSISTENT FIXED</span>
+                    <span className="text-base font-bold">{ohlcvDetails?.data_validation?.inconsistent_rows_dropped ?? 0}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className={`border rounded-2xl p-5 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+                <h2 className="text-xs font-mono font-bold uppercase tracking-wider mb-3">
+                  Historical OHLCV Dataset ({historicalCandles.length} Trading Days)
+                </h2>
+                <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead className={`sticky top-0 ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
+                      <tr className={`border-b uppercase ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+                        <th className="py-2.5 px-3">Date</th>
+                        <th className="py-2.5 px-3 text-right">Open</th>
+                        <th className="py-2.5 px-3 text-right">High</th>
+                        <th className="py-2.5 px-3 text-right">Low</th>
+                        <th className="py-2.5 px-3 text-right">Close</th>
+                        <th className="py-2.5 px-3 text-right">Volume</th>
+                      </tr>
+                    </thead>
+                    <tbody className={`divide-y ${isDark ? 'divide-slate-800/60' : 'divide-slate-100'}`}>
+                      {[...historicalCandles].reverse().map((row, idx) => (
+                        <tr key={idx} className={isDark ? 'hover:bg-slate-800/30' : 'hover:bg-slate-50'}>
+                          <td className="py-2 px-3 font-semibold">{row.date}</td>
+                          <td className="py-2 px-3 text-right">{formatPrice(row.open, activeCurrency)}</td>
+                          <td className="py-2 px-3 text-right text-emerald-500">{formatPrice(row.high, activeCurrency)}</td>
+                          <td className="py-2 px-3 text-right text-rose-500">{formatPrice(row.low, activeCurrency)}</td>
+                          <td className="py-2 px-3 text-right font-bold">{formatPrice(row.close, activeCurrency)}</td>
+                          <td className="py-2 px-3 text-right text-slate-400">{Number(row.volume).toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* SECTION 3: FINANCIAL STATEMENTS */}
+          {activeSection === 'financials' && (
+            <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-mono font-bold uppercase tracking-wider">Audited Financial Statements // {activeStock.ticker}</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Source: {financialStatements?.data_source || 'yfinance API'} • Retrieved: {financialStatements?.retrieved_at || 'Live'}
+                  </p>
+                </div>
+                <div className="flex space-x-2">
+                  {[
+                    { id: 'income', label: 'Income Statement' },
+                    { id: 'balance', label: 'Balance Sheet' },
+                    { id: 'cashflow', label: 'Cash Flow' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setFinancialSubTab(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold cursor-pointer transition ${
+                        financialSubTab === tab.id
+                          ? 'bg-sky-600 text-white'
+                          : isDark
+                          ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                       }`}
                     >
-                      RISK LEVEL: {riskMetrics.risk_level}
-                    </span>
-                  </div>
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>MAXIMUM DRAWDOWN</span>
-                      <span className="text-lg font-bold font-mono text-rose-500 mt-1 block">
-                        {riskMetrics.max_drawdown}
-                      </span>
-                      <span className={`text-[11px] font-mono mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Peak-to-Trough ({riskMetrics.period_analyzed || preferences.analysis_period})
-                      </span>
-                    </div>
+              {financialSubTab === 'income' && renderFinancialTable(financialStatements?.income_statement)}
+              {financialSubTab === 'balance' && renderFinancialTable(financialStatements?.balance_sheet)}
+              {financialSubTab === 'cashflow' && renderFinancialTable(financialStatements?.cash_flow)}
+            </div>
+          )}
 
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>HORIZON RETURN</span>
-                      <span className={`text-lg font-bold font-mono mt-1 block ${
-                        (riskMetrics.period_return || '').startsWith('-') ? 'text-rose-500' : 'text-emerald-500'
-                      }`}>
-                        {riskMetrics.period_return || 'N/A'}
-                      </span>
-                      <span className={`text-[11px] font-mono mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Gain/Loss over {riskMetrics.period_analyzed || preferences.analysis_period}
-                      </span>
-                    </div>
-
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>PERIOD HIGH / LOW</span>
-                      <span className={`text-xs font-bold font-mono mt-2 block truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                        {riskMetrics.period_high && riskMetrics.period_low
-                          ? `${formatPrice(riskMetrics.period_high, activeStock.market === 'NSE' || activeStock.market === 'BSE' ? 'INR' : 'USD')} / ${formatPrice(riskMetrics.period_low, activeStock.market === 'NSE' || activeStock.market === 'BSE' ? 'INR' : 'USD')}`
-                          : `${activeStock.high52w} / ${activeStock.low52w}`}
-                      </span>
-                      <span className={`text-[11px] font-mono mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Range in {riskMetrics.period_analyzed || preferences.analysis_period}
-                      </span>
-                    </div>
-
-                    <div className={`p-4 rounded-xl border transition-colors ${
-                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
-                    }`}>
-                      <span className={`text-xs font-mono uppercase block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>VOLATILITY EXPOSURE</span>
-                      <span className="text-lg font-bold font-mono text-amber-500 mt-1 block">
-                        {riskMetrics.volatility_annualized}
-                      </span>
-                      <span className={`text-[11px] font-mono mt-1 block ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                        Fluctuation in {riskMetrics.period_analyzed || preferences.analysis_period}
-                      </span>
-                    </div>
-                  </div>
+          {/* SECTION 4: FUNDAMENTAL ANALYSIS AGENT (Module 3) */}
+          {activeSection === 'fundamental' && (
+            <div className="space-y-6">
+              {loadingFundamental && !fundamentalReport ? (
+                <div className={`border rounded-2xl p-10 text-center font-mono text-xs ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
+                  <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-emerald-500" />
+                  Running Fundamental Analysis Agent for {activeStock.ticker}...
+                </div>
+              ) : fundamentalReport ? (
+                <FundamentalAnalysisView
+                  report={fundamentalReport}
+                  isDark={isDark}
+                  formatLargeNumber={formatLargeNumber}
+                />
+              ) : (
+                <div className="p-8 text-center text-xs font-mono text-slate-400">
+                  Select a stock to run the Fundamental Analysis Agent.
                 </div>
               )}
             </div>
-          </div>
+          )}
 
-          {/* 4. Research Tasks History (Module 1 Guide Section 4) */}
-          <div className={`border rounded-2xl p-6 shadow-sm transition-colors ${
-            isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-          }`}>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className={`text-sm font-bold font-mono uppercase tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  RESEARCH HISTORY & AUDIT LOG
-                </h3>
-                <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                  Your saved equity research tasks and generated dossiers
-                </p>
+          {/* SECTION 5: TECHNICAL ANALYSIS AGENT (Module 4) */}
+          {activeSection === 'technical' && (
+            <div className="space-y-6">
+              {loadingTechnical && !technicalReport ? (
+                <div className={`border rounded-2xl p-10 text-center font-mono text-xs ${isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-500'}`}>
+                  <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-sky-500" />
+                  Running Technical Analysis Agent for {activeStock.ticker}...
+                </div>
+              ) : technicalReport ? (
+                <TechnicalAnalysisView
+                  report={technicalReport}
+                  currency={activeCurrency}
+                  isDark={isDark}
+                />
+              ) : (
+                <div className="p-8 text-center text-xs font-mono text-slate-400">
+                  Select a stock to run the Technical Analysis Agent.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTION 5B: NEWS & SENTIMENT ANALYSIS AGENT (Module 5) */}
+          {activeSection === 'news' && (
+            <NewsSentimentView
+              data={newsReport}
+              loading={loadingNews}
+              ticker={activeStock.ticker}
+              isDark={isDark}
+              onRefresh={() => {
+                setLoadingNews(true);
+                agentsAPI.getNews(activeStock.ticker, activeStock.market, preferences.analysis_period)
+                  .then((newsRes) => setNewsReport(newsRes))
+                  .catch((e) => console.warn('News agent refresh notice:', e))
+                  .finally(() => setLoadingNews(false));
+              }}
+            />
+          )}
+
+          {/* SECTION 6: WATCHLIST */}
+          {activeSection === 'watchlist' && (
+            <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-mono font-bold uppercase tracking-wider">Personal Watchlist ({watchlist.length})</h2>
+                  <p className="text-xs text-slate-400 mt-0.5">Use the search bar above to find any company by name or ticker and click "+ Watchlist".</p>
+                </div>
+                <button
+                  onClick={handleRefreshWatchlist}
+                  className="px-3 py-1.5 rounded-xl bg-sky-500/10 text-sky-500 border border-sky-500/20 text-xs font-mono font-bold flex items-center space-x-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${refreshingWatchlist ? 'animate-spin' : ''}`} />
+                  <span>Refresh Live Feed</span>
+                </button>
               </div>
-              <span className={`text-xs font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
-                {researchHistory.length} TASKS LOGGED
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono">
-                <thead>
-                  <tr className={`border-b uppercase ${isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
-                    <th className="py-2.5 px-3">Task ID</th>
-                    <th className="py-2.5 px-3">Ticker</th>
-                    <th className="py-2.5 px-3">Market</th>
-                    <th className="py-2.5 px-3">Analysis Period</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className={`divide-y ${isDark ? 'divide-slate-800/60' : 'divide-slate-100'}`}>
-                  {researchHistory.map((task) => (
-                    <tr
-                      key={task.task_id}
-                      className={`transition ${isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'}`}
+              {watchlistError && (
+                <p className="text-xs text-rose-500 font-mono">{watchlistError}</p>
+              )}
+              {watchlist.length === 0 ? (
+                <div className="p-8 text-center text-xs font-mono text-slate-400">
+                  Your watchlist is empty. Search any company name or ticker in the top search bar and click <strong>+ Watchlist</strong> to save it here.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-800/40">
+                  {watchlist.map((stock) => (
+                    <div
+                      key={stock.ticker}
+                      onClick={() => {
+                        fetchCompleteAnalysis(stock.ticker, stock.market || preferences.market, preferences.analysis_period);
+                        setActiveSection('overview');
+                      }}
+                      className={`py-3 px-3 flex items-center justify-between rounded-xl cursor-pointer transition ${
+                        isDark ? 'hover:bg-slate-800/50' : 'hover:bg-slate-50'
+                      }`}
                     >
-                      <td className={`py-3 px-3 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>#{task.task_id}</td>
-                      <td className={`py-3 px-3 font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{task.ticker}</td>
-                      <td className="py-3 px-3 text-sky-500">{task.market}</td>
-                      <td className={`py-3 px-3 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>{task.requested_period || '1 Year'}</td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                            task.status === 'Completed'
-                              ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/30'
-                              : task.status === 'Processing'
-                              ? 'bg-amber-500/10 text-amber-500 border border-amber-500/30'
-                              : 'bg-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {task.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <span className="font-mono font-bold text-sm">{stock.ticker}</span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400">{stock.market}</span>
+                        </div>
+                        <span className="text-xs text-slate-400">{stock.name}</span>
+                      </div>
+                      <div className="flex items-center space-x-4">
+                        <div className="text-right font-mono">
+                          <div className="text-sm font-bold">{stock.price}</div>
+                          <div className={`text-xs font-bold ${stock.isPositive ? 'text-emerald-500' : 'text-rose-500'}`}>{stock.change}</div>
+                        </div>
                         <button
-                          onClick={() => alert(`Research Dossier for ${task.ticker} (${task.market}) - Period: ${task.requested_period || '1 Year'}. Valuation, technical indicators, and news sentiment synthesized.`)}
-                          className="text-sky-500 hover:text-sky-600 font-bold text-xs inline-flex items-center space-x-1 cursor-pointer"
+                          onClick={(e) => handleRemoveStock(stock.ticker, e)}
+                          className="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer"
+                          title="Remove from Watchlist"
                         >
-                          <span>View Report</span>
-                          <ExternalLink className="h-3 w-3" />
+                          <Trash2 className="h-4 w-4" />
                         </button>
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
+                </div>
+              )}
             </div>
-          </div>
-        </div>
+          )}
+
+          {/* SECTION 5: RESEARCH HISTORY */}
+          {activeSection === 'history' && (
+            <div className={`border rounded-2xl p-5 space-y-4 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-mono font-bold uppercase tracking-wider">User Research History</h2>
+                <span className="text-xs font-mono text-slate-400">{researchHistory.length} Tasks Recorded</span>
+              </div>
+              {researchHistory.length === 0 ? (
+                <div className="p-8 text-center text-xs font-mono text-slate-400">
+                  No research tasks recorded yet. Click "Save Research Task" in the top bar to save a research task.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-slate-400 uppercase">
+                        <th className="py-2.5 px-3">Task ID</th>
+                        <th className="py-2.5 px-3">Ticker</th>
+                        <th className="py-2.5 px-3">Market</th>
+                        <th className="py-2.5 px-3">Period</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/40">
+                      {researchHistory.map((task) => (
+                        <tr key={task.task_id}>
+                          <td className="py-2.5 px-3 text-slate-400">#{task.task_id}</td>
+                          <td className="py-2.5 px-3 font-bold">{task.ticker}</td>
+                          <td className="py-2.5 px-3 text-sky-400">{task.market}</td>
+                          <td className="py-2.5 px-3">{task.requested_period || '1 Year'}</td>
+                          <td className="py-2.5 px-3">
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 text-[10px]">
+                              {task.status}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              onClick={() => {
+                                fetchCompleteAnalysis(task.ticker, task.market, task.requested_period || preferences.analysis_period);
+                                setActiveSection('overview');
+                              }}
+                              className="text-sky-400 hover:underline font-bold cursor-pointer inline-flex items-center space-x-1"
+                            >
+                              <span>Load in Workspace</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* SECTION 6: PREFERENCES */}
+          {activeSection === 'preferences' && (
+            <div className={`border rounded-2xl p-6 max-w-xl space-y-5 shadow-sm ${isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'}`}>
+              <div>
+                <h2 className="text-sm font-mono font-bold uppercase tracking-wider">Research Workspace Preferences</h2>
+                <p className="text-xs text-slate-400 mt-1">Saved directly to your PostgreSQL profile (`user_preferences` table).</p>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-mono font-bold mb-1.5">Default Stock Market</label>
+                  <select
+                    value={preferences.market}
+                    onChange={(e) => handleSavePreferences(e.target.value, preferences.analysis_period)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs font-mono ${
+                      isDark ? 'bg-slate-950 border-slate-700 text-sky-400' : 'bg-white border-slate-300 text-slate-900'
+                    }`}
+                  >
+                    <option value="NSE">NSE (India)</option>
+                    <option value="BSE">BSE (India)</option>
+                    <option value="NASDAQ">NASDAQ (US)</option>
+                    <option value="NYSE">NYSE (US)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-mono font-bold mb-1.5">Default Analysis Period</label>
+                  <select
+                    value={preferences.analysis_period}
+                    onChange={(e) => handleSavePreferences(preferences.market, e.target.value)}
+                    className={`w-full border rounded-xl px-3 py-2 text-xs font-mono ${
+                      isDark ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-900'
+                    }`}
+                  >
+                    {PERIOD_OPTIONS.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );
