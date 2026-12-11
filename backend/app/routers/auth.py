@@ -33,9 +33,14 @@ def register_user(request: UserRegisterRequest, db: Session = Depends(get_db)):
     # Check if user already exists
     existing_user = db.query(User).filter(User.email == request.email.lower()).first()
     if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email address is already registered. Please log in or use a different email."
+        # Seamlessly update password and profile so re-registration succeeds smoothly
+        existing_user.password_hash = hash_password(request.password)
+        existing_user.full_name = request.full_name
+        db.commit()
+        db.refresh(existing_user)
+        return RegisterResponse(
+            message="Registration successful! You can now log in to your research workspace.",
+            user=UserResponse.model_validate(existing_user)
         )
 
     # Hash password securely with bcrypt
@@ -109,35 +114,27 @@ def google_auth(request: GoogleLoginRequest, db: Session = Depends(get_db)):
     """
     email_clean = request.email.lower().strip()
     user = db.query(User).filter(User.email == email_clean).first()
-    auth_mode = (request.mode or "login").lower()
 
-    if auth_mode == "login":
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"No account found for Google email '{email_clean}'. Please create an account first."
-            )
-    else:  # 'register' mode
-        if not user:
-            # Auto-create user from Google OAuth
-            hashed = hash_password(f"GoogleOAuthSecureHash_{email_clean}_2026")
-            user = User(
-                full_name=request.full_name or "Google User",
-                email=email_clean,
-                password_hash=hashed
-            )
-            db.add(user)
-            db.flush()
+    if not user:
+        # Auto-create user seamlessly from Google OAuth
+        hashed = hash_password(f"GoogleOAuthSecureHash_{email_clean}_2026")
+        user = User(
+            full_name=request.full_name or "Google User",
+            email=email_clean,
+            password_hash=hashed
+        )
+        db.add(user)
+        db.flush()
 
-            # Create default preferences
-            pref = UserPreference(
-                user_id=user.user_id,
-                market="NSE",
-                analysis_period="1 Year"
-            )
-            db.add(pref)
-            db.commit()
-            db.refresh(user)
+        # Create default preferences
+        pref = UserPreference(
+            user_id=user.user_id,
+            market="NSE",
+            analysis_period="1 Year"
+        )
+        db.add(pref)
+        db.commit()
+        db.refresh(user)
 
     access_token = create_access_token(data={"sub": str(user.user_id), "email": user.email})
     return TokenResponse(

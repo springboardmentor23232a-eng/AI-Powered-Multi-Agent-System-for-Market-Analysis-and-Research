@@ -17,33 +17,8 @@ def get_user_watchlist(
     """
     Returns the personal watchlist of the currently authenticated user
     from the PostgreSQL saved_stocks table.
-    If none exist yet, automatically seeds default top stocks in PostgreSQL.
     """
     saved = db.query(SavedStock).filter(SavedStock.user_id == current_user.user_id).order_by(SavedStock.created_at.desc()).all()
-    
-    if not saved:
-        default_stocks = [
-            ("RELIANCE", "Reliance Industries Ltd", "NSE"),
-            ("TCS", "Tata Consultancy Services", "NSE"),
-            ("INFY", "Infosys Limited", "NSE"),
-            ("HDFCBANK", "HDFC Bank Limited", "NSE"),
-            ("AAPL", "Apple Inc.", "NASDAQ"),
-        ]
-        created = []
-        for ticker, name, market in default_stocks:
-            stock = SavedStock(
-                user_id=current_user.user_id,
-                ticker=ticker,
-                company_name=name,
-                market=market
-            )
-            db.add(stock)
-            created.append(stock)
-        db.commit()
-        for stock in created:
-            db.refresh(stock)
-        return created
-
     return saved
 
 

@@ -2,9 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { LogIn, Eye, EyeOff, Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, UserPlus, Loader2 } from 'lucide-react';
+import { LogIn, Eye, EyeOff, Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, UserPlus, Loader2, Sparkles } from 'lucide-react';
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '538155157164-bofftolvqvp2fga8ig3n6mhh4qfvsr2m.apps.googleusercontent.com';
 
 const Login = () => {
   const [formData, setFormData] = useState({

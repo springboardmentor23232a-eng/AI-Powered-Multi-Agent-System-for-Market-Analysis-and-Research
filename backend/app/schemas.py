@@ -105,6 +105,8 @@ class StockQuoteResponse(BaseModel):
     ticker: str
     resolved_symbol: str
     company_name: str
+    website: Optional[str] = None
+    description: Optional[str] = None
     market: str
     currency: str
     price: float
@@ -200,3 +202,209 @@ class ResearchTaskResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+# ==========================================
+# Module 2: Multi-Agent Analysis Schemas
+# (Milestone 2: Week 3 & 4)
+# ==========================================
+
+class PeerComparisonItem(BaseModel):
+    ticker: str
+    company_name: str
+    pe_ratio: Optional[float] = None
+    pb_ratio: Optional[float] = None
+    market_cap: Optional[float] = None
+    roe: Optional[float] = None
+
+
+class FundamentalAnalysisOutput(BaseModel):
+    ticker: str
+    company_name: str
+    website: Optional[str] = None
+    description: Optional[str] = None
+    market: str
+    sector: str
+    industry: str
+    currency: str
+    data_source: Optional[str] = "Yahoo Finance (yfinance)"
+    valuation_ratios: dict
+    revenue_and_earnings: dict = {}
+    profitability_metrics: dict
+    balance_sheet_stability: dict
+    growth_performance: dict
+    historical_performance: List[dict] = []
+    peers: List[PeerComparisonItem]
+    verdict: str
+    summary: str
+    data_quality: str
+    data_quality_issues: List[str] = []
+    timestamp: str
+
+
+class TechnicalAnalysisOutput(BaseModel):
+    ticker: str
+    period: str
+    current_price: float
+    trend_summary: str
+    moving_averages: dict
+    momentum: dict
+    volatility: dict
+    technical_signals: List[str]
+    condition_checks: List[dict] = []
+    chart_series: dict = {}
+    verdict: str
+    disclaimer: str = "Technical indicators describe historical market conditions and should not be treated as guaranteed predictions."
+    data_source: str = "Yahoo Finance (yfinance)"
+    timestamp: str
+
+
+class NewsItem(BaseModel):
+    title: str
+    publisher: str
+    source_url: str
+    published_at: str
+    sentiment: str
+    sentiment_score: float
+    category: str
+    summary: Optional[str] = None
+    why_it_matters: Optional[str] = None
+    is_uncertain: bool = False
+    uncertainty_reason: Optional[str] = None
+
+
+class NewsSentimentOutput(BaseModel):
+    ticker: str
+    overall_sentiment: str
+    sentiment_distribution: dict
+    articles: List[NewsItem]
+    corporate_events: List[str]
+    corporate_event_details: List[dict] = []
+    conflicting_reports: List[str] = []
+    uncertain_information: List[str] = []
+    category_breakdown: dict = {}
+    timeline_points: List[dict] = []
+    sentiment_summary: str
+    data_source: str = "Yahoo Finance News API (yfinance)"
+    disclaimer: str = "News sentiment reflects automated analysis of recent public headlines and should not be treated as investment advice."
+    timestamp: str
+
+
+class ScenarioItem(BaseModel):
+    scenario_name: str
+    target_price: float
+    implied_change: str
+    rationale: str
+
+
+class RiskAnalysisOutput(BaseModel):
+    ticker: str
+    period: str
+    risk_level: str
+    historical_volatility: str
+    max_drawdown: str
+    period_high: float
+    period_low: float
+    period_return: str
+    identified_risks: List[str]
+    conflicting_findings: List[str]
+    scenarios: List[ScenarioItem]
+    limitations_and_uncertainty: str
+    timestamp: str
+
+
+class MultiAgentAnalysisResponse(BaseModel):
+    ticker: str
+    market: str
+    period: str
+    fundamental: FundamentalAnalysisOutput
+    technical: TechnicalAnalysisOutput
+    news_sentiment: NewsSentimentOutput
+    risk_analysis: RiskAnalysisOutput
+    status: str
+    completed_at: str
+
+
+# ==========================================
+# Module 2: Stock Routes & Financials Schemas
+# ==========================================
+
+class ExecutiveOfficer(BaseModel):
+    name: str
+    title: str
+    age: Optional[int] = None
+
+
+class CompanyProfileResponse(BaseModel):
+    ticker: str
+    company_name: str
+    exchange: str
+    currency: str
+    currency_symbol: str
+    is_us_market: bool
+    sector: Optional[str] = None
+    industry: Optional[str] = None
+    country: Optional[str] = None
+    website: Optional[str] = None
+    summary: Optional[str] = None
+    market_cap: Optional[float] = None
+    market_cap_formatted: Optional[str] = None
+    trailing_pe: Optional[float] = None
+    forward_pe: Optional[float] = None
+    beta: Optional[float] = None
+    fifty_two_week_high: Optional[float] = None
+    fifty_two_week_low: Optional[float] = None
+    dividend_yield: Optional[float] = None
+    executives: List[ExecutiveOfficer] = []
+    data_source: str = "yfinance API"
+    retrieved_at: str
+
+
+class FinancialStatementsResponse(BaseModel):
+    ticker: str
+    company_name: str
+    currency: str
+    currency_symbol: str
+    income_statement: List[dict] = []
+    balance_sheet: List[dict] = []
+    cash_flow: List[dict] = []
+    data_source: str = "yfinance API"
+    retrieved_at: str
+
+
+class OHLCVRecord(BaseModel):
+    date: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: int
+    change_percent: Optional[float] = None
+
+
+class HistoricalDataResponse(BaseModel):
+    ticker: str
+    company_name: str
+    market: str
+    exchange: str
+    currency: str
+    currency_symbol: str
+    is_us_market: bool
+    period: str
+    record_count: int
+    ohlcv: List[OHLCVRecord]
+    time_series_analysis: dict
+    data_validation: Optional[dict] = None
+    data_source: str = "yfinance API"
+    retrieved_at: str
+
+
+class StockSearchResult(BaseModel):
+    ticker: str
+    resolved_symbol: str
+    company_name: str
+    exchange: str
+    market: str
+    quote_type: str = "EQUITY"
+
+

@@ -20,7 +20,9 @@ import {
   X as CloseIcon,
 } from 'lucide-react';
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  '538155157164-bofftolvqvp2fga8ig3n6mhh4qfvsr2m.apps.googleusercontent.com';
 
 const Register = () => {
   const location = useLocation();

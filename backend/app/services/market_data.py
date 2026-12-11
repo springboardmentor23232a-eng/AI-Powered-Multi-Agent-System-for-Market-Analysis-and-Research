@@ -1,7 +1,8 @@
 import datetime
 import logging
 import time
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
+import requests
 import yfinance as yf
 import pandas as pd
 import numpy as np
@@ -13,42 +14,146 @@ _QUOTE_CACHE: Dict[str, Dict[str, Any]] = {}
 _TICKER_TAPE_CACHE: Dict[str, Any] = {"data": None, "cached_at": 0}
 CACHE_TTL_SECONDS = 60
 
-# Preset popular stock universe for immediate search / autocomplete support
-POPULAR_STOCKS = {
-    "NSE": [
-        {"ticker": "RELIANCE", "name": "Reliance Industries Ltd", "market": "NSE"},
-        {"ticker": "TCS", "name": "Tata Consultancy Services Ltd", "market": "NSE"},
-        {"ticker": "INFY", "name": "Infosys Ltd", "market": "NSE"},
-        {"ticker": "HDFCBANK", "name": "HDFC Bank Ltd", "market": "NSE"},
-        {"ticker": "ICICIBANK", "name": "ICICI Bank Ltd", "market": "NSE"},
-        {"ticker": "TATAMOTORS", "name": "Tata Motors Ltd", "market": "NSE"},
-        {"ticker": "BHARTIARTL", "name": "Bharti Airtel Ltd", "market": "NSE"},
-        {"ticker": "ITC", "name": "ITC Ltd", "market": "NSE"},
-        {"ticker": "SBIN", "name": "State Bank of India", "market": "NSE"},
-        {"ticker": "LICI", "name": "Life Insurance Corp of India", "market": "NSE"},
-    ],
-    "BSE": [
-        {"ticker": "RELIANCE", "name": "Reliance Industries Ltd", "market": "BSE"},
-        {"ticker": "TCS", "name": "Tata Consultancy Services Ltd", "market": "BSE"},
-        {"ticker": "INFY", "name": "Infosys Ltd", "market": "BSE"},
-        {"ticker": "HDFCBANK", "name": "HDFC Bank Ltd", "market": "BSE"},
-    ],
-    "NASDAQ": [
-        {"ticker": "AAPL", "name": "Apple Inc.", "market": "NASDAQ"},
-        {"ticker": "MSFT", "name": "Microsoft Corporation", "market": "NASDAQ"},
-        {"ticker": "GOOGL", "name": "Alphabet Inc.", "market": "NASDAQ"},
-        {"ticker": "NVDA", "name": "NVIDIA Corporation", "market": "NASDAQ"},
-        {"ticker": "AMZN", "name": "Amazon.com, Inc.", "market": "NASDAQ"},
-        {"ticker": "TSLA", "name": "Tesla, Inc.", "market": "NASDAQ"},
-        {"ticker": "META", "name": "Meta Platforms, Inc.", "market": "NASDAQ"},
-    ],
-    "NYSE": [
-        {"ticker": "JNJ", "name": "Johnson & Johnson", "market": "NYSE"},
-        {"ticker": "JPM", "name": "JPMorgan Chase & Co.", "market": "NYSE"},
-        {"ticker": "V", "name": "Visa Inc.", "market": "NYSE"},
-        {"ticker": "WMT", "name": "Walmart Inc.", "market": "NYSE"},
-    ]
-}
+
+def _infer_market_from_symbol_and_exchange(symbol: str, exchange: str = "") -> str:
+    sym = (symbol or "").upper()
+    ex = (exchange or "").upper()
+    if sym.endswith(".NS") or "NSI" in ex or "NSE" in ex:
+        return "NSE"
+    if sym.endswith(".BO") or "BSE" in ex or "BOM" in ex:
+        return "BSE"
+    if "NYQ" in ex or "NYSE" in ex:
+        return "NYSE"
+    return "NASDAQ"
+
+
+def search_stocks_live(query: str, market: Optional[str] = None, limit: int = 10) -> List[Dict[str, Any]]:
+    """
+    Dynamically searches Yahoo Finance for companies by name or ticker symbol.
+    Zero static/hardcoded stock lists.
+    """
+    q = (query or "").strip()
+    if not q:
+        return []
+
+    quotes_raw = []
+    # 1. Try yfinance built-in Search (yfinance >= 0.2.50)
+    try:
+        if hasattr(yf, "Search"):
+            search_obj = yf.Search(q, max_results=limit * 2)
+            quotes_raw = getattr(search_obj, "quotes", []) or []
+    except Exception as e:
+        logger.warning(f"yf.Search failed for '{q}': {e}")
+
+    # 2. Fallback to Yahoo Finance live autocomplete HTTP endpoint
+    if not quotes_raw:
+        try:
+            resp = requests.get(
+                "https://query1.finance.yahoo.com/v1/finance/search",
+                params={"q": q, "quotesCount": limit * 2, "newsCount": 0},
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=6,
+            )
+            if resp.status_code == 200:
+                quotes_raw = resp.json().get("quotes", []) or []
+        except Exception as e:
+            logger.warning(f"Yahoo Finance HTTP search failed for '{q}': {e}")
+
+    results: List[Dict[str, Any]] = []
+    seen_symbols = set()
+    market_filter = market.strip().upper() if market else None
+
+    for item in quotes_raw:
+        q_type = (item.get("quoteType") or "").upper()
+        if q_type and q_type not in ("EQUITY", "ETF"):
+            continue
+        raw_sym = (item.get("symbol") or "").upper().strip()
+        if not raw_sym or raw_sym in seen_symbols:
+            continue
+
+        ex_name = item.get("exchDisp") or item.get("exchange") or ""
+        inferred_market = _infer_market_from_symbol_and_exchange(raw_sym, ex_name)
+        clean_ticker = raw_sym.replace(".NS", "").replace(".BO", "")
+
+        if market_filter and market_filter != "ALL":
+            if market_filter in ("NSE", "BSE") and inferred_market != market_filter:
+                continue
+            if market_filter in ("NASDAQ", "NYSE") and inferred_market not in ("NASDAQ", "NYSE"):
+                continue
+
+        seen_symbols.add(raw_sym)
+        results.append({
+            "ticker": clean_ticker,
+            "resolved_symbol": raw_sym,
+            "company_name": item.get("longname") or item.get("shortname") or clean_ticker,
+            "exchange": ex_name or inferred_market,
+            "market": inferred_market,
+            "quote_type": q_type or "EQUITY",
+        })
+        if len(results) >= limit:
+            break
+
+    return results
+
+
+def validate_and_clean_ohlcv(hist: pd.DataFrame) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """
+    Validates historical OHLCV DataFrame:
+    - Removes duplicate dates
+    - Drops rows with missing (NaN) OHLCV values
+    - Removes inconsistent rows (non-positive prices, High < Low, negative Volume)
+    - Sorts chronologically
+    Returns (cleaned_df, validation_summary).
+    """
+    if hist is None or hist.empty:
+        return pd.DataFrame(), {
+            "total_raw_rows": 0,
+            "valid_rows": 0,
+            "duplicates_removed": 0,
+            "missing_values_dropped": 0,
+            "inconsistent_rows_dropped": 0,
+            "validation_status": "No Data",
+        }
+
+    raw_count = len(hist)
+    df = hist.copy()
+
+    # 1. Duplicate dates check
+    dup_mask = df.index.duplicated(keep="first")
+    duplicates_removed = int(dup_mask.sum())
+    df = df[~dup_mask]
+
+    # 2. Missing (NaN) values check
+    required_cols = [c for c in ["Open", "High", "Low", "Close", "Volume"] if c in df.columns]
+    before_na = len(df)
+    df = df.dropna(subset=required_cols)
+    missing_values_dropped = before_na - len(df)
+
+    # 3. Inconsistent data check (non-positive prices, High < Low, negative volume)
+    before_consistency = len(df)
+    valid_mask = (
+        (df["Open"] > 0)
+        & (df["High"] > 0)
+        & (df["Low"] > 0)
+        & (df["Close"] > 0)
+        & (df["High"] >= df["Low"])
+        & (df["Volume"] >= 0)
+    )
+    df = df[valid_mask]
+    inconsistent_rows_dropped = before_consistency - len(df)
+
+    # 4. Sort chronologically
+    df = df.sort_index()
+
+    summary = {
+        "total_raw_rows": raw_count,
+        "valid_rows": len(df),
+        "duplicates_removed": duplicates_removed,
+        "missing_values_dropped": missing_values_dropped,
+        "inconsistent_rows_dropped": inconsistent_rows_dropped,
+        "validation_status": "Verified & Clean" if len(df) > 0 else "Invalid Dataset",
+    }
+    return df, summary
 
 
 def resolve_symbol(ticker: str, market: str = "NSE") -> str:
@@ -108,6 +213,8 @@ def get_realtime_quote(ticker: str, market: str = "NSE") -> Dict[str, Any]:
             info = {}
 
         name = info.get("shortName") or info.get("longName") or ticker.upper()
+        website = info.get("website") or f"https://finance.yahoo.com/quote/{resolved}"
+        description = info.get("longBusinessSummary") or f"{name} is an active enterprise publicly traded on {market.upper()}."
         pe_ratio = info.get("trailingPE") or info.get("forwardPE")
         pb_ratio = info.get("priceToBook")
         roe = info.get("returnOnEquity")
@@ -122,6 +229,8 @@ def get_realtime_quote(ticker: str, market: str = "NSE") -> Dict[str, Any]:
             "ticker": ticker.upper(),
             "resolved_symbol": resolved,
             "company_name": name,
+            "website": website,
+            "description": description,
             "market": market.upper(),
             "currency": currency,
             "price": round(last_price, 2),
@@ -140,7 +249,7 @@ def get_realtime_quote(ticker: str, market: str = "NSE") -> Dict[str, Any]:
             "debt_to_equity": round(float(debt_to_equity), 2) if debt_to_equity else None,
             "sector": sector,
             "industry": industry,
-            "data_source": "Live Exchange Feed",
+            "data_source": "Yahoo Finance (yfinance live feed)",
             "retrieved_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
         }
 
@@ -412,7 +521,8 @@ def get_historical_candles(ticker: str, market: str = "NSE", period: str = "1y")
 
     try:
         yf_ticker = yf.Ticker(resolved)
-        hist = yf_ticker.history(period=yf_period)
+        hist_raw = yf_ticker.history(period=yf_period)
+        hist, _ = validate_and_clean_ohlcv(hist_raw)
 
         if hist.empty:
             return []

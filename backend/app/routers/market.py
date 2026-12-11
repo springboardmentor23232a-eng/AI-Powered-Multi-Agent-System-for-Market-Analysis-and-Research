@@ -1,12 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import List, Optional, Dict, Any
-from app.schemas import StockQuoteResponse, HistoricalCandleResponse
+from app.schemas import StockQuoteResponse, HistoricalCandleResponse, StockSearchResult
 from app.services.market_data import (
     get_realtime_quote,
     get_historical_candles,
     get_ticker_tape_indices,
     get_stock_comprehensive_analysis,
-    POPULAR_STOCKS
+    search_stocks_live,
 )
 
 router = APIRouter(prefix="/market", tags=["Market Data (yfinance)"])
@@ -60,10 +60,13 @@ def get_history(
     return candles
 
 
-@router.get("/popular")
-def get_popular_stocks(market: str = Query("NSE")):
+@router.get("/search", response_model=List[StockSearchResult])
+def search_companies(
+    q: str = Query(..., min_length=1, description="Company name or ticker symbol"),
+    market: Optional[str] = Query(None, description="Optional market filter: NSE, BSE, NASDAQ, NYSE, ALL"),
+    limit: int = Query(10, ge=1, le=25)
+):
     """
-    Returns popular preset universe for quick search / autocomplete.
+    Dynamically searches Yahoo Finance for companies by name or ticker symbol.
     """
-    market_upper = market.upper()
-    return POPULAR_STOCKS.get(market_upper, POPULAR_STOCKS["NSE"])
+    return search_stocks_live(query=q, market=market, limit=limit)

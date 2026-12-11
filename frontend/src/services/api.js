@@ -76,9 +76,9 @@ export const marketAPI = {
     });
     return response.data;
   },
-  getPopular: async (market = 'NSE') => {
-    const response = await api.get('/market/popular', {
-      params: { market },
+  search: async (query, market = 'ALL', limit = 10) => {
+    const response = await api.get('/market/search', {
+      params: { q: query, market, limit },
     });
     return response.data;
   },
@@ -120,6 +120,52 @@ export const researchAPI = {
   },
   startTask: async (taskData) => {
     const response = await api.post('/research/start', taskData);
+    return response.data;
+  },
+};
+
+// Specialized Multi-Agent API (Module 2 / Milestone 2)
+export const agentsAPI = {
+  getFundamental: async (ticker, market = 'NSE', period = '1 Year') => {
+    const response = await api.get('/agents/fundamental', { params: { ticker, market, period } });
+    return response.data;
+  },
+  getTechnical: async (ticker, market = 'NSE', period = '1 Year') => {
+    const response = await api.get('/agents/technical', { params: { ticker, market, period } });
+    return response.data;
+  },
+  getNews: async (ticker, market = 'NSE', period = '1 Year') => {
+    const response = await api.get('/agents/news', { params: { ticker, market, period } });
+    return response.data;
+  },
+  getRisk: async (ticker, market = 'NSE', period = '1 Year') => {
+    const response = await api.get('/agents/risk', { params: { ticker, market, period } });
+    return response.data;
+  },
+  runAll: async (ticker, market = 'NSE', period = '1 Year', taskId = null) => {
+    const response = await api.get('/agents/analyze-all', {
+      params: { ticker, market, period, task_id: taskId }
+    });
+    return response.data;
+  },
+};
+
+// Stock Data & Analytics Hub Service (Module 2)
+export const stockService = {
+  search: async (query, market = 'ALL', limit = 10) => {
+    const response = await api.get('/stocks/search', { params: { q: query, market, limit } });
+    return response.data;
+  },
+  getHistorical: async (ticker, period = '1y', market = null) => {
+    const response = await api.get(`/stocks/${ticker}/historical`, { params: { period, market } });
+    return response.data;
+  },
+  getProfile: async (ticker, market = null) => {
+    const response = await api.get(`/stocks/${ticker}/profile`, { params: { market } });
+    return response.data;
+  },
+  getFinancials: async (ticker, market = null) => {
+    const response = await api.get(`/stocks/${ticker}/financials`, { params: { market } });
     return response.data;
   },
 };
