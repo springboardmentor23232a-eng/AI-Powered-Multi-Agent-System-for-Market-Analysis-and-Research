@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.routers import auth, market, watchlist, preferences, research
+from app.routers import auth, market, watchlist, preferences, research, agents, stock_routes
 
 # Initialize FastAPI application
 app = FastAPI(
@@ -25,6 +25,8 @@ app.include_router(market.router, prefix="/api", tags=["Market Data (yfinance)"]
 app.include_router(watchlist.router, prefix="/api", tags=["Watchlist (Saved Stocks)"])
 app.include_router(preferences.router, prefix="/api", tags=["User Preferences"])
 app.include_router(research.router, prefix="/api", tags=["Research Tasks"])
+app.include_router(agents.router, prefix="/api", tags=["Specialized Agents (Module 2)"])
+app.include_router(stock_routes.router, prefix="/api", tags=["Stock Data & Analytics Hub (Module 2)"])
 
 @app.get("/", tags=["Health"])
 def root():
