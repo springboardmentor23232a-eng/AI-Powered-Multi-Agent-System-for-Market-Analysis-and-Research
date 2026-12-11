@@ -5,6 +5,7 @@ from fpdf import FPDF
 from langgraph.graph import END, START, StateGraph
 
 from .fundamentals import SOURCE, fundamental_findings, fundamental_report
+from .news_sentiment import analyze_news
 from .prices import price_history, technical_metrics
 from .technical import technical_analysis
 
@@ -29,6 +30,13 @@ def technical_node(state):
     technical = technical_analysis(company["ticker"], company["market"])
     return {"report": {**report, "technical": technical, "prices": {**prices, "period": state["period"],
                                            "metrics": technical_metrics(prices["bars"])}}}
+
+
+def news_node(state):
+    report = state["report"]
+    company = report["company"]
+    news = analyze_news(company["ticker"], state["market"] or company["market"])
+    return {"report": {**report, "news_sentiment": news}}
 
 
 def synthesis_node(state):
@@ -75,11 +83,13 @@ def synthesis_node(state):
 graph = StateGraph(ResearchState)
 graph.add_node("fundamentals", fundamental_node)
 graph.add_node("technical", technical_node)
+graph.add_node("news", news_node)
 graph.add_node("synthesis", synthesis_node)
 graph.add_edge(START, "fundamentals")
 graph.add_conditional_edges("fundamentals", lambda state: "technical" if state["report"] else END,
                             {"technical": "technical", END: END})
-graph.add_edge("technical", "synthesis")
+graph.add_edge("technical", "news")
+graph.add_edge("news", "synthesis")
 graph.add_edge("synthesis", END)
 workflow = graph.compile()
 
@@ -234,4 +244,25 @@ def report_pdf(report, title):
                 line(f"{label.replace('_', ' ')}: {value:,.2f}")
         for bar in report.get("prices", {}).get("bars", [])[-10:]:
             line(f"{bar['date']} | O {bar['open']} H {bar['high']} L {bar['low']} C {bar['close']} V {bar['volume']}")
+    news = report.get("news_sentiment")
+    if news:
+        heading("Module 5 - News and Sentiment Analysis")
+        line(f"Source: {news['source']} | Retrieved: {news.get('retrieved_at', 'Unavailable')}")
+        if news.get("reason"):
+            line(news["reason"])
+        official = news.get("official_announcements") or {}
+        for item in official.get("items", []):
+            line(f"Official filing | {item['published_at']} | {item['title']}")
+            line(item["summary"])
+            line(item["url"])
+        if official.get("reason"):
+            line(official["reason"])
+        event_types = {event["url"]: ", ".join(event["categories"]) for event in news.get("events", [])}
+        for item in news["items"]:
+            label = item["sentiment"] or "Unclassified"
+            line(f"{item['published_at']} | {item['publisher'] or 'Publisher unavailable'} | {label}")
+            line(item["title"])
+            if item["url"] in event_types:
+                line(f"Headline event: {event_types[item['url']]}")
+            line(item["url"])
     return bytes(pdf.output())

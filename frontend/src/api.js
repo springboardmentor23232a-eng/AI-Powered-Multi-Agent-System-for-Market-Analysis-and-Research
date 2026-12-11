@@ -98,6 +98,12 @@ export const api = {
     { signal }
   ),
 
+  getNewsSentiment: (ticker, market, signal) => request(
+    `/api/market/news/${encodeURIComponent(ticker)}?${new URLSearchParams({ market, include_official: false })}`, { signal }
+  ),
+  getOfficialDisclosures: (ticker, market, signal) => request(
+    `/api/market/disclosures/${encodeURIComponent(ticker)}?${new URLSearchParams({ market })}`, { signal }
+  ),
   getTechnical: (ticker, market, signal) => request(
     `/api/market/technical/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || "ALL")}`, { signal }
   ),
@@ -111,8 +117,11 @@ export const api = {
   placePaperOrder: (order) => request("/api/paper/orders", { method: "POST", body: JSON.stringify(order) }),
   downloadReport: (taskId) => request(`/api/research-tasks/${taskId}/pdf`, { download: true }),
 
-  searchMarket: (query, market = "ALL") =>
-    request(`/api/market/search?q=${encodeURIComponent(query)}&market=${encodeURIComponent(market)}`),
+  searchMarket: (query, market = "ALL", signal, preferCatalogExact = false) => {
+    const filters = new URLSearchParams({ q: query, market });
+    if (preferCatalogExact) filters.set("prefer_catalog_exact", "true");
+    return request(`/api/market/search?${filters}`, { signal });
+  },
   getHistoricalData: (ticker, market = "NSE", period = "1y", interval = "1d") =>
     request(
       `/api/market/historical/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market)}&period=${encodeURIComponent(period)}&interval=${encodeURIComponent(interval)}`

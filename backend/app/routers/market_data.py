@@ -29,6 +29,8 @@ from ..schemas import (
 )
 from ..services.fundamentals import FundamentalsUnavailable, catalog, fundamental_report
 from ..services.model_evaluation import model_metrics, technical_model_metrics
+from ..services.corporate_events import official_disclosures
+from ..services.news_sentiment import analyze_news
 from ..services.technical import technical_analysis
 from ..services.prices import WINDOWS, price_history, technical_metrics
 from ..services.yahoo_finance import (
@@ -76,6 +78,7 @@ def get_dataset_catalog(current_user: User = Depends(get_current_user)):
 def search_stocks(
     q: str = Query(default="", max_length=80, description="Company name or ticker symbol"),
     market: str = Query(default="ALL", description="Market filter: NSE, BSE, NASDAQ, NYSE, or ALL"),
+    prefer_catalog_exact: bool = False,
     current_user: User = Depends(get_current_user),
 ):
     """
@@ -87,6 +90,12 @@ def search_stocks(
             status_code=422,
             detail=f"Unsupported market '{market}'. Choose from NSE, BSE, NASDAQ, NYSE, or ALL.",
         )
+
+    if prefer_catalog_exact:
+        exact = [item for item in catalog(q, market_clean)
+                 if item["ticker"] == q.strip().upper() and item["market"] in MARKETS]
+        if exact:
+            return exact
 
     try:
         return yahoo_finance_service.search(q.strip(), market=market_clean) if q.strip() else []
@@ -442,3 +451,25 @@ def delete_recorded_market_data(
 @router.get("/technical/{ticker}")
 def get_technical_analysis(ticker: str, market: str = "ALL", current_user: User = Depends(get_current_user)):
     return technical_analysis(ticker.strip().upper(), market.strip().upper())
+
+
+@router.get("/news/{ticker}")
+def get_news_sentiment(
+    ticker: str, market: str = "ALL", include_official: bool = True,
+    current_user: User = Depends(get_current_user),
+):
+    ticker = ticker.strip().upper()
+    market = market.strip().upper()
+    if not 1 <= len(ticker) <= 30 or market not in MARKETS | {"ALL"}:
+        raise HTTPException(status_code=422, detail="Enter a valid ticker and market.")
+    return analyze_news(ticker, market, include_official=include_official)
+
+
+@router.get("/disclosures/{ticker}")
+def get_official_disclosures(ticker: str, market: str = "ALL", current_user: User = Depends(get_current_user)):
+    ticker = ticker.strip().upper()
+    market = market.strip().upper()
+    if not 1 <= len(ticker) <= 30 or market not in MARKETS | {"ALL"}:
+        raise HTTPException(status_code=422, detail="Enter a valid ticker and market.")
+    symbol = yahoo_finance_service.normalize_ticker(ticker, market)
+    return official_disclosures(symbol, market, datetime.now(timezone.utc).date())

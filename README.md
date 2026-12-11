@@ -89,3 +89,12 @@ docker compose up --build
 ```
 
 Compose starts PostgreSQL, the API and the frontend on the same localhost ports. Add local CSV files under `backend/data` to make them visible to the backend container. For API testing, import `postman/Dataset_Research.postman_collection.json`, set the collection password, register, then sign in. Keep the Postman cookie jar enabled for session and CSRF cookies.
+
+
+## Module 5 news and sentiment
+
+Open **News and Sentiment Analysis** and enter a ticker and exchange. The page displays recent Yahoo Finance headlines with publisher links and publication dates. The bundled Linear SVM uses Financial PhraseBank and classifies headline text as positive, negative or neutral. New reports save the retrieved items, labels and source metadata, so reopening a report preserves its news snapshot. The model's historical benchmark score does not establish its accuracy on current headlines.
+
+The training dataset is the [authors' Financial PhraseBank release](https://huggingface.co/datasets/takala/financial_phrasebank), listed as CC BY-NC-SA 3.0.
+
+Module 5 also highlights earnings, acquisitions and regulatory developments reported in news. These headline-based matches are separate from official disclosures. For automated U.S. Form 8-K summaries, set `SEC_EDGAR_USER_AGENT` in the backend environment to your project name and contact email, then restart the backend. Indian exchange disclosures are linked to the NSE/BSE portals. The app does not ingest them automatically.

@@ -21,7 +21,9 @@ def compile_jsonb(element, compiler, **kwargs):
 
 @pytest.fixture
 def database(monkeypatch):
-    from app.services import technical
+    from app.services import news_sentiment, technical
+
+    monkeypatch.setattr(news_sentiment, 'fetch_news', lambda symbol: [])
 
     def unavailable(*args):
         raise OSError("Offline market-data fixture")
@@ -454,3 +456,94 @@ def test_fundamental_inconsistencies_and_yoy_gaps():
     assert "FY2022 is missing" in joined
     assert "reported net margin" in joined
     assert "gross profit exceeds revenue" in joined
+
+
+def test_module5_news_and_saved_snapshot(database, monkeypatch):
+    from datetime import datetime, timezone
+    from app.models import SourceDocument
+    from app.services import news_sentiment
+
+    stamp = datetime.now(timezone.utc).isoformat()
+    item = {"title": "Quarterly earnings rose in the second quarter",
+            "canonicalUrl": {"url": "https://example.com/earnings"},
+            "provider": {"displayName": "Fixture publisher"}, "pubDate": stamp}
+    responses = [{"content": item}, {"content": item}, {"content": {**item, "title": "Malformed URL",
+                  "canonicalUrl": {"url": "javascript:alert(1)"}}}]
+    monkeypatch.setattr(news_sentiment, "fetch_news", lambda ticker: responses)
+    monkeypatch.setattr(fundamentals, "forecast_statements", lambda *args: {
+        "data_source": "Yahoo Finance via yfinance", "source_url": "https://example.com/financials",
+        "retrieval_timestamp": stamp, "raw_statements": {},
+    })
+    client = TestClient(app)
+    path = "/api/market/news/AAPL?market=NASDAQ"
+    assert client.get(path).status_code == 401
+    login(client, "module-five@example.com")
+    live = client.get(path).json()
+    assert live["status"] == "ready" and live["model"] == "Linear SVM"
+    assert len(live["items"]) == 1
+    assert live["events"][0]["categories"] == ["Earnings"]
+    assert live["items"][0]["sentiment"] in {"positive", "negative", "neutral"}
+    assert live["items"][0]["published_at"] == stamp
+
+    created = client.post("/api/research-tasks", json={
+        "ticker": "AAPL", "market": "NASDAQ", "company_name": "Apple Inc.",
+    }, headers={"X-CSRF-Token": client.cookies["csrf_token"]})
+    assert created.status_code == 201, created.text
+    task_url = "/api/research-tasks/" + created.json()["task_id"]
+    monkeypatch.setattr(news_sentiment, "fetch_news", lambda ticker: [])
+    saved = json.loads(client.get(task_url + "/report").json()["report_content"])
+    assert saved["news_sentiment"]["items"] == live["items"]
+    assert client.get(task_url + "/pdf").content.startswith(b"%PDF")
+    with Session(database) as session:
+        source = session.scalar(select(SourceDocument).where(SourceDocument.source_url == item["canonicalUrl"]["url"]))
+        assert source.document_metadata["published_at"] == stamp
+
+
+def test_official_disclosure_categories():
+    from datetime import date
+    from app.services.corporate_events import parse_disclosures
+
+    recent = {
+        "form": ["8-K", "8-K", "8-K", "10-K"],
+        "filingDate": ["2026-12-09", "2026-12-08", "2026-12-07", "2026-12-06"],
+        "items": ["2.02", "1.01,2.01", "3.01", "2.02"],
+        "accessionNumber": ["0000000001-26-000001"] * 4,
+        "primaryDocument": ["report.htm"] * 4,
+    }
+    result = parse_disclosures(recent, 1, date(2026, 12, 10))
+    assert [row["categories"] for row in result] == [
+        ["Earnings"], ["Material agreement", "Acquisition or disposition"],
+        ["Regulatory or listing development"],
+    ]
+    assert all(row["verification"] == "official_filing" and row["url"].startswith("https://www.sec.gov/Archives/") for row in result)
+
+
+def test_google_callback_can_open_news(database, monkeypatch):
+    from types import SimpleNamespace
+    from authlib.integrations.base_client.errors import OAuthError
+    from app.routers import auth
+    from app.services import news_sentiment
+
+    async def verified_identity(request):
+        return {"userinfo": {"sub": "verified-test-subject", "email": "oauth-news@example.com",
+                             "email_verified": True, "name": "News Analyst"}}
+
+    monkeypatch.setattr(auth, "oauth", SimpleNamespace(google=SimpleNamespace(
+        authorize_access_token=verified_identity,
+    )))
+    monkeypatch.setattr(news_sentiment, "fetch_news", lambda ticker: [])
+    client = TestClient(app, base_url="http://localhost:8000")
+    url = "/api/auth/google/callback"
+    assert client.get(url, follow_redirects=False).status_code == 303
+    assert client.get("/api/auth/me").json()["email"] == "oauth-news@example.com"
+    response = client.get("/api/market/news/NVDA?market=NASDAQ&include_official=false")
+    assert response.status_code == 200
+    assert response.json()["ticker"] == "NVDA"
+    lookup = client.get("/api/market/search?q=NVDA&market=NASDAQ&prefer_catalog_exact=true").json()
+    assert len(lookup) == 1 and lookup[0]["ticker"] == "NVDA"
+
+    async def cancelled(request):
+        raise OAuthError(error="access_denied")
+
+    monkeypatch.setattr(auth.oauth.google, "authorize_access_token", cancelled)
+    assert client.get(url, follow_redirects=False).headers["location"].endswith("auth_error=google_cancelled")

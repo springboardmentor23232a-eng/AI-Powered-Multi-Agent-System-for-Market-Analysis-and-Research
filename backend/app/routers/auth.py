@@ -2,6 +2,7 @@
 import logging
 from uuid import UUID
 
+from authlib.integrations.base_client.errors import OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
@@ -166,22 +167,20 @@ def login(
 # GOOGLE LOGIN
 # --------------------------------------------------
 
+def google_error_redirect(reason: str):
+    return RedirectResponse(f"{settings.frontend_origin.rstrip('/')}/?auth_error={reason}", status_code=303)
+
+
 @router.get("/google/login")
 async def google_login(request: Request):
+    if not settings.google_client_id or not settings.google_client_secret:
+        return google_error_redirect("google_not_configured")
 
-    if (
-        not settings.google_client_id
-        or not settings.google_client_secret
-    ):
-        raise HTTPException(
-            status_code=503,
-            detail="Google sign-in is not configured on the backend."
-        )
-
-    return await oauth.google.authorize_redirect(
-        request,
-        settings.google_redirect_uri
-    )
+    try:
+        return await oauth.google.authorize_redirect(request, settings.google_redirect_uri)
+    except Exception:
+        logger.exception("Could not start Google sign-in")
+        return google_error_redirect("google_unavailable")
 
 
 # --------------------------------------------------
@@ -289,17 +288,18 @@ async def google_callback(
 
         return response
 
+    except OAuthError as error:
+        db.rollback()
+        if error.error == "access_denied":
+            return google_error_redirect("google_cancelled")
+        if error.error == "mismatching_state":
+            return google_error_redirect("google_session_expired")
+        logger.warning("Google rejected sign-in: %s", error.error)
+        return google_error_redirect("google_signin_failed")
     except Exception:
         db.rollback()
-
-        logger.exception(
-            "Google sign-in callback failed"
-        )
-
-        return RedirectResponse(
-            f"{settings.frontend_origin}/?auth_error=google_signin_failed",
-            status_code=303
-        )
+        logger.exception("Google sign-in callback failed")
+        return google_error_redirect("google_signin_failed")
 
 
 # --------------------------------------------------

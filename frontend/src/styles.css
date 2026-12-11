@@ -670,3 +670,14 @@ td strong { display: block; color: #e6edf5; font-size: 11px; }
 .scenario-day1-row td { background: #163038; color: #dff8ee; font-weight: 600; }
 .report-module-block { display: grid; gap: 16px; }
 .report-module-header h2 { margin: 4px 0 0; font: 750 22px Manrope, sans-serif; }
+
+.news-sentiment-list { margin: 14px 0 0; padding: 0; list-style: none; }
+.news-sentiment-list li { display: flex; align-items: start; justify-content: space-between; gap: 16px; border-top: 1px solid #294052; padding: 14px 0; }
+.news-sentiment-list a { color: #b4ecd9; font-weight: 650; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.news-sentiment-list p { margin: 5px 0 0; }
+.news-sentiment-label { display: inline-block; border: 1px solid #486172; border-radius: 7px; padding: 3px 8px; font-size: .85rem; text-transform: capitalize; }
+.news-sentiment-label.positive { color: #a1eacc; }
+.news-sentiment-label.negative { color: #f6b4bc; }
+@media (max-width: 520px) {
+  .news-sentiment-list li { flex-direction: column; gap: 7px; }
+}

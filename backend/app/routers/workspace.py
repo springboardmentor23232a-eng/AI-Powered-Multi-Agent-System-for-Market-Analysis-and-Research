@@ -221,6 +221,25 @@ def save_analysis(task, analysis):
     task.agent_results.append(AgentResult(
         result_id=uuid4(), agent_name="Risk Assessment", result={"flags": analysis["risk"]}, status="Completed",
     ))
+    module5 = analysis["news_sentiment"]
+    task.agent_results.append(AgentResult(
+        result_id=uuid4(), agent_name="News and Sentiment Analysis", result=module5,
+        status="Completed" if module5["status"] in {"ready", "empty"} else "Unavailable",
+    ))
+    for item in module5.get("official_announcements", {}).get("items", []):
+        task.source_documents.append(SourceDocument(
+            document_id=uuid4(), source_name=item["publisher"], source_url=item["url"],
+            document_metadata={"data_type": "Official announcement (Module 5)", "published_at": item["published_at"]},
+        ))
+    for item in module5["items"]:
+        task.source_documents.append(SourceDocument(
+            document_id=uuid4(), source_name=item["publisher"] or module5["source"],
+            source_url=item["url"], document_metadata={
+                "data_type": "News headline (Module 5)",
+                "published_at": item["published_at"],
+                "retrieval_timestamp": module5["retrieved_at"],
+            },
+        ))
     sources = [(company.get("data_source", SOURCE), "Annual statements")]
     if analysis["prices"]["bars"]:
         sources.append((PRICE_SOURCE, "Daily OHLCV"))

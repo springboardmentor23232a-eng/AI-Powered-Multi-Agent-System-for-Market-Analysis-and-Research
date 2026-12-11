@@ -1,3 +1,4 @@
+import { NewsSentimentPage, NewsSentimentResults } from "./NewsSentiment";
 import { LandingPage } from "./LandingPage";
 import { TechnicalAnalysis, TechnicalAnalysisPage } from "./TechnicalAnalysis";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -121,9 +122,17 @@ const loadWorkspace = useCallback(async () => {
 
   useEffect(() => {
     const callback = new URL(window.location.href);
-    if (callback.searchParams.get("auth_error") === "google_signin_failed") {
+    const googleError = callback.searchParams.get("auth_error");
+    const googleMessages = {
+      google_not_configured: "Google sign-in is not configured on the backend.",
+      google_unavailable: "The backend could not start Google sign-in. Try again shortly.",
+      google_cancelled: "Google sign-in was cancelled.",
+      google_session_expired: "This Google sign-in attempt expired. Start again from http://localhost:5173.",
+      google_signin_failed: "Google sign-in could not be completed. Try again or use email sign-in.",
+    };
+    if (googleError && Object.hasOwn(googleMessages, googleError)) {
       setShowAuth(true);
-      setError("Google sign-in failed. Please try again.");
+      setError(googleMessages[googleError]);
       callback.searchParams.delete("auth_error");
       window.history.replaceState(null, "", callback);
     }
@@ -404,6 +413,7 @@ async function handleLogin(event) {
     ["market", "Market Data", "📈"],
     ["fundamentals", "Fundamental Analysis", "▥"],
     ["technical", "Technical Analysis", "∿"],
+    ["news", "News and Sentiment Analysis", "▤"],
     ["history", "Research history", "◷"],
     ["sources", "Data sources", "▤"],
     ["paper", "Paper trading", "⇄"],
@@ -498,6 +508,8 @@ async function handleLogin(event) {
             onStartResearch={startResearch}
           />
         )}
+
+        {activePage === "news" && <NewsSentimentPage onStartResearch={startResearch} />}
 
         {activePage === "technical" && (
           <TechnicalAnalysisPage
@@ -608,6 +620,13 @@ function SavedResearchReport({ report, onClose }) {
             loadOnOpen={false}
             reportCreatedAt={report.created_at}
           />
+        </section>
+        <section className="dataset-section report-module-block" aria-label="Saved News and Sentiment Analysis">
+          <div className="report-module-header">
+            <span className="kicker">MODULE 5</span>
+            <h2>News and Sentiment Analysis</h2>
+          </div>
+          <NewsSentimentResults data={analysis.news_sentiment} />
         </section>
       </> : (
         <p className="report-body">{report.report_content || "No report content available."}</p>
