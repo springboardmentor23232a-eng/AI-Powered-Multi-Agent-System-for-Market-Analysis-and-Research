@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Depends, Query
+from app.core.cache import market_cache
 from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.stock import (
@@ -14,7 +16,7 @@ from app.services.stock_service import (
     get_historical_ohlcv,
     get_financial_statements,
 )
-from app.services.fundamental_service import run_fundamental_analysis
+from app.agents.fundamental_analysis.agent import run_fundamental_analysis
 
 router = APIRouter(
     prefix="/stocks",
@@ -79,6 +81,13 @@ def get_stock_fundamental(
     Analyzes revenue/earnings, profitability, debt/stability, valuation ratios,
     historical trends, peer comparison, and data integrity.
     """
-    overview = get_company_overview(ticker=ticker)
-    financials = get_financial_statements(ticker=ticker)
-    return run_fundamental_analysis(ticker=ticker, financials=financials, overview=overview)
+    def _compute():
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            ov_fut = pool.submit(get_company_overview, ticker=ticker)
+            fin_fut = pool.submit(get_financial_statements, ticker=ticker)
+            overview = ov_fut.result(timeout=25.0)
+            financials = fin_fut.result(timeout=25.0)
+        return run_fundamental_analysis(ticker=ticker, financials=financials, overview=overview)
+
+    clean_key = ticker.strip().upper()
+    return market_cache.get_or_compute(f"fundamental:{clean_key}", 300.0, _compute)

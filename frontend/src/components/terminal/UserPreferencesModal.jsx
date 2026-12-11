@@ -44,23 +44,23 @@ export default function UserPreferencesModal({
         isModal ? 'max-w-2xl w-full mx-auto shadow-2xl' : ''
       }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-300/70">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-950/70 to-red-950/40 border border-rose-500/30 text-rose-400 shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl neu-inset text-blue-600 shrink-0">
             <Sliders className="h-4 w-4" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-white tracking-tight uppercase">
+              <h2 className="text-sm font-bold text-slate-900 tracking-tight uppercase">
                 User Preferences: Market & Analysis Period
               </h2>
-              <span className="text-[10px] font-mono font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+              <span className="text-xs font-mono font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
                 PostgreSQL Persisted
               </span>
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               Configure your target exchange and historical timeframe. Stored persistently for{' '}
-              <span className="text-zinc-200 font-mono">{userEmail || 'authenticated user'}</span>.
+              <span className="text-slate-900 font-mono font-semibold">{userEmail || 'authenticated user'}</span>.
             </p>
           </div>
         </div>

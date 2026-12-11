@@ -16,7 +16,7 @@
  * - Supports future-agent extensibility via agentRegistry configuration with zero rewrite.
  */
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import {
   ArrowLeft,
   Bookmark,
@@ -29,9 +29,9 @@ import TerminalOverviewWorkspace from './TerminalOverviewWorkspace';
 import AgentTeaserCard from './AgentTeaserCard';
 import WatchlistSection from '../watchlist/WatchlistSection';
 import ResearchHistorySection from '../research/ResearchHistorySection';
-import FundamentalAnalysisView from '../research/FundamentalAnalysisView';
-import FinancialStatementsView from '../research/FinancialStatementsView';
-import DatasetValidationDashboard from '../dataset/DatasetValidationDashboard';
+import FundamentalAnalysisView from '../../agents/fundamentalAnalysis/FundamentalAnalysisView';
+import FinancialStatementsView from '../../agents/fundamentalAnalysis/FinancialStatementsView';
+import DatasetValidationDashboard from '../../agents/datasetValidation/DatasetValidationDashboard';
 import {
   getAgentById,
   hasValidComponent,
@@ -189,8 +189,10 @@ export default function WorkspaceViewSwitcher({
           error={watchlistError}
           success={watchlistSuccess}
           onSelect={onSelectStockFromWatchlist}
+          onAdd={onAddToWatchlist}
           onRemove={onRemoveFromWatchlist}
           actionLoadingId={actionLoadingId}
+          userKey={user?.user_id || user?.email}
         />
       </div>
     );
@@ -319,26 +321,26 @@ export default function WorkspaceViewSwitcher({
     if (agent.id === 'dataset-validation-agent') {
       return (
         <div className="space-y-4 max-w-7xl mx-auto py-1">
-          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-300/70">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => onSelectWorkspace('overview')}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors"
+                className="btn-secondary p-2 rounded-xl"
                 title="Return to Terminal Overview"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 text-slate-700" />
               </button>
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl neu-inset text-blue-600">
                   <Database className="h-4 w-4" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h1 className="text-sm font-bold text-white tracking-tight">
+                    <h1 className="text-base font-bold text-slate-900 tracking-tight">
                       {agent.name}
                     </h1>
-                    <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-teal-50 text-teal-700 border border-teal-200">
                       ACTIVE
                     </span>
                   </div>
@@ -364,28 +366,36 @@ export default function WorkspaceViewSwitcher({
     }
 
     // C. Generic Active Agent Resolver (For Future Agents with registered component)
-    if (hasValidComponent(agent) && typeof agent.component === 'function') {
+    if (hasValidComponent(agent)) {
       const AgentComponent = agent.component;
       return (
         <div className="space-y-4 max-w-7xl mx-auto py-1">
-          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.06]">
+          <div className="flex items-center justify-between pb-2.5 border-b border-slate-800/80">
             <button
               type="button"
               onClick={() => onSelectWorkspace('overview')}
-              className="flex items-center gap-2 text-xs font-mono text-zinc-400 hover:text-white transition-colors"
+              className="flex items-center gap-2 text-xs font-mono text-slate-400 hover:text-white transition-colors"
             >
-              <ArrowLeft className="h-4 w-4 text-rose-500" />
+              <ArrowLeft className="h-4 w-4 text-cyan-400" />
               <span>Back to Overview</span>
             </button>
-            <span className="text-xs font-mono text-rose-400">{agent.name}</span>
+            <span className="text-xs font-mono text-cyan-300">{agent.name}</span>
           </div>
-          <AgentComponent
-            ticker={currentTicker}
-            overview={overview}
-            history={history}
-            period={period}
-            fundamental={fundamental}
-          />
+          <Suspense
+            fallback={
+              <div className="glass-card p-8 text-center text-xs font-mono text-slate-400">
+                Loading {agent.name}...
+              </div>
+            }
+          >
+            <AgentComponent
+              ticker={currentTicker}
+              overview={overview}
+              history={history}
+              period={period}
+              fundamental={fundamental}
+            />
+          </Suspense>
         </div>
       );
     }

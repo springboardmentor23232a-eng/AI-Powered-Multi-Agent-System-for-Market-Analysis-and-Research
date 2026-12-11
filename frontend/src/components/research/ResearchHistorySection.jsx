@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import Spinner from '../ui/Spinner';
 import AlertBanner from '../ui/AlertBanner';
+import PDFExportButton from '../ui/PDFExportButton';
 
 /**
  * ResearchHistorySection
@@ -43,16 +44,45 @@ export default function ResearchHistorySection({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onRefresh}
+        <div className="flex items-center gap-2">
+          <PDFExportButton
+            disabled={history.length === 0}
+            buildReport={() => ({
+              title: 'Research Archive & Task History Report',
+              sectionName: 'Module 1 — Research History',
+              ticker: 'ARCHIVE',
+              kpis: [
+                { label: 'Total Executed Tasks', value: history.length },
+                { label: 'Completed Tasks', value: history.filter((t) => t.status === 'Completed').length },
+              ],
+              sections: [
+                {
+                  heading: 'Executed Research Tasks',
+                  columns: ['Task ID', 'Ticker', 'Company', 'Market', 'Period', 'Status', 'Created'],
+                  rows: history.map((t) => [
+                    t.task_id,
+                    t.ticker,
+                    t.company_name || t.ticker,
+                    t.market || 'N/A',
+                    t.requested_period || 'N/A',
+                    t.status || 'N/A',
+                    t.created_at ? new Date(t.created_at).toLocaleDateString() : 'N/A',
+                  ]),
+                },
+              ],
+            })}
+          />
+          <button
+            type="button"
+            onClick={onRefresh}
           disabled={loading}
           className="btn-secondary py-1 px-2.5 text-[11px]"
           title="Refresh history"
         >
-          <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin text-rose-400' : 'text-zinc-400'}`} />
+          <RefreshCw className={`h-3 w-3 ${loading ? 'animate-spin text-blue-600' : 'text-slate-600'}`} />
           <span className="hidden sm:inline">Refresh</span>
         </button>
+        </div>
       </div>
 
       {error && <AlertBanner message={error} variant="error" />}

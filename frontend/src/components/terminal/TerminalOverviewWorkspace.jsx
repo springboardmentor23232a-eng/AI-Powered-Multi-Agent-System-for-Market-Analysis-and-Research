@@ -7,7 +7,6 @@
  * - Multi-Agent Ecosystem Quick Access Ribbon
  * - 4-Card Bento KPI Grid with embedded SVG sparklines (MarketSnapshotBento)
  * - Large interactive SVG Stock Performance Chart & Volume bars (StockPerformanceChart)
- * - Research Intelligence & Pipeline Health panel with circular data integrity gauge (TelemetryHealthPanel)
  * - Verified OHLCV trading candles table (CandlesTable)
  * - Dual Intelligence Workspace: Recent Research Activity & Saved Stocks Watchlist
  */
@@ -17,19 +16,18 @@ import {
   TrendingUp,
   Bookmark,
   Database,
-  Layers,
   Sparkles,
+  Building2,
 } from 'lucide-react';
 import MarketSnapshotBento from '../market/MarketSnapshotBento';
 import StockPerformanceChart, { ChartErrorBoundary } from '../market/StockPerformanceChart';
-import TelemetryHealthPanel from '../market/TelemetryHealthPanel';
 import CandlesTable from '../market/CandlesTable';
 import ResearchHistorySection from '../research/ResearchHistorySection';
 import WatchlistSection from '../watchlist/WatchlistSection';
+import PDFExportButton from '../ui/PDFExportButton';
 import UserPreferencesModal from './UserPreferencesModal';
 import AlertBanner from '../ui/AlertBanner';
 import Spinner from '../ui/Spinner';
-import { AGENT_REGISTRY } from '../../config/agentRegistry';
 
 export default function TerminalOverviewWorkspace({
   overview,
@@ -78,8 +76,9 @@ export default function TerminalOverviewWorkspace({
   const currentCompany = overview?.company_name || activeStock?.company_name || selectedStock?.company_name || currentTicker;
   const currency = overview?.currency || 'USD';
 
-  const isAlreadyInWatchlist = watchlist.some(
-    (w) => w.ticker?.toUpperCase() === currentTicker?.toUpperCase()
+  const isAlreadyInWatchlist = Boolean(
+    currentTicker &&
+      watchlist.some((w) => w.ticker?.toUpperCase() === currentTicker.toUpperCase())
   );
 
   return (
@@ -95,11 +94,11 @@ export default function TerminalOverviewWorkspace({
 
       {/* ── Research Execution Loading State ── */}
       {loading && (
-        <div className="flex items-center justify-center p-6 glass-card border border-rose-500/30 bg-[#0d0d14]/90 rounded-2xl shadow-xl">
+        <div className="neu-card flex items-center justify-center p-6">
           <div className="flex items-center gap-3">
-            <Spinner className="h-5 w-5 text-rose-500" />
-            <p className="text-xs font-mono text-zinc-300">
-              Executing multi-agent research pipeline for <span className="text-white font-bold">{currentTicker || 'target'}</span>…
+            <Spinner className="h-5 w-5 text-blue-600" />
+            <p className="text-xs font-mono text-slate-600">
+              Executing multi-agent research pipeline for <span className="text-slate-900 font-bold">{currentTicker || 'target'}</span>…
             </p>
           </div>
         </div>
@@ -107,24 +106,24 @@ export default function TerminalOverviewWorkspace({
 
       {/* ── Active Stock Hero Bar & Agent Action Triggers ── */}
       {currentTicker ? (
-        <div className="glass-card p-4 sm:p-5 rounded-2xl border border-white/[0.08] bg-[#0c0c14]/90 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-xl">
+        <div className="neu-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600/30 to-red-700/20 border border-rose-500/30 text-rose-400 font-bold shrink-0 shadow-sm font-mono text-base">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl neu-inset text-blue-600 font-bold shrink-0 font-mono text-base">
               {currentTicker.slice(0, 2)}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-mono text-base font-extrabold text-white tracking-tight">
+                <span className="font-mono text-base font-extrabold text-slate-900 tracking-tight">
                   {currentTicker}
                 </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white/[0.05] text-zinc-300 border border-white/[0.08]">
+                <span className="px-2 py-0.5 rounded-lg text-[10px] font-mono font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                   {overview?.market || activeStock?.market || selectedStock?.market || 'NSE'}
                 </span>
-                <span className="text-[10px] font-mono text-zinc-500">
+                <span className="text-[10px] font-mono text-slate-500">
                   {currency}
                 </span>
               </div>
-              <p className="text-xs text-zinc-400 truncate max-w-md pt-0.5" title={currentCompany}>
+              <p className="text-xs text-slate-500 truncate max-w-md pt-0.5" title={currentCompany}>
                 {currentCompany}
               </p>
             </div>
@@ -134,7 +133,7 @@ export default function TerminalOverviewWorkspace({
           <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap justify-between lg:justify-end">
             {overview?.current_price !== undefined && (
               <div className="text-right pr-2">
-                <div className="text-lg font-mono font-extrabold text-white">
+                <div className="text-lg font-mono font-extrabold text-slate-900">
                   {currency === 'INR' ? '₹' : '$'}
                   {Number(overview.current_price).toLocaleString(undefined, {
                     minimumFractionDigits: 2,
@@ -157,22 +156,22 @@ export default function TerminalOverviewWorkspace({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onAddToWatchlist(activeStock || selectedStock || { ticker: currentTicker, company_name: currentCompany })}
+                onClick={() => onAddToWatchlist(currentTicker)}
                 disabled={addingWatchlist || isAlreadyInWatchlist}
                 className={`px-3 py-2 rounded-xl text-xs font-medium border transition-all flex items-center gap-1.5 ${
                   isAlreadyInWatchlist
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                    : 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border-white/[0.08]'
+                    ? 'bg-teal-50 text-teal-700 border-teal-200'
+                    : 'btn-secondary py-2 px-3'
                 }`}
                 title={isAlreadyInWatchlist ? 'Saved in Watchlist' : 'Add to Watchlist'}
               >
                 {addingWatchlist ? (
                   <Spinner className="h-3.5 w-3.5" />
                 ) : (
-                  <Bookmark className="h-3.5 w-3.5 text-rose-500" />
+                  <Bookmark className={`h-3.5 w-3.5 ${isAlreadyInWatchlist ? 'text-teal-600 fill-teal-600' : 'text-blue-600'}`} />
                 )}
                 <span className="hidden sm:inline">
-                  {isAlreadyInWatchlist ? 'In Watchlist' : 'Watchlist'}
+                  {addingWatchlist ? 'Saving...' : isAlreadyInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
                 </span>
               </button>
 
@@ -189,26 +188,71 @@ export default function TerminalOverviewWorkspace({
               <button
                 type="button"
                 onClick={() => onSelectWorkspace('dataset-validation-agent')}
-                className="px-3 py-2 rounded-xl text-xs font-medium text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] transition-all flex items-center gap-1.5"
+                className="btn-secondary py-2 px-3 text-xs flex items-center gap-1.5"
                 title="Launch Dataset Validation Agent"
               >
-                <Database className="h-3.5 w-3.5 text-emerald-400" />
+                <Database className="h-3.5 w-3.5 text-teal-600" />
                 <span>Validation</span>
               </button>
+
+              <PDFExportButton
+                disabled={!overview}
+                buildReport={() => ({
+                  title: 'Terminal Overview & Market Research Report',
+                  sectionName: 'Terminal Overview',
+                  ticker: currentTicker,
+                  companyName: currentCompany,
+                  exchange: overview?.exchange || overview?.market || market,
+                  period,
+                  dataSource: history?.data_source || overview?.data_source || 'Market API',
+                  executiveSummary: overview?.business_summary || '',
+                  kpis: [
+                    { label: 'Current Price', value: overview?.current_price !== undefined ? `${currency} ${overview.current_price}` : 'Unavailable' },
+                    { label: 'Previous Close', value: overview?.previous_close ?? 'Unavailable' },
+                    { label: 'Market Cap', value: overview?.market_cap ? Number(overview.market_cap).toLocaleString() : 'Unavailable' },
+                    { label: 'P/E Ratio', value: overview?.pe_ratio ?? 'Unavailable' },
+                    { label: '52W High / Low', value: `${overview?.week_52_high ?? 'N/A'} / ${overview?.week_52_low ?? 'N/A'}` },
+                    { label: 'Dividend Yield', value: overview?.dividend_yield !== undefined && overview?.dividend_yield !== null ? `${(Number(overview.dividend_yield) * 100).toFixed(2)}%` : 'Unavailable' },
+                    { label: 'Volume / Avg Volume', value: `${overview?.volume ? Number(overview.volume).toLocaleString() : 'N/A'} / ${overview?.average_volume ? Number(overview.average_volume).toLocaleString() : 'N/A'}` },
+                    { label: 'Sector / Industry', value: `${overview?.sector || 'N/A'} / ${overview?.industry || 'N/A'}` },
+                  ],
+                  chartSelectors: [{ selector: '#chart-section svg', title: `${currentTicker} Price & Volume Chart (${period})` }],
+                  sections: [
+                    {
+                      heading: `Recent Historical OHLCV Records (${Math.min(normalizedCandles.length, 30)} of ${normalizedCandles.length} days)`,
+                      columns: ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'],
+                      rows: normalizedCandles.slice(-30).reverse().map((c) => [
+                        c.date,
+                        c.open !== null && c.open !== undefined ? Number(c.open).toFixed(2) : 'Unavailable',
+                        c.high !== null && c.high !== undefined ? Number(c.high).toFixed(2) : 'Unavailable',
+                        c.low !== null && c.low !== undefined ? Number(c.low).toFixed(2) : 'Unavailable',
+                        c.close !== null && c.close !== undefined ? Number(c.close).toFixed(2) : 'Unavailable',
+                        c.volume !== null && c.volume !== undefined ? Number(c.volume).toLocaleString() : 'Unavailable',
+                      ]),
+                      emptyNote: 'Historical candle records unavailable for this period.',
+                    },
+                    ...(watchlist.length > 0 ? [{
+                      heading: `User Watchlist Summary (${watchlist.length} stocks)`,
+                      columns: ['Ticker', 'Company', 'Exchange'],
+                      rows: watchlist.map((w) => [w.ticker, w.company_name || w.ticker, w.exchange || 'N/A']),
+                    }] : []),
+                  ],
+                })}
+              />
             </div>
           </div>
         </div>
       ) : (
-        <div className="glass-card p-4 rounded-xl border border-white/[0.06] bg-[#0c0c14]/70 flex items-center justify-between gap-4">
+        <div className="neu-card p-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.04] text-rose-500">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl neu-inset text-blue-600">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs font-bold text-white">
+              <p className="text-xs font-bold text-slate-900">
                 Terminal Ready • Select or search any ticker above to initiate research
               </p>
-              <p className="text-[11px] text-zinc-400 font-mono">
+              <p className="text-[11px] text-slate-500 font-mono">
                 Suggested benchmarks: INFY.NS, TCS.NS, AAPL, MSFT, NVDA, RELIANCE.NS
               </p>
             </div>
@@ -216,56 +260,82 @@ export default function TerminalOverviewWorkspace({
         </div>
       )}
 
-      {/* ── Multi-Agent Ecosystem Status Ribbon ── */}
-      <div className="glass-card p-3.5 rounded-xl border border-white/[0.06] bg-[#09090e]/90">
-        <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/[0.04]">
-          <div className="flex items-center gap-2">
-            <Layers className="h-3.5 w-3.5 text-rose-500" />
-            <span className="text-[10px] font-mono uppercase font-bold text-zinc-400 tracking-wider">
-              Autonomous Agent Fleet (7 Specialized Agents)
-            </span>
-          </div>
-          <span className="text-[9px] font-mono text-zinc-500">
-            Click any agent to launch dedicated workspace
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
-          {AGENT_REGISTRY.map((ag) => {
-            const isLive = ag.status === 'active';
-            return (
-              <button
-                key={ag.id}
-                type="button"
-                onClick={() => onSelectWorkspace(ag.id)}
-                className="p-2 rounded-lg bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.04] hover:border-white/[0.08] text-left transition-all group"
-                title={`${ag.name}: ${ag.description}`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-[9px] font-mono text-zinc-500 uppercase">{ag.module}</span>
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      isLive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400/70'
-                    }`}
-                  />
-                </div>
-                <p className="text-[11px] font-semibold text-zinc-300 group-hover:text-white truncate">
-                  {ag.shortName}
-                </p>
-                <span
-                  className={`text-[8px] font-mono uppercase font-semibold ${
-                    isLive ? 'text-emerald-400' : 'text-amber-400/80'
-                  }`}
-                >
-                  {isLive ? 'Active' : 'Planned'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      {/* ── Primary Full-Width Stock Chart (Most Prominent Dashboard Element) ── */}
+      <div id="chart-section" className="w-full">
+        <ChartErrorBoundary>
+          <StockPerformanceChart
+            history={history}
+            period={period}
+            onPeriodChange={onPeriodChange}
+            currency={currency}
+            loading={loading}
+            error={error}
+          />
+        </ChartErrorBoundary>
       </div>
 
-      {/* ── Section: User Preferences (Market & Analysis Period - Task 6) ── */}
+      {/* ── Compact Company Overview & Financial KPIs ── */}
+      {overview && (
+        <section className="neu-card p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-300/70 pb-2.5">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-blue-600" />
+              <h3 className="text-sm font-bold text-slate-900">Company Overview</h3>
+            </div>
+            <span className="text-xs font-mono text-slate-600">
+              {overview.sector || 'Equity'} {overview.industry ? `• ${overview.industry}` : ''}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="neu-inset p-3">
+              <span className="text-xs text-slate-600 block">Market Cap</span>
+              <span className="text-sm font-bold font-mono text-slate-900">
+                {overview.market_cap ? Number(overview.market_cap).toLocaleString() : 'N/A'}
+              </span>
+            </div>
+            <div className="neu-inset p-3">
+              <span className="text-xs text-slate-600 block">P/E Ratio</span>
+              <span className="text-sm font-bold font-mono text-slate-900">
+                {overview.pe_ratio !== undefined && overview.pe_ratio !== null ? Number(overview.pe_ratio).toFixed(2) : 'N/A'}
+              </span>
+            </div>
+            <div className="neu-inset p-3">
+              <span className="text-xs text-slate-600 block">52W High</span>
+              <span className="text-sm font-bold font-mono text-teal-700">
+                {overview.week_52_high !== undefined && overview.week_52_high !== null ? Number(overview.week_52_high).toFixed(2) : 'N/A'}
+              </span>
+            </div>
+            <div className="neu-inset p-3">
+              <span className="text-xs text-slate-600 block">52W Low</span>
+              <span className="text-sm font-bold font-mono text-red-600">
+                {overview.week_52_low !== undefined && overview.week_52_low !== null ? Number(overview.week_52_low).toFixed(2) : 'N/A'}
+              </span>
+            </div>
+            <div className="neu-inset p-3">
+              <span className="text-xs text-slate-600 block">Div. Yield</span>
+              <span className="text-sm font-bold font-mono text-slate-900">
+                {overview.dividend_yield !== undefined && overview.dividend_yield !== null ? `${(Number(overview.dividend_yield) * 100).toFixed(2)}%` : 'N/A'}
+              </span>
+            </div>
+            <div className="neu-inset p-3">
+              <span className="text-xs text-slate-600 block">Avg Volume</span>
+              <span className="text-sm font-bold font-mono text-slate-900">
+                {overview.average_volume ? Number(overview.average_volume).toLocaleString() : 'N/A'}
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── Market Snapshot Bento Grid (with Mini Sparklines) ── */}
+      <MarketSnapshotBento
+        overview={overview}
+        recentCloses={normalizedCandles.slice(-20).map((c) => c.close).filter((v) => typeof v === 'number')}
+        recentVolumes={normalizedCandles.slice(-20).map((c) => c.volume).filter((v) => typeof v === 'number')}
+        currency={currency}
+      />
+
+      {/* ── User Preferences (Market & Analysis Period) ── */}
       <UserPreferencesModal
         market={market}
         setMarket={setMarket}
@@ -282,33 +352,6 @@ export default function TerminalOverviewWorkspace({
         onResetPreferences={onResetPreferences}
         userEmail={user?.email}
       />
-
-      {/* ── Row 1: Market Snapshot Bento Grid ── */}
-      <MarketSnapshotBento
-        overview={overview}
-        currency={currency}
-      />
-
-      {/* ── Row 2: Performance Chart & Pipeline Health ── */}
-      <div id="chart-section" className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <ChartErrorBoundary>
-            <StockPerformanceChart
-              history={history}
-              period={period}
-              onPeriodChange={onPeriodChange}
-              currency={currency}
-            />
-          </ChartErrorBoundary>
-        </div>
-
-        <div className="lg:col-span-1">
-          <TelemetryHealthPanel
-            validation={history?.validation}
-            overview={overview}
-          />
-        </div>
-      </div>
 
       {/* ── Expandable Trading Candles Table ── */}
       <CandlesTable
@@ -339,8 +382,10 @@ export default function TerminalOverviewWorkspace({
             error={watchlistError}
             success={watchlistSuccess}
             onSelect={onSelectStockFromWatchlist}
+            onAdd={onAddToWatchlist}
             onRemove={onRemoveFromWatchlist}
             actionLoadingId={actionLoadingId}
+            userKey={user?.user_id || user?.email}
           />
         </div>
       </div>

@@ -21,6 +21,8 @@ import {
   Command,
 } from 'lucide-react';
 import Spinner from '../ui/Spinner';
+import { StockSuggestionRow } from '../ui/CompanyAutocompleteInput';
+import { useCompanySearch } from '../../hooks/useCompanySearch';
 import {
   getAllPlatformWorkspaces,
   AGENT_REGISTRY,
@@ -54,13 +56,17 @@ export default function TerminalCommandBar({
   onSelectWorkspace = () => {},
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [searchResults, setSearchResults] = useState([]);
-  const [searching, setSearching] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const inputRef = useRef(null);
   const dropdownRef = useRef(null);
-  const searchSeqRef = useRef(0);
+
+  const {
+    results: searchResults,
+    searching,
+    searchError,
+    hasSearched,
+  } = useCompanySearch(searchQuery, { minLength: 2, debounceMs: 250, enabled: isOpen });
 
   const workspaces = useMemo(() => getAllPlatformWorkspaces(), []);
 
@@ -92,46 +98,6 @@ export default function TerminalCommandBar({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  // Debounced live stock search API call
-  useEffect(() => {
-    const cleanQuery = searchQuery.trim();
-    if (cleanQuery.length < 2) {
-      return;
-    }
-
-    const currentSeq = ++searchSeqRef.current;
-    const controller = new AbortController();
-
-    const timer = setTimeout(async () => {
-      setSearching(true);
-      try {
-        const res = await fetch(`/api/stocks/search?q=${encodeURIComponent(cleanQuery)}`, {
-          credentials: 'include',
-          signal: controller.signal,
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (currentSeq === searchSeqRef.current) {
-            setSearchResults(json.results || []);
-          }
-        }
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          // Ignore cancellation
-        }
-      } finally {
-        if (currentSeq === searchSeqRef.current) {
-          setSearching(false);
-        }
-      }
-    }, 250);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchQuery]);
 
   // Filter workspaces & agents based on search query
   const matchingWorkspaces = useMemo(() => {
@@ -230,38 +196,33 @@ export default function TerminalCommandBar({
   };
 
   return (
-    <div className="relative z-30 select-none">
+    <div className="relative z-40 select-none">
       {/* ── Top Bar Container ── */}
-      <div className="bg-[#0b0b11]/95 border-b border-white/[0.08] backdrop-blur-md px-4 py-2.5 flex flex-col md:flex-row items-center justify-between gap-3 shadow-md">
+      <div className="bg-[#eef2f7] border-b border-slate-200/80 px-4 py-3 flex flex-col md:flex-row items-center justify-between gap-3 shadow-[0_4px_14px_rgba(180,192,210,0.28)]">
         {/* Left: Global Command Search Input */}
         <form onSubmit={handleFormSubmit} className="relative flex-1 w-full min-w-0">
           <div className="relative flex items-center">
-            <Search className="absolute left-3.5 h-4 w-4 text-rose-500 shrink-0" />
+            <Search className="absolute left-3.5 h-4 w-4 text-blue-600 shrink-0" />
             <input
               ref={inputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => {
-                const val = e.target.value;
-                setSearchQuery(val);
+                setSearchQuery(e.target.value);
                 setIsOpen(true);
                 setSelectedIndex(0);
-                if (val.trim().length < 2) {
-                  setSearchResults([]);
-                  setSearching(false);
-                }
               }}
               onFocus={() => setIsOpen(true)}
               onKeyDown={handleKeyDown}
               placeholder="Search stocks (INFY.NS, Apple), or type /workspaces, /agents... (Ctrl+K)"
-              className="w-full bg-[#12121a] hover:bg-[#151520] focus:bg-[#151522] border border-white/[0.09] focus:border-rose-500/60 rounded-xl pl-10 pr-24 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none transition-all font-mono"
+              className="input-base pl-10 pr-24 py-2 text-xs font-mono"
             />
 
             <div className="absolute right-2.5 flex items-center gap-1.5 pointer-events-none">
               {searching ? (
-                <Spinner className="h-3.5 w-3.5 text-rose-500" />
+                <Spinner className="h-3.5 w-3.5 text-blue-600" />
               ) : (
-                <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] text-[9px] font-mono text-zinc-400">
+                <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-white/70 border border-slate-200 text-[9px] font-mono text-slate-500">
                   <Command className="h-2.5 w-2.5" /> K
                 </span>
               )}
@@ -272,15 +233,15 @@ export default function TerminalCommandBar({
         {/* Right: Analytical Controls & Action Triggers */}
         <div className="flex items-center gap-2 shrink-0 w-full md:w-auto justify-between md:justify-end">
           {/* Market Exchange Selector */}
-          <div className="flex items-center gap-1 bg-[#12121a] border border-white/[0.08] rounded-xl px-2 py-1">
-            <span className="text-[10px] font-mono uppercase text-zinc-500 hidden sm:inline">Exch</span>
+          <div className="flex items-center gap-1 neu-inset px-2.5 py-1.5">
+            <span className="text-[10px] font-mono uppercase text-slate-500 hidden sm:inline">Exch</span>
             <select
               value={market}
               onChange={(e) => setMarket(e.target.value)}
-              className="bg-transparent text-xs font-mono font-semibold text-zinc-200 focus:outline-none cursor-pointer"
+              className="bg-transparent text-xs font-mono font-semibold text-slate-800 focus:outline-none cursor-pointer"
             >
               {MARKETS.map((m) => (
-                <option key={m} value={m} className="bg-[#12121a] text-zinc-200">
+                <option key={m} value={m} className="bg-[#eef2f7] text-slate-900">
                   {m}
                 </option>
               ))}
@@ -288,7 +249,7 @@ export default function TerminalCommandBar({
           </div>
 
           {/* Timeframe Period Selector */}
-          <div className="flex items-center gap-0.5 bg-[#12121a] border border-white/[0.08] rounded-xl p-0.5">
+          <div className="flex items-center gap-0.5 neu-inset p-1">
             {PERIODS.map((p) => (
               <button
                 key={p}
@@ -296,8 +257,8 @@ export default function TerminalCommandBar({
                 onClick={() => setPeriod(p)}
                 className={`px-2 py-1 rounded-lg text-[10px] font-mono font-semibold transition-all ${
                   period === p
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'text-zinc-400 hover:text-white hover:bg-white/[0.04]'
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                 }`}
               >
                 {p}
@@ -309,7 +270,7 @@ export default function TerminalCommandBar({
           <button
             type="button"
             onClick={onOpenPreferences}
-            className="p-2 rounded-xl bg-[#12121a] hover:bg-[#181824] border border-white/[0.08] text-zinc-400 hover:text-white transition-colors"
+            className="btn-secondary p-2 rounded-xl"
             title="User Preferences & Risk Profile"
           >
             <Sliders className="h-3.5 w-3.5" />
@@ -326,7 +287,7 @@ export default function TerminalCommandBar({
               }
             }}
             disabled={loading}
-            className="btn-primary py-2 px-3 text-xs flex items-center gap-1.5 shadow-sm shadow-rose-950 shrink-0"
+            className="btn-primary py-2 px-3 text-xs flex items-center gap-1.5 shrink-0"
           >
             {loading ? <Spinner className="h-3.5 w-3.5" /> : <TrendingUp className="h-3.5 w-3.5" />}
             <span className="hidden sm:inline">Run Research</span>
@@ -338,42 +299,47 @@ export default function TerminalCommandBar({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className="absolute left-4 right-4 md:left-4 md:right-auto md:w-[620px] top-full mt-1.5 rounded-2xl bg-[#0c0c14]/98 border border-white/[0.1] shadow-2xl backdrop-blur-xl overflow-hidden max-h-[440px] overflow-y-auto"
+          role="listbox"
+          aria-label="Global stock and workspace search suggestions"
+          className="absolute left-4 right-4 md:left-4 md:right-auto md:w-[640px] top-full mt-2 z-[9999] rounded-2xl bg-[#FFFFFF] border border-slate-200 shadow-[0_16px_38px_rgba(15,23,42,0.16),0_4px_12px_rgba(15,23,42,0.06)] text-[#1E293B] overflow-hidden max-h-[440px] overflow-y-auto"
         >
           {/* Quick Tickers & Benchmarks (When query is empty) */}
           {!searchQuery.trim() && (
-            <div className="p-3 space-y-2">
-              <div className="px-2 text-[10px] font-mono uppercase text-zinc-500 font-semibold tracking-wider flex items-center justify-between">
+            <div className="p-3.5 space-y-3 bg-[#FFFFFF]">
+              <div className="px-1 text-[11px] font-mono uppercase text-[#64748B] font-semibold tracking-wider flex items-center justify-between">
                 <span>Quick Benchmark Stocks</span>
-                <span>Press Enter to select</span>
+                <span>↑↓ Navigate • Enter Select</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {QUICK_TICKERS.map((item, idx) => (
                   <button
                     key={item.ticker}
                     type="button"
                     onClick={() => handleSelectNavigableItem({ type: 'quick_ticker', data: item })}
-                    className={`p-2 rounded-xl text-left transition-all border ${
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    className={`p-2.5 rounded-xl text-left transition-colors border ${
                       selectedIndex === idx
-                        ? 'bg-rose-950/40 border-rose-500/40 text-white'
-                        : 'bg-white/[0.02] hover:bg-white/[0.06] border-white/[0.04] text-zinc-300'
+                        ? 'bg-blue-100 border-blue-500 shadow-sm'
+                        : 'bg-[#F8FAFC] hover:bg-blue-50 border-slate-200'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-white">{item.ticker}</span>
-                      <span className="text-[9px] font-mono text-zinc-500">{item.market}</span>
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-mono text-xs font-bold text-[#0F172A]">{item.ticker}</span>
+                      <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-white text-[#475569] border border-slate-200">
+                        {item.market}
+                      </span>
                     </div>
-                    <p className="text-[10px] text-zinc-400 truncate mt-0.5">{item.name}</p>
+                    <p className="text-xs text-[#64748B] truncate mt-1">{item.name}</p>
                   </button>
                 ))}
               </div>
 
               {/* Quick Workspaces Section */}
-              <div className="pt-2 border-t border-white/[0.06]">
-                <div className="px-2 pb-1 text-[10px] font-mono uppercase text-zinc-500 font-semibold tracking-wider">
+              <div className="pt-2.5 border-t border-slate-200">
+                <div className="px-1 pb-1.5 text-[11px] font-mono uppercase text-[#64748B] font-semibold tracking-wider">
                   Platform Workspaces
                 </div>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
                   {workspaces.map((ws) => (
                     <button
                       key={ws.id}
@@ -382,9 +348,9 @@ export default function TerminalCommandBar({
                         onSelectWorkspace(ws.id);
                         setIsOpen(false);
                       }}
-                      className="flex items-center gap-2 p-2 rounded-lg text-left text-xs text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors"
+                      className="flex items-center gap-2 p-2 rounded-lg text-left text-xs font-medium text-[#1E293B] hover:text-blue-800 hover:bg-blue-50 transition-colors"
                     >
-                      <LayoutDashboard className="h-3.5 w-3.5 text-rose-500" />
+                      <LayoutDashboard className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                       <span className="truncate">{ws.name}</span>
                     </button>
                   ))}
@@ -393,110 +359,131 @@ export default function TerminalCommandBar({
             </div>
           )}
 
+          {/* Loading & Error banners inside active query */}
+          {searching && searchQuery.trim().length >= 2 && (
+            <div className="px-4 py-3 flex items-center gap-2.5 text-xs font-medium text-[#475569] bg-[#F8FAFC] border-b border-slate-200">
+              <Spinner className="h-3.5 w-3.5 text-blue-600" />
+              <span>Searching live company &amp; ticker directory...</span>
+            </div>
+          )}
+
+          {searchError && (
+            <div className="px-4 py-3 text-xs font-medium text-red-800 bg-red-50 border-b border-red-200">
+              {searchError}
+            </div>
+          )}
+
           {/* Results: Matching Workspaces */}
           {matchingWorkspaces.length > 0 && (
-            <div className="p-2 border-b border-white/[0.06]">
-              <div className="px-2 py-1 text-[9px] font-mono uppercase text-zinc-500 font-semibold tracking-wider">
+            <div className="border-b border-slate-200 bg-[#FFFFFF]">
+              <div className="px-3.5 py-1.5 bg-[#F8FAFC] border-b border-slate-100 text-[11px] font-mono uppercase text-[#64748B] font-semibold tracking-wider">
                 Workspaces ({matchingWorkspaces.length})
               </div>
-              {matchingWorkspaces.map((ws) => (
-                <button
-                  key={ws.id}
-                  type="button"
-                  onClick={() => handleSelectNavigableItem({ type: 'workspace', data: ws })}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs hover:bg-white/[0.04] text-left transition-colors"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <LayoutDashboard className="h-4 w-4 text-rose-400" />
-                    <span className="font-semibold text-white">{ws.name}</span>
-                  </div>
-                  <span className="text-[10px] font-mono text-zinc-500">Workspace</span>
-                </button>
-              ))}
+              {matchingWorkspaces.map((ws, idx) => {
+                const isSelected = selectedIndex === idx;
+                return (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    onClick={() => handleSelectNavigableItem({ type: 'workspace', data: ws })}
+                    onMouseEnter={() => setSelectedIndex(idx)}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left transition-colors border-b border-slate-100 last:border-b-0 ${
+                      isSelected
+                        ? 'bg-blue-100/90 border-l-4 border-l-blue-600'
+                        : 'bg-[#FFFFFF] hover:bg-blue-50 border-l-4 border-l-transparent'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <LayoutDashboard className="h-4 w-4 text-blue-600 shrink-0" />
+                      <span className="font-semibold text-[#1E293B]">{ws.name}</span>
+                    </div>
+                    <span className="text-[11px] font-mono font-medium text-[#64748B]">Workspace</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {/* Results: Matching Agents */}
           {matchingAgents.length > 0 && (
-            <div className="p-2 border-b border-white/[0.06]">
-              <div className="px-2 py-1 text-[9px] font-mono uppercase text-zinc-500 font-semibold tracking-wider">
+            <div className="border-b border-slate-200 bg-[#FFFFFF]">
+              <div className="px-3.5 py-1.5 bg-[#F8FAFC] border-b border-slate-100 text-[11px] font-mono uppercase text-[#64748B] font-semibold tracking-wider">
                 AI Agents ({matchingAgents.length})
               </div>
-              {matchingAgents.map((ag) => (
-                <button
-                  key={ag.id}
-                  type="button"
-                  onClick={() => handleSelectNavigableItem({ type: 'agent', data: ag })}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs hover:bg-white/[0.04] text-left transition-colors"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Cpu className="h-4 w-4 text-rose-500 shrink-0" />
-                    <div className="truncate">
-                      <span className="font-semibold text-white">{ag.name}</span>
-                      <span className="text-zinc-500 ml-1.5 text-[11px] font-mono">({ag.module})</span>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-[8px] font-mono uppercase px-1.5 py-0.5 rounded font-semibold ${
-                      ag.status === 'active'
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
+              {matchingAgents.map((ag, idx) => {
+                const navIdx = matchingWorkspaces.length + idx;
+                const isSelected = selectedIndex === navIdx;
+                return (
+                  <button
+                    key={ag.id}
+                    type="button"
+                    onClick={() => handleSelectNavigableItem({ type: 'agent', data: ag })}
+                    onMouseEnter={() => setSelectedIndex(navIdx)}
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 text-xs text-left transition-colors border-b border-slate-100 last:border-b-0 ${
+                      isSelected
+                        ? 'bg-blue-100/90 border-l-4 border-l-blue-600'
+                        : 'bg-[#FFFFFF] hover:bg-blue-50 border-l-4 border-l-transparent'
                     }`}
                   >
-                    {ag.status === 'active' ? 'Active' : 'Planned'}
-                  </span>
-                </button>
-              ))}
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Cpu className="h-4 w-4 text-blue-600 shrink-0" />
+                      <div className="truncate">
+                        <span className="font-semibold text-[#1E293B]">{ag.name}</span>
+                        <span className="text-[#64748B] ml-1.5 text-[11px] font-mono">({ag.module})</span>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] font-mono uppercase px-2 py-0.5 rounded-full font-semibold border shrink-0 ${
+                        ag.status === 'active'
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                          : 'bg-amber-100 text-amber-900 border-amber-300'
+                      }`}
+                    >
+                      {ag.status === 'active' ? 'Active' : 'Planned'}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {/* Results: Matching Stocks */}
           {searchResults.length > 0 && (
-            <div className="p-2">
-              <div className="px-2 py-1 text-[9px] font-mono uppercase text-zinc-500 font-semibold tracking-wider">
-                Stock Matches ({searchResults.length})
+            <div className="bg-[#FFFFFF]">
+              <div className="px-3.5 py-2 bg-[#F8FAFC] border-b border-slate-200 text-[11px] font-mono uppercase text-[#64748B] font-semibold tracking-wider flex items-center justify-between">
+                <span>Company &amp; Stock Matches ({searchResults.length})</span>
+                <span>↑↓ Navigate • Enter Select</span>
               </div>
-              {searchResults.map((item) => (
-                <button
-                  key={item.ticker}
-                  type="button"
-                  onClick={() => handleSelectNavigableItem({ type: 'stock', data: item })}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs hover:bg-rose-950/20 text-left transition-colors border border-transparent hover:border-rose-500/20"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.04] font-mono font-bold text-white text-xs shrink-0">
-                      {item.ticker.slice(0, 2)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-white">{item.ticker}</span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/[0.06] text-zinc-400">
-                          {item.market || item.exchange}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-zinc-400 truncate max-w-sm">{item.company_name}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <span className="text-[10px] font-mono text-zinc-400">{item.currency}</span>
-                  </div>
-                </button>
-              ))}
+              {searchResults.map((item, idx) => {
+                const navIdx = matchingWorkspaces.length + matchingAgents.length + idx;
+                return (
+                  <StockSuggestionRow
+                    key={`${item.ticker}-${idx}`}
+                    item={item}
+                    isHighlighted={selectedIndex === navIdx}
+                    onMouseEnter={() => setSelectedIndex(navIdx)}
+                    onSelect={(chosen) => handleSelectNavigableItem({ type: 'stock', data: chosen })}
+                  />
+                );
+              })}
             </div>
           )}
 
           {/* Empty state when searching and no results found */}
           {searchQuery.trim().length >= 2 &&
             !searching &&
+            !searchError &&
+            hasSearched &&
             matchingWorkspaces.length === 0 &&
             matchingAgents.length === 0 &&
             searchResults.length === 0 && (
-              <div className="p-6 text-center text-zinc-500 text-xs">
-                No stocks, workspaces, or agents found matching "{searchQuery}".
-                <div className="mt-2 text-[10px] font-mono text-zinc-600">
-                  Press Enter to submit direct ticker query "{searchQuery.toUpperCase()}".
-                </div>
+              <div className="p-6 text-center bg-[#FFFFFF]">
+                <p className="text-xs font-semibold text-[#1E293B]">
+                  No stocks, workspaces, or agents found matching &ldquo;{searchQuery.trim()}&rdquo;.
+                </p>
+                <p className="mt-1.5 text-[11px] font-mono text-[#64748B]">
+                  Press Enter to submit direct ticker query &ldquo;{searchQuery.trim().toUpperCase()}&rdquo;.
+                </p>
               </div>
             )}
         </div>

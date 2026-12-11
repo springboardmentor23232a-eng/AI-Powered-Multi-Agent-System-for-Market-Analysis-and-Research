@@ -487,11 +487,13 @@ export default function HistoricalPriceChart({
               {linePath && (
                 <path
                   d={linePath}
+                  pathLength="1000"
                   fill="none"
                   stroke={themeColor}
-                  strokeWidth={2}
+                  strokeWidth={2.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  className="animate-chart-line"
                 />
               )}
             </>

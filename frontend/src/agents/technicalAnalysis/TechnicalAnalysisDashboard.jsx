@@ -17,6 +17,8 @@ import {
   Cpu,
 } from 'lucide-react';
 import HistoricalPriceChart from './components/HistoricalPriceChart';
+import PDFExportButton from '../../components/ui/PDFExportButton';
+import CompanyAutocompleteInput from '../../components/ui/CompanyAutocompleteInput';
 import SMAChart from './components/SMAChart';
 import EMAChart from './components/EMAChart';
 import RSIChart from './components/RSIChart';
@@ -59,6 +61,7 @@ const TABS = [
   { id: 'macd', label: 'MACD', icon: Layers },
   { id: 'volatility', label: 'Volatility', icon: Sparkles },
   { id: 'conditions', label: 'Conditions', icon: CheckCircle2 },
+  { id: 'compare', label: 'Compare', icon: Layers },
   { id: 'ml', label: 'ML Insights', icon: Cpu },
   { id: 'all', label: 'Overview (All)', icon: SlidersHorizontal },
 ];
@@ -500,18 +503,21 @@ export default function TechnicalAnalysisDashboard({
           {/* Ticker Search & Execution Bar */}
           <div className="flex items-center gap-2 flex-wrap">
             <form onSubmit={handleTickerSubmit} className="flex items-center gap-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Enter Ticker (e.g. INFY.NS, AAPL)"
-                  value={tickerInput}
-                  onChange={(e) => setTickerInput(e.target.value)}
-                  className="w-44 sm:w-56 px-3 py-1.5 text-xs font-mono bg-black/50 border border-white/[0.12] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-400"
-                />
-              </div>
+              <CompanyAutocompleteInput
+                value={tickerInput}
+                onChange={setTickerInput}
+                onSelect={(item) => {
+                  const chosen = cleanTicker(item.ticker) || item.ticker;
+                  setTickerInput(chosen);
+                  setActiveTicker(chosen);
+                }}
+                placeholder="Search company or ticker (e.g. Infosys, AAPL)"
+                ariaLabel="Technical Analysis company or ticker search"
+                inputClassName="input-base w-48 sm:w-60 py-1.5 px-3 text-xs font-mono"
+              />
               <button
                 type="submit"
-                className="btn-primary py-1.5 px-3.5 text-xs font-mono flex items-center gap-1.5 bg-cyan-500 hover:bg-cyan-400 text-black font-semibold rounded-xl"
+                className="btn-primary py-1.5 px-3.5 text-xs font-mono flex items-center gap-1.5"
               >
                 <Search className="h-3.5 w-3.5" />
                 <span>Analyze</span>
@@ -522,9 +528,9 @@ export default function TechnicalAnalysisDashboard({
               type="button"
               onClick={() => setIsConfigOpen(true)}
               title="Configure Indicators & Periods"
-              className="p-1.5 rounded-xl border border-white/[0.1] text-zinc-400 hover:text-white hover:bg-white/[0.05] transition-colors"
+              className="btn-secondary p-1.5"
             >
-              <Settings2 className="h-4 w-4 text-cyan-400" />
+              <Settings2 className="h-4 w-4 text-blue-600" />
             </button>
 
             <button
@@ -544,6 +550,57 @@ export default function TechnicalAnalysisDashboard({
             >
               <Printer className="h-4 w-4 text-zinc-300" />
             </button>
+
+            <PDFExportButton
+              disabled={!activeTicker}
+              buildReport={() => {
+                const indicatorRows = [
+                  ['Trend Direction', trendData?.trend_direction || trendData?.direction || 'Unavailable', trendData?.total_return_pct !== undefined ? `${Number(trendData.total_return_pct).toFixed(2)}% return` : 'Unavailable'],
+                  [`SMA (${smaWindow})`, smaData?.latest_sma !== undefined ? Number(smaData.latest_sma).toFixed(2) : 'Unavailable', smaData?.signal || 'Unavailable'],
+                  [`EMA (${emaWindow})`, emaData?.latest_ema !== undefined ? Number(emaData.latest_ema).toFixed(2) : 'Unavailable', emaData?.signal || 'Unavailable'],
+                  [`RSI (${rsiWindow})`, rsiData?.latest_rsi !== undefined ? Number(rsiData.latest_rsi).toFixed(2) : 'Unavailable', rsiData?.regime || rsiData?.signal || 'Unavailable'],
+                  [`MACD (${macdParams.fast}/${macdParams.slow}/${macdParams.signal})`, macdData?.latest_macd !== undefined ? Number(macdData.latest_macd).toFixed(3) : 'Unavailable', macdData?.signal_interpretation || macdData?.signal || 'Unavailable'],
+                  [`Volatility (${volatilityWindow}d)`, volatilityData?.annualized_volatility !== undefined ? `${(Number(volatilityData.annualized_volatility) * 100).toFixed(2)}%` : 'Unavailable', volatilityData?.regime || 'Unavailable'],
+                ];
+                const mlRows = mlSummaryData?.tasks
+                  ? Object.entries(mlSummaryData.tasks).map(([k, v]) => [
+                      k.toUpperCase(),
+                      v?.prediction || v?.signal || 'Unavailable',
+                      v?.confidence !== undefined ? `${(Number(v.confidence) * 100).toFixed(1)}%` : 'Unavailable',
+                      v?.accuracy !== undefined ? `${(Number(v.accuracy) * 100).toFixed(1)}%` : 'Unavailable',
+                    ])
+                  : [];
+                const forecastRows = Array.isArray(mlPriceForecastData?.forecast_points)
+                  ? mlPriceForecastData.forecast_points.map((pt) => [
+                      pt.date || pt.horizon || 'Forecast',
+                      pt.predicted_price !== undefined ? Number(pt.predicted_price).toFixed(2) : 'Unavailable',
+                      pt.lower_bound !== undefined ? Number(pt.lower_bound).toFixed(2) : 'N/A',
+                      pt.upper_bound !== undefined ? Number(pt.upper_bound).toFixed(2) : 'N/A',
+                    ])
+                  : [];
+                return {
+                  title: 'Technical Analysis & ML Forecast Report',
+                  sectionName: `Module 4 — Indicators & ML Forecasting (${activeTab})`,
+                  ticker: activeTicker,
+                  period,
+                  dataSource: historyData?.data_source || 'Market OHLCV',
+                  executiveSummary: conditionsData?.summary || conditionsData?.overall_assessment || '',
+                  kpis: [
+                    { label: 'Active Ticker', value: activeTicker },
+                    { label: 'Currency', value: currency },
+                    { label: 'Analysis Period', value: period },
+                    { label: 'ML Horizon Period', value: mlPeriod },
+                    { label: 'Overall Signal', value: conditionsData?.overall_signal || trendData?.trend_direction || 'Unavailable' },
+                  ],
+                  chartSelectors: [{ selector: 'main svg', title: `${activeTicker} Technical / ML Chart`, all: true }],
+                  sections: [
+                    { heading: 'Technical Indicators Summary', columns: ['Indicator', 'Latest Value', 'Signal / Regime'], rows: indicatorRows },
+                    ...(mlRows.length > 0 ? [{ heading: 'ML Classification & Regime Predictions', columns: ['Task', 'Prediction', 'Confidence', 'CV Accuracy'], rows: mlRows }] : []),
+                    ...(forecastRows.length > 0 ? [{ heading: 'ML Price Forecast Trajectory', columns: ['Date / Horizon', 'Predicted Price', 'Lower Bound', 'Upper Bound'], rows: forecastRows }] : []),
+                  ],
+                };
+              }}
+            />
 
             <button
               type="button"

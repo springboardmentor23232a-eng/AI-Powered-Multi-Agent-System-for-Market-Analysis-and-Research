@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import Spinner from '../../../components/ui/Spinner';
 import AlertBanner from '../../../components/ui/AlertBanner';
+import PDFExportButton from '../../../components/ui/PDFExportButton';
+import CompanyAutocompleteInput from '../../../components/ui/CompanyAutocompleteInput';
 import {
   fetchStockHistory,
   fetchPriceTrend,
@@ -30,12 +32,20 @@ const POPULAR_COMPARE_PAIRS = [
   ['RELIANCE.NS', 'TCS.NS'],
 ];
 
+const getDefaultComparePair = (primary) => {
+  const cleanPrimary = cleanTicker(primary) || 'INFY.NS';
+  const secondary = cleanPrimary.includes('.NS')
+    ? (cleanPrimary === 'TCS.NS' ? 'INFY.NS' : 'TCS.NS')
+    : (cleanPrimary === 'MSFT' ? 'AAPL' : 'MSFT');
+  return Array.from(new Set([cleanPrimary, secondary]));
+};
+
 export default function MultiStockComparisonView({
   baseTicker = 'INFY.NS',
   period = '6mo',
   onSelectTicker,
 }) {
-  const [tickers, setTickers] = useState([baseTicker, baseTicker.includes('.NS') ? 'TCS.NS' : 'MSFT']);
+  const [tickers, setTickers] = useState(() => getDefaultComparePair(baseTicker));
   const [newTickerInput, setNewTickerInput] = useState('');
   const [comparisonData, setComparisonData] = useState({});
   const [loading, setLoading] = useState(false);
@@ -229,6 +239,52 @@ export default function MultiStockComparisonView({
             <h3 className="text-sm font-bold text-white tracking-tight">
               Multi-Stock Performance Comparison
             </h3>
+            <PDFExportButton
+              disabled={tickers.length === 0 || Object.keys(comparisonData).length === 0}
+              buildReport={() => {
+                const getReturnText = (t) => {
+                  const d = comparisonData[t];
+                  const apiRet = d?.trend?.price_change_pct ?? d?.trend?.total_return_pct;
+                  if (apiRet !== undefined && apiRet !== null) {
+                    return `${Number(apiRet).toFixed(2)}%`;
+                  }
+                  const validPts = (normalizedSeries[t] || []).filter((pt) => pt.isValid && typeof pt.normPct === 'number');
+                  if (validPts.length >= 2) {
+                    return `${validPts[validPts.length - 1].normPct.toFixed(2)}%`;
+                  }
+                  return 'Unavailable';
+                };
+
+                return {
+                  title: 'Multi-Stock Performance Comparison Report',
+                  sectionName: 'Normalized Return & Risk Comparison',
+                  ticker: tickers.join('_'),
+                  period,
+                  kpis: tickers.map((t) => ({
+                    label: `${t} Total Return`,
+                    value: getReturnText(t),
+                  })),
+                  chartSelectors: [{ selector: 'main svg', title: 'Multi-Stock Normalized Performance Chart' }],
+                  sections: [
+                    {
+                      heading: 'Cross-Stock Comparison Matrix',
+                      columns: ['Ticker', 'Total Return', 'Volatility', 'RSI', 'Conditions'],
+                      rows: tickers.map((t) => {
+                        const d = comparisonData[t] || {};
+                        const volRaw = d.vol?.annualized_volatility ?? d.vol?.latest_rolling_volatility ?? d.volatility?.annualized_volatility;
+                        return [
+                          t,
+                          getReturnText(t),
+                          volRaw !== undefined && volRaw !== null ? `${Number(volRaw).toFixed(2)}%` : 'Unavailable',
+                          d.rsi?.latest_rsi !== undefined && d.rsi?.latest_rsi !== null ? Number(d.rsi.latest_rsi).toFixed(2) : 'Unavailable',
+                          d.conditions?.overall_signal || d.trend?.trend_classification || (d.conditions?.detected_count !== undefined ? `${d.conditions.detected_count} signals` : 'Unavailable'),
+                        ];
+                      }),
+                    },
+                  ],
+                };
+              }}
+            />
             <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-white/[0.05] text-zinc-300 border border-white/[0.08]">
               Normalized Baseline (0.0%)
             </span>
@@ -240,12 +296,26 @@ export default function MultiStockComparisonView({
 
         {/* Ticker Management Input */}
         <form onSubmit={handleAddTicker} className="flex items-center gap-2">
-          <input
-            type="text"
-            placeholder="Add ticker (e.g. MSFT)"
+          <CompanyAutocompleteInput
             value={newTickerInput}
-            onChange={(e) => setNewTickerInput(e.target.value)}
-            className="w-36 sm:w-44 px-3 py-1.5 text-xs font-mono bg-black/50 border border-white/[0.1] rounded-xl text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-400"
+            onChange={setNewTickerInput}
+            onSelect={(item) => {
+              const clean = cleanTicker(item.ticker);
+              if (!clean) return;
+              if (tickers.includes(clean)) {
+                setNewTickerInput('');
+                return;
+              }
+              if (tickers.length >= 4) {
+                setError('You can compare a maximum of 4 stocks at the same time.');
+                return;
+              }
+              setTickers((prev) => [...prev, clean]);
+              setNewTickerInput('');
+            }}
+            placeholder="Add company or ticker (e.g. Microsoft)"
+            ariaLabel="Add company or ticker to comparison"
+            inputClassName="input-base w-44 sm:w-52 py-1.5 px-3 text-xs font-mono"
           />
           <button
             type="submit"

@@ -6,15 +6,19 @@
  * - Module 1: User Authentication and Research Workspace (Platform Capability)
  * - Module 2: Stock Search, Market Data Collection and Dataset Validation
  * - Module 3: Fundamental Analysis Agent
- * - Module 4: Technical Analysis Agent (Planned)
- * - Module 5: News and Sentiment Agent (Planned)
+ * - Module 4: Technical Analysis Agent
+ * - Module 5: News and Sentiment Agent
  * - Module 6: Risk Analysis Agent (Planned)
  * - Module 7: Supervisor Agent and Multi-Agent Orchestration (Planned)
  */
 
-import DatasetValidationDashboard from '../components/dataset/DatasetValidationDashboard';
-import FundamentalAnalysisView from '../components/research/FundamentalAnalysisView';
-import TechnicalAnalysisDashboard from '../agents/technicalAnalysis/TechnicalAnalysisDashboard';
+import { lazy } from 'react';
+import DatasetValidationDashboard from '../agents/datasetValidation/DatasetValidationDashboard';
+import FundamentalAnalysisView from '../agents/fundamentalAnalysis/FundamentalAnalysisView';
+
+const MarketDataDashboard = lazy(() => import('../agents/marketData/MarketDataDashboard'));
+const TechnicalAnalysisDashboard = lazy(() => import('../agents/technicalAnalysis/TechnicalAnalysisDashboard'));
+const NewsSentimentDashboard = lazy(() => import('../agents/newsSentiment/NewsSentimentDashboard'));
 
 // ── 1. Canonical Agent Categories ───────────────────────────────────────────
 export const AGENT_CATEGORIES = {
@@ -97,7 +101,7 @@ export const AGENT_REGISTRY = [
     shortName: 'Market Data',
     description: 'Extracts real-time and historical OHLCV market telemetry with exchange provider normalization and failover handling.',
     module: 'Module 2',
-    status: 'planned', // Active telemetry powers Terminal Overview; standalone agent workspace planned
+    status: 'active',
     icon: 'BarChart2',
     capabilities: [
       'Multi-Exchange OHLCV Ingestion (NSE, BSE, NASDAQ, NYSE)',
@@ -107,7 +111,7 @@ export const AGENT_REGISTRY = [
     ],
     expectedInputs: ['ticker', 'market_exchange', 'timeframe_period'],
     expectedOutputs: ['ohlcv_candles', 'trading_volume', 'market_status', 'price_statistics'],
-    component: null,
+    component: MarketDataDashboard,
   },
   {
     id: 'dataset-validation-agent',
@@ -175,25 +179,24 @@ export const AGENT_REGISTRY = [
     component: TechnicalAnalysisDashboard,
   },
 
-  // ── MARKET INTELLIGENCE (Module 5 - Planned) ──
+  // ── MARKET INTELLIGENCE (Module 5) ──
   {
     id: 'news-sentiment-agent',
     categoryId: 'MARKET_INTELLIGENCE',
     name: 'News and Sentiment Agent',
     shortName: 'News & Sentiment',
-    description: 'Real-time financial news stream aggregation, press release extraction, and LLM-driven market sentiment analysis.',
+    description: 'Real-time financial news retrieval from permitted sources with deduplication and date filtering.',
     module: 'Module 5',
-    status: 'planned',
+    status: 'active',
     icon: 'Newspaper',
     capabilities: [
-      'Multi-Source Financial News Aggregation',
-      'Company Press Release & Regulatory Filing Scraping',
-      'NLP-Driven Headline & Article Sentiment Scoring',
-      'Key Catalysts, Rumors & Market Event Extraction',
+      'Permitted Financial News Retrieval (Finnhub & yfinance)',
+      'Configurable Lookback Window & Article Limits',
+      'URL & Headline Deduplication',
     ],
-    expectedInputs: ['ticker', 'company_name', 'news_lookback_days'],
-    expectedOutputs: ['news_feed', 'sentiment_scores', 'catalyst_events', 'sentiment_trend'],
-    component: null,
+    expectedInputs: ['ticker', 'days', 'limit'],
+    expectedOutputs: ['news_feed', 'company_name', 'provider_used'],
+    component: NewsSentimentDashboard,
   },
 
   // ── RISK INTELLIGENCE (Module 6 - Planned) ──
@@ -318,7 +321,11 @@ export const isPlatformWorkspace = (id) => {
  */
 export const hasValidComponent = (agentOrId) => {
   const agent = typeof agentOrId === 'string' ? getAgentById(agentOrId) : agentOrId;
-  return Boolean(agent && typeof agent.component === 'function');
+  return Boolean(
+    agent &&
+      agent.component &&
+      (typeof agent.component === 'function' || typeof agent.component === 'object')
+  );
 };
 
 /**

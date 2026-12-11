@@ -11,8 +11,9 @@ import {
 } from 'lucide-react';
 import Spinner from '../ui/Spinner';
 import AlertBanner from '../ui/AlertBanner';
-import FinancialStatementsView from './FinancialStatementsView';
-import FundamentalAnalysisView from './FundamentalAnalysisView';
+import PDFExportButton from '../ui/PDFExportButton';
+import FinancialStatementsView from '../../agents/fundamentalAnalysis/FinancialStatementsView';
+import FundamentalAnalysisView from '../../agents/fundamentalAnalysis/FundamentalAnalysisView';
 
 export default function ReportModal({ taskId, onClose, onLoadStock }) {
   const [loading, setLoading] = useState(true);
@@ -70,45 +71,94 @@ export default function ReportModal({ taskId, onClose, onLoadStock }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/35 backdrop-blur-sm animate-neu-enter"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
       <div
-        className="glass-card relative w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 sm:p-8 bg-[#0d0d14]/95 border border-white/[0.1] shadow-2xl shadow-black rounded-2xl"
+        className="neu-card glass-card relative w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 sm:p-8"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-start justify-between pb-4 border-b border-white/[0.08]">
+        <div className="flex items-start justify-between pb-4 border-b border-slate-300/70">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-rose-950/60 to-black/80 border border-rose-500/30 text-rose-500 shadow-crimson-sm">
-              <FileText className="h-6 w-6 text-rose-500" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl neu-inset text-blue-600">
+              <FileText className="h-6 w-6 text-blue-600" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs uppercase font-semibold text-rose-400 tracking-wider">
+                <span className="text-xs uppercase font-semibold text-blue-600 tracking-wider">
                   Verified Research Report #{taskId}
                 </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/60">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
                   <CheckCircle2 className="h-3 w-3" />
                   Completed
                 </span>
               </div>
-              <h2 id="report-modal-title" className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <h2 id="report-modal-title" className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 {task?.company_name || 'Stock Research Report'}
               </h2>
             </div>
           </div>
 
-          <button
-            onClick={onClose}
+          <div className="flex items-center gap-2">
+            <PDFExportButton
+              disabled={!report}
+              buildReport={() => {
+                const candles = Array.isArray(history?.candles) ? history.candles : [];
+                return {
+                  title: `Saved Stock Research Report #${taskId}`,
+                  sectionName: 'Research Archive Report',
+                  ticker: task?.ticker || overview?.ticker || '',
+                  companyName: task?.company_name || overview?.company_name || '',
+                  exchange: task?.market || overview?.exchange || '',
+                  period: task?.requested_period || '',
+                  dataSource: overview?.data_source || history?.data_source || 'Market API',
+                  executiveSummary: report?.summary || report?.report_content?.summary || '',
+                  kpis: [
+                    { label: 'Current Price', value: overview?.current_price ?? 'Unavailable' },
+                    { label: 'Previous Close', value: overview?.previous_close ?? 'Unavailable' },
+                    { label: 'Market Cap', value: overview?.market_cap ? Number(overview.market_cap).toLocaleString() : 'Unavailable' },
+                    { label: 'P/E Ratio', value: overview?.pe_ratio ?? 'Unavailable' },
+                    { label: 'Sector / Industry', value: `${overview?.sector || 'N/A'} / ${overview?.industry || 'N/A'}` },
+                    { label: 'Trading Days Recorded', value: candles.length },
+                  ],
+                  sections: [
+                    ...(candles.length > 0 ? [{
+                      heading: `Historical OHLCV Snapshot (${Math.min(candles.length, 30)} recent days)`,
+                      columns: ['Date', 'Open', 'High', 'Low', 'Close', 'Volume'],
+                      rows: candles.slice(-30).reverse().map((c) => [
+                        c.date,
+                        c.open ?? 'N/A',
+                        c.high ?? 'N/A',
+                        c.low ?? 'N/A',
+                        c.close ?? 'N/A',
+                        c.volume ?? 'N/A',
+                      ]),
+                    }] : []),
+                    ...(fundamental?.executive_summary ? [{
+                      heading: 'Fundamental Analysis Summary',
+                      text: typeof fundamental.executive_summary === 'string' ? fundamental.executive_summary : JSON.stringify(fundamental.executive_summary),
+                    }] : []),
+                    ...(financials ? [{
+                      heading: 'Financial Statements Availability',
+                      text: `Currency: ${financials.currency || 'USD'} • Income Statement: ${financials.income_statement ? 'Available' : 'Unavailable'} • Balance Sheet: ${financials.balance_sheet ? 'Available' : 'Unavailable'} • Cash Flow: ${financials.cash_flow ? 'Available' : 'Unavailable'}`,
+                    }] : []),
+                  ],
+                  limitations: report?.limitations || '',
+                };
+              }}
+            />
+            <button
+              onClick={onClose}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
             aria-label="Close report modal"
           >
             <X className="h-5 w-5" />
           </button>
+          </div>
         </div>
 
         {/* Modal Body */}

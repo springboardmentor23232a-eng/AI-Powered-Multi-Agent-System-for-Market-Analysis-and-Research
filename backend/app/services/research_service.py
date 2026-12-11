@@ -1,4 +1,5 @@
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 from fastapi import HTTPException, status
@@ -148,18 +149,21 @@ def execute_research_workflow(
                 detail=f"Requested period '{clean_period}' is not supported by the market data provider. Valid periods: 1mo, 3mo, 6mo, 1y, 5y.",
             )
 
-        # 3. Fetch real market overview & historical data
-        overview = get_company_overview(ticker=lookup_ticker)
-        history = get_historical_ohlcv(ticker=lookup_ticker, period=clean_period)
-
-        # 4. Fetch financial statements (resilient: financial statement failure does not abort research task)
+        # 3 & 4. Fetch market overview, historical OHLCV, and financial statements concurrently
         financials = None
         financials_dict = None
-        try:
-            financials = get_financial_statements(ticker=lookup_ticker)
-            financials_dict = financials.model_dump()
-        except Exception as fin_exc:
-            logger.warning(f"Could not load financial statements for {lookup_ticker}: {fin_exc}")
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            ov_fut = pool.submit(get_company_overview, ticker=lookup_ticker)
+            hist_fut = pool.submit(get_historical_ohlcv, ticker=lookup_ticker, period=clean_period)
+            fin_fut = pool.submit(get_financial_statements, ticker=lookup_ticker)
+
+            overview = ov_fut.result(timeout=25.0)
+            history = hist_fut.result(timeout=25.0)
+            try:
+                financials = fin_fut.result(timeout=25.0)
+                financials_dict = financials.model_dump()
+            except Exception as fin_exc:
+                logger.warning(f"Could not load financial statements for {lookup_ticker}: {fin_exc}")
 
         # Module 3: Fundamental Analysis Agent (resilient: failures do not abort research task)
         fundamental_dict = None

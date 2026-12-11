@@ -82,3 +82,10 @@ Desktop.ini
 .env.*
 !.env.example
 !backend/.env.example
+
+# Runtime ML Model Caches, Scratch Scripts & Agent Tooling
+.ml_cache/
+**/.ml_cache/
+scratch/
+.agents/
+skills-lock.json

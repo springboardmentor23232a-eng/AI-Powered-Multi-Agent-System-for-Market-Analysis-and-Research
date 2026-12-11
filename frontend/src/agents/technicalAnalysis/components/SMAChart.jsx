@@ -281,12 +281,14 @@ export default function SMAChart({
           {pricePath && (
             <path
               d={pricePath}
+              pathLength="1000"
               fill="none"
               stroke="#94a3b8"
               strokeWidth="1.5"
               strokeOpacity="0.75"
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="animate-chart-line"
             />
           )}
 
@@ -294,11 +296,13 @@ export default function SMAChart({
           {smaPath && (
             <path
               d={smaPath}
+              pathLength="1000"
               fill="none"
               stroke="#f59e0b"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
+              className="animate-chart-line"
             />
           )}
 

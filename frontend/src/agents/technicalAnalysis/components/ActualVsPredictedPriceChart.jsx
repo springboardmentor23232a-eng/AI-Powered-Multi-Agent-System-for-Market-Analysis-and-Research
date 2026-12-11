@@ -318,14 +318,14 @@ export default function ActualVsPredictedPriceChart({ forecastData, currency = '
             <path d={bandPath} fill="rgba(59, 130, 246, 0.12)" stroke="none" />
           )}
 
-          {/* Actual Solid Green Line */}
+          {/* Actual Solid Teal Line */}
           {showActual && (
-            <path d={actualPath} fill="none" stroke="#10b981" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+            <path d={actualPath} pathLength="1000" fill="none" stroke="#14b8a6" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="animate-chart-line" />
           )}
 
-          {/* ML Predicted Dashed Blue Line */}
+          {/* ML Predicted Dashed Violet Line */}
           {showPredicted && (
-            <path d={forecastPath} fill="none" stroke="#3b82f6" strokeWidth={2.5} strokeDasharray="6 4" strokeLinecap="round" />
+            <path d={forecastPath} fill="none" stroke="#8b5cf6" strokeWidth={2.5} strokeDasharray="6 4" strokeLinecap="round" />
           )}
 
           {/* Interactive Actual Points */}

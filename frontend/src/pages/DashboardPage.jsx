@@ -15,7 +15,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import ReportModal from '../components/research/ReportModal';
 import { normalizeCandles } from '../components/market/chartHelpers';
 import UserPreferencesModal from '../components/terminal/UserPreferencesModal';
@@ -54,6 +54,7 @@ const getMarketFromItem = (item) => {
 // ── Main Dashboard Page Component ───────────────────────────────────────────
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   // User state
   const [user, setUser] = useState(() => {
@@ -113,8 +114,21 @@ export default function DashboardPage() {
   // Raw table toggle
   const [showRawTable, setShowRawTable] = useState(false);
 
-  // Platform Workspace & AI Agent selection (Categorized Terminal Navigation)
-  const [activeWorkspace, setActiveWorkspace] = useState('overview');
+  // Platform Workspace & AI Agent selection (supports deep-link via ?workspace=)
+  const [activeWorkspace, setActiveWorkspace] = useState(() => {
+    const requested = searchParams.get('workspace');
+    const allowed = new Set([
+      'overview',
+      'watchlist',
+      'history',
+      'market-data-collector',
+      'dataset-validation-agent',
+      'fundamental-analysis-agent',
+      'technical-analysis-agent',
+      'news-sentiment-agent',
+    ]);
+    return requested && allowed.has(requested) ? requested : 'overview';
+  });
   const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
 
   const handleSelectWorkspace = useCallback((workspaceId) => {
@@ -131,6 +145,7 @@ export default function DashboardPage() {
   const fetchingFundamentalSymbolRef = useRef(null);
   const activeReportTaskIdRef = useRef(null);
   const activeResearchSeqRef = useRef(0);
+  const fetchingResearchRef = useRef(null);
   const pollIntervalRef = useRef(null);
 
   const activeStockRef = useRef(activeStock);
@@ -249,10 +264,15 @@ export default function DashboardPage() {
 
   // Add stock to watchlist
   const handleAddToWatchlist = async (tickerToAdd) => {
-    const clean = (tickerToAdd || selectedStock?.ticker || activeStock?.ticker || searchQuery).trim().toUpperCase();
+    if (addingWatchlist) return false;
+    const rawTicker =
+      typeof tickerToAdd === 'string'
+        ? tickerToAdd
+        : tickerToAdd?.ticker || selectedStock?.ticker || activeStock?.ticker || searchQuery;
+    const clean = (rawTicker || '').trim().toUpperCase();
     if (!clean) {
       setWatchlistError('Please select or search a stock to add to your watchlist.');
-      return;
+      return false;
     }
 
     setAddingWatchlist(true);
@@ -270,14 +290,14 @@ export default function DashboardPage() {
       if (res.status === 401) {
         localStorage.removeItem('currentUser');
         navigate('/login', { state: { message: 'Your session has expired. Please log in again.' } });
-        return;
+        return false;
       }
 
       const data = await res.json();
 
       if (res.status === 409) {
         setWatchlistError(data.detail || `Stock '${clean}' is already in your watchlist.`);
-        return;
+        return false;
       }
 
       if (!res.ok) {
@@ -285,9 +305,11 @@ export default function DashboardPage() {
       }
 
       setWatchlistSuccess(`'${data.company_name || clean}' successfully added to your watchlist!`);
-      fetchWatchlist();
+      await fetchWatchlist();
+      return true;
     } catch (err) {
       setWatchlistError(err.message || 'Failed to save stock to watchlist.');
+      return false;
     } finally {
       setAddingWatchlist(false);
     }
@@ -307,7 +329,7 @@ export default function DashboardPage() {
       if (res.status === 401) {
         localStorage.removeItem('currentUser');
         navigate('/login', { state: { message: 'Your session has expired. Please log in again.' } });
-        return;
+        return false;
       }
 
       if (!res.ok) {
@@ -316,9 +338,11 @@ export default function DashboardPage() {
       }
 
       setWatchlistSuccess(`'${tickerName}' removed from your watchlist.`);
-      fetchWatchlist();
+      await fetchWatchlist();
+      return true;
     } catch (err) {
       setWatchlistError(err.message || 'Failed to remove stock.');
+      return false;
     }
   };
 
@@ -593,6 +617,11 @@ export default function DashboardPage() {
     }
 
     const currentSeq = ++activeResearchSeqRef.current;
+    if (fetchingResearchRef.current && typeof fetchingResearchRef.current.abort === 'function') {
+      fetchingResearchRef.current.abort();
+    }
+    const researchController = new AbortController();
+    fetchingResearchRef.current = researchController;
     setLoading(true);
     setError(null);
 
@@ -601,6 +630,7 @@ export default function DashboardPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
+        signal: researchController.signal,
         body: JSON.stringify({
           ticker: cleanSymbol,
           period: periodToRun,
@@ -657,6 +687,7 @@ export default function DashboardPage() {
 
       fetchResearchHistory();
     } catch (err) {
+      if (err.name === 'AbortError') return;
       if (currentSeq === activeResearchSeqRef.current) {
         setError(err.message || 'An error occurred while executing research task.');
         fetchResearchHistory();
@@ -782,7 +813,7 @@ export default function DashboardPage() {
   const normalizedHistoryCandles = useMemo(() => normalizeCandles(history?.candles), [history?.candles]);
 
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col md:flex-row antialiased selection:bg-rose-600/30 selection:text-rose-200">
+    <div className="min-h-screen bg-[#E9EDF3] text-slate-900 flex flex-col md:flex-row antialiased selection:bg-blue-600/20 selection:text-blue-900">
       {/* ── Persistent Left Sidebar (Categorized Financial Terminal) ── */}
       <TerminalSidebar
         activeWorkspace={activeWorkspace}
@@ -794,12 +825,7 @@ export default function DashboardPage() {
       />
 
       {/* ── Main Content Area ── */}
-      <div className="flex-1 flex flex-col min-w-0 relative">
-        {/* Ambient Top Crimson Glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-[400px] w-full max-w-6xl bg-gradient-to-b from-rose-600/15 via-red-600/5 to-transparent blur-3xl opacity-75"
-        />
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden relative bg-[#E9EDF3]">
 
         {/* ── Universal Omnisearch Command Bar ── */}
         <TerminalCommandBar
@@ -924,7 +950,7 @@ export default function DashboardPage() {
         )}
 
         {/* Minimal Footer */}
-        <footer className="border-t border-white/[0.06] bg-[#050507] py-4 px-6 text-center text-xs text-zinc-600 font-mono">
+        <footer className="border-t border-slate-300/70 bg-[#DFE5EE] py-4 px-6 text-center text-xs text-slate-600 font-mono">
           © {new Date().getFullYear()} SAI ANALYSIS • Multi-Agent Stock Research & Market Intelligence
         </footer>
       </div>

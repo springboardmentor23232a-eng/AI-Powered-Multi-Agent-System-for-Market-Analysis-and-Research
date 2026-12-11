@@ -12,7 +12,7 @@
  * - Engine status card & user profile with authenticated sign-out
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   TrendingUp,
   LayoutDashboard,
@@ -24,16 +24,13 @@ import {
   ShieldAlert,
   Cpu,
   BarChart2,
-  ChevronDown,
-  ChevronRight,
   LogOut,
   Sliders,
   Search,
 } from 'lucide-react';
 import {
-  getAllCategories,
+  AGENT_REGISTRY,
   getAllPlatformWorkspaces,
-  getAgentsByCategory,
 } from '../../config/agentRegistry';
 
 // Safe icon dictionary mapping registry icon names to Lucide icon components
@@ -66,37 +63,19 @@ export default function TerminalSidebar({
   historyCount = 0,
 }) {
   const workspaces = getAllPlatformWorkspaces();
-  const categories = getAllCategories();
-
-  // Expandable category groups state (default all expanded for full discovery)
-  const [expandedCategories, setExpandedCategories] = useState(() => {
-    const initial = {};
-    categories.forEach((cat) => {
-      initial[cat.id] = true;
-    });
-    return initial;
-  });
-
-  const toggleCategory = (categoryId, e) => {
-    if (e) e.stopPropagation();
-    setExpandedCategories((prev) => ({
-      ...prev,
-      [categoryId]: !prev[categoryId],
-    }));
-  };
 
   return (
-    <aside className="w-full md:w-64 lg:w-72 bg-[#09090d] border-r border-white/[0.07] flex flex-col justify-between shrink-0 md:sticky md:top-0 md:h-screen z-30 select-none">
+    <aside className="w-full md:w-64 lg:w-72 bg-[#eef2f7] border-r border-slate-200/80 shadow-[6px_0_18px_rgba(180,192,210,0.35)] flex flex-col justify-between shrink-0 md:sticky md:top-0 md:h-screen z-30 select-none">
       {/* ── Brand Logo Header ── */}
-      <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.06] shrink-0">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-rose-600 via-red-600 to-rose-700 text-white font-bold shadow-crimson-sm shrink-0">
+      <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-200/80 shrink-0">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-bold shadow-[3px_3px_10px_rgba(37,99,235,0.3)] shrink-0">
           <TrendingUp className="h-5 w-5" />
         </div>
         <div className="flex flex-col min-w-0">
-          <span className="text-base font-extrabold tracking-tight text-white font-sans uppercase">
+          <span className="text-base font-extrabold tracking-tight text-slate-900 font-sans uppercase">
             SAI ANALYSIS
           </span>
-          <span className="text-[9px] font-mono font-medium text-rose-400 uppercase tracking-wider truncate">
+          <span className="text-[9px] font-mono font-semibold text-blue-600 uppercase tracking-wider truncate">
             Financial Terminal • AI
           </span>
         </div>
@@ -131,27 +110,29 @@ export default function TerminalSidebar({
                   onClick={() => onSelectWorkspace(ws.id)}
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all text-left ${
                     isActive
-                      ? 'bg-gradient-to-r from-rose-950/70 via-red-950/30 to-transparent border-l-2 border-rose-500 text-white font-semibold shadow-sm'
-                      : 'text-zinc-400 hover:text-white hover:bg-white/[0.03] font-medium'
+                      ? 'bg-blue-600 text-white font-semibold shadow-[4px_4px_12px_rgba(37,99,235,0.3),-2px_-2px_8px_#ffffff]'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 font-medium'
                   }`}
                   title={ws.description}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <IconComponent
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? 'text-rose-500' : 'text-zinc-400'
+                        isActive ? 'text-white' : 'text-slate-500'
                       }`}
                     />
                     <span className="truncate">{ws.name}</span>
                   </div>
 
                   {countBadge !== null && countBadge > 0 && (
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-zinc-300 border border-white/[0.08] shrink-0">
+                    <span className={`text-[11px] font-mono px-2 py-0.5 rounded-full shrink-0 ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
+                    }`}>
                       {countBadge}
                     </span>
                   )}
                   {isActive && countBadge === null && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-white shrink-0" />
                   )}
                 </button>
               );
@@ -160,136 +141,66 @@ export default function TerminalSidebar({
         </div>
 
         {/* ── Visual Section Divider ── */}
-        <div className="h-px bg-white/[0.06] mx-1" />
+        <div className="h-px bg-slate-300/70 mx-1" />
 
-        {/* ── AI Agent Categories Section ── */}
-        <div className="space-y-3">
-          <div className="px-2 pb-0.5 flex items-center justify-between">
-            <span className="text-[10px] font-mono uppercase font-semibold text-zinc-500 tracking-wider">
-              Autonomous Agents
-            </span>
-            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 font-semibold">
-              Registry
-            </span>
-          </div>
+        {/* ── Direct Agent Navigation List ── */}
+        <div className="space-y-1">
+          {AGENT_REGISTRY.map((agent) => {
+            const AgentIcon = getIcon(agent.icon, Cpu);
+            const isActive = activeWorkspace === agent.id;
+            const isLive = agent.status === 'active';
 
-          <div className="space-y-2">
-            {categories.map((category) => {
-              const CategoryIcon = getIcon(category.icon, Cpu);
-              const agents = getAgentsByCategory(category.id);
-              const isExpanded = expandedCategories[category.id] ?? true;
-
-              return (
-                <div key={category.id} className="space-y-1">
-                  {/* Category Header (Expand / Collapse Trigger) */}
-                  <button
-                    type="button"
-                    onClick={(e) => toggleCategory(category.id, e)}
-                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.02] text-left transition-colors group"
-                    title={category.description}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <CategoryIcon className="h-3.5 w-3.5 text-zinc-500 group-hover:text-rose-400 transition-colors shrink-0" />
-                      <span className="text-[11px] font-semibold tracking-wide uppercase font-mono text-zinc-400 group-hover:text-zinc-200 truncate">
-                        {category.label}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[9px] font-mono px-1 rounded bg-white/[0.04] text-zinc-500 border border-white/[0.04]">
-                        {agents.length}
-                      </span>
-                      {isExpanded ? (
-                        <ChevronDown className="h-3 w-3 text-zinc-500 group-hover:text-zinc-300" />
-                      ) : (
-                        <ChevronRight className="h-3 w-3 text-zinc-500 group-hover:text-zinc-300" />
-                      )}
-                    </div>
-                  </button>
-
-                  {/* Agents under this Category */}
-                  {isExpanded && (
-                    <div className="pl-3 space-y-0.5 border-l border-white/[0.04] ml-3.5">
-                      {agents.map((agent) => {
-                        const AgentIcon = getIcon(agent.icon, Cpu);
-                        const isActive = activeWorkspace === agent.id;
-                        const isLive = agent.status === 'active';
-
-                        return (
-                          <button
-                            key={agent.id}
-                            type="button"
-                            onClick={() => onSelectWorkspace(agent.id)}
-                            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-all text-left ${
-                              isActive
-                                ? 'bg-gradient-to-r from-rose-950/70 via-red-950/30 to-transparent border-l-2 border-rose-500 text-white font-semibold shadow-sm'
-                                : 'text-zinc-400 hover:text-white hover:bg-white/[0.03] font-medium'
-                            }`}
-                            title={agent.description}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <AgentIcon
-                                className={`h-3.5 w-3.5 shrink-0 ${
-                                  isActive ? 'text-rose-500' : 'text-zinc-500'
-                                }`}
-                              />
-                              <span className="truncate text-[11px]">
-                                {agent.shortName || agent.name}
-                              </span>
-                            </div>
-                            <span
-                              className={`text-[8px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded font-semibold shrink-0 ml-1.5 ${
-                                isLive
-                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                                  : 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                              }`}
-                            >
-                              {isLive ? 'Active' : 'Planned'}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+            return (
+              <button
+                key={agent.id}
+                type="button"
+                onClick={() => onSelectWorkspace(agent.id)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition-all text-left ${
+                  isActive
+                    ? 'bg-blue-600 text-white font-semibold shadow-[3px_3px_10px_rgba(37,99,235,0.28)]'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-white/70 font-medium'
+                }`}
+                title={agent.description}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <AgentIcon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? 'text-white' : 'text-slate-600'
+                    }`}
+                  />
+                  <span className="truncate text-xs">
+                    {agent.shortName || agent.name}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+                <span
+                  className={`text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded font-semibold shrink-0 ml-1.5 ${
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : isLive
+                      ? 'bg-teal-50 text-teal-700 border border-teal-200'
+                      : 'bg-amber-50 text-amber-700 border border-amber-200'
+                  }`}
+                >
+                  {isLive ? 'Active' : 'Planned'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* ── Sidebar Footer Area ── */}
-      <div className="p-3 border-t border-white/[0.06] space-y-2.5 shrink-0 bg-[#07070a]">
-        {/* Engine Health Card */}
-        <div className="p-3 rounded-xl border border-white/[0.08] bg-[#120f16]/90 relative overflow-hidden">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-bold text-white flex items-center gap-1.5">
-              <Cpu className="h-3.5 w-3.5 text-rose-500" />
-              Stock Engine
-            </span>
-            <span className="text-[9px] font-mono text-emerald-400 font-semibold uppercase">
-              Active
-            </span>
-          </div>
-          <p className="text-[11px] text-zinc-400 leading-snug">
-            Milestone 1 • Fast multi-agent analytics & validation pipeline.
-          </p>
-          <div className="mt-2 flex items-center gap-1.5 text-[10px] text-zinc-400 font-mono">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            PostgreSQL Connected
-          </div>
-        </div>
-
-        {/* User Profile Pill */}
-        <div className="flex items-center justify-between p-2 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+      {/* ── Clean Sidebar Footer (User Profile & Logout Only) ── */}
+      <div className="p-3 border-t border-slate-200/80 shrink-0 bg-[#eef2f7]">
+        <div className="flex items-center justify-between p-2.5 rounded-2xl neu-inset">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-bold font-mono shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white text-xs font-bold font-mono shrink-0">
               {user.full_name?.charAt(0) || 'U'}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-white truncate leading-tight">
-                {user.full_name || 'Mathew Andersson'}
+              <p className="text-xs font-bold text-slate-900 truncate leading-tight">
+                {user.full_name || 'User'}
               </p>
-              <p className="text-[10px] text-zinc-400 font-mono truncate">
+              <p className="text-[11px] text-slate-600 font-mono truncate">
                 {user.email || 'user@example.com'}
               </p>
             </div>
@@ -298,8 +209,9 @@ export default function TerminalSidebar({
           <button
             type="button"
             onClick={onLogout}
-            className="p-1.5 text-zinc-400 hover:text-rose-400 hover:bg-rose-950/30 rounded-lg transition-colors"
+            className="p-2 text-slate-600 hover:text-red-600 hover:bg-white/80 rounded-xl transition-colors"
             title="Sign Out"
+            aria-label="Sign Out"
           >
             <LogOut className="h-4 w-4" />
           </button>

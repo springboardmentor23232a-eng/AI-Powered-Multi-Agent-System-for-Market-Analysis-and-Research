@@ -116,39 +116,29 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#060608] px-4 py-12">
-      {/* ── Ambient Crimson Lighting ── */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/2 -translate-x-1/2 h-[500px] w-[800px] rounded-full bg-gradient-to-b from-rose-600/20 via-red-600/10 to-transparent blur-3xl opacity-80"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-48 right-1/4 h-80 w-80 rounded-full bg-rose-600/10 blur-3xl"
-      />
-
+    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#eef2f7] px-4 py-12">
       {/* Background financial chart curve */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 overflow-hidden">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-44 overflow-hidden opacity-25">
         <ChartDecoration />
       </div>
 
-      {/* ── Login Glass Card ── */}
-      <div className="glass-card relative z-10 w-full max-w-md animate-fade-in p-8 sm:p-10 border border-white/[0.08] bg-[#0d0d13]/90">
+      {/* ── Login Neumorphic Card ── */}
+      <div className="neu-card relative z-10 w-full max-w-md animate-neu-enter p-8 sm:p-10">
         {/* Brand header */}
         <header className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-950/70 to-[#120a0e] border border-rose-500/30 text-rose-500 shadow-crimson-md">
-            <TrendingUp className="h-7 w-7 text-rose-500" aria-hidden="true" />
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl neu-inset text-blue-600">
+            <TrendingUp className="h-7 w-7 text-blue-600" aria-hidden="true" />
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-2.5 rounded-full bg-white/[0.04] border border-white/[0.08] text-[11px] font-semibold tracking-wider uppercase text-zinc-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500 animate-pulse" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-2.5 rounded-full neu-inset text-[11px] font-semibold tracking-wider uppercase text-slate-600">
+            <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
             SAI ANALYSIS
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight">
-            Welcome <span className="text-crimson-gradient">Back</span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            Welcome <span className="text-blue-600">Back</span>
           </h1>
-          <p className="mt-2 text-xs sm:text-sm text-zinc-400">
+          <p className="mt-2 text-xs sm:text-sm text-slate-500">
             Multi-Agent Stock Research & Market Intelligence
           </p>
         </header>
@@ -239,11 +229,11 @@ export default function LoginPage() {
         </form>
 
         {/* Link back to registration */}
-        <p className="mt-7 text-center text-xs sm:text-sm text-zinc-400">
+        <p className="mt-7 text-center text-xs sm:text-sm text-slate-500">
           Don't have an account?{' '}
           <Link
             to="/register"
-            className="font-semibold text-rose-400 underline-offset-2 hover:underline hover:text-rose-300 transition-colors"
+            className="font-semibold text-blue-600 underline-offset-2 hover:underline hover:text-blue-700 transition-colors"
           >
             Create an account
           </Link>
@@ -251,7 +241,7 @@ export default function LoginPage() {
       </div>
 
       {/* Footer stamp */}
-      <p className="relative z-10 mt-6 text-xs text-zinc-600 select-none font-mono">
+      <p className="relative z-10 mt-6 text-xs text-slate-500 select-none font-mono">
         © {new Date().getFullYear()} SAI ANALYSIS • Multi-Agent Stock Research & Market Intelligence
       </p>
     </div>

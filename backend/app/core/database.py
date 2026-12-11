@@ -15,12 +15,15 @@ db_url = settings.DATABASE_URL
 if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 
+engine_kwargs: Dict[str, Any] = {
+    "connect_args": connect_args,
+    "pool_pre_ping": True,
+}
+if not db_url.startswith("sqlite"):
+    engine_kwargs.update({"pool_size": 10, "max_overflow": 20, "pool_recycle": 1800})
+
 # Create SQLAlchemy engine with pool_pre_ping to verify liveness of pooled connections
-engine = create_engine(
-    db_url,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-)
+engine = create_engine(db_url, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

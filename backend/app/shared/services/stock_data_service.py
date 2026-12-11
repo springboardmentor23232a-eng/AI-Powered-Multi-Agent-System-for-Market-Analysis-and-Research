@@ -6,6 +6,8 @@ import pandas as pd
 import numpy as np
 from fastapi import HTTPException, status
 
+from app.core.cache import market_cache
+
 logger = logging.getLogger("uvicorn.error")
 
 from app.shared.schemas.stock import (
@@ -164,6 +166,15 @@ def search_stocks(query: str) -> StockSearchResponse:
     if not clean_query:
         return StockSearchResponse(query=query, count=0, results=[])
 
+    return market_cache.get_or_compute(
+        f"search:{clean_query}",
+        120.0,
+        lambda: _search_stocks_uncached(query, clean_query),
+    )
+
+
+def _search_stocks_uncached(query: str, clean_query: str) -> StockSearchResponse:
+
     matches: List[StockSearchResult] = []
     seen_tickers = set()
 
@@ -238,6 +249,14 @@ def search_stocks(query: str) -> StockSearchResponse:
 
 def get_company_overview(ticker: str) -> StockOverviewResponse:
     clean_ticker = validate_ticker_symbol(ticker)
+    return market_cache.get_or_compute(
+        f"overview:{clean_ticker}",
+        60.0,
+        lambda: _get_company_overview_uncached(clean_ticker),
+    )
+
+
+def _get_company_overview_uncached(clean_ticker: str) -> StockOverviewResponse:
 
     try:
         t = yf.Ticker(clean_ticker)
@@ -329,6 +348,15 @@ def get_historical_ohlcv(ticker: str, period: str = "1mo") -> HistoricalDataResp
     valid_periods = ["1mo", "3mo", "6mo", "1y", "2y", "5y", "max"]
     if period not in valid_periods:
         period = "1mo"
+
+    return market_cache.get_or_compute(
+        f"ohlcv:{clean_ticker}:{period}",
+        120.0,
+        lambda: _get_historical_ohlcv_uncached(clean_ticker, period),
+    )
+
+
+def _get_historical_ohlcv_uncached(clean_ticker: str, period: str) -> HistoricalDataResponse:
 
     try:
         t = yf.Ticker(clean_ticker)
@@ -457,6 +485,14 @@ def get_financial_statements(ticker: str) -> FinancialStatementsResponse:
     Fetches Annual and Quarterly Income Statement, Balance Sheet, and Cash Flow statement from yfinance.
     """
     clean_ticker = validate_ticker_symbol(ticker)
+    return market_cache.get_or_compute(
+        f"financials:{clean_ticker}",
+        300.0,
+        lambda: _get_financial_statements_uncached(clean_ticker),
+    )
+
+
+def _get_financial_statements_uncached(clean_ticker: str) -> FinancialStatementsResponse:
 
     try:
         t = yf.Ticker(clean_ticker)

@@ -29,11 +29,11 @@ export default function MarketSnapshotBento({
             </h4>
           </div>
           {isPriceUp ? (
-            <span className="inline-flex items-center gap-0.5 text-xs font-mono font-bold text-emerald-400 bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-800/40">
+            <span className="inline-flex items-center gap-0.5 text-xs font-mono font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
               <ArrowUpRight className="h-3 w-3" />+{priceChange.toFixed(2)}%
             </span>
           ) : (
-            <span className="inline-flex items-center gap-0.5 text-xs font-mono font-bold text-rose-400 bg-rose-950/40 px-2 py-0.5 rounded border border-rose-800/40">
+            <span className="inline-flex items-center gap-0.5 text-xs font-mono font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded border border-red-200">
               <ArrowDownRight className="h-3 w-3" />{priceChange.toFixed(2)}%
             </span>
           )}

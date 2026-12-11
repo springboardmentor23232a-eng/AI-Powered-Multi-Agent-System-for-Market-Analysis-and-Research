@@ -23,7 +23,7 @@ export default function TechnicalOverviewCard({
   trendData,
   historyData,
   smaData,
-  emaData,
+  emaData: _emaData,
   rsiData,
   macdData,
   volatilityData,

@@ -1,8 +1,23 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --neu-bg: #E9EDF3;
+  --neu-panel: #DCE2EC;
+  --neu-surface: #F4F7FB;
+  --neu-shadow-dark: #CBD2DF;
+  --neu-shadow-light: #FFFFFF;
+  --neu-text: #0F172A;
+  --neu-muted: #475569;
+  --neu-blue: #2563EB;
+  --neu-teal: #0D9488;
+  --neu-green: #16A34A;
+  --neu-red: #DC2626;
+  --neu-amber: #D97706;
+}
 
 @layer base {
   *, *::before, *::after {
@@ -14,90 +29,222 @@
   }
 
   body {
-    @apply bg-[#060608] text-zinc-100 antialiased selection:bg-rose-600/30 selection:text-rose-200;
+    background-color: var(--neu-bg);
+    color: var(--neu-text);
+    @apply antialiased selection:bg-blue-600/20 selection:text-blue-900;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
 
-  /* Custom dark scrollbars */
+  /* Subtle light neumorphic scrollbars */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
-    background: #08080c;
+    background: #e4eaf2;
   }
   ::-webkit-scrollbar-thumb {
-    background: #22222e;
+    background: #c2ccd9;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #e11d48;
+    background: #2563eb;
   }
 }
 
 @layer components {
-  /* ── Reusable input base ── */
+  /* ── Neumorphic surface primitives ── */
+  .neu-card,
+  .glass-card {
+    background-color: var(--neu-bg) !important;
+    box-shadow: 7px 7px 16px var(--neu-shadow-dark), -7px -7px 16px var(--neu-shadow-light);
+    border-color: rgba(255, 255, 255, 0.65) !important;
+    color: var(--neu-text);
+    @apply rounded-[18px] border transition-all duration-200;
+  }
+
+  /* Ensure legacy dark-text utilities inside light neumorphic cards remain crisp and high-contrast */
+  .glass-card .text-white:not(.btn-primary):not([class*="bg-blue-"]):not([class*="bg-emerald-"]):not([class*="bg-teal-"]):not([class*="bg-red-"]):not([class*="bg-amber-"]),
+  .glass-card .text-zinc-100,
+  .glass-card .text-zinc-200,
+  .glass-card .text-slate-100,
+  .glass-card .text-slate-200 {
+    color: #0f172a;
+  }
+
+  .glass-card .text-zinc-300,
+  .glass-card .text-zinc-400,
+  .glass-card .text-slate-300,
+  .glass-card .text-slate-400 {
+    color: #334155;
+  }
+
+  .glass-card .text-zinc-500,
+  .glass-card .text-zinc-600 {
+    color: #475569;
+  }
+
+  .glass-card .text-\[9px\],
+  .glass-card .text-\[10px\] {
+    font-size: 0.75rem;
+    line-height: 1.05rem;
+  }
+
+  .glass-card table {
+    font-size: 0.84rem;
+  }
+
+  .glass-card [class*="bg-[#0"] {
+    background-color: #e6ecf4;
+  }
+
+  .glass-card [class*="border-white/"] {
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+
+  .neu-card-hover:hover,
+  .glass-card:hover {
+    box-shadow: 10px 10px 22px #c7d0de, -10px -10px 22px #ffffff;
+  }
+
+  .neu-panel {
+    background-color: var(--neu-panel);
+    box-shadow: inset 3px 3px 8px #ccd4e0, inset -3px -3px 8px #f8fafd;
+    @apply rounded-[18px] border border-white/40;
+  }
+
+  .neu-inset {
+    background-color: #e9eef5;
+    box-shadow: inset 4px 4px 9px #cfd7e3, inset -4px -4px 9px #ffffff;
+    @apply rounded-[14px];
+  }
+
+  /* ── Reusable input base (neumorphic inset) ── */
   .input-base {
-    @apply w-full rounded-xl border border-white/[0.09] bg-[#0b0b10]
-           px-4 py-3 text-sm text-zinc-100 placeholder-zinc-500
-           backdrop-blur-md transition-all duration-200 outline-none
-           focus:border-rose-500/80 focus:ring-2 focus:ring-rose-500/20
-           hover:border-white/[0.18];
+    background-color: #ebf0f6;
+    box-shadow: inset 3px 3px 7px #cfd7e3, inset -3px -3px 7px #ffffff;
+    @apply w-full rounded-[14px] border border-white/60
+           px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400
+           transition-all duration-200 outline-none
+           focus:border-blue-500/70 focus:ring-2 focus:ring-blue-500/20;
   }
 
   .input-error {
-    @apply border-rose-500/80 focus:border-rose-500 focus:ring-rose-500/25;
+    @apply border-red-500/80 focus:border-red-600 focus:ring-red-500/20;
   }
 
-  /* ── Primary button with crimson glow ── */
+  /* ── Primary button (professional blue raised) ── */
   .btn-primary {
+    box-shadow: 4px 4px 12px rgba(37, 99, 235, 0.28), -3px -3px 8px #ffffff;
     @apply flex items-center justify-center gap-2
-           rounded-xl bg-gradient-to-r from-red-600 via-rose-600 to-red-600 px-5 py-2.5 text-sm font-semibold
-           text-white shadow-lg shadow-rose-950/50
-           transition-all duration-200
-           hover:from-red-500 hover:via-rose-500 hover:to-red-500 hover:shadow-rose-700/30
-           active:scale-[0.98]
-           disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:from-red-600 disabled:hover:via-rose-600 disabled:hover:to-red-600 disabled:active:scale-100;
+           rounded-[14px] bg-blue-600 px-5 py-2.5 text-sm font-semibold
+           text-white transition-all duration-150
+           hover:bg-blue-700 hover:shadow-md
+           active:scale-[0.97] active:shadow-inner
+           disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
-  /* ── Secondary button ── */
+  /* ── Secondary button (soft raised neumorphic) ── */
   .btn-secondary {
+    background-color: var(--neu-bg);
+    box-shadow: 4px 4px 10px var(--neu-shadow-dark), -4px -4px 10px var(--neu-shadow-light);
     @apply flex items-center justify-center gap-2
-           rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-2 text-sm font-medium
-           text-zinc-300 transition-all duration-200
-           hover:bg-white/[0.08] hover:text-white hover:border-white/[0.2]
-           active:scale-[0.98]
+           rounded-[14px] border border-white/70 px-4 py-2 text-sm font-medium
+           text-slate-700 transition-all duration-150
+           hover:text-blue-700 hover:bg-[#f3f6fa]
+           active:scale-[0.97]
            disabled:cursor-not-allowed disabled:opacity-50;
   }
 
-  /* ── Glass card: modern dark charcoal with crisp thin border ── */
-  .glass-card {
-    @apply rounded-2xl border border-white/[0.08]
-           bg-[#0d0d13]/90 backdrop-blur-xl shadow-2xl shadow-black/80;
-  }
-
-  /* ── Glowing badge ── */
+  /* ── Semantic financial badges ── */
   .badge-crimson {
     @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
-           bg-rose-500/10 text-rose-400 border border-rose-500/25;
+           bg-red-50 text-red-700 border border-red-200;
+  }
+  .badge-positive {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
+           bg-teal-50 text-teal-700 border border-teal-200;
+  }
+  .badge-warning {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
+           bg-amber-50 text-amber-700 border border-amber-200;
+  }
+  .badge-agent {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold
+           bg-blue-50 text-blue-700 border border-blue-200;
   }
 }
 
 @layer utilities {
   .text-gradient {
-    @apply bg-gradient-to-r from-white via-zinc-200 to-zinc-400 bg-clip-text text-transparent;
+    @apply text-slate-900;
   }
 
   .text-crimson-gradient {
-    @apply bg-gradient-to-r from-red-500 via-rose-500 to-red-600 bg-clip-text text-transparent;
+    @apply text-blue-600;
   }
 
-  /* Ambient red radial lighting */
   .bg-ambient-glow {
-    background: radial-gradient(ellipse 70% 40% at 50% -10%, rgba(225, 29, 72, 0.16), transparent 70%);
+    background: none;
   }
 
   .bg-radial-card {
-    background: radial-gradient(ellipse at top left, rgba(225, 29, 72, 0.05), transparent 60%), #0d0d13;
+    background-color: var(--neu-bg);
+  }
+}
+
+/* ── Chart & UI Animations ── */
+@keyframes chart-draw-line {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes chart-bar-rise {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes neu-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-chart-line {
+  stroke-dasharray: 1000;
+  animation: chart-draw-line 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-chart-bar {
+  transform-origin: bottom;
+  animation: chart-bar-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-neu-enter {
+  animation: neu-slide-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-chart-line,
+  .animate-chart-bar,
+  .animate-neu-enter {
+    animation: none !important;
+    stroke-dasharray: none !important;
+    transform: none !important;
   }
 }

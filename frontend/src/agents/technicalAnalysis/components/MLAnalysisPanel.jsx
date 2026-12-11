@@ -2,6 +2,7 @@ import React from 'react';
 import { Cpu, RefreshCw, ShieldAlert, Info, BarChart3 } from 'lucide-react';
 import Spinner from '../../../components/ui/Spinner';
 import AlertBanner from '../../../components/ui/AlertBanner';
+import PDFExportButton from '../../../components/ui/PDFExportButton';
 import MLPredictionCard from './MLPredictionCard';
 import ActualVsPredictedPriceChart from './ActualVsPredictedPriceChart';
 
@@ -52,6 +53,45 @@ export default function MLAnalysisPanel({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <PDFExportButton
+            disabled={!data && !priceForecastData}
+            buildReport={() => {
+              const taskRows = Object.entries(tasks).map(([k, v]) => [
+                k.toUpperCase(),
+                v?.prediction || v?.signal || 'Unavailable',
+                v?.confidence !== undefined ? `${(Number(v.confidence) * 100).toFixed(1)}%` : 'Unavailable',
+                v?.accuracy !== undefined ? `${(Number(v.accuracy) * 100).toFixed(1)}%` : 'Unavailable',
+                v?.baseline_accuracy !== undefined ? `${(Number(v.baseline_accuracy) * 100).toFixed(1)}%` : 'N/A',
+              ]);
+              const forecastRows = Array.isArray(priceForecastData?.forecast_points)
+                ? priceForecastData.forecast_points.map((pt) => [
+                    pt.date || pt.horizon || 'Forecast',
+                    pt.predicted_price !== undefined ? Number(pt.predicted_price).toFixed(2) : 'Unavailable',
+                    pt.lower_bound !== undefined ? Number(pt.lower_bound).toFixed(2) : 'N/A',
+                    pt.upper_bound !== undefined ? Number(pt.upper_bound).toFixed(2) : 'N/A',
+                  ])
+                : [];
+              return {
+                title: 'ML Forecast & Predictive Insights Report',
+                sectionName: 'Module 4 — Machine Learning Layer',
+                ticker: ticker || 'STOCK',
+                period: mlPeriod,
+                executiveSummary: conditions?.summary || conditions?.overall_assessment || '',
+                kpis: [
+                  { label: 'Currency', value: currency },
+                  { label: 'ML Horizon', value: mlPeriod.toUpperCase() },
+                  { label: 'Models Evaluated', value: taskRows.length },
+                  { label: 'Overall Outlook', value: conditions?.overall_signal || 'Unavailable' },
+                ],
+                chartSelectors: [{ selector: 'main svg', title: `${ticker} ML Forecast Chart`, all: true }],
+                sections: [
+                  { heading: 'ML Task Predictions & Evaluation', columns: ['Task', 'Prediction', 'Confidence', 'CV Accuracy', 'Baseline'], rows: taskRows, emptyNote: 'ML task predictions unavailable.' },
+                  ...(forecastRows.length > 0 ? [{ heading: 'Actual vs. Predicted Price Forecast', columns: ['Date / Horizon', 'Predicted Price', 'Lower Bound', 'Upper Bound'], rows: forecastRows }] : []),
+                ],
+                limitations: 'ML forecasts are probabilistic estimates trained on historical OHLCV data using chronological 70/15/15 splits.',
+              };
+            }}
+          />
           <div className="flex items-center gap-1 bg-black/40 p-1 rounded-xl border border-white/[0.08]">
             <span className="text-[10px] font-mono text-zinc-500 px-1.5">ML HORIZON:</span>
             {ML_PERIOD_OPTIONS.map((opt) => (
