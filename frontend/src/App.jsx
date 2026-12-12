@@ -88,6 +88,7 @@ export default function App() {
             <Route path="/agents/technical" element={<AgentRunnerPage agentType="technical" />} />
             <Route path="/agents/news" element={<AgentRunnerPage agentType="news" />} />
             <Route path="/agents/risk" element={<AgentRunnerPage agentType="risk" />} />
+            <Route path="/agents/supervisor" element={<AgentRunnerPage agentType="supervisor" />} />
             <Route path="/history" element={<ResearchHistoryPage />} />
             <Route path="/history/:taskId/report" element={<ReportViewPage />} />
             <Route path="/watchlist" element={<WatchlistPage />} />

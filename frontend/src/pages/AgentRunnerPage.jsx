@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Database,
   PieChart,
   Activity,
   Newspaper,
   ShieldAlert,
+  GitBranch,
   Search,
   Play,
   Loader2,
@@ -59,10 +61,19 @@ const AGENT_CONFIG = {
     color: 'text-rose-700 bg-rose-50 border-rose-200',
     needsPeriod: true,
   },
+  supervisor: {
+    title: 'LangGraph Supervisor Agent',
+    moduleBadge: 'MODULE 7',
+    subtitle: 'Plans the multi-agent research DAG, dispatches Market Data, Fundamental, Technical, News & Risk agents with bounded retries, and synthesizes the final dossier.',
+    icon: GitBranch,
+    color: 'text-[#0A624C] bg-emerald-50 border-emerald-200',
+    needsPeriod: true,
+  },
 };
 
 export default function AgentRunnerPage({ agentType }) {
   const { preferences, addToast } = useAuth();
+  const navigate = useNavigate();
   const cfg = AGENT_CONFIG[agentType] || AGENT_CONFIG.technical;
   const AgentIcon = cfg.icon;
 
@@ -123,6 +134,30 @@ export default function AgentRunnerPage({ agentType }) {
     }
     setRunning(true);
     try {
+      if (agentType === 'supervisor') {
+        const createRes = await api.post('/research', {
+          ticker: cleanTicker,
+          market: targetMarket,
+          analysis_period: targetPeriod,
+        });
+        const taskId = createRes.data.task_id;
+        addToast(`LangGraph Supervisor started for ${cleanTicker} (Task #${taskId})...`, 'success');
+        for (let i = 0; i < 45; i += 1) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const statusRes = await api.get(`/research/${taskId}`);
+          if (statusRes.data.status === 'Completed') {
+            addToast(`Supervisor dossier ready for ${cleanTicker}!`, 'success');
+            navigate(`/history/${taskId}/report`);
+            return;
+          }
+          if (statusRes.data.status === 'Failed') {
+            throw new Error(statusRes.data.error_message || 'Supervisor pipeline failed.');
+          }
+        }
+        navigate('/history');
+        return;
+      }
+
       const m = encodeURIComponent(targetMarket);
       const p = encodeURIComponent(targetPeriod);
       let url = '';

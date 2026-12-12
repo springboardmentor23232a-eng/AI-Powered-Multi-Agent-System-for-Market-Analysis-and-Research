@@ -1,7 +1,16 @@
 import React from 'react';
-import { Menu, Zap, Globe, User, Compass } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Menu, Zap, Globe, User, Compass, Database, PieChart, Activity, Newspaper, ShieldAlert, GitBranch } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+
+const NAV_AGENTS = [
+  { label: 'Data', to: '/agents/market-data', icon: Database },
+  { label: 'Fund', to: '/agents/fundamental', icon: PieChart },
+  { label: 'Tech', to: '/agents/technical', icon: Activity },
+  { label: 'News', to: '/agents/news', icon: Newspaper },
+  { label: 'Risk', to: '/agents/risk', icon: ShieldAlert },
+  { label: 'Supervisor', to: '/agents/supervisor', icon: GitBranch },
+];
 
 const TICKER_TAPE = [
   { ticker: 'AAPL', market: 'NASDAQ', label: 'Apple Inc.' },
@@ -70,6 +79,28 @@ export default function Navbar({ setMobileOpen, onOpenNewResearchModal }) {
             <span className="text-slate-300">|</span>
             <span className="text-amber-700 font-semibold">{preferences?.analysis_period || '1 Year'}</span>
           </div>
+
+          <nav className="hidden xl:flex items-center gap-1 bg-white border border-[#E4E1D8] rounded-xl p-1 shadow-sm">
+            {NAV_AGENTS.map((ag) => {
+              const Icon = ag.icon;
+              return (
+                <NavLink
+                  key={ag.to}
+                  to={ag.to}
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors ${
+                      isActive
+                        ? 'bg-[#0A624C] text-white'
+                        : 'text-slate-600 hover:text-[#0A624C] hover:bg-[#FAF9F5]'
+                    }`
+                  }
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{ag.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
         </div>
 
         <div className="flex items-center gap-2.5">
