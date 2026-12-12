@@ -98,7 +98,11 @@ def start_research_task(
     db.commit()
     db.refresh(task)
 
-    background_tasks.add_task(execute_research_task_background, task.task_id)
+    background_tasks.add_task(
+        execute_research_task_background,
+        task.task_id,
+        selected_agents=req.selected_agents,
+    )
 
     return _task_to_response(task)
 

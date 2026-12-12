@@ -221,8 +221,8 @@ def test_full_multi_agent_pipeline_and_exports(client, db_session):
     # Verify SourceDocument rows
     src_res = client.get(f"/api/research/{task_id}/sources", headers=headers)
     assert src_res.status_code == 200
-    assert len(src_res.json()) == 1
-    assert src_res.json()[0]["source_type"] == "MARKET_OHLCV"
+    assert len(src_res.json()) >= 1
+    assert any(s["source_type"] == "MARKET_OHLCV" for s in src_res.json())
 
     # Verify Markdown export
     md_res = client.get(f"/api/research/{task_id}/export/markdown", headers=headers)

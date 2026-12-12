@@ -8,9 +8,8 @@ export default function RiskPanel({ risk }) {
   const factors = risk.risk_factors || [];
   const conflicts = risk.conflicting_findings || [];
   const scenarios = risk.alternative_scenarios || [];
-  const limitations = risk.limitations || [];
-
-  const rating = risk.overall_risk_rating || 'Moderate';
+  const rating = risk.overall_risk_rating || risk.overall_risk_level || 'Moderate';
+  const limitations = risk.missing_or_outdated_info || risk.limitations || risk.uncertainty_and_limitations || [];
   const ratingClass =
     rating === 'Low'
       ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -122,12 +121,31 @@ export default function RiskPanel({ risk }) {
           <p className="text-xs text-slate-600">No major cross-agent contradictions detected across Fundamental, Technical, and News signals.</p>
         ) : (
           <div className="space-y-2">
-            {conflicts.map((c, idx) => (
-              <div key={idx} className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
-                <span>{c}</span>
-              </div>
-            ))}
+            {conflicts.map((c, idx) => {
+              const isObj = c && typeof c === 'object';
+              return (
+                <div key={idx} className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    {isObj ? (
+                      <>
+                        <div className="font-bold text-amber-950 flex items-center gap-2">
+                          <span>{c.title}</span>
+                          {c.severity && (
+                            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300">
+                              {c.severity}
+                            </span>
+                          )}
+                        </div>
+                        <p>{c.description}</p>
+                      </>
+                    ) : (
+                      <span>{c}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

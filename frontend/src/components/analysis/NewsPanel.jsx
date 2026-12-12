@@ -6,6 +6,8 @@ export default function NewsPanel({ news }) {
 
   const breakdown = news.sentiment_breakdown || {};
   const articles = news.articles || [];
+  const corpEvents = news.corporate_events || [];
+  const conflictingReports = news.conflicting_reports || [];
   const overall = news.overall_sentiment || 'Neutral';
 
   const badgeClass =
@@ -57,10 +59,38 @@ export default function NewsPanel({ news }) {
           </div>
         </div>
 
-        {breakdown.conflicting_signals && (
-          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-700 flex-shrink-0" />
-            <span>Conflicting positive and negative headlines detected across recent coverage.</span>
+        {(breakdown.conflicting_signals || conflictingReports.length > 0) && (
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="w-4 h-4 text-amber-700 flex-shrink-0" />
+              <span>Conflicting Reports & Uncertainty</span>
+            </div>
+            {conflictingReports.length > 0 ? (
+              conflictingReports.map((msg, i) => <p key={i} className="pl-6">{msg}</p>)
+            ) : (
+              <p className="pl-6">Conflicting positive and negative headlines detected across recent coverage.</p>
+            )}
+          </div>
+        )}
+
+        {corpEvents.length > 0 && (
+          <div className="pt-2 space-y-2">
+            <div className="text-xs font-mono font-bold text-slate-600 uppercase">
+              Detected Corporate Events ({breakdown.official_announcements || news.official_announcements || 0} Official Announcements)
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {corpEvents.map((ev, idx) => (
+                <div key={idx} className="p-3.5 rounded-2xl bg-[#FAF9F5] border border-[#E4E1D8] space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">{ev.category}</span>
+                    <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#0A624C] border border-emerald-200">
+                      {ev.count} item{ev.count > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">{ev.investor_relevance}</p>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -98,6 +128,11 @@ export default function NewsPanel({ news }) {
 
                     <h5 className="text-sm font-bold text-slate-900 leading-snug">{art.title}</h5>
                     {art.summary && <p className="text-xs text-slate-600 leading-relaxed">{art.summary}</p>}
+                    {art.investor_impact && (
+                      <p className="text-[11px] font-medium text-[#0A624C] bg-emerald-50/60 px-2.5 py-1 rounded-lg border border-emerald-100">
+                        Investor Impact: {art.investor_impact}
+                      </p>
+                    )}
                     {art.published_at && (
                       <p className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
                         <Clock className="w-3 h-3" />

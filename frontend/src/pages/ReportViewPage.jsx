@@ -14,10 +14,16 @@ import {
   PieChart,
   Database,
   FileText,
+  Newspaper,
+  ShieldAlert,
+  GitBranch,
+  CheckCircle2,
 } from 'lucide-react';
 import api from '../api/client';
 import FundamentalPanel from '../components/analysis/FundamentalPanel';
 import TechnicalPanel from '../components/analysis/TechnicalPanel';
+import NewsPanel from '../components/analysis/NewsPanel';
+import RiskPanel from '../components/analysis/RiskPanel';
 import DataQualityPanel from '../components/analysis/DataQualityPanel';
 
 export default function ReportViewPage() {
@@ -104,6 +110,9 @@ export default function ReportViewPage() {
   const pipeline = content.multi_agent_pipeline || {};
   const fundamental = content.fundamental_analysis || null;
   const technical = content.technical_analysis || null;
+  const news = content.news_sentiment || null;
+  const risk = content.risk_assessment || null;
+  const conflicts = content.conflicting_findings || risk?.conflicting_findings || [];
   const dataQuality = content.data_quality || null;
   const sources = content.sources || [];
 
@@ -194,10 +203,13 @@ export default function ReportViewPage() {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'overview', label: 'Executive Summary & Agents', icon: FileText },
-          { id: 'fundamental', label: 'Fundamental Analysis', icon: PieChart },
-          { id: 'technical', label: 'Technical Charts & Indicators', icon: Activity },
-          { id: 'provenance', label: 'Data Validation & Sources', icon: Database },
+          { id: 'overview', label: 'Executive Summary', icon: FileText },
+          { id: 'fundamental', label: 'Fundamental', icon: PieChart },
+          { id: 'technical', label: 'Technical Charts', icon: Activity },
+          { id: 'news', label: 'News & Sentiment', icon: Newspaper },
+          { id: 'risk', label: `Risk & Conflicts${conflicts.length ? ` (${conflicts.length})` : ''}`, icon: ShieldAlert },
+          { id: 'supervisor', label: 'LangGraph Supervisor', icon: GitBranch },
+          { id: 'provenance', label: 'Data & Sources', icon: Database },
         ].map((tab) => {
           const Icon = tab.icon;
           return (
@@ -220,6 +232,28 @@ export default function ReportViewPage() {
 
       {activeSection === 'overview' && (
         <div className="space-y-6">
+          {conflicts.length > 0 && (
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <div className="text-xs font-mono font-bold text-amber-900 uppercase">
+                    Supervisor Conflict Alert — {conflicts.length} Cross-Agent Disagreement{conflicts.length > 1 ? 's' : ''} Flagged
+                  </div>
+                  <p className="text-xs text-amber-900">
+                    {typeof conflicts[0] === 'object' ? `${conflicts[0].title}: ${conflicts[0].description}` : conflicts[0]}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveSection('risk')}
+                className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-mono font-bold flex-shrink-0"
+              >
+                INSPECT CONFLICTS
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="glass-card p-5 rounded-2xl">
               <span className="text-[10px] font-mono text-slate-500 uppercase block mb-1">P/E Ratio</span>
@@ -363,6 +397,114 @@ export default function ReportViewPage() {
             Technical analysis data was not recorded for this legacy task. Re-run research to generate interactive technical charts.
           </div>
         )
+      )}
+
+      {activeSection === 'news' && (
+        news ? (
+          <NewsPanel news={news} />
+        ) : (
+          <div className="p-8 glass-panel rounded-3xl text-center text-sm text-slate-500">
+            News & sentiment analysis data was not recorded for this legacy task. Re-run research to fetch recent headlines & events.
+          </div>
+        )
+      )}
+
+      {activeSection === 'risk' && (
+        risk ? (
+          <RiskPanel risk={risk} />
+        ) : (
+          <div className="p-8 glass-panel rounded-3xl text-center text-sm text-slate-500">
+            Risk assessment data was not recorded for this legacy task. Re-run research to compute drawdown, VaR, and cross-agent conflicts.
+          </div>
+        )
+      )}
+
+      {activeSection === 'supervisor' && (
+        <div className="space-y-6">
+          <div className="glass-panel p-6 rounded-3xl space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4E1D8]">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-50 text-[#0A624C] border border-emerald-200">
+                  <GitBranch className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-bold text-slate-900">LangGraph Supervisor Orchestration</h2>
+                  <p className="text-xs font-mono text-slate-500">
+                    {pipeline.coordinator || 'LangGraph SupervisorAgent (StateGraph)'}
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                STATEGRAPH VERIFIED
+              </span>
+            </div>
+
+            {pipeline.plan?.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-mono font-bold text-slate-600 uppercase">Planned Execution DAG</div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+                  {pipeline.plan.map((p) => (
+                    <div
+                      key={p.step}
+                      className={`p-3 rounded-2xl border text-xs ${
+                        p.enabled
+                          ? 'bg-[#FAF9F5] border-emerald-200 text-slate-900'
+                          : 'bg-stone-100 border-stone-200 text-slate-400'
+                      }`}
+                    >
+                      <div className="text-[10px] font-mono font-bold text-[#0A624C]">STEP {p.step}</div>
+                      <div className="font-semibold mt-0.5 leading-snug">{p.agent}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {pipeline.routing_trace?.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-xs font-mono font-bold text-slate-600 uppercase">Live StateGraph Routing Trace</div>
+                <div className="divide-y divide-[#EDEAE0] rounded-2xl border border-[#E4E1D8] bg-[#FAF9F5] px-4">
+                  {pipeline.routing_trace.map((step, idx) => (
+                    <div key={idx} className="py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-[#0A624C] flex-shrink-0" />
+                        <span className="font-mono font-bold text-slate-900">{step.node}</span>
+                        <span className="text-slate-600">{step.detail}</span>
+                      </div>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-white border border-[#E4E1D8] text-slate-700">
+                        {step.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="text-xs font-mono font-bold text-slate-600 uppercase">Agent Telemetry & Bounded Retries</div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {pipeline.active_agents?.map((agent) => (
+                  <div key={agent.agent_id} className="p-4 rounded-2xl bg-[#FAF9F5] border border-[#E4E1D8] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-[#1E3A5F]">{agent.role}</span>
+                      <div className="flex items-center gap-2">
+                        {agent.attempts !== undefined && (
+                          <span className="text-[10px] font-mono text-slate-500">
+                            {agent.attempts} attempt{agent.attempts === 1 ? '' : 's'}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          {agent.status}
+                        </span>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-600">{agent.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {activeSection === 'provenance' && (

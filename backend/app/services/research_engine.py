@@ -4,8 +4,9 @@ import json
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, TypedDict
 
+from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
@@ -37,15 +38,39 @@ class MultiAgentResearchCoordinatorInterface(abc.ABC):
         pass
 
 
+class SupervisorState(TypedDict, total=False):
+    task_id: int
+    ticker: str
+    company_name: str
+    market: str
+    analysis_period: str
+    include_peers: bool
+    selected_agents: List[str]
+    market_data_override: Optional[Dict[str, Any]]
+    plan: List[Dict[str, Any]]
+    routing_trace: List[Dict[str, Any]]
+    retries: Dict[str, int]
+    max_retries: int
+    market_data: Dict[str, Any]
+    fundamental_result: Dict[str, Any]
+    technical_result: Dict[str, Any]
+    news_result: Dict[str, Any]
+    risk_result: Dict[str, Any]
+    agent_records: List[Dict[str, Any]]
+    sources: List[Dict[str, Any]]
+    validation_errors: List[str]
+    report_payload: Dict[str, Any]
+
+
 class DefaultResearchEngine(MultiAgentResearchCoordinatorInterface):
     """
-    Supervisor Coordinator executing all specialized agents with bounded retries:
-    1. Market Data Collector & Validator
-    2. Fundamental Analysis Agent
-    3. Technical Analysis Agent
-    4. News & Sentiment Analysis Agent
-    5. Risk Analysis Agent (cross-agent conflict & scenario synthesis)
-    6. Consolidated Report Synthesis
+    Module 7 Supervisor Agent powered by LangGraph (StateGraph):
+    1. Understands request & builds structured research plan
+    2. Collects & validates market data (OHLCV, profile, financials)
+    3. Dispatches Fundamental, Technical, and News & Sentiment Agents
+    4. Validates structured outputs & retries failed steps within bounded limits
+    5. Runs Risk Analysis Agent to detect cross-agent conflicts & scenarios
+    6. Triggers final report synthesis
     """
 
     def __init__(self, max_retries: int = 1):
@@ -55,9 +80,20 @@ class DefaultResearchEngine(MultiAgentResearchCoordinatorInterface):
         self.register_agent(TechnicalAnalysisAgent())
         self.register_agent(NewsSentimentAnalysisAgent())
         self.register_agent(RiskAnalysisAgent())
+        self._graph = self._build_supervisor_graph()
 
     def register_agent(self, agent: BaseResearchAgent) -> None:
         self._agents[agent.agent_name] = agent
+
+    @staticmethod
+    def _validate_structured_output(agent_id: str, result: Dict[str, Any], required_keys: List[str]) -> List[str]:
+        """Validate that an agent returned the expected structured fields."""
+        if not isinstance(result, dict):
+            return [f"{agent_id}: output is not a JSON object."]
+        if result.get("status") == "UNAVAILABLE":
+            return []
+        missing = [k for k in required_keys if k not in result]
+        return [f"{agent_id}: missing structured key(s) {', '.join(missing)}"] if missing else []
 
     async def _run_agent_with_retry(
         self,
@@ -96,205 +132,492 @@ class DefaultResearchEngine(MultiAgentResearchCoordinatorInterface):
         record = {
             "agent_id": agent_id,
             "role": role,
-            "status": "FAILED",
+            "status": "UNAVAILABLE",
             "attempts": attempts,
             "execution_time_ms": elapsed_ms,
             "error_message": last_err,
-            "summary": f"{role} failed after {attempts} attempt(s): {last_err}",
-            "output": None,
+            "summary": f"{role} marked UNAVAILABLE after {attempts} attempt(s): {last_err}",
+            "output": {"status": "UNAVAILABLE", "explanation": f"{role} unavailable: {last_err}"},
         }
-        return {}, record
+        return {"status": "UNAVAILABLE", "explanation": f"{role} unavailable: {last_err}"}, record
+
+    def _build_supervisor_graph(self):
+        graph = StateGraph(SupervisorState)
+
+        async def supervisor_plan_node(state: SupervisorState) -> Dict[str, Any]:
+            selected = state.get("selected_agents") or ["fundamental", "technical", "news", "risk"]
+            plan = [
+                {"step": 1, "node": "collect_market_data", "agent": "Market Data Collector", "enabled": True},
+                {"step": 2, "node": "run_fundamental", "agent": "Fundamental Analysis Agent", "enabled": "fundamental" in selected},
+                {"step": 3, "node": "run_technical", "agent": "Technical Analysis Agent", "enabled": "technical" in selected},
+                {"step": 4, "node": "run_news", "agent": "News & Sentiment Analysis Agent", "enabled": "news" in selected},
+                {"step": 5, "node": "run_risk", "agent": "Risk Analysis Agent", "enabled": "risk" in selected},
+                {"step": 6, "node": "supervisor_synthesize", "agent": "Supervisor Report Synthesizer", "enabled": True},
+            ]
+            trace = [{
+                "node": "supervisor_plan",
+                "status": "COMPLETED",
+                "detail": f"Planned {sum(1 for p in plan if p['enabled'])} active steps for {state['ticker']} ({state['market']}, {state['analysis_period']}).",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }]
+            return {
+                "selected_agents": selected,
+                "plan": plan,
+                "routing_trace": trace,
+                "retries": {"fundamental": 0, "technical": 0, "news": 0, "risk": 0},
+                "max_retries": self.max_retries,
+                "agent_records": [],
+                "sources": [],
+                "validation_errors": [],
+            }
+
+        async def collect_market_data_node(state: SupervisorState) -> Dict[str, Any]:
+            t0 = time.perf_counter()
+            override = state.get("market_data_override")
+            market_data = override or MarketDataCollector.collect_market_data(
+                ticker=state["ticker"],
+                market=state["market"],
+                period=state["analysis_period"],
+                include_warmup=True,
+            )
+            collector_ms = int((time.perf_counter() - t0) * 1000)
+            profile = market_data["profile"]
+            perf = market_data["period_performance"]
+            data_quality = market_data["data_quality"]
+            sources = list(market_data.get("sources") or [])
+
+            rec = {
+                "agent_id": "market_data_collector",
+                "role": "Market Data Collection & Validation",
+                "status": "COMPLETED",
+                "attempts": 1,
+                "execution_time_ms": collector_ms,
+                "summary": (
+                    f"Collected {data_quality['valid_rows']} validated OHLCV bars, company profile, and "
+                    f"financial statements ({data_quality['quality_status']})."
+                ),
+                "output": {"profile": profile, "period_performance": perf, "data_quality": data_quality},
+            }
+            trace = list(state.get("routing_trace") or [])
+            trace.append({
+                "node": "collect_market_data",
+                "status": "COMPLETED",
+                "detail": f"Validated {data_quality['valid_rows']} bars ({data_quality['quality_status']}).",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+            return {
+                "market_data": market_data,
+                "agent_records": list(state.get("agent_records") or []) + [rec],
+                "sources": list(state.get("sources") or []) + sources,
+                "routing_trace": trace,
+            }
+
+        async def run_fundamental_node(state: SupervisorState) -> Dict[str, Any]:
+            records = list(state.get("agent_records") or [])
+            trace = list(state.get("routing_trace") or [])
+            val_errors = list(state.get("validation_errors") or [])
+
+            if "fundamental" not in (state.get("selected_agents") or []):
+                skipped = {"status": "UNAVAILABLE", "explanation": "Fundamental Analysis skipped by user configuration."}
+                records.append({
+                    "agent_id": "fundamental_analysis_agent",
+                    "role": "Fundamental Analysis Agent",
+                    "status": "SKIPPED",
+                    "attempts": 0,
+                    "execution_time_ms": 0,
+                    "summary": "Skipped by user selection.",
+                    "output": skipped,
+                })
+                trace.append({"node": "run_fundamental", "status": "SKIPPED", "detail": "Skipped by configuration.", "timestamp": datetime.now(timezone.utc).isoformat()})
+                return {"fundamental_result": skipped, "agent_records": records, "routing_trace": trace}
+
+            agent: FundamentalAnalysisAgent = self._agents["fundamental_analysis_agent"]
+            result, rec = await self._run_agent_with_retry(
+                agent.agent_name,
+                "Fundamental Analysis Agent",
+                lambda: agent.analyze(
+                    ticker=state["ticker"],
+                    market=state["market"],
+                    period=state["analysis_period"],
+                    market_data=state["market_data"],
+                    include_peers=state.get("include_peers", True),
+                ),
+            )
+            val_errors.extend(self._validate_structured_output(agent.agent_name, result, ["revenue_and_earnings", "profitability", "financial_ratios"]))
+            records.append(rec)
+            trace.append({
+                "node": "run_fundamental",
+                "status": rec["status"],
+                "detail": f"Attempts: {rec['attempts']}; time: {rec['execution_time_ms']}ms.",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+            return {"fundamental_result": result, "agent_records": records, "routing_trace": trace, "validation_errors": val_errors}
+
+        async def run_technical_node(state: SupervisorState) -> Dict[str, Any]:
+            records = list(state.get("agent_records") or [])
+            trace = list(state.get("routing_trace") or [])
+            val_errors = list(state.get("validation_errors") or [])
+
+            if "technical" not in (state.get("selected_agents") or []):
+                skipped = {"status": "UNAVAILABLE", "explanation": "Technical Analysis skipped by user configuration."}
+                records.append({
+                    "agent_id": "technical_analysis_agent",
+                    "role": "Technical Analysis Agent",
+                    "status": "SKIPPED",
+                    "attempts": 0,
+                    "execution_time_ms": 0,
+                    "summary": "Skipped by user selection.",
+                    "output": skipped,
+                })
+                trace.append({"node": "run_technical", "status": "SKIPPED", "detail": "Skipped by configuration.", "timestamp": datetime.now(timezone.utc).isoformat()})
+                return {"technical_result": skipped, "agent_records": records, "routing_trace": trace}
+
+            agent: TechnicalAnalysisAgent = self._agents["technical_analysis_agent"]
+            result, rec = await self._run_agent_with_retry(
+                agent.agent_name,
+                "Technical Analysis Agent",
+                lambda: agent.analyze(
+                    ticker=state["ticker"],
+                    market=state["market"],
+                    period=state["analysis_period"],
+                    market_data=state["market_data"],
+                ),
+            )
+            val_errors.extend(self._validate_structured_output(agent.agent_name, result, ["trend_summary", "latest_indicators", "volatility"]))
+            records.append(rec)
+            trace.append({
+                "node": "run_technical",
+                "status": rec["status"],
+                "detail": f"Attempts: {rec['attempts']}; time: {rec['execution_time_ms']}ms.",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+            return {"technical_result": result, "agent_records": records, "routing_trace": trace, "validation_errors": val_errors}
+
+        async def run_news_node(state: SupervisorState) -> Dict[str, Any]:
+            records = list(state.get("agent_records") or [])
+            trace = list(state.get("routing_trace") or [])
+            retries = dict(state.get("retries") or {})
+            sources = list(state.get("sources") or [])
+            val_errors = list(state.get("validation_errors") or [])
+
+            if "news" not in (state.get("selected_agents") or []):
+                skipped = {"status": "UNAVAILABLE", "overall_sentiment": "Neutral", "articles": [], "sources": [], "explanation": "News & Sentiment Analysis skipped by user configuration."}
+                records.append({
+                    "agent_id": "news_sentiment_agent",
+                    "role": "News & Sentiment Analysis Agent",
+                    "status": "SKIPPED",
+                    "attempts": 0,
+                    "execution_time_ms": 0,
+                    "summary": "Skipped by user selection.",
+                    "output": skipped,
+                })
+                trace.append({"node": "run_news", "status": "SKIPPED", "detail": "Skipped by configuration.", "timestamp": datetime.now(timezone.utc).isoformat()})
+                return {"news_result": skipped, "agent_records": records, "routing_trace": trace}
+
+            agent: NewsSentimentAnalysisAgent = self._agents["news_sentiment_agent"]
+            attempt_num = retries.get("news", 0) + 1
+            t_start = time.perf_counter()
+            try:
+                result = await agent.analyze(
+                    ticker=state["ticker"],
+                    market=state["market"],
+                    period=state["analysis_period"],
+                    market_data=state["market_data"],
+                )
+                elapsed_ms = int((time.perf_counter() - t_start) * 1000)
+                status = result.get("status", "COMPLETED")
+                if status not in {"COMPLETED", "UNAVAILABLE", "INSUFFICIENT_DATA"}:
+                    status = "COMPLETED"
+                val_errors.extend(self._validate_structured_output(agent.agent_name, result, ["overall_sentiment", "articles"]))
+                rec = {
+                    "agent_id": agent.agent_name,
+                    "role": "News & Sentiment Analysis Agent",
+                    "status": status,
+                    "attempts": attempt_num,
+                    "execution_time_ms": elapsed_ms,
+                    "error_message": None,
+                    "summary": result.get("explanation") or "News & Sentiment Analysis completed.",
+                    "output": result,
+                }
+                records.append(rec)
+                if result.get("sources"):
+                    sources.extend(result["sources"])
+                trace.append({
+                    "node": "run_news",
+                    "status": status,
+                    "detail": f"Attempt {attempt_num}: {status} ({len(result.get('articles') or [])} articles).",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                })
+                return {
+                    "news_result": result,
+                    "agent_records": records,
+                    "sources": sources,
+                    "routing_trace": trace,
+                    "validation_errors": val_errors,
+                }
+            except Exception as exc:
+                elapsed_ms = int((time.perf_counter() - t_start) * 1000)
+                logger.warning(f"LangGraph Supervisor: news agent attempt {attempt_num} failed: {exc}")
+                retries["news"] = attempt_num
+                if attempt_num <= state.get("max_retries", self.max_retries):
+                    trace.append({
+                        "node": "run_news",
+                        "status": "RETRYING",
+                        "detail": f"Attempt {attempt_num} failed ({exc}); routing back for bounded retry.",
+                        "timestamp": datetime.now(timezone.utc).isoformat(),
+                    })
+                    return {
+                        "news_result": {"_retry_needed": True, "_error": str(exc)},
+                        "retries": retries,
+                        "routing_trace": trace,
+                    }
+
+                # Exhausted retries: mark UNAVAILABLE without fabricating news
+                unavailable = {
+                    "agent_name": agent.agent_name,
+                    "status": "UNAVAILABLE",
+                    "overall_sentiment": "Neutral",
+                    "articles": [],
+                    "sources": [],
+                    "conflicting_reports": ["News feed retrieval failed after bounded retries; marked UNAVAILABLE without fabrication."],
+                    "explanation": f"News & Sentiment Agent unavailable after {attempt_num} attempt(s): {exc}",
+                }
+                records.append({
+                    "agent_id": agent.agent_name,
+                    "role": "News & Sentiment Analysis Agent",
+                    "status": "UNAVAILABLE",
+                    "attempts": attempt_num,
+                    "execution_time_ms": elapsed_ms,
+                    "error_message": str(exc),
+                    "summary": unavailable["explanation"],
+                    "output": unavailable,
+                })
+                trace.append({
+                    "node": "run_news",
+                    "status": "UNAVAILABLE",
+                    "detail": f"Exhausted {attempt_num} attempt(s); marked UNAVAILABLE without fabricating news.",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                })
+                return {
+                    "news_result": unavailable,
+                    "retries": retries,
+                    "agent_records": records,
+                    "routing_trace": trace,
+                }
+
+        def should_retry_news(state: SupervisorState) -> str:
+            news_res = state.get("news_result") or {}
+            if news_res.get("_retry_needed"):
+                return "retry_news"
+            return "continue_risk"
+
+        async def run_risk_node(state: SupervisorState) -> Dict[str, Any]:
+            records = list(state.get("agent_records") or [])
+            trace = list(state.get("routing_trace") or [])
+            val_errors = list(state.get("validation_errors") or [])
+
+            if "risk" not in (state.get("selected_agents") or []):
+                skipped = {
+                    "status": "UNAVAILABLE",
+                    "overall_risk_rating": "Moderate",
+                    "overall_risk_level": "Moderate",
+                    "conflicting_findings": [],
+                    "uncertainty_and_limitations": [],
+                    "explanation": "Risk Analysis skipped by user configuration.",
+                }
+                records.append({
+                    "agent_id": "risk_analysis_agent",
+                    "role": "Risk Analysis Agent",
+                    "status": "SKIPPED",
+                    "attempts": 0,
+                    "execution_time_ms": 0,
+                    "summary": "Skipped by user selection.",
+                    "output": skipped,
+                })
+                trace.append({"node": "run_risk", "status": "SKIPPED", "detail": "Skipped by configuration.", "timestamp": datetime.now(timezone.utc).isoformat()})
+                return {"risk_result": skipped, "agent_records": records, "routing_trace": trace}
+
+            agent: RiskAnalysisAgent = self._agents["risk_analysis_agent"]
+            result, rec = await self._run_agent_with_retry(
+                agent.agent_name,
+                "Risk Analysis Agent",
+                lambda: agent.analyze(
+                    ticker=state["ticker"],
+                    market=state["market"],
+                    period=state["analysis_period"],
+                    market_data=state["market_data"],
+                    fundamental=state.get("fundamental_result"),
+                    technical=state.get("technical_result"),
+                    news=state.get("news_result"),
+                ),
+            )
+            val_errors.extend(self._validate_structured_output(agent.agent_name, result, ["overall_risk_level", "risk_factors", "alternative_scenarios"]))
+            records.append(rec)
+            trace.append({
+                "node": "run_risk",
+                "status": rec["status"],
+                "detail": f"Risk={result.get('overall_risk_level', 'N/A')}; conflicts={len(result.get('conflicting_findings') or [])}.",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+            return {"risk_result": result, "agent_records": records, "routing_trace": trace, "validation_errors": val_errors}
+
+        async def supervisor_synthesize_node(state: SupervisorState) -> Dict[str, Any]:
+            market_data = state["market_data"]
+            profile = market_data["profile"]
+            perf = market_data["period_performance"]
+            data_quality = market_data["data_quality"]
+            fundamental_result = state.get("fundamental_result") or {}
+            technical_result = state.get("technical_result") or {}
+            news_result = state.get("news_result") or {}
+            risk_result = state.get("risk_result") or {}
+            agent_records = list(state.get("agent_records") or [])
+            sources = list(state.get("sources") or [])
+            trace = list(state.get("routing_trace") or [])
+            val_errors = list(state.get("validation_errors") or [])
+
+            all_limitations: List[str] = []
+            all_limitations.extend(data_quality.get("notes", []))
+            all_limitations.extend(fundamental_result.get("data_gaps", []))
+            all_limitations.extend(technical_result.get("data_limitations", []))
+            all_limitations.extend(news_result.get("conflicting_reports", []))
+            all_limitations.extend(risk_result.get("uncertainty_and_limitations", []))
+            all_limitations.extend(val_errors)
+            if technical_result.get("disclaimer"):
+                all_limitations.append(technical_result["disclaimer"])
+
+            exec_summary_parts = [
+                f"{profile.get('company_name', state['ticker'])} ({state['ticker']}, {state['market']}) — {state['analysis_period']} Research Summary:",
+            ]
+            if perf.get("change_percent") is not None:
+                exec_summary_parts.append(f"Period return: {perf['change_percent']:+.2f}%.")
+            if fundamental_result.get("explanation"):
+                exec_summary_parts.append(fundamental_result["explanation"])
+            if technical_result.get("trend_summary", {}).get("overall_signal"):
+                exec_summary_parts.append(
+                    f"Technical posture: {technical_result['trend_summary']['overall_signal']}."
+                )
+            if news_result.get("overall_sentiment"):
+                exec_summary_parts.append(f"News sentiment: {news_result['overall_sentiment']}.")
+            if risk_result.get("overall_risk_level"):
+                exec_summary_parts.append(f"Overall risk: {risk_result['overall_risk_level']}.")
+            executive_summary = " ".join(exec_summary_parts)
+
+            agent_records.append({
+                "agent_id": "synthesis_officer",
+                "role": "LangGraph Supervisor Synthesizer",
+                "status": "COMPLETED",
+                "attempts": 1,
+                "execution_time_ms": 1,
+                "summary": (
+                    f"Coordinated {len(agent_records)} upstream steps via LangGraph StateGraph, validated schemas, "
+                    f"and compiled consolidated dossier with {len(risk_result.get('conflicting_findings', []))} conflict flag(s)."
+                ),
+                "output": {"summary": executive_summary, "limitations_count": len(all_limitations)},
+            })
+
+            trace.append({
+                "node": "supervisor_synthesize",
+                "status": "COMPLETED",
+                "detail": f"Compiled final dossier ({len(all_limitations)} limitations, {len(risk_result.get('conflicting_findings', []))} conflicts).",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            })
+
+            pe_val = (fundamental_result.get("financial_ratios") or {}).get("pe_ratio", {}).get("value")
+            report_payload = {
+                "meta": {
+                    "task_id": state["task_id"],
+                    "ticker": state["ticker"],
+                    "yf_symbol": market_data.get("yf_symbol"),
+                    "company_name": profile.get("company_name", state["company_name"]),
+                    "market": state["market"],
+                    "analysis_period": state["analysis_period"],
+                    "generated_at": datetime.now(timezone.utc).isoformat(),
+                    "pipeline_version": "LangGraph-Supervisor-Full-Suite",
+                },
+                "executive_summary": executive_summary,
+                "market_metrics": {
+                    "current_price": profile.get("current_price"),
+                    "currency": profile.get("currency"),
+                    "period_change_pct": perf.get("change_percent"),
+                    "pe_ratio": pe_val if pe_val is not None else "N/A",
+                    "market_cap": profile.get("market_cap"),
+                    "fifty_two_week_high": profile.get("fifty_two_week_high"),
+                    "fifty_two_week_low": profile.get("fifty_two_week_low"),
+                    "sector": profile.get("sector"),
+                    "industry": profile.get("industry"),
+                    "beta": profile.get("beta"),
+                },
+                "company_overview": profile.get("description"),
+                "period_performance": perf,
+                "data_quality": data_quality,
+                "financial_statements": market_data.get("financial_statements"),
+                "fundamental_analysis": fundamental_result,
+                "technical_analysis": technical_result,
+                "news_sentiment": news_result,
+                "risk_assessment": risk_result,
+                "conflicting_findings": risk_result.get("conflicting_findings", []),
+                "sources": sources,
+                "limitations": all_limitations,
+                "multi_agent_pipeline": {
+                    "coordinator": "LangGraph SupervisorAgent (StateGraph)",
+                    "plan": state.get("plan", []),
+                    "routing_trace": trace,
+                    "validation_errors": val_errors,
+                    "active_agents": [
+                        {k: v for k, v in rec.items() if k != "output"}
+                        for rec in agent_records
+                    ],
+                },
+                "_agent_records": agent_records,
+                "_sources": sources,
+            }
+            return {"report_payload": report_payload, "routing_trace": trace}
+
+        graph.add_node("supervisor_plan", supervisor_plan_node)
+        graph.add_node("collect_market_data", collect_market_data_node)
+        graph.add_node("run_fundamental", run_fundamental_node)
+        graph.add_node("run_technical", run_technical_node)
+        graph.add_node("run_news", run_news_node)
+        graph.add_node("run_risk", run_risk_node)
+        graph.add_node("supervisor_synthesize", supervisor_synthesize_node)
+
+        graph.add_edge(START, "supervisor_plan")
+        graph.add_edge("supervisor_plan", "collect_market_data")
+        graph.add_edge("collect_market_data", "run_fundamental")
+        graph.add_edge("run_fundamental", "run_technical")
+        graph.add_edge("run_technical", "run_news")
+        graph.add_conditional_edges(
+            "run_news",
+            should_retry_news,
+            {
+                "retry_news": "run_news",
+                "continue_risk": "run_risk",
+            },
+        )
+        graph.add_edge("run_risk", "supervisor_synthesize")
+        graph.add_edge("supervisor_synthesize", END)
+
+        return graph.compile()
 
     async def run_pipeline(
         self,
         task: ResearchTask,
         include_peers: bool = True,
         market_data_override: Optional[Dict[str, Any]] = None,
+        selected_agents: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
-        agent_records: List[Dict[str, Any]] = []
-
-        # Step 1: Market Data Collection & Validation
-        t0 = time.perf_counter()
-        market_data = market_data_override or MarketDataCollector.collect_market_data(
-            ticker=task.ticker,
-            market=task.market,
-            period=task.analysis_period,
-            include_warmup=True,
-        )
-        collector_ms = int((time.perf_counter() - t0) * 1000)
-
-        profile = market_data["profile"]
-        perf = market_data["period_performance"]
-        data_quality = market_data["data_quality"]
-        sources = list(market_data.get("sources") or [])
-
-        agent_records.append({
-            "agent_id": "market_data_collector",
-            "role": "Market Data Collection & Validation",
-            "status": "COMPLETED",
-            "attempts": 1,
-            "execution_time_ms": collector_ms,
-            "summary": (
-                f"Collected {data_quality['valid_rows']} validated OHLCV bars, company profile, and "
-                f"financial statements ({data_quality['quality_status']})."
-            ),
-            "output": {
-                "profile": profile,
-                "period_performance": perf,
-                "data_quality": data_quality,
-            },
-        })
-
-        # Step 2: Fundamental Analysis Agent
-        fundamental_agent: FundamentalAnalysisAgent = self._agents["fundamental_analysis_agent"]
-        fundamental_result, fund_rec = await self._run_agent_with_retry(
-            fundamental_agent.agent_name,
-            "Fundamental Analysis Agent",
-            lambda: fundamental_agent.analyze(
-                ticker=task.ticker,
-                market=task.market,
-                period=task.analysis_period,
-                market_data=market_data,
-                include_peers=include_peers,
-            ),
-        )
-        agent_records.append(fund_rec)
-
-        # Step 3: Technical Analysis Agent
-        technical_agent: TechnicalAnalysisAgent = self._agents["technical_analysis_agent"]
-        technical_result, tech_rec = await self._run_agent_with_retry(
-            technical_agent.agent_name,
-            "Technical Analysis Agent",
-            lambda: technical_agent.analyze(
-                ticker=task.ticker,
-                market=task.market,
-                period=task.analysis_period,
-                market_data=market_data,
-            ),
-        )
-        agent_records.append(tech_rec)
-
-        # Step 4: News & Sentiment Analysis Agent
-        news_agent: NewsSentimentAnalysisAgent = self._agents["news_sentiment_agent"]
-        news_result, news_rec = await self._run_agent_with_retry(
-            news_agent.agent_name,
-            "News & Sentiment Analysis Agent",
-            lambda: news_agent.analyze(
-                ticker=task.ticker,
-                market=task.market,
-                period=task.analysis_period,
-                market_data=market_data,
-            ),
-        )
-        agent_records.append(news_rec)
-        if news_result.get("sources"):
-            sources.extend(news_result["sources"])
-
-        # Step 5: Risk Analysis Agent (uses cross-agent outputs)
-        risk_agent: RiskAnalysisAgent = self._agents["risk_analysis_agent"]
-        risk_result, risk_rec = await self._run_agent_with_retry(
-            risk_agent.agent_name,
-            "Risk Analysis Agent",
-            lambda: risk_agent.analyze(
-                ticker=task.ticker,
-                market=task.market,
-                period=task.analysis_period,
-                market_data=market_data,
-                fundamental=fundamental_result,
-                technical=technical_result,
-                news=news_result,
-            ),
-        )
-        agent_records.append(risk_rec)
-
-        # Step 6: Supervisor Synthesis & Limitations
-        all_limitations: List[str] = []
-        all_limitations.extend(data_quality.get("notes", []))
-        all_limitations.extend(fundamental_result.get("data_gaps", []))
-        all_limitations.extend(technical_result.get("data_limitations", []))
-        all_limitations.extend(news_result.get("conflicting_reports", []))
-        all_limitations.extend(risk_result.get("uncertainty_and_limitations", []))
-        if technical_result.get("disclaimer"):
-            all_limitations.append(technical_result["disclaimer"])
-
-        exec_summary_parts = [
-            f"{profile.get('company_name', task.ticker)} ({task.ticker}, {task.market}) — {task.analysis_period} Research Summary:",
-        ]
-        if perf.get("change_percent") is not None:
-            exec_summary_parts.append(f"Period return: {perf['change_percent']:+.2f}%.")
-        if fundamental_result.get("explanation"):
-            exec_summary_parts.append(fundamental_result["explanation"])
-        if technical_result.get("trend_summary", {}).get("overall_signal"):
-            exec_summary_parts.append(
-                f"Technical posture: {technical_result['trend_summary']['overall_signal']}."
-            )
-        if news_result.get("overall_sentiment"):
-            exec_summary_parts.append(f"News sentiment: {news_result['overall_sentiment']}.")
-        if risk_result.get("overall_risk_level"):
-            exec_summary_parts.append(f"Overall risk: {risk_result['overall_risk_level']}.")
-        executive_summary = " ".join(exec_summary_parts)
-
-        agent_records.append({
-            "agent_id": "synthesis_officer",
-            "role": "Supervisor Report Synthesizer",
-            "status": "COMPLETED",
-            "attempts": 1,
-            "execution_time_ms": 1,
-            "summary": (
-                f"Coordinated {len(agent_records)} upstream steps, validated structured schemas, "
-                f"and compiled consolidated dossier with {len(risk_result.get('conflicting_findings', []))} conflict flag(s)."
-            ),
-            "output": {"summary": executive_summary, "limitations_count": len(all_limitations)},
-        })
-
-        pe_val = (fundamental_result.get("financial_ratios") or {}).get("pe_ratio", {}).get("value")
-        report_payload = {
-            "meta": {
-                "task_id": task.task_id,
-                "ticker": task.ticker,
-                "yf_symbol": market_data.get("yf_symbol"),
-                "company_name": profile.get("company_name", task.company_name),
-                "market": task.market,
-                "analysis_period": task.analysis_period,
-                "generated_at": datetime.now(timezone.utc).isoformat(),
-                "pipeline_version": "Supervisor-Full-Suite",
-            },
-            "executive_summary": executive_summary,
-            "market_metrics": {
-                "current_price": profile.get("current_price"),
-                "currency": profile.get("currency"),
-                "period_change_pct": perf.get("change_percent"),
-                "pe_ratio": pe_val if pe_val is not None else "N/A",
-                "market_cap": profile.get("market_cap"),
-                "fifty_two_week_high": profile.get("fifty_two_week_high"),
-                "fifty_two_week_low": profile.get("fifty_two_week_low"),
-                "sector": profile.get("sector"),
-                "industry": profile.get("industry"),
-                "beta": profile.get("beta"),
-            },
-            "company_overview": profile.get("description"),
-            "period_performance": perf,
-            "data_quality": data_quality,
-            "financial_statements": market_data.get("financial_statements"),
-            "fundamental_analysis": fundamental_result,
-            "technical_analysis": technical_result,
-            "news_sentiment": news_result,
-            "risk_assessment": risk_result,
-            "conflicting_findings": risk_result.get("conflicting_findings", []),
-            "sources": sources,
-            "limitations": all_limitations,
-            "multi_agent_pipeline": {
-                "coordinator": "SupervisorAgent (DefaultResearchEngine)",
-                "active_agents": [
-                    {k: v for k, v in rec.items() if k != "output"}
-                    for rec in agent_records
-                ],
-            },
-            "_agent_records": agent_records,
-            "_sources": sources,
+        initial_state: SupervisorState = {
+            "task_id": task.task_id,
+            "ticker": task.ticker,
+            "company_name": task.company_name,
+            "market": task.market,
+            "analysis_period": task.analysis_period,
+            "include_peers": include_peers,
+            "selected_agents": selected_agents or ["fundamental", "technical", "news", "risk"],
+            "market_data_override": market_data_override,
         }
-
-        return report_payload
+        final_state = await self._graph.ainvoke(initial_state)
+        return final_state["report_payload"]
 
 
 def render_markdown_report(task: ResearchTask, content: Dict[str, Any]) -> str:
@@ -394,6 +717,7 @@ def execute_research_task_background(
     task_id: int,
     session_factory: Callable[[], Session] = SessionLocal,
     include_peers: bool = True,
+    selected_agents: Optional[List[str]] = None,
 ) -> None:
     """
     Background worker that transitions task status:
@@ -415,7 +739,11 @@ def execute_research_task_background(
         asyncio.set_event_loop(loop)
         try:
             report_data = loop.run_until_complete(
-                research_engine.run_pipeline(task, include_peers=include_peers)
+                research_engine.run_pipeline(
+                    task,
+                    include_peers=include_peers,
+                    selected_agents=selected_agents,
+                )
             )
 
             agent_records = report_data.pop("_agent_records", [])

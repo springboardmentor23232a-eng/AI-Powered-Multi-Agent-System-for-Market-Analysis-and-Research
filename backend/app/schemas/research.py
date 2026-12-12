@@ -10,6 +10,7 @@ class ResearchCreateRequest(BaseModel):
     company_name: Optional[str] = None
     market: Optional[str] = None
     analysis_period: Optional[str] = None
+    selected_agents: Optional[List[str]] = None
 
     @field_validator("ticker")
     @classmethod

@@ -15,6 +15,7 @@ export default function StartResearchModal({
   const [companyName, setCompanyName] = useState('');
   const [market, setMarket] = useState('NASDAQ');
   const [analysisPeriod, setAnalysisPeriod] = useState('1 Year');
+  const [selectedAgents, setSelectedAgents] = useState(['fundamental', 'technical', 'news', 'risk']);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
@@ -51,6 +52,7 @@ export default function StartResearchModal({
         company_name: companyName.trim() || undefined,
         market,
         analysis_period: analysisPeriod,
+        selected_agents: selectedAgents,
       };
 
       const res = await api.post('/research', payload);
@@ -159,6 +161,50 @@ export default function StartResearchModal({
                 <option value="1 Year">1 Year</option>
                 <option value="5 Years">5 Years</option>
               </select>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-mono font-semibold text-slate-500 uppercase tracking-wider">
+                LangGraph Supervisor Agents
+              </label>
+              <span className="text-[10px] font-mono text-[#0A624C] font-semibold">
+                {selectedAgents.length}/4 active
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: 'fundamental', label: 'Fundamental Agent' },
+                { id: 'technical', label: 'Technical Agent' },
+                { id: 'news', label: 'News & Sentiment' },
+                { id: 'risk', label: 'Risk & Conflicts' },
+              ].map((ag) => {
+                const active = selectedAgents.includes(ag.id);
+                return (
+                  <button
+                    key={ag.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedAgents((prev) =>
+                        prev.includes(ag.id)
+                          ? prev.length > 1
+                            ? prev.filter((x) => x !== ag.id)
+                            : prev
+                          : [...prev, ag.id]
+                      )
+                    }
+                    className={`px-3 py-2 rounded-xl border text-left text-xs font-mono font-semibold transition-all ${
+                      active
+                        ? 'bg-emerald-50 border-[#0A624C] text-[#0A624C]'
+                        : 'bg-[#FAF9F5] border-[#E4E1D8] text-slate-500'
+                    }`}
+                  >
+                    {active ? '✓ ' : '+ '}
+                    {ag.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
