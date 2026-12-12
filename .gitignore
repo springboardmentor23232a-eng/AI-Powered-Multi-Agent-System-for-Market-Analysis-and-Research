@@ -26,3 +26,17 @@ build/
 
 # Logs
 *.log
+
+# FinBERT trained model and generated checkpoints
+backend/finbert_finetuned_model/
+backend/finbert_training_results/
+
+# Generated model evaluation and prediction files
+backend/finbert_*_predictions.csv
+backend/finbert_*_metrics.json
+backend/finbert_*_report.txt
+backend/finbert_*_audit.csv
+backend/finbert_*_analysis.csv
+
+# Backup datasets
+backend/*backup*.csv

@@ -1,0 +1,11 @@
+company,positive,negative,neutral,total,positive_pct,negative_pct,neutral_pct
+Apple,14,5,17,36,38.89,13.89,47.22
+Bharti Airtel,5,0,2,7,71.43,0.0,28.57
+HDFC Bank,12,7,12,31,38.71,22.58,38.71
+ICICI Bank,14,0,4,18,77.78,0.0,22.22
+Infosys,9,14,10,33,27.27,42.42,30.3
+Microsoft,16,7,15,38,42.11,18.42,39.47
+Reliance Industries,29,5,12,46,63.04,10.87,26.09
+TCS,20,8,3,31,64.52,25.81,9.68
+Tata Motors,4,3,3,10,40.0,30.0,30.0
+Wipro,11,5,15,31,35.48,16.13,48.39
