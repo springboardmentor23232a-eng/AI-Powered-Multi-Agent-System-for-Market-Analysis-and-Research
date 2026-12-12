@@ -40,3 +40,6 @@ backend/finbert_*_analysis.csv
 
 # Backup datasets
 backend/*backup*.csv
+
+# Local backup files
+backend/services/financial_analysis_service_backup.py
