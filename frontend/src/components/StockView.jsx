@@ -5,6 +5,7 @@ import PerformanceChart from "./PerformanceChart";
 import ProfilePanel from "./ProfilePanel";
 import Statements from "./Statements";
 import FundamentalCard from "./FundamentalCard";
+import NewsCard from "./NewsCard";
 import TechnicalCard from "./TechnicalCard";
 
 export default function StockView({ active, data, range, onRange, saved, onAddWatch, onResearch }) {
@@ -60,6 +61,7 @@ export default function StockView({ active, data, range, onRange, saved, onAddWa
       <Statements ticker={ticker} market={market} currency={currency} />
       <FundamentalCard ticker={ticker} market={market} currency={currency} />
       <TechnicalCard ticker={ticker} market={market} currency={currency} />
+      <NewsCard ticker={ticker} market={market} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ from ..services.tickers import normalize_ticker
 from ..services import market_data as md
 from ..agents import fundamental as fundamental_agent
 from ..agents import technical as technical_agent
+from ..agents import news as news_agent
 
 router = APIRouter(prefix="/market", tags=["market"])
 
@@ -87,3 +88,11 @@ def technical(ticker: str, market: Market = Query("NSE"),
               user: User = Depends(get_current_user)):
     t = _resolve(ticker, market)
     return _call(technical_agent.analyze, t, market, period)
+
+
+@router.get("/{ticker}/news")
+def news(ticker: str, market: Market = Query("NSE"),
+         days: int = Query(30, ge=1, le=180),
+         user: User = Depends(get_current_user)):
+    t = _resolve(ticker, market)
+    return _call(news_agent.analyze, t, market, days)
