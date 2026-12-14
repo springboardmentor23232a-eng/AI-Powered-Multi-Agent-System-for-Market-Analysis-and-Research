@@ -19,3 +19,7 @@ dist/
 # Large processed datasets
 technical_processed.csv
 technical_processed_v2.csv
+
+# Training datasets
+backend/technical_agent/data/
+backend/news_agent/dataset/
