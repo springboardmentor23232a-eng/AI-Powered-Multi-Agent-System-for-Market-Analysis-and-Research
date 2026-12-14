@@ -2,9 +2,10 @@ from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-
+from technical import router as technical_router
 from database import Base, engine, get_db
 import models  # needed so the User table is registered before create_all
+from news_agent.router import router as news_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -20,7 +21,9 @@ app.include_router(company_router)
 from markets import router as markets_router
 app.include_router(markets_router)
 from fundamental import router as fundamental_router
+app.include_router(technical_router)
 app.include_router(fundamental_router)
+app.include_router(news_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],

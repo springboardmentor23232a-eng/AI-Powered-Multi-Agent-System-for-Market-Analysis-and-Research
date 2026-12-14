@@ -1,0 +1,52 @@
+{
+    "total_records": 195997,
+    "companies": 47,
+    "features": 34,
+    "volatility_threshold": 26.690415949458473,
+    "test_results": [
+        {
+            "Model": "XGBoost",
+            "Horizon": 5,
+            "Test_Samples": 9156,
+            "MAE_percent": 3.1915655333978,
+            "RMSE_percent": 4.458725132889213,
+            "Path_MAE_percent": 2.3937566993971857,
+            "Directional_Accuracy": 53.07994757536042,
+            "Always_Up_Accuracy": 52.752293577981646,
+            "Always_Down_Accuracy": 47.127566622979465
+        },
+        {
+            "Model": "XGBoost",
+            "Horizon": 21,
+            "Test_Samples": 19642,
+            "MAE_percent": 5.327754493278413,
+            "RMSE_percent": 6.8852479167035785,
+            "Path_MAE_percent": 3.578924022149991,
+            "Directional_Accuracy": 53.034314224620715,
+            "Always_Up_Accuracy": 51.53752163730781,
+            "Always_Down_Accuracy": 48.426840443946645
+        },
+        {
+            "Model": "No-change baseline",
+            "Horizon": 5,
+            "Test_Samples": 9156,
+            "MAE_percent": 3.208608496291555,
+            "RMSE_percent": 4.490413296135726,
+            "Path_MAE_percent": 2.4021550003215424,
+            "Directional_Accuracy": 0.1201397990388816,
+            "Always_Up_Accuracy": 52.752293577981646,
+            "Always_Down_Accuracy": 47.127566622979465
+        },
+        {
+            "Model": "No-change baseline",
+            "Horizon": 21,
+            "Test_Samples": 19642,
+            "MAE_percent": 5.262425977680238,
+            "RMSE_percent": 6.8373115028766085,
+            "Path_MAE_percent": 3.5496715967968226,
+            "Directional_Accuracy": 0.03563791874554526,
+            "Always_Up_Accuracy": 51.53752163730781,
+            "Always_Down_Accuracy": 48.426840443946645
+        }
+    ]
+}

@@ -15,3 +15,7 @@ venv/
 # Frontend
 node_modules/
 dist/
+
+# Large processed datasets
+technical_processed.csv
+technical_processed_v2.csv

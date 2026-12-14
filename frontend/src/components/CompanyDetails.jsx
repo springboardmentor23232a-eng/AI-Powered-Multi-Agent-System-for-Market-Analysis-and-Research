@@ -1,4 +1,6 @@
 import FundamentalAnalysis from "./FundamentalAnalysis";
+import TechnicalAnalysis from "./TechnicalAnalysis";
+import NewsAnalysis from "./NewsAnalysis";
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 
@@ -8,6 +10,8 @@ const TABS = [
   { key: "balance_sheet", label: "Balance sheet" },
   { key: "cash_flow", label: "Cash flow" },
   { key: "fundamental", label: "Fundamental Analysis" },
+  { key: "technical", label: "Technical Analysis" },
+  { key: "news", label: "News & Sentiment Analysis" },
 ];
 
 // Lines shown first in each statement ("Show all" reveals the rest)
@@ -160,9 +164,15 @@ export default function CompanyDetails({ ticker, onClose }) {
         </div>
       )}
       {/* ---------- Fundamental Analysis tab ---------- */}
-      {tab === "fundamental" && (
-        <FundamentalAnalysis key={ticker} ticker={ticker} />
-      )}
+{tab === "fundamental" && (
+  <FundamentalAnalysis key={ticker} ticker={ticker} />
+)}
+
+{/* ---------- Technical Analysis tab ---------- */}
+{tab === "technical" && (
+  <TechnicalAnalysis key={ticker} ticker={ticker} />
+)}
+      {tab === "news" && <NewsAnalysis key={ticker} ticker={ticker} />}
       {/* ---------- Statement tabs ---------- */}
       {needFin && (
         <div className="mt-5">
@@ -217,7 +227,7 @@ export default function CompanyDetails({ ticker, onClose }) {
         </div>
       )}
 
-      <p className="mt-5 text-xs text-gray-400">Source: Yahoo Finance (unofficial data, may contain gaps).</p>
+      {tab !== "news" && <p className="mt-5 text-xs text-gray-400">Source: Yahoo Finance (unofficial data, may contain gaps).</p>}
     </div>
   );
 }

@@ -1,0 +1,73 @@
+{
+    "version": "2.0",
+    "features": [
+        "Return_1",
+        "Return_5",
+        "Return_21",
+        "Return_63",
+        "Return_126",
+        "SMA_Distance_20",
+        "SMA_Distance_50",
+        "SMA_Distance_200",
+        "EMA_Distance_12",
+        "EMA_Distance_26",
+        "RSI_14",
+        "MACD_Normalized",
+        "Signal_Normalized",
+        "Histogram_Normalized",
+        "Volatility_21",
+        "Volatility_63",
+        "Lag_Return_1",
+        "Lag_Return_2",
+        "Lag_Return_3",
+        "Lag_Return_5",
+        "Lag_Return_10",
+        "Volume_Ratio",
+        "Price_Range",
+        "Open_Close_Change",
+        "Market_Return_1",
+        "Market_Return_5",
+        "Market_Return_21",
+        "Market_Return_63",
+        "Market_Volatility_21",
+        "Relative_Return_1",
+        "Relative_Return_5",
+        "Relative_Return_21",
+        "Relative_Return_63",
+        "Relative_Volatility"
+    ],
+    "VOLATILITY_THRESHOLD": 26.690415949458473,
+    "volatility_window": 21,
+    "trading_days": 252,
+    "short_horizon": 5,
+    "long_horizon": 21,
+    "sma_periods": [
+        20,
+        50,
+        200
+    ],
+    "ema_periods": [
+        12,
+        26
+    ],
+    "rsi_period": 14,
+    "macd_periods": [
+        12,
+        26,
+        9
+    ],
+    "short_model": "XGBoost",
+    "long_model": "XGBoost",
+    "market_index": "^NSEI",
+    "data_source": "Yahoo Finance",
+    "adjusted_prices": true,
+    "supported_market": "India",
+    "training_end": "2021-11-08 00:00:00",
+    "validation_end": "2024-05-23 00:00:00",
+    "dataset_end": "2026-12-02 00:00:00",
+    "forecast_type": "Experimental",
+    "uncertainty_quantiles": [
+        0.05,
+        0.95
+    ]
+}

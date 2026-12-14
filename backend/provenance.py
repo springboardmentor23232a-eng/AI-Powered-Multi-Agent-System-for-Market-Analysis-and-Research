@@ -29,13 +29,16 @@ def log_fetch(
     duration_ms: int | None = None,
     error: str | None = None,
     retrieved_at: datetime | None = None,
+    source: str = SOURCE,
+    task_id: int | None = None,
 ) -> None:
     """Writes one provenance record. Logging must never break the real request."""
     try:
         db.add(
             DataFetchLog(
                 user_id=user_id,
-                source=SOURCE,
+                source=source,
+                task_id=task_id,
                 data_type=data_type,
                 ticker=ticker,
                 request_detail=detail,

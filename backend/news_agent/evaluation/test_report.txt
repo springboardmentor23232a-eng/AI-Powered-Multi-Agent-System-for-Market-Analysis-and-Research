@@ -1,0 +1,11 @@
+Linear SVM
+
+              precision    recall  f1-score   support
+
+    negative     0.8537    0.7609    0.8046        46
+     neutral     0.9171    0.9567    0.9365       208
+    positive     0.8395    0.8000    0.8193        85
+
+    accuracy                         0.8909       339
+   macro avg     0.8701    0.8392    0.8534       339
+weighted avg     0.8890    0.8909    0.8892       339
