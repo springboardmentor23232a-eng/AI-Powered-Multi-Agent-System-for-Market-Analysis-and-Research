@@ -10,7 +10,10 @@ def ema(s, n): return s.ewm(span=n, adjust=False, min_periods=n).mean()
 def rsi(close, n=14):
     d = close.diff()
     up, dn = d.clip(lower=0).ewm(alpha=1 / n, adjust=False, min_periods=n).mean(), (-d.clip(upper=0)).ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
-    return 100 - 100 / (1 + up / dn.replace(0, np.nan))
+    out = 100 - 100 / (1 + up / dn.replace(0, np.nan))
+    out[(dn == 0) & (up > 0)] = 100.0   # only gains in the window
+    out[(dn == 0) & (up == 0)] = 50.0   # flat prices
+    return out
 
 
 def macd(close, fast=12, slow=26, sig=9):

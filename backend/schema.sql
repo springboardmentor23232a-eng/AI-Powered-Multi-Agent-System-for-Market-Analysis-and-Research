@@ -128,3 +128,20 @@ CREATE TABLE technical_analyses (
 
 CREATE INDEX ix_technical_analyses_user_id ON technical_analyses (user_id);
 CREATE INDEX ix_technical_analyses_collection_id ON technical_analyses (collection_id);
+
+CREATE TABLE news_analyses (
+	analysis_id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	ticker VARCHAR(20) NOT NULL, 
+	company_name VARCHAR(200) NOT NULL, 
+	market VARCHAR(10) NOT NULL, 
+	as_of VARCHAR(10) NOT NULL, 
+	overall_label VARCHAR(20) NOT NULL, 
+	overall_score FLOAT NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	result JSON NOT NULL, 
+	PRIMARY KEY (analysis_id), 
+	FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_news_analyses_user_id ON news_analyses (user_id);

@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { Activity, ClipboardList, LayoutGrid, LineChart, LogOut, Scale, SlidersHorizontal, Star } from 'lucide-react'
+import { Activity, Newspaper, ClipboardList, LayoutGrid, LineChart, LogOut, Scale, SlidersHorizontal, Star } from 'lucide-react'
 import { useAuth } from '../auth.jsx'
 import { DataProvider, useData } from '../data.jsx'
 import Mark from '../components/Mark.jsx'
@@ -14,6 +14,7 @@ function Shell() {
     { to: '/dashboard/market-data', label: 'Market data', short: 'Data', icon: LineChart },
     { to: '/dashboard/fundamental', label: 'Fundamental analysis', short: 'Analysis', icon: Scale },
     { to: '/dashboard/technical', label: 'Technical analysis', short: 'Technical', icon: Activity },
+    { to: '/dashboard/news', label: 'News and sentiment', short: 'News', icon: Newspaper },
     { to: '/dashboard/research', label: 'Research', icon: ClipboardList, count: tasks.length },
     { to: '/dashboard/preferences', label: 'Preferences', short: 'Settings', icon: SlidersHorizontal },
   ]

@@ -45,6 +45,9 @@ export const api = {
   analyzeTechnical: (b) => request('/technical/analyze', { method: 'POST', body: b }),
   technicals: () => request('/technical'),
   technical: (id) => request(`/technical/${id}`),
+  analyzeNews: (b) => request('/news/analyze', { method: 'POST', body: b }),
+  newsList: () => request('/news'),
+  newsItem: (id) => request(`/news/${id}`),
 }
 
 export const MARKETS = [

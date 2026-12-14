@@ -123,3 +123,20 @@ class TechnicalAnalysis(Base):
     verdict: Mapped[str] = mapped_column(String(30))
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
     result: Mapped[dict] = mapped_column(JSON)
+
+
+class NewsAnalysis(Base):
+    """The output of one run of the news and sentiment agent."""
+    __tablename__ = "news_analyses"
+
+    analysis_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    company_name: Mapped[str] = mapped_column(String(200))
+    market: Mapped[str] = mapped_column(String(10))
+    as_of: Mapped[str] = mapped_column(String(10))        # date of the newest article
+    overall_label: Mapped[str] = mapped_column(String(20))
+    overall_score: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
+    result: Mapped[dict] = mapped_column(JSON)
+

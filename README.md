@@ -434,3 +434,41 @@ Accuracy (tested out of time, on data after 2015-07-01 that the models never saw
 Train everything on the real data (from `backend/`): `python scripts/setup_models.py`. Then run as usual. New tables are created automatically on start; for an existing database run `python init_db.py` or apply the `technical_analyses` block at the end of `schema.sql`.
 
 Evaluation chart: `docs/ml/technical-model-evaluation.png`.
+
+## Module 5: news and sentiment analysis agent
+
+Runs from the **News and sentiment** page. It follows the Module 5 requirements one by one:
+
+| Requirement | How it is done |
+|---|---|
+| Retrieve recent financial news from permitted sources | Public sources only: Yahoo Finance RSS and Google News RSS (links to the original publisher), plus an offline CSV mode. Last 30 days (`NEWS_LOOKBACK_DAYS`). Duplicate syndicated stories are merged. |
+| Analyse official company announcements | SEC EDGAR Form 8-K filings (US stocks), shown as "Official filing", with the filing item (for example "Results of operations") translated into plain words. Press-wire releases (Business Wire, PR Newswire, GlobeNewswire) are marked as press releases. |
+| Summarise important corporate events | The top events are ranked by official status, tone strength, recency and event type, each with a short summary and a "why it may matter to investors" note. |
+| Identify earnings, acquisitions, regulatory developments | Rule-based event detector with 11 categories (earnings, guidance, acquisition / merger, regulatory / legal, analyst rating, dividend / buyback, leadership, product / partnership, restructuring, financing, operations / incident). |
+| Classify sentiment positive, negative, neutral | Score from −1 to +1 per story, positive above +0.15 and negative below −0.15, then a recency-weighted overall score. |
+| Attach source links and publication dates | Every story, key event and conflict carries its link, publisher and date. |
+| Identify conflicting reports and uncertain information | Conflicts: opposite tone on the same event, a report next to a denial, or split overall sentiment. Uncertain: hedged wording such as "reportedly", "sources said", "could". Each story is labelled official, confirmed, reported or unconfirmed. |
+
+Charts: overall score bar, positive / neutral / negative distribution, sentiment by day, events by count and tone. Tabs: Summary, Key events, Articles (filterable), Conflicts and uncertainty, Method (sources used, engine, how it works).
+
+### Sentiment engine and accuracy
+
+`SENTIMENT_ENGINE` in `.env` (default `auto`) picks the best engine available:
+
+1. **finbert**: ProsusAI/finbert, a BERT model fine-tuned on financial text (about 85-88% accuracy is reported for it on Financial PhraseBank). Enable with `pip install transformers torch`; it downloads once.
+2. **tfidf**: TF-IDF + logistic regression trained on a labelled financial corpus and blended with the lexicon. Train it with `python scripts/train_sentiment.py` after saving Financial PhraseBank (Kaggle: "Sentiment Analysis for Financial News", `all-data.csv`) as `backend/data/news/financial_phrasebank.csv`. The script prints held-out accuracy and macro F1 for the lexicon alone, the model alone and the blend, and the Method tab shows them.
+3. **lexicon**: a finance lexicon with phrases, negation and intensifiers. It works offline with no training data and every score is explainable, but it is the least accurate engine.
+
+No labelled news corpus was available when this module was built, so no accuracy figure is claimed for the lexicon engine; the unit tests only run hand-written sanity cases. Run `train_sentiment.py` (or install FinBERT) and report the measured number.
+
+### Offline demo
+
+Set `NEWS_SOURCE=file` and analyse ticker `DEMO` to use `backend/data/news/sample_articles.csv`. That file is **synthetic** (a fictional company, made up to exercise every feature including a rumour, a denial, a beat and a miss) and the page says so. To use your own articles, add rows to a CSV in `data/news/` with columns `ticker,title,url,source,published,text,kind` (`published` accepts ISO dates or `-3d` for three days ago).
+
+Update an existing database with `python init_db.py` (adds `news_analyses`).
+
+## Live data (yfinance) for every agent
+
+`DATA_SOURCE=yfinance` (now the default in `.env.example`) makes all agents use live Yahoo Finance data: daily prices through today, company profiles, annual statements, market indexes for beta, news headlines and a live quote shown on the Technical and Risk pages. Requests are retried and cached briefly (prices 2 minutes, quotes 15 seconds, statements 1 hour) so runs are fast and a flaky response does not fail an analysis. Yahoo can delay some exchanges by up to 15 minutes, and its statements cover about 4 years. Set `DATA_SOURCE=kaggle` to work offline on the bundled S&P 500 dataset (2010-2016).
+
+The rule-based systems are unchanged and still drive every verdict: the fundamental rules and validation, the technical conditions and trend verdict, the news event, certainty and conflict rules, and the risk thresholds below. The trained models only add a second opinion.

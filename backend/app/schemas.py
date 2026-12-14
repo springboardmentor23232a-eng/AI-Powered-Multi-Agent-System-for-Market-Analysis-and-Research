@@ -193,3 +193,20 @@ class TechnicalOut(BaseModel):
 
 class TechnicalDetail(TechnicalOut):
     result: dict
+
+
+class NewsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    analysis_id: int
+    ticker: str
+    company_name: str
+    market: Market
+    as_of: str
+    overall_label: str
+    overall_score: float
+    created_at: datetime
+
+
+class NewsDetail(NewsOut):
+    result: dict
+

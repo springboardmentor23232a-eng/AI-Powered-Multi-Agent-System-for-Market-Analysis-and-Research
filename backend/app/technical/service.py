@@ -15,6 +15,11 @@ def run(db: Session, provider: MarketDataProvider, user_id: int, *, ticker, mark
     bars = db.scalars(select(PriceBar).where(PriceBar.collection_id == col.collection_id).order_by(PriceBar.date)).all()
     prices = pd.DataFrame([{"date": b.date, "open": b.open, "high": b.high, "low": b.low, "close": b.close, "volume": b.volume} for b in bars])
     result = with_model(analyze(prices, col.profile, col.ticker, col.market, period), prices)
+    q = getattr(provider, "quote", None)
+    try:
+        result["live"] = q(col.ticker) if q else None
+    except Exception:
+        result["live"] = None
     row = TechnicalAnalysis(user_id=user_id, collection_id=col.collection_id, ticker=col.ticker, company_name=col.company_name,
                             market=col.market, source=col.source, as_of=result["as_of"], verdict=result["verdict"], result=result)
     db.add(row)

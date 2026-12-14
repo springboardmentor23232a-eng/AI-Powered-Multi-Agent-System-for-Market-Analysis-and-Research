@@ -110,6 +110,7 @@ export default function TechnicalDetail() {
   return (
     <Page title={`${a.company_name} (${a.ticker})`} aside={`Prices up to ${a.as_of}`}>
       <p className="mb-6 text-sm text-mute"><Link to="/dashboard/technical" className="underline">All technical analyses</Link> · {a.market} · {a.source} · run {fmtDateTime(a.created_at)}</p>
+      {r.live && <p className="mb-6 border-l-4 border-cobalt bg-cobalt/10 px-4 py-3 text-sm"><b>Live price {r.live.price.toFixed(2)} {r.live.currency || ''}</b>{r.live.previous_close ? ` (${((r.live.price / r.live.previous_close - 1) * 100).toFixed(2)}% vs previous close)` : ''} · {r.live.source} · fetched {fmtDateTime(r.live.fetched_at)}. The indicators below use daily bars up to {r.as_of}.</p>}
       <div role="tablist" className="mb-8 flex flex-wrap gap-1 border-b border-ink">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={'px-4 py-2.5 text-sm font-semibold ' + (tab === t ? 'bg-ink text-white' : 'hover:bg-line')}>{t}</button>)}</div>
       {tab === 'Summary' && <Summary r={r} />}{tab === 'Charts' && <Charts r={r} />}{tab === 'Indicators' && <Indicators r={r} />}{tab === 'AI model' && <Model r={r} />}
     </Page>
