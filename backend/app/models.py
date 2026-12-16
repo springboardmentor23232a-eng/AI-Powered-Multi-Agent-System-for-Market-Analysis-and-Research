@@ -40,6 +40,9 @@ class ResearchTask(Base):
     news_lookback_days: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
     reporting_basis: Mapped[str] = mapped_column(String(16), default="annual", nullable=False)
     status: Mapped[str] = mapped_column(String(24), default="not_started", nullable=False)
+    supervisor_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    supervisor_report: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    supervisor_metadata: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     report = relationship("ResearchReport", back_populates="task", uselist=False, cascade="all, delete-orphan")
@@ -58,8 +61,9 @@ class ResearchAgentExecution(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     task_id: Mapped[str] = mapped_column(String(36), ForeignKey("research_tasks.id", ondelete="CASCADE"), index=True, nullable=False)
     user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
-    agent_type: Mapped[str] = mapped_column(String(20), nullable=False)  # 'fundamental' | 'technical'
-    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)  # pending | in_progress | completed | failed
+    agent_type: Mapped[str] = mapped_column(String(20), nullable=False)  # 'fundamental' | 'technical' | 'news' | 'risk'
+    status: Mapped[str] = mapped_column(String(24), default="pending", nullable=False)  # pending | running | completed | failed | unavailable
+    retry_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)

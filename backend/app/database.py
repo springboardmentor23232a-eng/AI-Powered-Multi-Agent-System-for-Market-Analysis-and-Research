@@ -134,6 +134,17 @@ def ensure_multi_agent_research_schema(target_engine=None):
             conn.execute(text("ALTER TABLE research_tasks ADD COLUMN news_lookback_days INTEGER NOT NULL DEFAULT 30"))
         if "reporting_basis" not in cols:
             conn.execute(text("ALTER TABLE research_tasks ADD COLUMN reporting_basis VARCHAR(16) NOT NULL DEFAULT 'annual'"))
+        if "supervisor_status" not in cols:
+            conn.execute(text("ALTER TABLE research_tasks ADD COLUMN supervisor_status VARCHAR(24)"))
+        if "supervisor_report" not in cols:
+            conn.execute(text("ALTER TABLE research_tasks ADD COLUMN supervisor_report JSON"))
+        if "supervisor_metadata" not in cols:
+            conn.execute(text("ALTER TABLE research_tasks ADD COLUMN supervisor_metadata JSON"))
+
+    exec_cols = {c["name"] for c in insp.get_columns("research_agent_executions")}
+    with eng.begin() as conn:
+        if "retry_count" not in exec_cols:
+            conn.execute(text("ALTER TABLE research_agent_executions ADD COLUMN retry_count INTEGER NOT NULL DEFAULT 0"))
 
     with eng.begin() as conn:
         # Find legacy tasks with zero execution rows

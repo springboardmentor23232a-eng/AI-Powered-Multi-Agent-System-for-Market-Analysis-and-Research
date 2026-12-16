@@ -1,5 +1,6 @@
 import logging
-from typing import Literal
+import threading
+from typing import Any, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
@@ -8,16 +9,26 @@ from app.database import SessionLocal, get_db
 from app.dependencies import get_current_user
 from app.models import ResearchAgentExecution, ResearchReport, ResearchTask, User, UserPreference, utcnow
 from app.schemas import AgentConfigUpdate, AgentExecutionOut, AgentType, ResearchCreate, ResearchOut
+from app.routers.risk import collect_user_agent_outputs
 from app.services.fundamental_analysis import get_fundamental_agent
 from app.services.news_sentiment import news_sentiment_service
+from app.services.risk_analysis import get_risk_service
+from app.services.supervisor_graph import SupervisorGraphService, SupervisorState
 from app.services.technical_analysis import get_technical_service
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/research", tags=["Research history"])
 
+_supervisor_lock = threading.Lock()
+_ACTIVE_SUPERVISOR_TASKS: set[str] = set()
 
-def compute_overall_research_status(executions: list[ResearchAgentExecution], current_status: str = "not_started") -> str:
+
+def compute_overall_research_status(
+    executions: list[ResearchAgentExecution],
+    current_status: str = "not_started",
+    final_report_failed: bool = False,
+) -> str:
     """Compute aggregate research session status strictly from requested agent executions."""
     if not executions:
         return "not_started"
@@ -29,20 +40,20 @@ def compute_overall_research_status(executions: list[ResearchAgentExecution], cu
     if statuses & {"running", "in_progress", "processing"}:
         return "in_progress"
 
-    # 2. Every selected agent completed AND every selected agent has a report available -> Completed
+    # 2. Every selected agent completed AND every selected agent has a report available AND final report succeeded -> Completed
     if statuses == {"completed"} and all_reports_avail:
-        return "completed"
+        return "partially_completed" if final_report_failed else "completed"
 
-    # 3. All selected agents failed without a successful report -> Failed
-    if statuses == {"failed"} and not any(bool(ex.report_available) for ex in executions):
+    # 3. All selected agents failed or unavailable without a successful report -> Failed
+    if statuses <= {"failed", "unavailable"} and not any(bool(ex.report_available) for ex in executions):
         return "failed"
 
-    # 4. At least one selected agent completed with an available report while another is pending/failed/no-report -> Partially Completed
+    # 4. At least one selected agent completed with an available report while another is pending/failed/unavailable -> Partially Completed
     if any(ex.status == "completed" and bool(ex.report_available) for ex in executions):
         return "partially_completed"
 
-    # 5. Any other mixed/partial completed-without-report or failed+pending state
-    if ("completed" in statuses) or ("failed" in statuses and "pending" in statuses):
+    # 5. Any other mixed/partial completed-without-report or failed/unavailable+pending state
+    if ("completed" in statuses) or (bool(statuses & {"failed", "unavailable"}) and "pending" in statuses):
         return "partially_completed"
 
     # 6. No selected agent has started or completed -> Not Started
@@ -59,7 +70,8 @@ def refresh_task_aggregate_status(db: Session, task: ResearchTask) -> None:
         .filter(ResearchAgentExecution.task_id == task.id)
         .all()
     )
-    new_status = compute_overall_research_status(execs, task.status)
+    final_failed = bool(task.supervisor_status == "failed" and (task.supervisor_metadata or {}).get("final_report_error"))
+    new_status = compute_overall_research_status(execs, task.status, final_report_failed=final_failed)
     statuses = {ex.status for ex in execs}
     has_active = bool({"running", "in_progress", "processing", "pending"} & statuses)
     task.status = new_status
@@ -72,13 +84,14 @@ def refresh_task_aggregate_status(db: Session, task: ResearchTask) -> None:
 
 
 def _serialize_research_task(task: ResearchTask) -> ResearchOut:
-    order_map = {"fundamental": 0, "technical": 1, "news": 2}
+    order_map = {"fundamental": 0, "technical": 1, "news": 2, "risk": 3}
     execs = sorted(task.agent_executions or [], key=lambda e: order_map.get(e.agent_type, 99))
     by_type = {e.agent_type: e for e in execs}
 
     fund = by_type.get("fundamental")
     tech = by_type.get("technical")
     news = by_type.get("news")
+    risk = by_type.get("risk")
 
     # Fallback for unmigrated legacy records
     if not execs and task.report is not None:
@@ -91,6 +104,9 @@ def _serialize_research_task(task: ResearchTask) -> ResearchOut:
         news_status = "not_requested"
         news_avail = False
         news_err = None
+        risk_status = "not_requested"
+        risk_avail = False
+        risk_err = None
         requested = ["fundamental"]
     else:
         fund_status = fund.status if fund else "not_requested"
@@ -102,7 +118,17 @@ def _serialize_research_task(task: ResearchTask) -> ResearchOut:
         news_status = news.status if news else "not_requested"
         news_avail = bool(news and news.report_available)
         news_err = news.error_message if news else None
+        risk_status = risk.status if risk else "not_requested"
+        risk_avail = bool(risk and risk.report_available)
+        risk_err = risk.error_message if risk else None
         requested = [e.agent_type for e in execs]
+
+    sup_meta = task.supervisor_metadata or {}
+    final_failed = bool(task.supervisor_status == "failed" and sup_meta.get("final_report_error"))
+    computed_status = compute_overall_research_status(execs, task.status, final_report_failed=final_failed) if execs else task.status
+    retry_map = dict(sup_meta.get("retry_counts") or {})
+    if not retry_map and execs:
+        retry_map = {e.agent_type: int(getattr(e, "retry_count", 0) or 0) for e in execs}
 
     return ResearchOut(
         id=task.id,
@@ -113,25 +139,33 @@ def _serialize_research_task(task: ResearchTask) -> ResearchOut:
         forecast_horizon=task.forecast_horizon,
         news_lookback_days=task.news_lookback_days or 30,
         reporting_basis=task.reporting_basis or "annual",
-        status=compute_overall_research_status(execs, task.status) if execs else task.status,
+        status=computed_status,
         created_at=task.created_at,
         completed_at=task.completed_at,
-        report_available=bool(fund_avail or tech_avail or news_avail or task.report is not None),
+        report_available=bool(fund_avail or tech_avail or news_avail or risk_avail or task.report is not None),
         requested_agents=requested,
         fundamental_status=fund_status,
         technical_status=tech_status,
         news_status=news_status,
+        risk_status=risk_status,
         fundamental_report_available=fund_avail,
         technical_report_available=tech_avail,
         news_report_available=news_avail,
+        risk_report_available=risk_avail,
         fundamental_error=fund_err,
         technical_error=tech_err,
         news_error=news_err,
+        risk_error=risk_err,
+        supervisor_status=task.supervisor_status,
+        final_report_available=bool(task.supervisor_report is not None and not final_failed),
+        execution_plan=list(sup_meta.get("execution_plan") or []),
+        retry_counts=retry_map,
         executions=[
             AgentExecutionOut(
                 id=e.id,
                 agent_type=e.agent_type,
                 status=e.status,
+                retry_count=int(getattr(e, "retry_count", 0) or 0),
                 started_at=e.started_at,
                 completed_at=e.completed_at,
                 summary=e.summary or "",
@@ -141,6 +175,282 @@ def _serialize_research_task(task: ResearchTask) -> ResearchOut:
             for e in execs
         ],
     )
+
+
+def _build_agent_summary(agent_type: str, report_data: dict[str, Any], company_name: str, ticker: str) -> tuple[str, str]:
+    """Build concise persisted execution summary and limitations text from an agent report."""
+    if agent_type == "fundamental":
+        assessment = report_data.get("overall_fundamental_assessment", {})
+        summary_text = assessment.get("synopsis") or f"Fundamental analysis completed for {company_name} ({ticker})."
+        ml_sec = report_data.get("ml_financial_health_classification", {})
+        limits_text = ml_sec.get("disclaimer") or "Automated fundamental research report."
+        return summary_text, limits_text
+    if agent_type == "technical":
+        sig = report_data.get("technical_signals", {})
+        plain = sig.get("plain_language", {})
+        summary_text = plain.get("summary") or sig.get("explanation") or f"Technical analysis completed for {ticker}."
+        return summary_text, ""
+    if agent_type == "news":
+        overview = report_data.get("sentiment_overview", {})
+        summary_text = (
+            overview.get("executive_summary")
+            or f"News & sentiment analysis completed for {company_name} ({ticker})."
+        )
+        return summary_text, ""
+    if agent_type == "risk":
+        overall_r = report_data.get("overall_risk_assessment", {})
+        score_val = overall_r.get("normalized_risk_score")
+        score_str = f" ({score_val:.1f}/100)" if isinstance(score_val, (int, float)) else ""
+        summary_text = (
+            f"Overall Risk: {overall_r.get('category', 'Insufficient Data')}{score_str}. "
+            f"{(report_data.get('missing_or_outdated_info') or {}).get('summary_note', '')}"
+        ).strip()
+        return summary_text, ""
+    return f"{agent_type.title()} analysis completed.", ""
+
+
+def run_supervised_research(
+    task_id: str,
+    max_retries: int = 1,
+    force_rerun: bool = False,
+    simulate_final_report_error: bool = False,
+    target_agents: list[str] | None = None,
+) -> SupervisorState | None:
+    """Coordinate requested research agents through the LangGraph Supervisor and persist state safely."""
+    with _supervisor_lock:
+        if task_id in _ACTIVE_SUPERVISOR_TASKS:
+            return None
+        _ACTIVE_SUPERVISOR_TASKS.add(task_id)
+
+    try:
+        init_db = SessionLocal()
+        try:
+            task = (
+                init_db.query(ResearchTask)
+                .options(joinedload(ResearchTask.agent_executions), joinedload(ResearchTask.report))
+                .filter(ResearchTask.id == task_id)
+                .first()
+            )
+            if not task:
+                return None
+
+            agent_order = {"fundamental": 0, "technical": 1, "news": 2, "risk": 3}
+            execs = sorted(task.agent_executions or [], key=lambda e: agent_order.get(e.agent_type, 99))
+            selected_agents = [e.agent_type for e in execs]
+
+            pre_statuses: dict[str, str] = {}
+            pre_results: dict[str, Any] = {}
+            pre_retries: dict[str, int] = {}
+            pre_timestamps: dict[str, dict[str, str | None]] = {}
+
+            for e in execs:
+                pre_statuses[e.agent_type] = e.status
+                pre_retries[e.agent_type] = int(getattr(e, "retry_count", 0) or 0)
+                pre_timestamps[e.agent_type] = {
+                    "started_at": e.started_at.isoformat() if e.started_at else None,
+                    "completed_at": e.completed_at.isoformat() if e.completed_at else None,
+                }
+                if e.status == "completed" and isinstance(e.report_content, dict):
+                    pre_results[e.agent_type] = e.report_content
+
+            task_snapshot = {
+                "task_id": task.id,
+                "user_id": task.user_id,
+                "company_name": task.company_name,
+                "ticker": task.ticker,
+                "market": task.market,
+                "analysis_period": task.analysis_period,
+                "forecast_horizon": task.forecast_horizon,
+                "news_lookback_days": task.news_lookback_days or 30,
+                "reporting_basis": task.reporting_basis or "annual",
+            }
+        finally:
+            init_db.close()
+
+        def _run_fundamental(st: SupervisorState) -> dict[str, Any]:
+            req = st.get("research_request") or {}
+            return get_fundamental_agent().run_analysis(
+                company_name=st.get("company_name") or st["stock_symbol"],
+                ticker=st["stock_symbol"],
+                market=st["exchange"],
+                analysis_period=req.get("analysis_period") or "1 Year",
+                reporting_basis=req.get("reporting_basis") or "annual",
+            )
+
+        def _run_technical(st: SupervisorState) -> dict[str, Any]:
+            req = st.get("research_request") or {}
+            return get_technical_service().analyze_stock(
+                ticker=st["stock_symbol"],
+                market=st["exchange"],
+                period=req.get("analysis_period") or "1 Year",
+                forecast_horizon=req.get("forecast_horizon"),
+            )
+
+        def _run_news(st: SupervisorState) -> dict[str, Any]:
+            req = st.get("research_request") or {}
+            return news_sentiment_service.analyze_stock(
+                ticker=st["stock_symbol"],
+                market=st["exchange"],
+                days_back=req.get("news_lookback_days") or 30,
+            )
+
+        def _run_risk(st: SupervisorState) -> dict[str, Any]:
+            req = st.get("research_request") or {}
+            ag_res = st.get("agent_results") or {}
+            ag_st = st.get("agent_statuses") or {}
+            ag_ts = st.get("agent_timestamps") or {}
+            ag_err = st.get("agent_errors") or {}
+
+            def _meta(ag: str) -> dict[str, Any]:
+                return {
+                    "status": ag_st.get(ag, "not_requested"),
+                    "completed_at": (ag_ts.get(ag) or {}).get("completed_at"),
+                    "error_message": ag_err.get(ag),
+                    "task_id": st.get("research_session_id"),
+                }
+
+            return get_risk_service().analyze_stock(
+                ticker=st["stock_symbol"],
+                market=st["exchange"],
+                period=req.get("analysis_period") or "1 Year",
+                fundamental_report=ag_res.get("fundamental") if ag_st.get("fundamental") == "completed" else None,
+                fundamental_meta=_meta("fundamental"),
+                technical_report=ag_res.get("technical") if ag_st.get("technical") == "completed" else None,
+                technical_meta=_meta("technical"),
+                news_report=ag_res.get("news") if ag_st.get("news") == "completed" else None,
+                news_meta=_meta("news"),
+                research_task_id=st.get("research_session_id"),
+            )
+
+        def _status_callback(agent_type: str, new_status: str, payload: dict[str, Any]) -> None:
+            s_db = SessionLocal()
+            try:
+                t_rec = s_db.query(ResearchTask).filter(ResearchTask.id == task_id).first()
+                ex_rec = (
+                    s_db.query(ResearchAgentExecution)
+                    .filter(ResearchAgentExecution.task_id == task_id, ResearchAgentExecution.agent_type == agent_type)
+                    .first()
+                )
+                if not t_rec or not ex_rec:
+                    return
+
+                ex_rec.status = new_status
+                if "retry_count" in payload:
+                    ex_rec.retry_count = int(payload["retry_count"])
+
+                if new_status == "running":
+                    ex_rec.started_at = ex_rec.started_at or utcnow()
+                    ex_rec.completed_at = None
+                    ex_rec.error_message = None
+                elif new_status == "pending":
+                    ex_rec.error_message = None
+                    ex_rec.completed_at = None
+                elif new_status == "completed":
+                    rep = payload["report_content"]
+                    sum_txt, lim_txt = _build_agent_summary(agent_type, rep, t_rec.company_name, t_rec.ticker)
+                    ex_rec.completed_at = utcnow()
+                    ex_rec.summary = sum_txt
+                    ex_rec.report_content = rep
+                    ex_rec.error_message = None
+                    if agent_type == "fundamental":
+                        legacy_rep = s_db.query(ResearchReport).filter(ResearchReport.task_id == t_rec.id).first()
+                        if legacy_rep is None:
+                            s_db.add(ResearchReport(
+                                task_id=t_rec.id,
+                                summary=sum_txt,
+                                report_content=rep,
+                                limitations=lim_txt,
+                            ))
+                        else:
+                            legacy_rep.summary = sum_txt
+                            legacy_rep.report_content = rep
+                            legacy_rep.limitations = lim_txt
+                elif new_status in {"failed", "unavailable"}:
+                    err_msg = str(payload.get("error_message") or f"{agent_type.title()} analysis {new_status}.")
+                    ex_rec.completed_at = utcnow()
+                    ex_rec.error_message = err_msg
+                    ex_rec.summary = f"{agent_type.title()} analysis {new_status}."
+                    if agent_type == "fundamental" and new_status == "failed":
+                        legacy_rep = s_db.query(ResearchReport).filter(ResearchReport.task_id == t_rec.id).first()
+                        if legacy_rep is None:
+                            s_db.add(ResearchReport(
+                                task_id=t_rec.id,
+                                summary=f"Analysis failed: {err_msg}",
+                                report_content={
+                                    "error": err_msg,
+                                    "ticker": t_rec.ticker,
+                                    "company_name": t_rec.company_name,
+                                    "market": t_rec.market,
+                                    "status": "failed",
+                                },
+                                limitations="Financial statements unavailable from dataset and market provider.",
+                            ))
+
+                s_db.commit()
+                refresh_task_aggregate_status(s_db, t_rec)
+            finally:
+                s_db.close()
+
+        def _trace_callback(final_state: SupervisorState) -> None:
+            s_db = SessionLocal()
+            try:
+                t_rec = s_db.query(ResearchTask).filter(ResearchTask.id == task_id).first()
+                if not t_rec:
+                    return
+                t_rec.supervisor_status = final_state.get("final_report_status")
+                t_rec.supervisor_report = final_state.get("final_report")
+                t_rec.supervisor_metadata = {
+                    "execution_plan": final_state.get("execution_plan") or [],
+                    "retry_counts": final_state.get("retry_counts") or {},
+                    "missing_information": final_state.get("missing_information") or [],
+                    "conflict_findings": final_state.get("conflict_findings") or {},
+                    "validation_results": final_state.get("validation_results") or {},
+                    "execution_log": final_state.get("execution_log") or [],
+                    "final_report_error": final_state.get("final_report_error"),
+                    "request_error": final_state.get("request_error"),
+                }
+                s_db.commit()
+                refresh_task_aggregate_status(s_db, t_rec)
+            finally:
+                s_db.close()
+
+        supervisor = SupervisorGraphService(
+            agent_runners={
+                "fundamental": _run_fundamental,
+                "technical": _run_technical,
+                "news": _run_news,
+                "risk": _run_risk,
+            },
+            status_callback=_status_callback,
+            trace_callback=_trace_callback,
+        )
+
+        initial_state: SupervisorState = {
+            "research_session_id": task_snapshot["task_id"],
+            "user_id": task_snapshot["user_id"],
+            "stock_symbol": task_snapshot["ticker"],
+            "company_name": task_snapshot["company_name"],
+            "exchange": task_snapshot["market"],
+            "selected_agents": selected_agents,
+            "agent_statuses": pre_statuses,
+            "agent_results": pre_results,
+            "retry_counts": pre_retries,
+            "agent_timestamps": pre_timestamps,
+            "max_retries": max_retries,
+            "simulate_final_report_error": simulate_final_report_error,
+            "research_request": {
+                "analysis_period": task_snapshot["analysis_period"],
+                "forecast_horizon": task_snapshot["forecast_horizon"],
+                "news_lookback_days": task_snapshot["news_lookback_days"],
+                "reporting_basis": task_snapshot["reporting_basis"],
+                "force_rerun": force_rerun,
+                "target_agents": target_agents,
+            },
+        }
+        return supervisor.run(initial_state)
+    finally:
+        with _supervisor_lock:
+            _ACTIVE_SUPERVISOR_TASKS.discard(task_id)
 
 
 def execute_single_agent(db: Session, task_id: str, agent_type: str, next_agent_type: str | None = None) -> None:
@@ -214,6 +524,34 @@ def execute_single_agent(db: Session, task_id: str, agent_type: str, next_agent_
                 overview.get("executive_summary")
                 or f"News & sentiment analysis completed for {task.company_name} ({task.ticker})."
             )
+        elif agent_type == "risk":
+            reports, meta_map, _ = collect_user_agent_outputs(
+                db=db,
+                user_id=task.user_id,
+                ticker=task.ticker,
+                market=task.market,
+                task_id=task.id,
+            )
+            risk_service = get_risk_service()
+            report_data = risk_service.analyze_stock(
+                ticker=task.ticker,
+                market=task.market,
+                period=task.analysis_period,
+                fundamental_report=reports["fundamental"],
+                fundamental_meta=meta_map["fundamental"],
+                technical_report=reports["technical"],
+                technical_meta=meta_map["technical"],
+                news_report=reports["news"],
+                news_meta=meta_map["news"],
+                research_task_id=task.id,
+            )
+            overall_r = report_data.get("overall_risk_assessment", {})
+            score_val = overall_r.get("normalized_risk_score")
+            score_str = f" ({score_val:.1f}/100)" if isinstance(score_val, (int, float)) else ""
+            summary_text = (
+                f"Overall Risk: {overall_r.get('category', 'Insufficient Data')}{score_str}. "
+                f"{(report_data.get('missing_or_outdated_info') or {}).get('summary_note', '')}"
+            ).strip()
         else:
             raise ValueError(f"Unsupported agent type: {agent_type}")
 
@@ -275,14 +613,9 @@ def execute_single_agent(db: Session, task_id: str, agent_type: str, next_agent_
     refresh_task_aggregate_status(db, task)
 
 
-def _background_execute_agents(task_id: str, agent_types: list[str]) -> None:
-    db = SessionLocal()
-    try:
-        for idx, agent_type in enumerate(agent_types):
-            next_ag = agent_types[idx + 1] if idx + 1 < len(agent_types) else None
-            execute_single_agent(db, task_id, agent_type, next_agent_type=next_ag)
-    finally:
-        db.close()
+def _background_execute_agents(task_id: str, agent_types: list[str] | None = None) -> None:
+    """Background entry point delegating task execution to the LangGraph Supervisor."""
+    run_supervised_research(task_id, target_agents=agent_types)
 
 
 @router.post("", response_model=ResearchOut, status_code=201)
@@ -299,10 +632,12 @@ def create_research(
 
     # Default omitted agents to ["fundamental"] to preserve existing Module 3 API callers cleanly
     raw_agents = payload.agents if payload.agents is not None else ["fundamental"]
+    agent_order = {"fundamental": 0, "technical": 1, "news": 2, "risk": 3}
     requested_agents: list[str] = []
     for a in raw_agents:
         if a not in requested_agents:
             requested_agents.append(a)
+    requested_agents.sort(key=lambda a: agent_order.get(a, 99))
     if not requested_agents:
         raise HTTPException(422, "Select at least one research agent to run.")
 
@@ -340,18 +675,22 @@ def create_research(
     elif payload.async_execution:
         first_exec = (
             db.query(ResearchAgentExecution)
-            .filter(ResearchAgentExecution.task_id == task.id, ResearchAgentExecution.agent_type == requested_agents[0])
+            .filter(
+                ResearchAgentExecution.task_id == task.id,
+                ResearchAgentExecution.agent_type == requested_agents[0],
+            )
             .first()
         )
         if first_exec:
             first_exec.status = "running"
             first_exec.started_at = utcnow()
         task.status = "in_progress"
+        task.supervisor_status = "running"
         db.commit()
         background_tasks.add_task(_background_execute_agents, task.id, requested_agents)
     else:
-        for agent_type in requested_agents:
-            execute_single_agent(db, task.id, agent_type)
+        run_supervised_research(task.id)
+        db.expire_all()
 
     task = (
         db.query(ResearchTask)
@@ -417,6 +756,8 @@ def get_report(
         return by_type["technical"].report_content
     if "news" in by_type and by_type["news"].report_content is not None:
         return by_type["news"].report_content
+    if "risk" in by_type and by_type["risk"].report_content is not None:
+        return by_type["risk"].report_content
     raise HTTPException(404, "A report is not available yet for this task.")
 
 
@@ -521,10 +862,12 @@ def start_unrequested_agent(
             queued_rec.status = "running"
             queued_rec.started_at = queued_rec.started_at or utcnow()
         task.status = "in_progress"
+        task.supervisor_status = "running"
         db.commit()
         background_tasks.add_task(_background_execute_agents, task.id, [agent_type])
     else:
-        execute_single_agent(db, task.id, agent_type)
+        run_supervised_research(task.id, target_agents=[agent_type])
+        db.expire_all()
 
     task = (
         db.query(ResearchTask)
@@ -569,6 +912,8 @@ def update_agent_config_and_rerun(
             task.forecast_horizon = payload.forecast_horizon
     elif agent_type == "news" and payload.news_lookback_days is not None:
         task.news_lookback_days = payload.news_lookback_days
+    elif agent_type == "risk" and payload.analysis_period is not None:
+        task.analysis_period = payload.analysis_period
 
     exec_rec.status = "pending"
     exec_rec.error_message = None
@@ -579,10 +924,12 @@ def update_agent_config_and_rerun(
     if payload.async_execution:
         exec_rec.status = "running"
         task.status = "in_progress"
+        task.supervisor_status = "running"
         db.commit()
         background_tasks.add_task(_background_execute_agents, task.id, [agent_type])
     else:
-        execute_single_agent(db, task.id, agent_type)
+        run_supervised_research(task.id, target_agents=[agent_type])
+        db.expire_all()
 
     task = (
         db.query(ResearchTask)
@@ -611,25 +958,26 @@ def run_pending_research(
     if not task:
         raise HTTPException(404, "Research session not found.")
 
-    pending_agents = [e.agent_type for e in (task.agent_executions or []) if e.status == "pending"]
+    agent_order = {"fundamental": 0, "technical": 1, "news": 2, "risk": 3}
+    pending_agents = sorted(
+        [e.agent_type for e in (task.agent_executions or []) if e.status == "pending"],
+        key=lambda a: agent_order.get(a, 99),
+    )
     if not pending_agents:
         raise HTTPException(409, "No pending agents remain to start in this research session.")
 
     if async_execution:
-        first_rec = (
-            db.query(ResearchAgentExecution)
-            .filter(ResearchAgentExecution.task_id == task.id, ResearchAgentExecution.agent_type == pending_agents[0])
-            .first()
-        )
-        if first_rec:
-            first_rec.status = "running"
-            first_rec.started_at = first_rec.started_at or utcnow()
+        for rec in (task.agent_executions or []):
+            if rec.status == "pending" and rec.agent_type != "risk":
+                rec.status = "running"
+                rec.started_at = rec.started_at or utcnow()
         task.status = "in_progress"
+        task.supervisor_status = "running"
         db.commit()
         background_tasks.add_task(_background_execute_agents, task.id, pending_agents)
     else:
-        for agent_type in pending_agents:
-            execute_single_agent(db, task.id, agent_type)
+        run_supervised_research(task.id)
+        db.expire_all()
 
     task = (
         db.query(ResearchTask)
@@ -677,10 +1025,115 @@ def retry_failed_agent(
         exec_rec.status = "running"
         exec_rec.started_at = exec_rec.started_at or utcnow()
         task.status = "in_progress"
+        task.supervisor_status = "running"
         db.commit()
         background_tasks.add_task(_background_execute_agents, task.id, [agent_type])
     else:
-        execute_single_agent(db, task.id, agent_type)
+        run_supervised_research(task.id, target_agents=[agent_type])
+        db.expire_all()
+
+    task = (
+        db.query(ResearchTask)
+        .options(joinedload(ResearchTask.agent_executions), joinedload(ResearchTask.report))
+        .filter(ResearchTask.id == task.id)
+        .first()
+    )
+    return _serialize_research_task(task)
+
+
+@router.get("/{task_id}/supervisor")
+def get_supervisor_status(task_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Return LangGraph Supervisor orchestration plan, per-agent statuses, retry counts, and execution trace."""
+    task = (
+        db.query(ResearchTask)
+        .options(joinedload(ResearchTask.agent_executions), joinedload(ResearchTask.report))
+        .filter(ResearchTask.id == task_id, ResearchTask.user_id == user.id)
+        .first()
+    )
+    if not task:
+        raise HTTPException(404, "Research session not found.")
+
+    serialized = _serialize_research_task(task)
+    sup_meta = task.supervisor_metadata or {}
+    return {
+        "research_session_id": task.id,
+        "ticker": task.ticker,
+        "company_name": task.company_name,
+        "market": task.market,
+        "overall_status": serialized.status,
+        "supervisor_status": task.supervisor_status or serialized.status,
+        "execution_plan": serialized.execution_plan,
+        "requested_agents": serialized.requested_agents,
+        "agent_statuses": {
+            "fundamental": serialized.fundamental_status,
+            "technical": serialized.technical_status,
+            "news": serialized.news_status,
+            "risk": serialized.risk_status,
+        },
+        "retry_counts": serialized.retry_counts,
+        "validation_results": sup_meta.get("validation_results") or {},
+        "missing_information": sup_meta.get("missing_information") or [],
+        "conflict_findings": sup_meta.get("conflict_findings") or {},
+        "execution_trace": sup_meta.get("execution_log") or [],
+        "final_report_available": serialized.final_report_available,
+        "final_report_error": sup_meta.get("final_report_error") or sup_meta.get("request_error"),
+    }
+
+
+@router.get("/{task_id}/final-report")
+def get_final_report(task_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Return the consolidated 9-section LangGraph Final Research Report for this session."""
+    task = (
+        db.query(ResearchTask)
+        .filter(ResearchTask.id == task_id, ResearchTask.user_id == user.id)
+        .first()
+    )
+    if not task:
+        raise HTTPException(404, "Research session not found.")
+
+    sup_meta = task.supervisor_metadata or {}
+    if task.supervisor_report is None:
+        detail = sup_meta.get("final_report_error") or "Consolidated final research report is not available yet for this session."
+        raise HTTPException(404, detail)
+    return task.supervisor_report
+
+
+@router.post("/{task_id}/supervisor/run", response_model=ResearchOut)
+def trigger_supervisor_workflow(
+    task_id: str,
+    background_tasks: BackgroundTasks,
+    async_execution: bool = Query(default=False),
+    force_rerun: bool = Query(default=False),
+    max_retries: int = Query(default=1, ge=0, le=3),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Run or resume the LangGraph Supervisor workflow for an existing research session."""
+    task = (
+        db.query(ResearchTask)
+        .options(joinedload(ResearchTask.agent_executions), joinedload(ResearchTask.report))
+        .filter(ResearchTask.id == task_id, ResearchTask.user_id == user.id)
+        .first()
+    )
+    if not task:
+        raise HTTPException(404, "Research session not found.")
+
+    with _supervisor_lock:
+        if task_id in _ACTIVE_SUPERVISOR_TASKS:
+            raise HTTPException(409, "Supervisor workflow is already running for this research session.")
+
+    if async_execution:
+        for rec in (task.agent_executions or []):
+            if (force_rerun or rec.status == "pending") and rec.agent_type != "risk":
+                rec.status = "running"
+                rec.started_at = rec.started_at or utcnow()
+        task.status = "in_progress"
+        task.supervisor_status = "running"
+        db.commit()
+        background_tasks.add_task(run_supervised_research, task.id, max_retries, force_rerun)
+    else:
+        run_supervised_research(task.id, max_retries=max_retries, force_rerun=force_rerun)
+        db.expire_all()
 
     task = (
         db.query(ResearchTask)

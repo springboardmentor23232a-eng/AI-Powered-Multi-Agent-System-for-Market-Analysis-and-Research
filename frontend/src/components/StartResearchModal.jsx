@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   LoaderCircle,
   Newspaper,
+  ShieldAlert,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ export default function StartResearchModal({ stock, defaultPeriod = '1 Year', on
     fundamental: true,
     technical: true,
     news: true,
+    risk: true,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -76,7 +78,7 @@ export default function StartResearchModal({ stock, defaultPeriod = '1 Year', on
           <div className="sr-agents-section">
             <label className="sr-section-label">Choose Research Agents:</label>
 
-            <div className="sr-agent-cards sr-agent-cards-3">
+            <div className="sr-agent-cards sr-agent-cards-4">
               <button
                 type="button"
                 className={`sr-agent-card ${selectedAgents.fundamental ? 'selected' : ''}`}
@@ -125,6 +127,23 @@ export default function StartResearchModal({ stock, defaultPeriod = '1 Year', on
                 <strong>News &amp; Sentiment Agent</strong>
                 <p>
                   Analyzes company news, official disclosures, corporate event stages, sentiment, and conflicts.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                className={`sr-agent-card ${selectedAgents.risk ? 'selected' : ''}`}
+                onClick={() => toggleAgent('risk')}
+              >
+                <div className="sr-agent-top">
+                  <div className="stat-icon amber"><ShieldAlert size={18} /></div>
+                  <div className="sr-check-indicator">
+                    {selectedAgents.risk && <CheckCircle2 size={18} className="text-amber" />}
+                  </div>
+                </div>
+                <strong>Risk Analysis Agent</strong>
+                <p>
+                  Evaluates volatility, maximum drawdown, financial &amp; sector risks, cross-agent conflicts, and scenarios.
                 </p>
               </button>
             </div>

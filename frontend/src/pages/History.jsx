@@ -9,6 +9,7 @@ import {
   Play,
   RefreshCw,
   Search,
+  ShieldAlert,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ const AGENT_META = {
   fundamental: { label: 'Fundamental', Icon: FileSpreadsheet },
   technical: { label: 'Technical', Icon: Activity },
   news: { label: 'News & Sentiment', Icon: Newspaper },
+  risk: { label: 'Risk Analysis', Icon: ShieldAlert },
 };
 
 const MARKETS = ['NASDAQ', 'NYSE', 'NSE', 'BSE'];
@@ -104,7 +106,7 @@ export default function History() {
   useEffect(() => {
     const hasActiveWork = items.some((t) => {
       const overall = normalizeOverallStatusKey(t.status);
-      const anyAgentActive = [t.fundamental_status, t.technical_status, t.news_status].some((st) => {
+      const anyAgentActive = [t.fundamental_status, t.technical_status, t.news_status, t.risk_status].some((st) => {
         const k = normalizeAgentStatusKey(st);
         return k === 'running' || (overall === 'in_progress' && k === 'pending');
       });
@@ -196,20 +198,26 @@ export default function History() {
         ? item.fundamental_status
         : agentType === 'technical'
         ? item.technical_status
-        : item.news_status;
+        : agentType === 'news'
+        ? item.news_status
+        : item.risk_status;
     const st = normalizeAgentStatusKey(rawStatus);
     const available =
       agentType === 'fundamental'
         ? item.fundamental_report_available
         : agentType === 'technical'
         ? item.technical_report_available
-        : item.news_report_available;
+        : agentType === 'news'
+        ? item.news_report_available
+        : item.risk_report_available;
     const errText =
       agentType === 'fundamental'
         ? item.fundamental_error
         : agentType === 'technical'
         ? item.technical_error
-        : item.news_error;
+        : agentType === 'news'
+        ? item.news_error
+        : item.risk_error;
     const key = `${item.id}-${agentType}`;
     const Icon = AGENT_META[agentType]?.Icon || FileSpreadsheet;
 
@@ -268,11 +276,14 @@ export default function History() {
       );
     }
 
-    // 4. Failed -> Failed pill + plain purple Retry link
-    if (st === 'failed') {
+    // 4. Failed or Unavailable -> Failed/Unavailable pill + plain purple Retry link
+    if (st === 'failed' || st === 'unavailable') {
+      const isUnavail = st === 'unavailable';
       return (
         <div className="agent-status-cell">
-          <span className="status-pill mini failed">Failed</span>
+          <span className={`status-pill mini ${isUnavail ? 'muted' : 'failed'}`} title={errText || undefined}>
+            {isUnavail ? 'Unavailable' : 'Failed'}
+          </span>
           <button
             type="button"
             className="table-action"
@@ -323,7 +334,7 @@ export default function History() {
           <div className="eyebrow">MULTI-AGENT RESEARCH SESSIONS</div>
           <h1>Research history</h1>
           <p>
-            Start multi-agent company research, monitor live progress, and open completed Fundamental, Technical, or News reports.
+            Start multi-agent company research, monitor live progress, and open completed Fundamental, Technical, News, or Risk reports.
           </p>
         </div>
         <button
@@ -427,6 +438,7 @@ export default function History() {
                   <th>FUNDAMENTAL</th>
                   <th>TECHNICAL</th>
                   <th>NEWS &amp; SENTIMENT</th>
+                  <th>RISK ANALYSIS</th>
                 </tr>
               </thead>
               <tbody>
@@ -479,6 +491,7 @@ export default function History() {
                       <td>{renderAgentColumn(item, 'fundamental', overallNorm)}</td>
                       <td>{renderAgentColumn(item, 'technical', overallNorm)}</td>
                       <td>{renderAgentColumn(item, 'news', overallNorm)}</td>
+                      <td>{renderAgentColumn(item, 'risk', overallNorm)}</td>
                     </tr>
                   );
                 })}

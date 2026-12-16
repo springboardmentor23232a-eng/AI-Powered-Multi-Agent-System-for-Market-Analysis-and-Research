@@ -5,7 +5,7 @@ import secrets
 from app.core.config import settings
 from app.database import Base, engine, ensure_multi_watchlist_schema, ensure_multi_agent_research_schema
 from app import models
-from app.routers import auth, research, watchlist, preferences, stocks, technical
+from app.routers import auth, research, watchlist, preferences, stocks, technical, risk
 
 Base.metadata.create_all(bind=engine)
 ensure_multi_watchlist_schema(engine)
@@ -43,6 +43,7 @@ app.include_router(watchlist.watchlists_router, prefix="/api")
 app.include_router(preferences.router, prefix="/api")
 app.include_router(stocks.router, prefix="/api")
 app.include_router(technical.router, prefix="/api")
+app.include_router(risk.router, prefix="/api")
 
 @app.get("/api/health")
 def health():

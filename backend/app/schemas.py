@@ -43,7 +43,7 @@ class UserOut(BaseModel):
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
-AgentType = Literal["fundamental", "technical", "news"]
+AgentType = Literal["fundamental", "technical", "news", "risk"]
 ReportingBasis = Literal["annual", "quarterly"]
 
 class ResearchCreate(BaseModel):
@@ -69,6 +69,7 @@ class AgentExecutionOut(BaseModel):
     id: str
     agent_type: AgentType
     status: str
+    retry_count: int = 0
     started_at: datetime | None = None
     completed_at: datetime | None = None
     summary: str = ""
@@ -93,12 +94,19 @@ class ResearchOut(BaseModel):
     fundamental_status: str = "not_requested"
     technical_status: str = "not_requested"
     news_status: str = "not_requested"
+    risk_status: str = "not_requested"
     fundamental_report_available: bool = False
     technical_report_available: bool = False
     news_report_available: bool = False
+    risk_report_available: bool = False
     fundamental_error: str | None = None
     technical_error: str | None = None
     news_error: str | None = None
+    risk_error: str | None = None
+    supervisor_status: str | None = None
+    final_report_available: bool = False
+    execution_plan: list[str] = Field(default_factory=list)
+    retry_counts: dict[str, int] = Field(default_factory=dict)
     executions: list[AgentExecutionOut] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
 

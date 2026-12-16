@@ -45,6 +45,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import api from '../services/api';
 import StartResearchModal from '../components/StartResearchModal';
+import { RiskReportContent } from '../components/RiskReportContent';
 
 const PERIODS = ['1 Month', '3 Months', '6 Months', '1 Year', '5 Years', 'Max'];
 
@@ -143,6 +144,7 @@ export default function StockDetail() {
   const [historyData, setHistoryData] = useState(null);
   const [financials, setFinancials] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
+  const [riskData, setRiskData] = useState(null);
 
   // Loading states
   const [loadingQuote, setLoadingQuote] = useState(true);
@@ -150,6 +152,7 @@ export default function StockDetail() {
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [loadingFinancials, setLoadingFinancials] = useState(true);
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
+  const [loadingRisk, setLoadingRisk] = useState(true);
 
   // Error states
   const [errorQuote, setErrorQuote] = useState('');
@@ -157,6 +160,7 @@ export default function StockDetail() {
   const [errorHistory, setErrorHistory] = useState('');
   const [errorFinancials, setErrorFinancials] = useState('');
   const [errorAnalytics, setErrorAnalytics] = useState('');
+  const [errorRisk, setErrorRisk] = useState('');
 
   // Watchlist & Research states
   const [watchlistSaved, setWatchlistSaved] = useState(false);
@@ -252,6 +256,21 @@ export default function StockDetail() {
     }
   };
 
+  // 6. Fetch Module 6 Risk Analysis (combines market data & completed user research agents)
+  const fetchRisk = async () => {
+    setLoadingRisk(true);
+    setErrorRisk('');
+    try {
+      const riskPeriod = ['1 Day', '5 Days'].includes(period) ? '1 Month' : period;
+      const { data } = await api.get('/risk/analyze', { params: { ticker, market, period: riskPeriod } });
+      setRiskData(data);
+    } catch (err) {
+      setErrorRisk(err.response?.data?.detail || 'Unable to compute Risk Analysis.');
+    } finally {
+      setLoadingRisk(false);
+    }
+  };
+
   // Check Watchlist status
   useEffect(() => {
     api.get('/watchlist').then(({ data }) => {
@@ -267,10 +286,11 @@ export default function StockDetail() {
     fetchFinancials();
   }, [ticker, market]);
 
-  // Period change triggers history and analytics reload
+  // Period change triggers history, analytics, and risk reload
   useEffect(() => {
     fetchHistory();
     fetchAnalytics();
+    fetchRisk();
   }, [ticker, market, period]);
 
   // Sync default report title
@@ -877,6 +897,55 @@ export default function StockDetail() {
             </div>
           </div>
         )}
+      </section>
+
+      {/* 2B. Module 6 — Risk Analysis Section */}
+      <section className="surface-card section-card risk-detail-section">
+        <div className="section-header">
+          <div>
+            <div className="eyebrow">MODULE 6 · MULTI-AGENT RISK SYNTHESIS</div>
+            <h2>Risk Analysis</h2>
+            <p>
+              Combines historical market volatility and drawdown with completed Fundamental, Technical, and News findings.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button type="button" className="subtle-btn compact" onClick={fetchRisk} disabled={loadingRisk}>
+              <RefreshCw size={13} className={loadingRisk ? 'spin' : ''} /> Refresh Risk
+            </button>
+            <button type="button" className="primary-btn compact" onClick={startResearch}>
+              <Activity size={13} /> Start Research
+            </button>
+          </div>
+        </div>
+
+        {loadingRisk ? (
+          <div className="empty-state">
+            <LoaderCircle className="spin" size={24} />
+            <p>Evaluating historical volatility, maximum drawdown, and multi-agent risk signals…</p>
+          </div>
+        ) : errorRisk ? (
+          <div className="alert error">
+            <AlertCircle size={16} />
+            <span>{errorRisk}</span>
+            <button type="button" className="subtle-btn compact inline-retry" onClick={fetchRisk}>
+              <RefreshCw size={13} /> Retry
+            </button>
+          </div>
+        ) : riskData ? (
+          <>
+            {(riskData?.missing_or_outdated_info?.available_agents || []).length < 2 && (
+              <div className="alert info" style={{ marginBottom: 14 }}>
+                <Info size={16} />
+                <span>
+                  Only {(riskData?.missing_or_outdated_info?.available_agents || []).length} of 3 analytical agents have completed for{' '}
+                  <strong>{ticker}</strong>. Click <strong>Start Research</strong> above to run Fundamental, Technical, and News agents for a complete overall risk rating.
+                </span>
+              </div>
+            )}
+            <RiskReportContent report={riskData} compact />
+          </>
+        ) : null}
       </section>
 
       {/* 3. Historical Stock Data & OHLCV Table */}
