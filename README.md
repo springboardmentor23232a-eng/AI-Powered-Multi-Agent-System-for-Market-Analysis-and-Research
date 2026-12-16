@@ -327,26 +327,6 @@ http://localhost:5173
 - Environment-based configuration.
 - Sensitive environment files excluded from version control.
 
-## Development Status
-
-| Module | Description | Status |
-|---|---|---|
-| Module 1 | User Management & Research Workspace | Completed |
-| Module 2 | Market Data Retrieval & Stock Management | Completed |
-| Module 3 | Fundamental Analysis Agent | Completed |
-| Module 4 | Technical Analysis & Forecasting Agent | Completed |
-| Module 5 | News & Sentiment Analysis Agent | Completed |
-| Module 6 | Risk Analysis Agent | Implemented |
-| Module 7 | Multi-Agent Workflow & LangGraph Supervisor | Implemented |
-
-## Important Notes
-
-- Market data availability depends on the external data providers and supported exchanges.
-- Machine learning predictions are estimates based on historical data and selected features.
-- Stock market movements are influenced by many factors that cannot be fully captured by historical models.
-- News sentiment classifications and extracted information may contain inaccuracies.
-- Risk assessments depend on the availability, quality, and freshness of the underlying data.
-- EquityLens is a stock research and decision-support platform, not a financial advisory service or a guarantee of investment returns.
 
 ## Contributors
 
