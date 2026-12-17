@@ -485,7 +485,7 @@ export const StockSearch = ({ onWatchlistUpdated, onStartResearch, onSelectStock
 
       {/* US Market Confirmation Alert Modal */}
       {pendingUsAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
           <div className="w-full max-w-md bg-[#0b0f15] border border-amber-500/40 rounded-2xl p-6 shadow-2xl relative space-y-4">
             <button
               onClick={() => setPendingUsAction(null)}

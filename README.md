@@ -2,7 +2,7 @@
 
 > **Intern Name:** SANJANAA SRINIVASAN  
 > **Project Purpose:** Infosys Springboard Virtual Internship 7.0 Batch 5 Project  
-> **Module Milestone:** Module 1, Module 2, Module 3, Module 4 & Module 5 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical & News Sentiment Analysis Agents  
+> **Module Milestone:** Module 1, Module 2, Module 3, Module 4, Module 5, Module 6 & Module 7 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical, News Sentiment, Risk Analysis & LangGraph Supervisor Orchestration  
 > **Tech Stack:** React.js, Tailwind CSS, Vite, FastAPI (Python 3.12), PostgreSQL 18, SQLAlchemy 2.0, Alembic, Docker/Uvicorn, yfinance, Scikit-Learn, Jupyter  
 
 ---
@@ -14,6 +14,8 @@
 4. [What is Done (Module 3 Achievements - Fundamental Analysis Agent)](#4-what-is-done-module-3-achievements---fundamental-analysis-agent)
    - [Module 4 Achievements - Technical Analysis Agent](#what-is-done-module-4-achievements---technical-analysis-agent)
    - [Module 5 Achievements - News and Sentiment Analysis Agent](#what-is-done-module-5-achievements---news-and-sentiment-analysis-agent)
+   - [Module 6 Achievements - Risk Analysis Agent](#what-is-done-module-6-achievements---risk-analysis-agent)
+   - [Module 7 Achievements - Supervisor Agent & LangGraph Orchestration](#what-is-done-module-7-achievements---supervisor-agent--langgraph-orchestration)
 5. [Machine Learning Engine (`ml_engine/`) Architecture](#5-machine-learning-engine-ml_engine-architecture)
 6. [System Architecture](#6-system-architecture)
 7. [User Interface Design & Layouts](#7-user-interface-design--layouts)
@@ -30,7 +32,7 @@
 12. [Implementation Guide (How It Was Built)](#12-implementation-guide-how-it-was-built)
 13. [Google & Apple OAuth 2.0 Configuration](#13-google--apple-oauth-20-configuration)
 14. [API Endpoints Reference](#14-api-endpoints-reference)
-15. [Automated Testing Suite (Modules 1, 2, 3, 4 & 5)](#15-automated-testing-suite-modules-1-2-3-4--5)
+15. [Automated Testing Suite (Modules 1, 2, 3, 4, 5, 6 & 7)](#15-automated-testing-suite-modules-1-2-3-4-5-6--7)
 16. [License & Acknowledgments](#16-license--acknowledgments)
 
 ---
@@ -39,7 +41,7 @@
 
 The **AI-Powered Multi Agent System for Market Analysis and Research** is an enterprise-grade financial intelligence platform. Designed as part of the **Infosys Springboard Virtual Internship 7.0 (Batch 5)**, the system is designed to coordinate multiple specialized autonomous AI agents (Fundamental Analysis, Technical Analysis, News Sentiment Analysis, and Risk Assessment) to conduct rigorous stock market research across global exchanges (NSE, BSE, NASDAQ, NYSE).
 
-**Core System Milestones (Modules 1, 2, 3, 4 & 5):**
+**Core System Milestones (Modules 1, 2, 3, 4, 5, 6 & 7):**
 - **Authentication Engine:** Multi-factor authentication with bcrypt 12-round password hashing and OAuth 2.0 (Google & Apple) identity federation.
 - **Session Security:** Cryptographically signed JSON Web Tokens (JWT) transmitted inside tamper-proof, HTTP-only cookies with strict CORS protection.
 - **Relational Data Layer:** PostgreSQL schema with 9 relational tables linked via UUIDs, foreign keys, and cascade deletion rules (including Multi-Watchlist support via `watchlists` & `saved_stocks`).
@@ -48,6 +50,8 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 - **Fundamental Analysis Agent & ML Engine (Module 3):** Full-screen autonomous financial condition analysis across 7 core pillars (Revenue/Earnings Trajectory, Profitability Margins, Debt & Solvency Risk Gauges, Valuation Multiples, Historical Financial Statements Breakdown, Peer Benchmarking with Dual Search Autocomplete, and Transparent Data Audit). Powered by a structured Machine Learning repository (`ml_engine/`) containing financial ratio datasets, a training Jupyter notebook, and serialized model/scaler artifacts.
 - **Technical Analysis Agent & Watchlist ML Forecast (Module 4):** Full-screen historical price & trend analysis across all 8 core features (Historical Price Trend, SMA `20/50/200`, EMA `12/26/50`, RSI-14, MACD `12,26,9`, 20D/60D Annualized Historical Volatility, Interactive Price & Indicator Charts, and Predefined Technical Conditions). Powered by a Random Forest classifier trained on Kaggle S&P 500 OHLCV data (`all_stocks_5yr.csv`), plus a Multi-Watchlist Past vs. ML-Predicted Future line graph with volatility-adaptive horizons (`1 Week` for High Volatility `>=25%`, `1 Month` for Stable `<25%`) and historical-only disclaimers.
 - **News and Sentiment Analysis Agent & NLP Engine (Module 5):** Full-screen permitted financial news & corporate announcement analyzer covering all 7 core features (Permitted News Retrieval, Official Announcement Detection, Corporate Event Summaries, Earnings/Acquisitions/Regulatory Tagging, `positive`/`neutral`/`negative` ML Sentiment Classification, Source Links & Dates, and Conflicting Reports & Uncertainty Audit). Powered by a Word+Char TF-IDF **Calibrated Linear SVC (`88.33%` test accuracy)** trained on Kaggle `News and Sentiment Analysis Agent Data.csv`.
+- **Risk Analysis Agent & Multi-Agent Report Visuals (Module 6):** Full-screen quantitative risk & reliability analyzer covering all 7 core features (20D/60D/1Y Historical Volatility, 1Y Maximum Drawdown & Max Profit/Loss, Financial & Sector Risks, Cross-Agent Conflict Detection, Missing/Outdated `> 1 Month` Data Audit, Watchlist High/Mixed/Low Alternative Scenarios with 3 dotted trajectories per company, and `"Subject to market change"` Uncertainty & Limitations). Also embeds visual charts for all 4 agents directly into the Research Report modal, PDF export (`html2canvas`), and Markdown export (Mermaid `xychart-beta` / `pie`).
+- **Supervisor Agent & LangGraph Orchestration (Module 7):** Stateful **LangGraph (`StateGraph`)** coordinator managing the entire multi-agent workflow: parses/normalizes requests, plans 6 orchestrated steps, dispatches Fundamental/Technical/News/Risk agents, tracks per-agent execution timing (`perf_counter()`), retries failed feeds (`max_retries = 2`) and marks persistent failures as **`Unavailable` without fabricating data**, validates structured results into a 6-sheet **Excel (`.xlsx`)** workbook with `Duration (sec)`, detects cross-agent conflicts, and triggers final PDF report generation via a **Live Orchestration Popup**.
 
 ---
 
@@ -227,6 +231,30 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
   6. **Source Links & Uniform `UTC` Dates:** Normalizes all `yfinance` (`UTC`) and RSS (`GMT`) timestamps into uniform `YYYY-MM-DD HH:MM UTC` with clickable `Read Source` links.
   7. **Conflicting Reports & Uncertainty Audit:** Flags opposing positive vs. negative coverage and uncertain/rumor language with a `Low` / `Moderate` / `High` conflict banner.
 - **Database & Research Report Integration:** Populates **`### 4. News and Sentiment Summary`** in `research_reports`, persists a `News and Sentiment Analysis Agent` row in `agent_results`, and stores up to 5 retrieved news URLs/titles in `source_documents`.
+
+### What is Done (Module 6 Achievements - Risk Analysis Agent)
+- **7 Core Risk Analysis Features (`risk_agent.py` & `RiskAnalysisModal.jsx`):**
+  1. **Historical Volatility Analysis:** Computes 20-day, 60-day, and 1-year annualized volatility ($\sigma_{\text{daily}} \times \sqrt{252} \times 100$) plus stock Beta and risk classification (`Low` / `Moderate` / `Elevated Risk`).
+  2. **Maximum Drawdown & Maximum Profit/Loss Calculation:** Computes 1Y peak-to-trough Maximum Drawdown (`%`), 1Y trough-to-peak Maximum Profit Run-Up (`%`), Max Single-Day Gain/Loss, and plots an interactive **1-Year Cumulative Profit vs. Maximum Drawdown** SVG chart with hover crosshair and tooltip.
+  3. **Financial & Sector-Related Risks:** Audits Debt-to-Equity (`>1.5`), Current Ratio (`<1.1`), Net Margin (`<5%`), Beta (`>1.3`), and sector-specific macro headwinds.
+  4. **Cross-Agent Conflict Detection:** Compares Fundamental, Technical, and News & Sentiment findings to surface directional disagreements (e.g., Technical bullish vs. Fundamental weak profitability/elevated debt) with `Low` / `Moderate` / `High` severity.
+  5. **Missing or Outdated Information Audit (`> 1 Month`):** Checks price feed, financial statement, and news timestamps against a strict **30-day (`1 Month`) threshold**, flagging stale or missing fields transparently.
+  6. **Watchlist Alternative Scenarios (`High`, `Mixed`, `Low`):** Uses adaptive `1 Week` (`Vol >= 25%`) vs. `1 Month` (`Vol < 25%`) horizons with volatility-modulated daily ups and downs, supporting `[All Watchlist]` (3 dotted lines per company) and `[Ticker Scenarios]` views plus a breakdown table.
+  7. **Uncertainty, Limitations & Multi-Agent Report Exports:** Displays a concise `"Subject to market change"` disclaimer and embeds visual charts for all 4 agents into `StructuredReportViewer.jsx`, PDF export (`html2canvas`), and Markdown export (Mermaid).
+- **Database & Research Report Integration:** Populates **`### 5. Risk Assessment`** and **`### 6. Conflicting Findings`** in `research_reports` (zero `[COMING SOON]` placeholders remaining), persists a 4th row (`Risk Analysis Agent`) in `agent_results`, and exposes `agent_data` in `GET /api/dashboard/tasks/{id}/report`.
+
+### What is Done (Module 7 Achievements - Supervisor Agent & LangGraph Orchestration)
+- **9 Core Orchestration Features (`supervisor_agent.py` & `Dashboard.jsx`):**
+  1. **Request Understanding (`parse_request_node`):** Normalizes ticker suffix (`.NS`/`.BO`/US), exchange, and timeframe (`PERIOD_MAP`) inside `ResearchState`.
+  2. **Step Planning (`planner_node`):** Generates an explicit 6-step DAG execution plan before running specialized agents.
+  3. **Task Assignment:** Dispatches Fundamental, Technical, News & Sentiment, and Risk agents sequentially through LangGraph nodes.
+  4. **Progress & Per-Agent Timing Tracking:** Tracks `Pending` / `Retrying` / `Completed` / `Unavailable` status, attempt counts, and exact `time.perf_counter()` execution duration (`Xs`) per agent.
+  5. **Excel Validation & `.xlsx` Workbook (`validate_structured_results` & `build_validated_excel_bytes`):** Validates required schema keys across all 4 agents and generates a styled 6-sheet `.xlsx` workbook (`Summary`, `Fundamental`, `Technical`, `News_Sentiment`, `Risk_Audit`, `Validation_Log`) with `Duration (sec)` columns.
+  6. **Failed Retrieval & No-Fabrication Fallback:** Catches exceptions/empty feeds cleanly without crashing or inventing fake data.
+  7. **Conditional Retry Limits (`max_retries = 2`):** LangGraph conditional edges retry failed steps up to 2 times (3 total attempts); if still failing, marks the agent **`Unavailable`** (`None` payload).
+  8. **Conflict Aggregation:** Cross-checks surviving agent outputs in `risk_node` to populate Section 6 (`Conflicting Findings`).
+  9. **Live Orchestration Popup & Final PDF Trigger:** Opens a live 6-step popup (`MODAL 8`) with a ticking elapsed timer, per-agent durations, and one-click **Download Excel (`.xlsx`)** + **View Report & PDF** actions.
+- **Database & PostgreSQL Integration:** Persists a **5th row (`agent_name="Supervisor Agent"`)** in `agent_results` containing `plan`, `attempts`, `agent_statuses`, `durations_sec`, `total_duration_sec`, `progress_log`, and `validation_report`, plus `GET /api/dashboard/research/{task_id}/excel`.
 
 ---
 
@@ -620,12 +648,14 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |   |   |-- fundamental_agent.py           # Module 3 Fundamental Analysis Agent & ratio engine
 |   |   |   |-- technical_agent.py             # Module 4 Technical Analysis Agent & ML forecast
 |   |   |   |-- news_agent.py                  # Module 5 News & Sentiment Agent (yfinance + RSS)
+|   |   |   |-- risk_agent.py                  # Module 6 Risk Analysis Agent (Drawdown, Volatility, Scenarios)
+|   |   |   |-- supervisor_agent.py            # Module 7 LangGraph Supervisor Agent & Excel Validator
 |   |   |   `-- time_series_analysis.py        # TSA engine (SMA 20/50, volatility, histogram bins)
 |   |   `-- routes/
 |   |       |-- __init__.py                    # Route package marker
 |   |       |-- auth_routes.py                 # /register, /login, /logout, /me endpoints
 |   |       |-- oauth_routes.py                # Google & Apple login and callback redirect endpoints
-|   |       |-- stock_routes.py                # /search, /historical, /profile, /financials, /fundamental, /technical, /news
+|   |       |-- stock_routes.py                # /search, /historical, /profile, /financials, /fundamental, /technical, /news, /risk
 |   |       `-- dashboard_routes.py            # /watchlists, /watchlist, /research, and /preferences endpoints
 |   |-- alembic.ini                            # Alembic database migration settings
 |   |-- requirements.txt                       # Backend Python dependencies list
@@ -636,7 +666,9 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |-- test_module_2.py                       # Module 2 verification suite (OHLCV, TSA, Profile, Fin.)
 |   |-- test_module_3.py                       # Module 3 verification suite (Fundamental Agent & 7 features)
 |   |-- test_module_4.py                       # Module 4 verification suite (Technical Agent, ML & DB)
-|   `-- test_module_5.py                       # Module 5 verification suite (News & Sentiment Agent)
+|   |-- test_module_5.py                       # Module 5 verification suite (News & Sentiment Agent)
+|   |-- test_module_6.py                       # Module 6 verification suite (Risk Analysis Agent & Report)
+|   `-- test_module_7.py                       # Module 7 verification suite (LangGraph Supervisor & Excel)
 |
 |-- frontend/
 |   |-- public/
@@ -654,7 +686,8 @@ MULTI-AGENT STOCK RESEARCH ANALYST/
 |   |   |   |-- FundamentalAnalysisModal.jsx   # Module 3 Fundamental Agent Interface (7 features & tabs)
 |   |   |   |-- TechnicalAnalysisModal.jsx     # Module 4 Technical Agent Interface (8 features + ML Forecast)
 |   |   |   |-- NewsSentimentModal.jsx         # Module 5 News & Sentiment Interface (7 features + Gauge)
-|   |   |   |-- StructuredReportViewer.jsx     # Clean 8-section research report viewer
+|   |   |   |-- RiskAnalysisModal.jsx          # Module 6 Risk Analysis Interface (7 features + Watchlist 3-Line Scenarios)
+|   |   |   |-- StructuredReportViewer.jsx     # Clean 8-section research report viewer with multi-agent charts
 |   |   |   `-- SocialLogin.jsx                # "Continue with Google" and "Sign in with Apple" buttons
 |   |   |-- pages/
 |   |   |   |-- Login.jsx                      # Login page with email, password, and social buttons
@@ -819,7 +852,12 @@ The FastAPI backend exposes **28 unique REST API endpoints** structured across 7
 |---|---|---|---|---|
 | 10g | `GET` | `/api/stocks/{ticker}/news` | Permitted financial news, official announcements, corporate events, ML Sentiment (`88.33%`), source links/dates & conflict audit | Public |
 
-### 7. Dashboard, Multi-Watchlist & Research Workspace (`/api/dashboard`) (12 Endpoints)
+### 8. Risk Analysis Agent (`/api/stocks`) (1 Endpoint - Module 6)
+| # | HTTP Method | Endpoint URL | Description | Access Level |
+|---|---|---|---|---|
+| 10h | `GET` | `/api/stocks/{ticker}/risk` | Historical volatility, 1Y Maximum Drawdown & Max Profit/Loss, financial/sector risks, cross-agent conflicts, >30d audit, High/Mixed/Low scenarios & disclaimer | Public |
+
+### 9. Dashboard, Multi-Watchlist & Research Workspace (`/api/dashboard`) (12 Endpoints)
 | # | HTTP Method | Endpoint URL | Description | Access Level |
 |---|---|---|---|---|
 | 11a| `GET` | `/api/dashboard/watchlists` | List all custom watchlist tabs for the user (auto-creates Default Watchlist) | Authenticated |
@@ -830,19 +868,20 @@ The FastAPI backend exposes **28 unique REST API endpoints** structured across 7
 | 13 | `DELETE`| `/api/dashboard/watchlist/{id}` | Remove a stock from the authenticated user's watchlist | Authenticated |
 | 14 | `POST` | `/api/dashboard/research` | Launch multi-agent research task (persists Fundamental & Technical results) | Authenticated |
 | 15 | `GET` | `/api/dashboard/recent-research` | Retrieve past research tasks and status history | Authenticated |
-| 16 | `GET` | `/api/dashboard/research/{id}/report` | Retrieve generated report (Overview, Fundamental, Technical, Limitations) | Authenticated |
+| 16 | `GET` | `/api/dashboard/research/{id}/report` | Retrieve generated report (Overview, Fundamental, Technical, News, Risk, Supervisor) | Authenticated |
+| 16b| `GET` | `/api/dashboard/research/{id}/excel` | Download validated 6-sheet Excel (`.xlsx`) workbook with agent execution timings | Authenticated |
 | 16a| `DELETE`| `/api/dashboard/research/{id}` | Delete an individual research report and associated task records | Authenticated |
 | 17 | `GET` | `/api/dashboard/preferences` | Load user's default market exchange and horizon | Authenticated |
 | 18 | `PUT` | `/api/dashboard/preferences` | Update and persist user preferences in database | Authenticated |
 
-> **Endpoint Summary:** **28 Unique Endpoints** (15 Public, 13 Protected by JWT Cookie Guard) — tested across **8 folders & 35 requests** in `Document/postman_collection.json`.  
+> **Endpoint Summary:** **30 Unique Endpoints** (16 Public, 14 Protected by JWT Cookie Guard) — tested across **10 folders & 40 requests** in `Document/postman_collection.json`.  
 > **Automated API Testing:** All endpoints are verified in Postman and automated Python test suites.
 
 ---
 
-## 15. Automated Testing Suite (Modules 1, 2, 3, 4 & 5)
+## 15. Automated Testing Suite (Modules 1, 2, 3, 4, 5, 6 & 7)
 
-The project includes 5 standalone automated integration verification suites:
+The project includes 7 standalone automated integration verification suites:
 
 ### 1. Module 1: Core E2E & Authentication Suite (`test_e2e_full.py`):
 ```bash
@@ -910,6 +949,18 @@ python test_module_4.py
 python test_module_5.py
 ```
 - Verifies permitted multi-source news retrieval (`yfinance` + Yahoo Finance RSS + Google News Finance RSS, 25 articles), official announcement tagging, corporate event detection, Calibrated Linear SVC sentiment scoring (`88.33%`), uniform `UTC` timestamps, conflict audit, `GET /api/stocks/{ticker}/news`, and `### 4. News and Sentiment Summary` + PostgreSQL `agent_results` / `source_documents` persistence.
+
+### 6. Module 6: Risk Analysis Agent Verification Suite (`test_module_6.py`):
+```bash
+python test_module_6.py
+```
+- Verifies `analyze_risk("INFY.NS")` across all 7 features (20D/60D/1Y volatility, 1Y Maximum Drawdown & Max Profit/Loss, financial & sector risks, cross-agent conflicts, `outdated_threshold_days == 30`, High/Mixed/Low alternative scenarios, and uncertainty disclaimer), `GET /api/stocks/INFY.NS/risk` (`HTTP 200 OK`), and live `### 5. Risk Assessment` & `### 6. Conflicting Findings` synthesis with zero `[COMING SOON]` placeholders.
+
+### 7. Module 7: LangGraph Supervisor & Excel Verification Suite (`test_module_7.py`):
+```bash
+python test_module_7.py
+```
+- Verifies full LangGraph `StateGraph` orchestration (`run_supervised_research`), conditional retry limits (`max_retries = 2` -> `Unavailable` without fabricating data), 6-sheet Excel `.xlsx` validation with `Duration (sec)` columns, and 8-section synthesis report generation.
 
 ---
 

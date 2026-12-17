@@ -77,6 +77,11 @@ export const stockService = {
     const response = await api.get(`/api/stocks/${encodeURIComponent(ticker)}/news`);
     return response.data;
   },
+
+  getRiskAnalysis: async (ticker) => {
+    const response = await api.get(`/api/stocks/${encodeURIComponent(ticker)}/risk`);
+    return response.data;
+  },
 };
 
 export const dashboardService = {
@@ -124,6 +129,13 @@ export const dashboardService = {
 
   getResearchReport: async (taskId) => {
     const response = await api.get(`/api/dashboard/research/${taskId}/report`);
+    return response.data;
+  },
+
+  downloadResearchExcel: async (taskId) => {
+    const response = await api.get(`/api/dashboard/research/${taskId}/excel`, {
+      responseType: 'blob',
+    });
     return response.data;
   },
 

@@ -703,8 +703,8 @@ export const TechnicalAnalysisModal = ({
 
     const past = fc.past_series;
     const future = fc.future_series;
-    const W = 860;
-    const H = 275;
+    const W = 1280;
+    const H = 300;
     const padL = 62;
     const padR = 24;
     const padT = 38;
@@ -768,7 +768,7 @@ export const TechnicalAnalysisModal = ({
     const endTarget = future[future.length - 1].predicted_close;
 
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-72 bg-[#080c12] rounded-xl border border-[#1c2533]">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto bg-[#080c12] rounded-xl border border-[#1c2533]">
         {/* Shaded Future Half Background */}
         <rect x={midX} y={padT} width={usableW * 0.5} height={usableH} fill="#a855f7" opacity="0.06" />
 
@@ -833,8 +833,8 @@ export const TechnicalAnalysisModal = ({
   const renderMultiWatchlistForecastChart = () => {
     if (!wlForecasts.length) return null;
 
-    const W = 860;
-    const H = 290;
+    const W = 1280;
+    const H = 305;
     const padL = 56;
     const padR = 24;
     const padT = 38;
@@ -911,7 +911,7 @@ export const TechnicalAnalysisModal = ({
           ))}
         </div>
 
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-72 bg-[#080c12] rounded-xl border border-[#1c2533]">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto bg-[#080c12] rounded-xl border border-[#1c2533]">
           {/* Shaded Future Half Background */}
           <rect x={midX} y={padT} width={usableW * 0.5} height={usableH} fill="#a855f7" opacity="0.06" />
 
@@ -1096,7 +1096,7 @@ export const TechnicalAnalysisModal = ({
       </header>
 
       {/* Main Scrollable Workspace */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-10 py-6 w-full space-y-6">
         {/* Quick Stock Pills */}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-slate-400">Quick Switch:</span>

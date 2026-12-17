@@ -14,6 +14,7 @@ from app.utils.time_series_analysis import compute_time_series_analysis
 from app.utils.fundamental_agent import analyze_fundamentals
 from app.utils.technical_agent import analyze_technicals
 from app.utils.news_agent import analyze_news_sentiment
+from app.utils.risk_agent import analyze_risk
 
 router = APIRouter(prefix="/api/stocks", tags=["Stock Search"])
 
@@ -341,8 +342,14 @@ def get_historical_stock_prices(
             detail=f"No historical price data could be retrieved for ticker '{ticker}' across period '{period}'."
         )
 
-    # 1. Format and align historical DataFrame
-    cleaned_df = hist.copy()
+    # 1. Format and align historical DataFrame (drop NaN rows that break JSON serialization)
+    import math
+    cleaned_df = hist.dropna(subset=["Close"]).copy()
+    if cleaned_df.empty:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No valid historical price data could be retrieved for ticker '{ticker}' across period '{period}'."
+        )
 
     # 2. Time Series Analysis & Histogram Generation
     tsa_report = compute_time_series_analysis(cleaned_df)
@@ -357,24 +364,38 @@ def get_historical_stock_prices(
 
     market, exchange, currency, curr_sym, is_us = resolve_market_and_currency(sym, raw_ex)
 
+    def _finite_float(val, fallback=0.0):
+        try:
+            f = float(val)
+            return round(f, 2) if math.isfinite(f) else fallback
+        except Exception:
+            return fallback
+
+    def _finite_int(val, fallback=0):
+        try:
+            f = float(val)
+            return int(f) if math.isfinite(f) else fallback
+        except Exception:
+            return fallback
+
     # 4. Format OHLCV records (sorted reverse chronological for table)
     ohlcv_records: List[OHLCVRecord] = []
     reversed_df = cleaned_df.iloc[::-1]
     for idx, row in reversed_df.iterrows():
         d_str = idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10]
-        o_val = round(float(row.get("Open", 0)), 2)
-        h_val = round(float(row.get("High", 0)), 2)
-        l_val = round(float(row.get("Low", 0)), 2)
-        c_val = round(float(row.get("Close", 0)), 2)
-        v_val = int(row.get("Volume", 0))
+        c_val = _finite_float(row.get("Close"), 0.0)
+        o_val = _finite_float(row.get("Open"), c_val)
+        h_val = _finite_float(row.get("High"), c_val)
+        l_val = _finite_float(row.get("Low"), c_val)
+        v_val = _finite_int(row.get("Volume"), 0)
 
         # Daily change % compared to previous day
         chg_pct = None
         if "Close" in cleaned_df.columns:
             pos = cleaned_df.index.get_loc(idx)
-            if pos > 0:
+            if isinstance(pos, int) and pos > 0:
                 p_val = float(cleaned_df["Close"].iloc[pos - 1])
-                if p_val > 0:
+                if math.isfinite(p_val) and p_val > 0:
                     chg_pct = round(((c_val - p_val) / p_val) * 100.0, 2)
 
         ohlcv_records.append(OHLCVRecord(
@@ -661,6 +682,29 @@ def get_news_sentiment_analysis(ticker: str):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"News sentiment analysis failed for '{cleaned_ticker}': {str(e)}"
+        )
+
+
+@router.get("/{ticker}/risk", response_model=dict)
+def get_risk_analysis(ticker: str):
+    """
+    Risk Analysis Agent (Module 6):
+    Evaluates historical volatility, maximum drawdown & maximum profit/loss,
+    financial & sector risks, cross-agent conflicting findings, missing/outdated
+    (> 1 month) data audit, and High/Mixed/Low alternative scenarios.
+    """
+    cleaned_ticker = ticker.strip().upper()
+    try:
+        return analyze_risk(cleaned_ticker)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(e)
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Risk analysis failed for '{cleaned_ticker}': {str(e)}"
         )
 
 

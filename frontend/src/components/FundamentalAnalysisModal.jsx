@@ -402,8 +402,8 @@ export const FundamentalAnalysisModal = ({
       </div>
 
       {/* ── Content Body ── */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#090d14]">
-        <div className="max-w-7xl mx-auto space-y-6 text-slate-200">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-10 py-6 bg-[#090d14]">
+        <div className="w-full space-y-6 text-slate-200">
           {/* Mobile Health Verdict */}
           {data?.verdict && (
             <div className="sm:hidden flex items-center justify-between p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs font-semibold">

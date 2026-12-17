@@ -279,7 +279,7 @@ export const NewsSentimentModal = ({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6 max-w-7xl w-full mx-auto space-y-6">
+      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-10 py-6 w-full space-y-6">
         {/* Quick Switch Pills */}
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-xs text-slate-400">Quick Switch:</span>

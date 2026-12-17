@@ -28,6 +28,7 @@ export const StockAnalyticsHub = ({
   onOpenFundamental,
   onOpenTechnical,
   onOpenNews,
+  onOpenRisk,
 }) => {
   const [activeTab, setActiveTab] = useState('charts'); // 'charts' | 'ohlcv' | 'profile' | 'financials'
   const [financialSubTab, setFinancialSubTab] = useState('income'); // 'income' | 'balance' | 'cashflow'
@@ -444,6 +445,17 @@ export const StockAnalyticsHub = ({
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
               <span>News Agent</span>
+            </button>
+          )}
+
+          {onOpenRisk && (
+            <button
+              onClick={() => onOpenRisk(historicalData?.ticker || ticker)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 transition-all"
+              title="Launch Risk Analysis Agent"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-red-400" />
+              <span>Risk Agent</span>
             </button>
           )}
 

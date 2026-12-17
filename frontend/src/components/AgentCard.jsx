@@ -49,7 +49,7 @@ export const AgentCard = ({ title, description, iconType, status = 'coming_soon'
   return (
     <div
       onClick={isActive ? onClick : undefined}
-      className={`bg-[#0b0f15] border rounded-2xl p-5 sm:p-6 transition-all duration-200 shadow-sm group ${
+      className={`bg-[#0b0f15] border rounded-2xl p-5 sm:p-6 transition-colors duration-150 shadow-sm group ${
         isActive
           ? 'cursor-pointer hover:bg-[#0e1622] border-emerald-500/30 hover:border-emerald-500/60 ring-1 ring-emerald-500/10'
           : 'cursor-default hover:bg-[#0e141d] border-[#1c2533] hover:border-slate-600/70'

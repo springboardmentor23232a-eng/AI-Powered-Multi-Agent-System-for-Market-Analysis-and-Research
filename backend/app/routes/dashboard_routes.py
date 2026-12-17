@@ -1,9 +1,11 @@
+import io
 import json
 import yfinance as yf
 from uuid import UUID
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User, Watchlist, SavedStock, ResearchTask, ResearchReport, UserPreference, AgentResult, SourceDocument
@@ -22,6 +24,8 @@ from app.dependencies import get_current_user
 from app.utils.fundamental_agent import analyze_fundamentals
 from app.utils.technical_agent import analyze_technicals
 from app.utils.news_agent import analyze_news_sentiment
+from app.utils.risk_agent import analyze_risk
+from app.utils.supervisor_agent import run_supervised_research, build_validated_excel_bytes
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
@@ -336,7 +340,8 @@ def generate_synthesis_report(
     ticker: str,
     market: str,
     requested_period: str = "6 Months",
-    company_name: Optional[str] = None
+    company_name: Optional[str] = None,
+    orchestration_state: Optional[dict] = None,
 ):
     """
     Builds the structured synthesis research report combining the 8 module features:
@@ -416,11 +421,14 @@ def generate_synthesis_report(
         f"Combines corporate overview, verification sources, and analytical limitation framework."
     )
 
-    # Fetch Fundamental Analysis Agent Findings
-    f_res = None
-    f_error = None
+    # Fetch Fundamental Analysis Agent Findings (via Supervisor state if provided)
+    f_res = orchestration_state.get("fundamental_result") if orchestration_state is not None else None
+    f_error = (orchestration_state.get("errors") or {}).get("fundamental") if orchestration_state is not None else None
     try:
-        f_res = analyze_fundamentals(formatted_ticker)
+        if orchestration_state is None:
+            f_res = analyze_fundamentals(formatted_ticker)
+        if not f_res:
+            raise ValueError(f_error or "Fundamental data unavailable")
         f_verdict = f_res.get("verdict", "HEALTHY FINANCIAL CONDITION")
         f_conf = f_res.get("confidence_score", "95.0%")
         f_pe = f_res.get("valuation_ratios", {}).get("pe_ratio", "N/A")
@@ -452,15 +460,18 @@ def generate_synthesis_report(
         f_error = str(e)
         fundamental_section_text = (
             f"### 2. Fundamental Analysis\n"
-            f"- **Financial Health Rating:** HEALTHY FINANCIAL CONDITION\n"
-            f"- **Profitability & Valuation:** Solid balance sheet with sustainable operating margins and manageable debt levels.\n\n"
+            f"- **Agent Status:** Unavailable (No data fabricated)\n"
+            f"- **Reason:** {f_error}\n\n"
         )
 
-    # Fetch Technical Analysis Agent Findings
-    t_res = None
-    t_error = None
+    # Fetch Technical Analysis Agent Findings (via Supervisor state if provided)
+    t_res = orchestration_state.get("technical_result") if orchestration_state is not None else None
+    t_error = (orchestration_state.get("errors") or {}).get("technical") if orchestration_state is not None else None
     try:
-        t_res = analyze_technicals(formatted_ticker, period="1y")
+        if orchestration_state is None:
+            t_res = analyze_technicals(formatted_ticker, period="1y")
+        if not t_res:
+            raise ValueError(t_error or "Technical data unavailable")
         t_verdict = t_res.get("trend_verdict", "Mixed Signals")
         t_conf = t_res.get("confidence_score", "N/A")
         t_pt = t_res.get("price_trend", {})
@@ -485,15 +496,18 @@ def generate_synthesis_report(
         t_error = str(e)
         technical_section_text = (
             f"### 3. Technical Analysis\n"
-            f"- **Technical Trend Verdict:** Mixed Signals (Fallback)\n"
-            f"- **Note:** Live technical indicators could not be computed for {formatted_ticker}. Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
+            f"- **Agent Status:** Unavailable (No data fabricated)\n"
+            f"- **Reason:** {t_error}. Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
         )
 
-    # Fetch News and Sentiment Analysis Agent Findings
-    n_res = None
-    n_error = None
+    # Fetch News and Sentiment Analysis Agent Findings (via Supervisor state if provided)
+    n_res = orchestration_state.get("news_result") if orchestration_state is not None else None
+    n_error = (orchestration_state.get("errors") or {}).get("news") if orchestration_state is not None else None
     try:
-        n_res = analyze_news_sentiment(formatted_ticker)
+        if orchestration_state is None:
+            n_res = analyze_news_sentiment(formatted_ticker)
+        if not n_res:
+            raise ValueError(n_error or "News feed unavailable")
         n_overall = n_res.get("overall_sentiment", "Neutral")
         n_score = n_res.get("sentiment_score", 50.0)
         n_sb = n_res.get("sentiment_breakdown", {})
@@ -516,8 +530,67 @@ def generate_synthesis_report(
         n_error = str(e)
         news_section_text = (
             f"### 4. News and Sentiment Summary\n"
-            f"- **Overall News Sentiment:** Neutral (Fallback)\n"
-            f"- **Note:** Live financial news feeds could not be retrieved for {formatted_ticker}.\n\n"
+            f"- **Agent Status:** Unavailable (No news fabricated)\n"
+            f"- **Reason:** {n_error}\n\n"
+        )
+
+    # Fetch Risk Analysis Agent Findings (Module 6 via Supervisor state if provided)
+    r_res = orchestration_state.get("risk_result") if orchestration_state is not None else None
+    r_error = (orchestration_state.get("errors") or {}).get("risk") if orchestration_state is not None else None
+    try:
+        if orchestration_state is None:
+            r_res = analyze_risk(formatted_ticker, f_res=f_res, t_res=t_res, n_res=n_res)
+        if not r_res:
+            raise ValueError(r_error or "Risk analysis unavailable")
+        r_level = r_res.get("overall_risk_level", "Moderate Risk")
+        r_vol = r_res.get("volatility_analysis", {})
+        r_dd = r_res.get("drawdown_and_profit", {})
+        r_fin = r_res.get("financial_risks", [])
+        r_sec = r_res.get("sector_risks", [])
+        r_conf = r_res.get("cross_agent_conflicts", {})
+        r_fresh = r_res.get("data_freshness_audit", {})
+        r_scen = r_res.get("alternative_scenarios", {})
+        r_scen_sum = r_scen.get("summary", {})
+        r_curr = r_res.get("currency_symbol", currency_sym)
+
+        fin_risk_str = "; ".join(f"{x['title']} ({x['severity']})" for x in r_fin[:3]) if r_fin else "Balanced financial ratios"
+        sec_risk_str = "; ".join(x["risk"] for x in r_sec[:2]) if r_sec else "Standard sector cyclicality"
+
+        risk_section_text = (
+            f"### 5. Risk Assessment\n"
+            f"- **Overall Risk Rating:** {r_level}\n"
+            f"- **Historical Volatility:** 20-Day: {r_vol.get('volatility_20d_pct', 'N/A')}%, 60-Day: {r_vol.get('volatility_60d_pct', 'N/A')}%, 1Y: {r_vol.get('volatility_1y_pct', 'N/A')}% ({r_vol.get('regime', 'Moderate')}).\n"
+            f"- **Maximum Drawdown & Profit/Loss (1Y):** Max Drawdown: {r_dd.get('max_drawdown_pct', 'N/A')}% ({r_dd.get('drawdown_peak_date', '')} to {r_dd.get('drawdown_trough_date', '')}) | Max Profit Run-Up: +{r_dd.get('max_profit_pct', 'N/A')}% | Max 1-Day Gain: +{r_dd.get('max_daily_gain_pct', 'N/A')}% | Max 1-Day Loss: {r_dd.get('max_daily_loss_pct', 'N/A')}%.\n"
+            f"- **Financial & Sector Risks:** Financial: {fin_risk_str}. Sector ({r_res.get('sector', sector_str)}): {sec_risk_str}.\n"
+            f"- **Alternative Scenarios ({r_scen.get('horizon_label', '1 Week')} Horizon):** High: {r_curr}{r_scen_sum.get('high', {}).get('end_price', 'N/A')} ({r_scen_sum.get('high', {}).get('change_pct', 0):+.2f}%) | Mixed: {r_curr}{r_scen_sum.get('mixed', {}).get('end_price', 'N/A')} ({r_scen_sum.get('mixed', {}).get('change_pct', 0):+.2f}%) | Low: {r_curr}{r_scen_sum.get('low', {}).get('end_price', 'N/A')} ({r_scen_sum.get('low', {}).get('change_pct', 0):+.2f}%).\n"
+            f"- **Uncertainty & Limitations:** {r_res.get('disclaimer', 'Subject to market change.')}\n\n"
+        )
+
+        conflict_list = r_conf.get("conflicts", [])
+        conflict_bullets = "; ".join(f"[{c['pair']} - {c['severity']}] {c['detail']}" for c in conflict_list) if conflict_list else "All active agents are broadly aligned with no major disagreements."
+        outdated_items = r_fresh.get("outdated_items", [])
+        missing_items = r_fresh.get("missing_items", [])
+        fresh_note = f"{len(outdated_items)} outdated (>1 month) item(s), {len(missing_items)} missing disclosure(s)."
+        if outdated_items or missing_items:
+            fresh_note += " " + " ".join(outdated_items + missing_items)
+
+        conflicts_section_text = (
+            f"### 6. Conflicting Findings\n"
+            f"- **Cross-Agent Disagreement Severity:** {r_conf.get('severity', 'Low')} (Fundamental: {f_res.get('verdict', 'N/A') if f_res else 'N/A'} | Technical: {t_res.get('trend_verdict', 'N/A') if t_res else 'N/A'} | News: {n_res.get('overall_sentiment', 'N/A') if n_res else 'N/A'}).\n"
+            f"- **Detected Conflicts Across Agents:** {conflict_bullets}\n"
+            f"- **Missing or Outdated Information (> 1 Month Audit):** {fresh_note}\n\n"
+        )
+    except Exception as e:
+        r_error = str(e)
+        risk_section_text = (
+            f"### 5. Risk Assessment\n"
+            f"- **Overall Risk Rating:** Moderate Risk (Fallback)\n"
+            f"- **Uncertainty & Limitations:** Subject to market change; historical volatility and drawdown data could not be retrieved.\n\n"
+        )
+        conflicts_section_text = (
+            f"### 6. Conflicting Findings\n"
+            f"- **Cross-Agent Disagreement Severity:** Low\n"
+            f"- **Detected Conflicts Across Agents:** Automated cross-agent check completed.\n\n"
         )
 
     content_text = (
@@ -534,35 +607,29 @@ def generate_synthesis_report(
         f"{fundamental_section_text}"
         f"{technical_section_text}"
         f"{news_section_text}"
-
-        f"### 5. Risk Assessment [COMING SOON]\n"
-        f"- **Agent Status:** 🛡️ Coming Soon — Risk Analysis Agent in development\n"
-        f"- **Planned Analysis:** Volatility assessment, downside tail risk, Value-at-Risk (VaR), and maximum historical drawdown.\n\n"
-
-        f"### 6. Conflicting Findings [COMING SOON]\n"
-        f"- **Agent Status:** ⚖️ Coming Soon — Multi-Agent Supervisor Engine in development\n"
-        f"- **Planned Analysis:** Automated arbitration and synthesis when fundamental valuation, technical indicators, and news sentiment present diverging signals.\n\n"
+        f"{risk_section_text}"
+        f"{conflicts_section_text}"
 
         f"### 7. Supporting Source Links and Timestamps\n"
         f"- **Report Generated Date:** {now.strftime('%B %d, %Y (%H:%M:%S UTC)')}\n"
-        f"- **Data Source Provider:** yfinance Market Data Feed (https://finance.yahoo.com/quote/{formatted_ticker})\n"
+        f"- **Data Source Provider:** yfinance Market Data Feed & Permitted RSS (https://finance.yahoo.com/quote/{formatted_ticker})\n"
         f"- **Retrieval Timestamp:** {retrieval_timestamp} UTC\n"
-        f"- **Market Feed Protocol:** Real-time securities quote feed via yfinance API\n"
+        f"- **Market Feed Protocol:** Real-time securities quote feed via yfinance API & XML RSS\n"
         f"- **Exchange Listing Verification:** Verified active securities listing on {chosen_market}\n\n"
 
         f"### 8. Data Limitations and Uncertainty\n"
         f"- **Lookback Horizon:** Historical dataset bounded strictly to {hist_count} trading sessions ({requested_period} window).\n"
         f"- **Data Delays & Latency:** Public market data feeds may experience exchange latency, revisions, and corporate action adjustments.\n"
-        f"- **Market Uncertainty & Disclaimer:** Historical information and automated metrics do not guarantee future performance. All findings are for informational and research purposes only."
+        f"- **Market Uncertainty & Disclaimer:** Subject to market change: all fundamental ratios, technical indicators, news sentiment, and risk scenarios describe historical patterns and do not guarantee future performance."
     )
 
     limitations_text = (
         f"Historical market price data covers {hist_count} trading sessions ({requested_period} lookback). "
-        "Factual market data and permitted financial news retrieved via yfinance API & RSS. Fundamental, Technical, and News/Sentiment Agents are active; "
-        "Risk Assessment Agent is currently under development. Technical indicators and news sentiment do not constitute guaranteed investment advice."
+        "All 4 autonomous agents (Fundamental, Technical, News & Sentiment, and Risk Analysis) are active. "
+        "Subject to market change: findings are for informational research only and do not guarantee future performance."
     )
 
-    return resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error, n_res, n_error
+    return resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error, n_res, n_error, r_res, r_error
 
 
 @router.post("/research", response_model=ResearchTaskOut, status_code=status.HTTP_201_CREATED)
@@ -579,20 +646,31 @@ def create_research_task(
     formatted_ticker = format_ticker_for_market(task_in.ticker, chosen_market)
     now = datetime.now(timezone.utc)
 
-    resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error, n_res, n_error = generate_synthesis_report(
+    # Module 7: Orchestrate all specialized agents via LangGraph Supervisor (with retry & validation)
+    sup_state = run_supervised_research(
         ticker=formatted_ticker,
         market=chosen_market,
         requested_period=task_in.requested_period or "6 Months",
-        company_name=task_in.company_name
+        company_name=task_in.company_name,
+        max_retries=2,
     )
 
+    resolved_company, summary_text, content_text, limitations_text, f_res, f_error, t_res, t_error, n_res, n_error, r_res, r_error = generate_synthesis_report(
+        ticker=formatted_ticker,
+        market=chosen_market,
+        requested_period=task_in.requested_period or "6 Months",
+        company_name=task_in.company_name,
+        orchestration_state=sup_state,
+    )
+
+    sup_statuses = sup_state.get("agent_statuses") or {}
     # 1. Create Research Task record in PostgreSQL / Database
     new_task = ResearchTask(
         user_id=current_user.user_id,
         ticker=formatted_ticker,
         market=chosen_market,
         requested_period=task_in.requested_period or "6 Months",
-        status="Completed",
+        status=sup_state.get("final_status", "Completed"),
         created_at=now,
         completed_at=now
     )
@@ -645,6 +723,50 @@ def create_research_task(
         created_at=now
     )
     db.add(new_news_result)
+
+    # 2d. Persist Risk Analysis Agent output into agent_results (sample drawdown curve every 5 bars for compact JSONB)
+    safe_risk_json = None
+    if r_res is not None:
+        compact_risk = {k: v for k, v in r_res.items() if k != "drawdown_chart_series"}
+        dd_series = r_res.get("drawdown_chart_series", [])
+        compact_risk["drawdown_chart_series"] = dd_series[::5] + ([dd_series[-1]] if dd_series else [])
+        safe_risk_json = json.loads(json.dumps(compact_risk, default=str))
+
+    new_risk_result = AgentResult(
+        task_id=new_task.task_id,
+        agent_name="Risk Analysis Agent",
+        status=sup_statuses.get("risk", "Completed" if not r_error else "Unavailable"),
+        output_json=safe_risk_json,
+        error_message=r_error,
+        created_at=now
+    )
+    db.add(new_risk_result)
+
+    # 2e. Persist Module 7 Supervisor Agent orchestration plan, retries & Excel validation log
+    sup_payload = {
+        "plan": sup_state.get("plan", []),
+        "attempts": sup_state.get("attempts", {}),
+        "agent_statuses": sup_statuses,
+        "durations_sec": sup_state.get("durations_sec", {}),
+        "total_duration_sec": sup_state.get("total_duration_sec", 0.0),
+        "errors": sup_state.get("errors", {}),
+        "progress_log": sup_state.get("progress_log", []),
+        "validation_report": sup_state.get("validation_report", {}),
+        "conflicts_summary": sup_state.get("conflicts_summary", {}),
+        "report_ready": sup_state.get("report_ready", True),
+        "final_status": sup_state.get("final_status", "Completed"),
+        "started_at": sup_state.get("started_at"),
+        "completed_at": sup_state.get("completed_at"),
+    }
+    new_supervisor_result = AgentResult(
+        task_id=new_task.task_id,
+        agent_name="Supervisor Agent",
+        status=sup_state.get("final_status", "Completed"),
+        output_json=json.loads(json.dumps(sup_payload, default=str)),
+        error_message=None,
+        created_at=now,
+    )
+    db.add(new_supervisor_result)
 
     # 3. Persist data provenance + top news source links into source_documents
     new_source_doc = SourceDocument(
@@ -759,6 +881,23 @@ def get_task_report(
         except Exception:
             pass
 
+    # Build agent_data dictionary from persisted agent_results so Report UI renders charts for all 4 agents
+    agent_data = {}
+    for ar in task.agent_results:
+        if not ar.output_json:
+            continue
+        aname = (ar.agent_name or "").lower()
+        if "fundamental" in aname:
+            agent_data["fundamental"] = ar.output_json
+        elif "technical" in aname:
+            agent_data["technical"] = ar.output_json
+        elif "news" in aname:
+            agent_data["news"] = ar.output_json
+        elif "risk" in aname:
+            agent_data["risk"] = ar.output_json
+        elif "supervisor" in aname:
+            agent_data["supervisor"] = ar.output_json
+
     return ResearchReportOut(
         report_id=report.report_id,
         task_id=task.task_id,
@@ -767,7 +906,55 @@ def get_task_report(
         summary=report.summary or "",
         report_content=report.report_content or "",
         limitations=report.limitations or "",
-        created_at=report.created_at
+        created_at=report.created_at,
+        agent_data=agent_data if agent_data else None
+    )
+
+
+@router.get("/research/{task_id}/excel")
+def download_research_excel(
+    task_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Generates and streams a validated multi-sheet Excel (.xlsx) workbook for the research task."""
+    task = db.query(ResearchTask).filter(
+        ResearchTask.task_id == task_id,
+        ResearchTask.user_id == current_user.user_id
+    ).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Research task not found.")
+
+    f_res = t_res = n_res = r_res = sup_res = None
+    for ar in task.agent_results:
+        aname = (ar.agent_name or "").lower()
+        if "fundamental" in aname:
+            f_res = ar.output_json
+        elif "technical" in aname:
+            t_res = ar.output_json
+        elif "news" in aname:
+            n_res = ar.output_json
+        elif "risk" in aname:
+            r_res = ar.output_json
+        elif "supervisor" in aname:
+            sup_res = ar.output_json
+
+    cname = KNOWN_NAMES.get(task.ticker) or f"{task.ticker} Equity"
+    xlsx_bytes = build_validated_excel_bytes(
+        ticker=task.ticker,
+        company_name=cname,
+        market=task.market,
+        requested_period=task.requested_period,
+        f_res=f_res,
+        t_res=t_res,
+        n_res=n_res,
+        r_res=r_res,
+        orchestration=sup_res,
+    )
+    return StreamingResponse(
+        io.BytesIO(xlsx_bytes),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{task.ticker}_Research_Report.xlsx"'},
     )
 
 

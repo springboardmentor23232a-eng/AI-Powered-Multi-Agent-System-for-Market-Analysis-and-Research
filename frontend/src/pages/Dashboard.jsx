@@ -31,7 +31,9 @@ import StructuredReportViewer from '../components/StructuredReportViewer';
 import FundamentalAnalysisModal from '../components/FundamentalAnalysisModal';
 import TechnicalAnalysisModal from '../components/TechnicalAnalysisModal';
 import NewsSentimentModal from '../components/NewsSentimentModal';
+import RiskAnalysisModal from '../components/RiskAnalysisModal';
 import { jsPDF } from 'jspdf';
+import html2canvas from 'html2canvas';
 import { useAuth } from '../context/AuthContext';
 import { dashboardService } from '../services/api';
 
@@ -63,12 +65,23 @@ export const Dashboard = () => {
   const [technicalTicker, setTechnicalTicker] = useState('INFY.NS');
   const [isNewsModalOpen, setIsNewsModalOpen] = useState(false);
   const [newsTicker, setNewsTicker] = useState('INFY.NS');
+  const [isRiskModalOpen, setIsRiskModalOpen] = useState(false);
+  const [riskTicker, setRiskTicker] = useState('INFY.NS');
   const [selectedTask, setSelectedTask] = useState(null);
   const [activeReport, setActiveReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
   const [launchingResearch, setLaunchingResearch] = useState(false);
 
-  const handleDownloadPDF = () => {
+  // Module 7: Live LangGraph Supervisor Orchestration Popup state
+  const [isOrchestrationOpen, setIsOrchestrationOpen] = useState(false);
+  const [orchPhase, setOrchPhase] = useState('running'); // 'running' | 'completed' | 'error'
+  const [orchElapsed, setOrchElapsed] = useState(0);
+  const [orchStepIdx, setOrchStepIdx] = useState(0);
+  const [orchTask, setOrchTask] = useState(null);
+  const [orchReport, setOrchReport] = useState(null);
+  const [orchError, setOrchError] = useState(null);
+
+  const handleDownloadPDF = async () => {
     if (!activeReport) return;
     try {
       const doc = new jsPDF({
@@ -169,20 +182,22 @@ export const Dashboard = () => {
       doc.text(summaryLines, margin, y);
       y += summaryLines.length * 12 + 16;
 
-      // Detailed Sections
+      // Detailed Sections (sequential for async chart embedding)
       const content = activeReport.report_content || '';
       const rawSections = content.split(/(?=### \d+\.)/);
 
-      rawSections.forEach((sec) => {
+      for (const sec of rawSections) {
         const trimmed = sec.trim();
-        if (!trimmed) return;
+        if (!trimmed) continue;
 
         const lines = trimmed.split('\n');
         const headerLine = lines[0] || '';
         const bodyLines = lines.slice(1);
+        const secNumMatch = headerLine.match(/###\s+(\d+)\./);
+        const secNumber = secNumMatch ? Number(secNumMatch[1]) : null;
 
         const cleanHeading = cleanText(headerLine.replace(/^###\s+/, ''));
-        if (!cleanHeading) return;
+        if (!cleanHeading) continue;
 
         checkPageBreak(45);
         doc.setFillColor(241, 245, 249);
@@ -282,8 +297,31 @@ export const Dashboard = () => {
           }
         });
 
+        // Capture and embed matching section chart if rendered in DOM
+        if (secNumber && [2, 3, 4, 5].includes(secNumber)) {
+          const chartEl = document.querySelector(`[data-report-chart="sec-${secNumber}"]`);
+          if (chartEl) {
+            try {
+              const canvas = await html2canvas(chartEl, {
+                backgroundColor: '#070b11',
+                scale: 2,
+                useCORS: true,
+                logging: false,
+              });
+              const imgData = canvas.toDataURL('image/png');
+              const imgW = contentWidth;
+              const imgH = Math.min(220, (canvas.height * imgW) / Math.max(1, canvas.width));
+              checkPageBreak(imgH + 14);
+              doc.addImage(imgData, 'PNG', margin, y, imgW, imgH);
+              y += imgH + 12;
+            } catch {
+              // Skip chart image if html2canvas fails on an element
+            }
+          }
+        }
+
         y += 14; // Clean separation between sections
-      });
+      }
 
       // Limitations & Disclaimer Box
       if (activeReport.limitations) {
@@ -323,6 +361,26 @@ export const Dashboard = () => {
     }
   };
 
+  const handleDownloadExcel = async () => {
+    if (!selectedTask?.task_id) return;
+    try {
+      const blobData = await dashboardService.downloadResearchExcel(selectedTask.task_id);
+      const blob = new Blob([blobData], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `${selectedTask?.ticker || 'Stock'}_Research_Report.xlsx`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to download Excel report:', err);
+    }
+  };
+
   const handleDownloadMarkdown = () => {
     if (!activeReport) return;
     const reportDate = new Date(activeReport?.created_at || selectedTask?.created_at).toLocaleDateString('en-US', {
@@ -330,6 +388,40 @@ export const Dashboard = () => {
       month: 'long',
       day: 'numeric'
     });
+
+    // Build Mermaid visual charts from agent_data for Markdown viewers
+    const ad = activeReport.agent_data || {};
+    let chartsMd = '';
+
+    const fundBars = ad.fundamental?.revenue_earnings?.multi_year_chart;
+    if (fundBars?.length) {
+      const years = fundBars.map((b) => `"${b.year}"`).join(', ');
+      const revs = fundBars.map((b) => Math.round((Number(b.revenue) || 0) / 1e7)).join(', ');
+      const nis = fundBars.map((b) => Math.round((Number(b.net_income) || 0) / 1e7)).join(', ');
+      chartsMd += `\n### Fundamental Chart: Revenue vs Net Income\n\`\`\`mermaid\nxychart-beta\n    title "Revenue & Net Income Trajectory"\n    x-axis [${years}]\n    bar [${revs}]\n    line [${nis}]\n\`\`\`\n`;
+    }
+
+    const techFc = ad.technical?.ml_forecast;
+    if (techFc?.past_series?.length && techFc?.future_series?.length) {
+      const pSlice = techFc.past_series.slice(-6);
+      const fSlice = techFc.future_series.slice(0, 6);
+      const labels = [...pSlice.map((p) => `"${p.date.slice(5)}"`), ...fSlice.map((f) => `"${f.date.slice(5)}"`)].join(', ');
+      const vals = [...pSlice.map((p) => Number(p.close).toFixed(1)), ...fSlice.map((f) => Number(f.predicted_close).toFixed(1))].join(', ');
+      chartsMd += `\n### Technical Chart: Past vs ML Future (${techFc.horizon_label})\n\`\`\`mermaid\nxychart-beta\n    title "Technical Price & ML Forecast"\n    x-axis [${labels}]\n    line [${vals}]\n\`\`\`\n`;
+    }
+
+    const sb = ad.news?.sentiment_breakdown;
+    if (sb) {
+      chartsMd += `\n### News Sentiment Distribution\n\`\`\`mermaid\npie title News Sentiment Breakdown\n    "Positive" : ${sb.positive || 0}\n    "Neutral" : ${sb.neutral || 0}\n    "Negative" : ${sb.negative || 0}\n\`\`\`\n`;
+    }
+
+    const ddRisk = ad.risk?.drawdown_and_profit;
+    const riskScen = ad.risk?.alternative_scenarios;
+    if (ddRisk && riskScen?.summary) {
+      const sSum = riskScen.summary;
+      chartsMd += `\n### Risk Chart: Alternative Scenarios (${riskScen.horizon_label})\n\`\`\`mermaid\nxychart-beta\n    title "Alternative Scenarios (% Change)"\n    x-axis ["High", "Mixed", "Low", "Max Profit", "Max Drawdown"]\n    bar [${sSum.high?.change_pct ?? 0}, ${sSum.mixed?.change_pct ?? 0}, ${sSum.low?.change_pct ?? 0}, ${ddRisk.max_profit_pct ?? 0}, ${ddRisk.max_drawdown_pct ?? 0}]\n\`\`\`\n`;
+    }
+
     const mdText = `# Research Report: ${selectedTask?.ticker} - ${selectedTask?.company_name}
 Report Generated Date: ${reportDate}
 Data Source: yfinance API
@@ -341,7 +433,7 @@ ${activeReport.summary}
 
 ## Detailed Findings
 ${activeReport.report_content}
-
+${chartsMd ? `\n## Agent Charts & Visual Data\n${chartsMd}` : ''}
 ## Limitations & Disclaimer
 ${activeReport.limitations}
 `;
@@ -524,14 +616,39 @@ ${activeReport.limitations}
     e.preventDefault();
     if (!researchForm.ticker) return;
 
+    setIsResearchModalOpen(false);
+    setIsOrchestrationOpen(true);
+    setOrchPhase('running');
+    setOrchElapsed(0);
+    setOrchStepIdx(0);
+    setOrchTask(null);
+    setOrchReport(null);
+    setOrchError(null);
+
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      const sec = (Date.now() - startedAt) / 1000;
+      setOrchElapsed(sec);
+      setOrchStepIdx(Math.min(5, Math.floor(sec / 2.2)));
+    }, 100);
+
     try {
       setLaunchingResearch(true);
-      await dashboardService.createResearchTask(researchForm);
-      await fetchRecentResearch();
-      setIsResearchModalOpen(false);
+      const createdTask = await dashboardService.createResearchTask(researchForm);
+      setOrchTask(createdTask);
+      const [reportData] = await Promise.all([
+        dashboardService.getResearchReport(createdTask.task_id),
+        fetchRecentResearch(),
+      ]);
+      setOrchReport(reportData);
+      setOrchStepIdx(6);
+      setOrchPhase('completed');
     } catch (err) {
       console.error('Failed to launch research:', err);
+      setOrchError(err?.response?.data?.detail || 'Orchestration failed. Please retry.');
+      setOrchPhase('error');
     } finally {
+      clearInterval(timer);
       setLaunchingResearch(false);
     }
   };
@@ -572,12 +689,12 @@ ${activeReport.limitations}
   const displayName = user?.full_name || 'Stock Researcher';
 
   return (
-    <div className="min-h-screen bg-[#05080a] text-slate-100 flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#05080a] text-slate-100 flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
       {/* Top Navigation */}
       <Navbar />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-7">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 py-6 space-y-7">
 
         {/* Welcome Section */}
         <section className="relative flex items-center min-h-[135px] sm:min-h-[155px] px-3 sm:px-6 py-4 overflow-hidden rounded-2xl">
@@ -721,6 +838,10 @@ ${activeReport.limitations}
                 setNewsTicker(t);
                 setIsNewsModalOpen(true);
               }}
+              onOpenRisk={(t) => {
+                setRiskTicker(t);
+                setIsRiskModalOpen(true);
+              }}
             />
           </section>
         )}
@@ -768,8 +889,14 @@ ${activeReport.limitations}
             />
             <AgentCard
               title="Risk Analysis Agent"
-              description="Evaluates financial risks, market volatility, maximum drawdown, and conflicting findings."
+              description="Evaluates historical volatility, maximum drawdown, financial/sector risks, cross-agent conflicts, and alternative scenarios."
               iconType="risk"
+              status="active"
+              onClick={() => {
+                const defaultTicker = analyticsTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS');
+                setRiskTicker(defaultTicker);
+                setIsRiskModalOpen(true);
+              }}
             />
           </div>
         </section>
@@ -1016,7 +1143,7 @@ ${activeReport.limitations}
 
       {/* ── MODAL 1: USD Currency Confirmation (Preference, Watchlist, Analytics) ── */}
       {usdConfirm.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
           <div className="w-full max-w-sm bg-[#0b0f15] border border-amber-500/40 rounded-2xl p-6 shadow-2xl">
             <div className="flex items-start gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0 mt-0.5">
@@ -1076,7 +1203,7 @@ ${activeReport.limitations}
 
       {/* ── MODAL 2: Launch Stock Research Task ── */}
       {isResearchModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85">
           <div className="w-full max-w-md bg-[#0b0f15] border border-[#1c2533] rounded-3xl p-6 sm:p-7 shadow-2xl relative">
 
             <div className="flex items-center justify-between mb-5">
@@ -1250,6 +1377,17 @@ ${activeReport.limitations}
                 <span className="hidden sm:inline">Download PDF</span>
               </button>
 
+              {/* Download Excel (.xlsx) Button */}
+              <button
+                type="button"
+                onClick={handleDownloadExcel}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-950/40 hover:bg-cyan-900/50 text-xs font-semibold text-cyan-300 border border-cyan-500/30 hover:border-cyan-500/50 transition-colors shadow-sm"
+                title="Download validated structured Excel workbook (.xlsx)"
+              >
+                <Download className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden sm:inline">Excel (.xlsx)</span>
+              </button>
+
               {/* Download Markdown Report Button */}
               <button
                 type="button"
@@ -1264,8 +1402,8 @@ ${activeReport.limitations}
           </div>
 
           {/* Full-Screen Scrollable Body */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-8 bg-[#090d14]">
-            <div className="max-w-6xl mx-auto space-y-6 text-xs sm:text-sm">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-10 py-6 bg-[#090d14]">
+            <div className="w-full space-y-6 text-xs sm:text-sm">
 
               {/* Metadata Badges */}
               <div className="flex items-center gap-2.5 text-xs text-slate-400 flex-wrap pb-2 border-b border-[#141d2a]">
@@ -1346,7 +1484,7 @@ ${activeReport.limitations}
                         AI-Powered Research Report
                       </span>
                     </div>
-                    <StructuredReportViewer content={activeReport.report_content} />
+                    <StructuredReportViewer content={activeReport.report_content} agentData={activeReport.agent_data} />
                   </div>
 
                   {/* Limitations and Disclaimer */}
@@ -1403,9 +1541,165 @@ ${activeReport.limitations}
         initialTicker={newsTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS')}
       />
 
+      {/* ── MODAL 7: Risk Analysis Agent Screen ── */}
+      <RiskAnalysisModal
+        isOpen={isRiskModalOpen}
+        onClose={() => setIsRiskModalOpen(false)}
+        initialTicker={riskTicker || (preferences.preferred_market === 'NASDAQ' || preferences.preferred_market === 'NYSE' ? 'AAPL' : 'INFY.NS')}
+        initialWatchlistId={activeWatchlistId}
+      />
+
+      {/* ── MODAL 8: Live LangGraph Supervisor Orchestration Popup (Module 7) ── */}
+      {isOrchestrationOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
+          <div className="w-full max-w-2xl bg-[#0b0f15] border border-cyan-500/40 rounded-3xl p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                    LANGGRAPH SUPERVISOR
+                  </span>
+                  <span className="text-xs font-mono text-slate-400">
+                    {researchForm.ticker} • {researchForm.market} • {researchForm.requested_period}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-white mt-1.5">
+                  {orchPhase === 'running'
+                    ? 'Orchestrating Multi-Agent Research Pipeline...'
+                    : orchPhase === 'completed'
+                    ? 'Research Orchestration Complete'
+                    : 'Orchestration Interrupted'}
+                </h3>
+              </div>
+              <div className="text-right">
+                <div className="text-[11px] text-slate-400">Elapsed Time</div>
+                <div className="text-base font-mono font-bold text-cyan-300">
+                  {orchPhase === 'completed' && orchReport?.agent_data?.supervisor?.total_duration_sec
+                    ? `${orchReport.agent_data.supervisor.total_duration_sec}s`
+                    : `${orchElapsed.toFixed(1)}s`}
+                </div>
+              </div>
+            </div>
+
+            {/* Live 6-Step Pipeline */}
+            <div className="space-y-2">
+              {[
+                { key: 'plan', label: '1. Parse Request & Plan Research Steps', agentKey: null },
+                { key: 'fundamental', label: '2. Fundamental Analysis Agent', agentKey: 'fundamental' },
+                { key: 'technical', label: '3. Technical Analysis Agent', agentKey: 'technical' },
+                { key: 'news', label: '4. News & Sentiment Analysis Agent', agentKey: 'news' },
+                { key: 'risk', label: '5. Risk Analysis & Conflict Detection', agentKey: 'risk' },
+                { key: 'excel', label: '6. Excel Validation & Final Report (PDF)', agentKey: null },
+              ].map((step, idx) => {
+                const sup = orchReport?.agent_data?.supervisor;
+                const agentStatus = step.agentKey ? sup?.agent_statuses?.[step.agentKey] : null;
+                const agentDur = step.agentKey ? sup?.durations_sec?.[step.agentKey] : null;
+                const agentAtt = step.agentKey ? sup?.attempts?.[step.agentKey] : null;
+                const isDone = orchPhase === 'completed' || idx < orchStepIdx;
+                const isActive = orchPhase === 'running' && idx === orchStepIdx;
+
+                return (
+                  <div
+                    key={step.key}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-xs ${
+                      isActive
+                        ? 'bg-cyan-500/10 border-cyan-500/40 text-white'
+                        : isDone
+                        ? 'bg-[#080c12] border-[#1c2533] text-slate-200'
+                        : 'bg-[#080c12]/60 border-[#141c28] text-slate-500'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      {isActive ? (
+                        <Loader2 className="w-4 h-4 text-cyan-400 animate-spin shrink-0" />
+                      ) : isDone ? (
+                        <CheckCircle2 className={`w-4 h-4 shrink-0 ${agentStatus === 'Unavailable' ? 'text-amber-400' : 'text-emerald-400'}`} />
+                      ) : (
+                        <Clock className="w-4 h-4 text-slate-600 shrink-0" />
+                      )}
+                      <span className="font-medium">{step.label}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 font-mono text-[11px]">
+                      {agentAtt != null && <span className="text-slate-400">Try {agentAtt}</span>}
+                      {agentDur != null && <span className="text-cyan-300 font-bold">{agentDur}s</span>}
+                      {orchPhase === 'completed' && (
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                          agentStatus === 'Unavailable'
+                            ? 'bg-amber-500/15 text-amber-300'
+                            : 'bg-emerald-500/15 text-emerald-300'
+                        }`}>
+                          {agentStatus || 'Completed'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {orchError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300">
+                {orchError}
+              </div>
+            )}
+
+            {/* Footer Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#1c2533]">
+              <button
+                type="button"
+                onClick={() => setIsOrchestrationOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#121924] hover:bg-[#1a2332] text-slate-300 border border-[#232f42]"
+              >
+                {orchPhase === 'running' ? 'Run in Background' : 'Close'}
+              </button>
+
+              {orchPhase === 'completed' && orchTask && (
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const blobData = await dashboardService.downloadResearchExcel(orchTask.task_id);
+                      const blob = new Blob([blobData], {
+                        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.setAttribute('download', `${orchTask.ticker}_Research_Report.xlsx`);
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Excel (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedTask(orchTask);
+                      setActiveReport(orchReport);
+                      setIsOrchestrationOpen(false);
+                      setIsReportModalOpen(true);
+                    }}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-black"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>View Report &amp; PDF</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Footer */}
       <footer className="w-full bg-[#070a0e] border-t border-[#1c2533] py-4 mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+        <div className="w-full px-4 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
           <div>
             <span className="font-bold text-slate-200">Multi-Agent Stock Research Analyst</span>
             <span className="mx-2 text-slate-600">|</span>

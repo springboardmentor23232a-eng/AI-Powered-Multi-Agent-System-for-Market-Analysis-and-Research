@@ -156,6 +156,7 @@ class ResearchReportOut(BaseModel):
     report_content: str
     limitations: str
     created_at: datetime
+    agent_data: Optional[dict] = None
 
     class Config:
         from_attributes = True

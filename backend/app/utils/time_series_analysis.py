@@ -33,7 +33,20 @@ def compute_time_series_analysis(df: pd.DataFrame) -> Dict[str, Any]:
             "price_series": []
         }
 
-    close_series = df["Close"].astype(float)
+    close_series = df["Close"].dropna().astype(float)
+    if len(close_series) < 2:
+        return {
+            "sma_20": None,
+            "sma_50": None,
+            "current_price": None,
+            "volatility_daily_percent": 0.0,
+            "volatility_annualized_percent": 0.0,
+            "trend": "Neutral",
+            "trend_signal": "Insufficient historical data for time series analysis",
+            "trend_color": "neutral",
+            "histogram": [],
+            "price_series": []
+        }
 
     # 1. Moving Averages
     # Use min_periods=1 so shorter sets still provide initial averages
