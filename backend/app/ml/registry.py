@@ -96,6 +96,15 @@ def load_news_sentiment() -> tuple[Any, ModelInfo] | None:
         return None
 
 
+def model_metadata(name: str) -> dict | None:
+    """The saved metadata of a trained model (accuracies, caveats), or None if the model files are missing."""
+    try:
+        loaded = _load(name)
+    except Exception:
+        return None
+    return None if loaded is None else loaded[1]
+
+
 def trend_model_available() -> bool:
     return _load("trend_model") is not None
 

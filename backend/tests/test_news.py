@@ -483,7 +483,7 @@ def test_research_task_includes_news(auth_client):
     assert "EPS $1.52" in md and "Why it may matter to investors:" in md and "Sources: 25 Jun 2025 https://example.com/news/n4; 24 Jun 2025 https://example.com/news/n3" in md
     assert "official press release" in md and "third-party release" in md and "unconfirmed" in md and "**Conflict:**" in md and "**Unconfirmed:**" in md
     assert "not investment advice" in md
-    assert "Risk analysis (Module 6)" in md and "News and sentiment (Module 5)" not in md
+    assert "The Supervisor Agent (Module 7)" in md and "News and sentiment (Module 5)" not in md
     assert "https://example.com/news/n1" not in md.split("## Sources")[1]  # news is not repeated under Sources
 
     pdf = auth_client.get(f"/api/research/{task['task_id']}/report.pdf")

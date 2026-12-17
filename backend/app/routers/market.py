@@ -2,7 +2,16 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+import logging
+
+from app.agents.fundamental_agent import AGENT_NAME as FUNDAMENTAL_AGENT
+from app.agents.fundamental_agent import FundamentalAnalysisAgent
+from app.agents.news_agent import AGENT_NAME as NEWS_AGENT
 from app.agents.news_agent import NewsAgentError, NewsAnalysisAgent
+from app.agents.risk_agent import RiskAgentError, RiskAnalysisAgent
+from app.agents.technical_agent import AGENT_NAME as TECHNICAL_AGENT
+from app.agents.technical_agent import TechnicalAnalysisAgent
+from app.config import get_settings
 from app.deps import get_current_user, get_provider
 from app.market_data.base import MarketDataProvider, ProviderError, TickerNotFoundError
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
@@ -11,6 +20,7 @@ from app.models import User
 from app.technicals.analysis import WARMUP_FETCH, compute_technical_analysis
 from app.technicals.comparison import compare_stocks, similar_stocks
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/market", tags=["market data"])
 
 
@@ -142,6 +152,41 @@ def news(
         raise _handle(exc) from exc
     except NewsAgentError as exc:
         raise HTTPException(status_code=404 if exc.not_found else 502, detail=str(exc)) from exc
+
+
+@router.get("/{ticker}/risk")
+def risk(
+    ticker: str,
+    market: Market,
+    period: AnalysisPeriod = AnalysisPeriod.ONE_YEAR,
+    _: User = Depends(get_current_user),
+    provider: MarketDataProvider = Depends(get_provider),
+):
+    """Risk analysis (Module 6). Runs the technical, fundamental, news and risk agents (rule-based, nothing stored).
+
+    An earlier agent that fails is recorded as a data issue in the risk output instead of failing the request."""
+    try:
+        symbol = normalize_ticker(ticker, market)
+    except InvalidTickerError as exc:
+        raise _handle(exc) from exc
+    failures: dict[str, str] = {}
+    outputs: dict[str, object] = {}
+    for name, run in (
+        (TECHNICAL_AGENT, lambda: TechnicalAnalysisAgent(provider, None).run(symbol, market, period)),
+        (FUNDAMENTAL_AGENT, lambda: FundamentalAnalysisAgent(provider, None, max_peers=get_settings().max_peers).run(symbol, market)),
+        (NEWS_AGENT, lambda: NewsAnalysisAgent(provider).run(symbol, market)),
+    ):
+        try:
+            outputs[name] = run()
+        except Exception as exc:  # the risk agent reports it as a data issue
+            log.info("Risk lookup: %s unavailable for %s: %s", name, symbol, exc)
+            failures[name] = str(exc)
+    try:
+        result = RiskAnalysisAgent(provider).run(symbol, market, technical=outputs.get(TECHNICAL_AGENT), fundamental=outputs.get(FUNDAMENTAL_AGENT),
+                                                 news=outputs.get(NEWS_AGENT), failures=failures)
+    except RiskAgentError as exc:
+        raise HTTPException(status_code=404 if exc.not_found else 502, detail=str(exc)) from exc
+    return result.model_dump(mode="json")
 
 
 @router.get("/{ticker}/technicals")

@@ -21,6 +21,7 @@ import pandas as pd
 import yfinance as yf
 
 from app.market_data.base import (
+    BenchmarkHistory,
     CompanyProfile,
     FinancialStatements,
     NewsItem,
@@ -34,6 +35,7 @@ from app.market_data.base import (
     with_content_hash,
 )
 from app.market_data.markets import (
+    BENCHMARKS,
     YAHOO_EXCHANGES,
     YFINANCE_PERIODS,
     AnalysisPeriod,
@@ -218,6 +220,34 @@ class YFinanceProvider:
             if len(results) >= limit:
                 break
         return results
+
+    # ----- benchmark index -----
+    def get_benchmark_history(self, market: Market, period: AnalysisPeriod) -> BenchmarkHistory:
+        symbol, name = BENCHMARKS[market]  # index symbols such as ^NSEI are not stock tickers, so no normalize_ticker
+
+        def fetch() -> pd.DataFrame:
+            try:
+                return yf.Ticker(symbol).history(
+                    period=YFINANCE_PERIODS[period], interval="1d", auto_adjust=False, actions=False
+                )
+            except Exception as exc:
+                raise ProviderError(f"Index download failed for {symbol}: {exc}") from exc
+
+        df = self._cache.get_or_set(("history", symbol, period.value), fetch)
+        if df is None or df.empty:
+            raise TickerNotFoundError(f"No price data for the {name} index ({symbol})")
+        bars = [
+            PriceBar(date=pd.Timestamp(idx).date().isoformat(), open=_clean(row.get("Open")), high=_clean(row.get("High")),
+                     low=_clean(row.get("Low")), close=_clean(row.get("Close")), adj_close=_clean(row.get("Adj Close")),
+                     volume=_clean(row.get("Volume")))
+            for idx, row in df.iterrows()
+        ]
+        return with_content_hash(BenchmarkHistory(
+            market=market, name=name, symbol=symbol, period=period, bars=bars,
+            source=SourceInfo(provider=self.name, source_type="benchmark_history",
+                              title=f"{name} index ({symbol}) daily prices ({period.value})",
+                              url=f"https://finance.yahoo.com/quote/{symbol}/history"),
+        ))
 
     # ----- prices -----
     def get_price_history(self, ticker: str, market: Market, period: AnalysisPeriod) -> PriceHistory:

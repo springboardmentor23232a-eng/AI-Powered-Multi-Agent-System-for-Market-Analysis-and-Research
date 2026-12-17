@@ -1,11 +1,12 @@
 """Runs one research task end to end and records every step in the database.
 
-Current steps (Modules 2-5):
+Current steps (Modules 2-6):
   1. market_data           - price history + validation
   2. technical_analysis    - Technical Analysis Agent
   3. fundamental_analysis  - Fundamental Analysis Agent
   4. news_analysis         - News and Sentiment Agent
-  5. report                - Markdown report from the results above
+  5. risk_analysis         - Risk Analysis Agent (uses the results above)
+  6. report                - Markdown report from the results above
 
 Module 7 replaces this sequence with the LangGraph Supervisor Agent; the
 database records it writes stay the same.
@@ -21,6 +22,8 @@ from app.agents.fundamental_agent import FundamentalAgentError, FundamentalAnaly
 from app.agents.llm import StructuredLLM, get_llm
 from app.agents.news_agent import AGENT_NAME as NEWS_AGENT
 from app.agents.news_agent import NewsAgentError, NewsAnalysisAgent
+from app.agents.risk_agent import AGENT_NAME as RISK_AGENT
+from app.agents.risk_agent import RiskAgentError, RiskAnalysisAgent
 from app.agents.technical_agent import AGENT_NAME as TECHNICAL_AGENT
 from app.agents.technical_agent import TechnicalAgentError, TechnicalAnalysisAgent
 from app.config import get_settings
@@ -78,6 +81,7 @@ def run_research_task(
         market = Market(task.market)
         period = AnalysisPeriod(task.requested_period)
         seen_sources: set[tuple] = set()
+        tech_obj = fund_obj = news_obj = None  # agent outputs handed to the risk agent
         failures: dict[str, str] = {}
 
         # ---- Step 1: market data ----
@@ -113,6 +117,7 @@ def run_research_task(
         technical_output: dict[str, Any] | None = None
         try:
             tech = TechnicalAnalysisAgent(provider, llm).run(task.ticker, market, period)
+            tech_obj = tech
             technical_output = tech.model_dump(mode="json")
             db.add(AgentResult(task_id=task.task_id, agent_name=TECHNICAL_AGENT, status="completed", output_json=technical_output))
             for src in tech.sources:
@@ -131,6 +136,7 @@ def run_research_task(
         try:
             agent = FundamentalAnalysisAgent(provider, llm, max_peers=get_settings().max_peers)
             result = agent.run(task.ticker, market, task.peers)
+            fund_obj = result
             fundamental_output = result.model_dump(mode="json")
             task.company_name = result.company_name
             db.add(
@@ -155,6 +161,7 @@ def run_research_task(
         news_output: dict[str, Any] | None = None
         try:
             news = NewsAnalysisAgent(provider).run(task.ticker, market, company_name=task.company_name)
+            news_obj = news
             news_output = news.model_dump(mode="json")
             db.add(AgentResult(task_id=task.task_id, agent_name=NEWS_AGENT, status="completed", output_json=news_output))
             for src in news.sources:
@@ -168,7 +175,25 @@ def run_research_task(
             db.add(AgentResult(task_id=task.task_id, agent_name=NEWS_AGENT, status="failed", error_message=failures[NEWS_AGENT]))
         db.commit()
 
-        # ---- Step 5: report ----
+        # ---- Step 5: risk analysis (reads the earlier agents' outputs; a missing one becomes a data issue) ----
+        risk_output: dict[str, Any] | None = None
+        try:
+            risk = RiskAnalysisAgent(provider).run(
+                task.ticker, market, technical=tech_obj, fundamental=fund_obj, news=news_obj, failures=dict(failures))
+            risk_output = risk.model_dump(mode="json")
+            db.add(AgentResult(task_id=task.task_id, agent_name=RISK_AGENT, status="completed", output_json=risk_output))
+            for src in risk.sources:
+                _add_source(db, task, src, seen_sources)
+        except RiskAgentError as exc:
+            failures[RISK_AGENT] = str(exc)
+            db.add(AgentResult(task_id=task.task_id, agent_name=RISK_AGENT, status="failed", error_message=str(exc)))
+        except Exception as exc:
+            log.exception("Risk agent crashed for task %s", task_id)
+            failures[RISK_AGENT] = f"Unexpected error: {exc}"
+            db.add(AgentResult(task_id=task.task_id, agent_name=RISK_AGENT, status="failed", error_message=failures[RISK_AGENT]))
+        db.commit()
+
+        # ---- Step 6: report ----
         db.refresh(task)
         # News items are listed with their links and dates in the news section, not repeated under Sources
         sources = [
@@ -178,7 +203,7 @@ def run_research_task(
         ]
         markdown, summary, limitations = build_report(
             task.ticker, task.market, task.requested_period, task.company_name,
-            market_output, fundamental_output, failures, sources, technical=technical_output, news=news_output,
+            market_output, fundamental_output, failures, sources, technical=technical_output, news=news_output, risk=risk_output,
         )
         db.add(ResearchReport(task_id=task.task_id, report_content=markdown, summary=summary, limitations=limitations))
         task.status = TaskStatus.COMPLETED

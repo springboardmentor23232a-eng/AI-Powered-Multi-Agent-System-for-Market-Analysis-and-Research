@@ -58,10 +58,18 @@ def _styles() -> dict[str, ParagraphStyle]:
     }
 
 
+LONG_CELL = 28  # a cell longer than this (characters) switches a table to content-based column widths
+MIN_COL_CHARS, MAX_COL_CHARS = 8, 70
+
+
 def _table(rows: list[list[str]], st: dict[str, ParagraphStyle]) -> Table:
     n = len(rows[0])
     first = min(7 * cm, PAGE_W * (0.34 if n > 2 else 0.5))
     widths = [first] + [(PAGE_W - first) / (n - 1)] * (n - 1) if n > 1 else [PAGE_W]
+    longest = [max(len(re.sub(r"[*_]", "", r[i])) for r in rows if i < len(r)) for i in range(n)]
+    if n > 2 and max(longest) > LONG_CELL:  # a table with a wordy column (explanations): give that column the room, shrink numeric ones
+        weights = [min(max(x, MIN_COL_CHARS), MAX_COL_CHARS) for x in longest]
+        widths = [PAGE_W * w / sum(weights) for w in weights]
     data = [[Paragraph(_inline(c), st["cellh"] if r == 0 else st["cell"]) for c in row] for r, row in enumerate(rows)]
     t = Table(data, colWidths=widths, repeatRows=1)
     t.setStyle(TableStyle([

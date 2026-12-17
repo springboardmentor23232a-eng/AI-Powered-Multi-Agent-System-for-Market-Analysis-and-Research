@@ -10,7 +10,7 @@ from typing import Any
 
 from app.market_data.markets import MARKET_LABELS, PERIOD_LABELS, AnalysisPeriod, Market
 
-PENDING_MODULES = "Risk analysis (Module 6) is not part of this workflow yet."
+PENDING_MODULES = "The Supervisor Agent (Module 7) is not part of this workflow yet."
 
 
 METRIC_NAMES = {
@@ -177,6 +177,7 @@ def build_report(
     sources: list[dict[str, Any]],
     technical: dict[str, Any] | None = None,
     news: dict[str, Any] | None = None,
+    risk: dict[str, Any] | None = None,
 ) -> tuple[str, str, str]:
     """Return (markdown, summary, limitations)."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -190,6 +191,11 @@ def build_report(
         "",
     ]
     limitations: list[str] = []
+
+    from app.workflow.risk_report import conflicts_section, risk_section  # local import: risk_report uses this module's formatters
+
+    # --- Conflicting findings (near the top: disagreements are shown, not hidden) ---
+    lines += conflicts_section(risk, failures, limitations)
 
     # --- Company overview ---
     if fundamental:
@@ -393,7 +399,12 @@ def build_report(
             f"a {_pct(s.get('period_return'))} change over the analysis period."
         )
 
+    if risk:
+        summary = (f"{summary} Overall risk is {risk['overall_risk']['level'].lower()} and research reliability is "
+                   f"{risk['reliability']['level'].lower()}, with {len(risk['conflicts']['conflicts'])} disagreement(s) between findings.").strip()
+
     lines += _news_section(news, failures, limitations, ticker)
+    lines += risk_section(risk, failures, limitations)
 
     limitations.append(PENDING_MODULES)
 

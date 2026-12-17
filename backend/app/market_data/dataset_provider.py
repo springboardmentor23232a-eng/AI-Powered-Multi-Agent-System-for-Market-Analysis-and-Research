@@ -14,6 +14,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.market_data.base import (
+    BenchmarkHistory,
     CompanyProfile,
     FinancialStatements,
     PriceBar,
@@ -121,6 +122,25 @@ class DatasetProvider:
     def get_financials(self, ticker: str, market: Market) -> FinancialStatements:
         self._rows(ticker, market)
         raise TickerNotFoundError("The NIFTY-50 dataset has no financial statements; use the yfinance provider")
+
+    def get_benchmark_history(self, market: Market, period: AnalysisPeriod) -> BenchmarkHistory:
+        """The dataset has no index series, so this is an equal-weight average of its own stocks' daily returns,
+        compounded into an index. It is NOT the official NIFTY 50 and is labelled that way."""
+        if market != Market.NSE:
+            raise TickerNotFoundError("The NIFTY-50 dataset only covers NSE stocks")
+        wide = self.df.pivot_table(index="date", columns="symbol", values="close")
+        end = date.fromisoformat(wide.index[-1])
+        start = (end - timedelta(days=PERIOD_DAYS[period] - 1)).isoformat()
+        wide = wide[wide.index >= start]
+        rets = wide.pct_change(fill_method=None).mean(axis=1, skipna=True).fillna(0.0)  # equal-weight daily return
+        level = 100.0 * (1.0 + rets).cumprod()
+        bars = [PriceBar(date=d, open=None, high=None, low=None, close=float(v), adj_close=float(v), volume=None)
+                for d, v in level.items()]
+        return with_content_hash(BenchmarkHistory(
+            market=market, name="Equal-weight NIFTY-50 dataset index", symbol="NIFTY50-EW", period=period, bars=bars,
+            note="Equal-weight average of the dataset's own stocks, not the official NIFTY 50 index",
+            source=self._source("benchmark_history", f"Equal-weight index of the NIFTY-50 dataset stocks ({period.value}, to {end})"),
+        ))
 
     def get_news(self, ticker: str, market: Market, limit: int = 20):
         raise TickerNotFoundError("The NIFTY-50 dataset has no news")

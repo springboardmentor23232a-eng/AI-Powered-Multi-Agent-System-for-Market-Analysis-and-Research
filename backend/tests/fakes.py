@@ -5,6 +5,7 @@ import random
 from datetime import date, datetime, timedelta, timezone
 
 from app.market_data.base import (
+    BenchmarkHistory,
     CompanyProfile,
     FinancialStatements,
     NewsItem,
@@ -194,3 +195,21 @@ class FakeProvider:
         if normalize_ticker(ticker, market) != "ACME":
             return []  # other fake companies have no news: exercises the "no news" path
         return sorted(FAKE_NEWS, key=lambda n: n.published_at, reverse=True)[:limit]
+
+    def get_benchmark_history(self, market, period):
+        """Deterministic seeded index path (same dates as the fake stocks), so beta and correlation are repeatable."""
+        self.calls.append(("benchmark", market, period))
+        rng = random.Random(7)
+        end = date(2025, 6, 30)
+        days = [d for d in ((end - timedelta(days=i)) for i in range(1826)) if d.weekday() < 5][::-1]
+        level, path = 100.0, []
+        for d in days:
+            level *= math.exp(rng.gauss(0.0004, 0.008))
+            path.append((d, level))
+        cutoff = end - timedelta(days=PERIOD_DAYS[period] - 1)
+        bars = [PriceBar(date=d.isoformat(), open=v, high=v, low=v, close=v, adj_close=v, volume=None) for d, v in path if d >= cutoff]
+        return with_content_hash(BenchmarkHistory(
+            market=market, name="Fake index", symbol="^FAKE", period=period, bars=bars,
+            source=SourceInfo(provider=self.name, source_type="benchmark_history", title="Fake index prices",
+                              url="https://example.com/index"),
+        ))

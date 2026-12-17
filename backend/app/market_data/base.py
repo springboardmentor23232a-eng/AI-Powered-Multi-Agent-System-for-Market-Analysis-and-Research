@@ -65,6 +65,18 @@ class PriceHistory(BaseModel):
     source: SourceInfo
 
 
+class BenchmarkHistory(BaseModel):
+    """Daily closes of the market index a stock is compared with (beta, volatility vs the market)."""
+
+    market: Market
+    name: str  # e.g. "NIFTY 50"
+    symbol: str
+    period: AnalysisPeriod
+    bars: list[PriceBar]
+    note: str | None = None  # e.g. "equal-weight average of the dataset's stocks, not the official index"
+    source: SourceInfo
+
+
 class CompanyProfile(BaseModel):
     ticker: str
     market: Market
@@ -127,6 +139,8 @@ class MarketDataProvider(Protocol):
 
     def get_news(self, ticker: str, market: Market, limit: int = 20) -> list[NewsItem]: ...
 
+    def get_benchmark_history(self, market: Market, period: AnalysisPeriod) -> "BenchmarkHistory": ...
+
 
 def content_hash(data: Any) -> str:
     """Stable SHA-256 of JSON-serialisable data, used to fingerprint stored sources."""
@@ -136,10 +150,10 @@ def content_hash(data: Any) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def with_content_hash(model: "PriceHistory | CompanyProfile | FinancialStatements | NewsItem"):
+def with_content_hash(model: "PriceHistory | BenchmarkHistory | CompanyProfile | FinancialStatements | NewsItem"):
     """Fingerprint the data (excluding its source metadata) and store the hash on its source."""
     model.source.content_hash = content_hash(model)
-    if isinstance(model, PriceHistory) and model.bars:
+    if isinstance(model, (PriceHistory, BenchmarkHistory)) and model.bars:
         model.source.data_as_of = max(b.date for b in model.bars)
     elif isinstance(model, FinancialStatements):
         periods = {*model.income_statement, *model.balance_sheet, *model.cash_flow}

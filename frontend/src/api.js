@@ -90,6 +90,8 @@ export const Market = {
     api(`/api/market/${encodeURIComponent(ticker)}/technicals?${new URLSearchParams({ market, period })}`),
   news: (ticker, market, limit = 20) =>
     api(`/api/market/${encodeURIComponent(ticker)}/news?${new URLSearchParams({ market, limit })}`),
+  risk: (ticker, market, period = '1Y') =>
+    api(`/api/market/${encodeURIComponent(ticker)}/risk?${new URLSearchParams({ market, period })}`),
 }
 
 export const Research = {

@@ -14,6 +14,7 @@ router = APIRouter(prefix="/api/sources", tags=["sources"])
 # Page-friendly groups -> stored source_type values (a raw stored type is accepted too)
 TYPE_GROUPS: dict[str, tuple[str, ...]] = {
     "prices": ("price_history",),
+    "index": ("benchmark_history",),  # the market index the Risk Agent compares a stock with
     "profile": ("company_profile",),
     "financials": ("financial_statements",),
     "news": ("news", "press_release", "third_party_release"),
@@ -23,7 +24,7 @@ RAW_TYPES = {t for types in TYPE_GROUPS.values() for t in types}
 
 @router.get("", response_model=list[StoredSourceOut])
 def list_sources(
-    type: str | None = Query(default=None, description="prices | profile | financials | news"),
+    type: str | None = Query(default=None, description="prices | index | profile | financials | news"),
     limit: int = Query(default=300, ge=1, le=1000),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

@@ -6,6 +6,7 @@ import TechnicalChart from '../components/TechnicalChart'
 import { StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import NewsPanel from '../components/NewsPanel'
+import RiskPanel from '../components/RiskPanel'
 import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Spinner, StatusBadge } from '../components/ui'
@@ -85,6 +86,8 @@ export default function ResearchPage() {
   const t = technicalResult?.output_json
   const newsResult = results.news_analysis
   const news = newsResult?.output_json
+  const riskResult = results.risk_analysis
+  const risk = riskResult?.output_json
   const running = ['Pending', 'Processing'].includes(task.status)
 
   return (
@@ -137,9 +140,15 @@ export default function ResearchPage() {
           <p className="text-sm text-beige-300">News analysis unavailable: {newsResult.error_message}. No news was used in this report.</p>
         </Card>
       )}
+      {risk && <RiskPanel risk={risk} detailed={detailed} />}
+      {riskResult?.status === 'failed' && (
+        <Card title="Risk analysis">
+          <p className="text-sm text-beige-300">Risk analysis unavailable: {riskResult.error_message}. The disagreement check between agents was not run for this report.</p>
+        </Card>
+      )}
       {!detailed && (t || f) && (
         <Card title="New to these terms?">
-          <Glossary keys={['trend', 'rsi', 'macd', 'pe', 'roe', 'debt', 'stability']} />
+          <Glossary keys={['trend', 'rsi', 'macd', 'pe', 'roe', 'debt', 'stability', 'volatility', 'drawdown', 'var', 'beta']} />
         </Card>
       )}
       {fundamentalResult?.status === 'failed' && <Alert>Fundamental analysis failed: {fundamentalResult.error_message}</Alert>}
@@ -209,6 +218,7 @@ const STEPS = [
   ['technical_analysis', 'Technical analysis', 'Indicators and trend model'],
   ['fundamental_analysis', 'Fundamental analysis', 'Financial statements, peers and stability model (the slowest step)'],
   ['news_analysis', 'News & sentiment', 'Yahoo Finance headlines and press releases'],
+  ['risk_analysis', 'Risk analysis', 'Volatility, drawdown, conflicts between agents and scenarios'],
 ]
 
 // Shown while the agents run, so the page is never just blank

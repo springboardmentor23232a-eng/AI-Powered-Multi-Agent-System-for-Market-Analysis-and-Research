@@ -63,6 +63,14 @@ YAHOO_EXCHANGES = {
     Market.NYSE: {"NYQ", "NYS", "NYSE", "ASE", "PCX"},
 }
 
+# Benchmark index used for beta and "vs the market" comparisons: Yahoo symbol and display name per market
+BENCHMARKS = {
+    Market.NSE: ("^NSEI", "NIFTY 50"),
+    Market.BSE: ("^NSEI", "NIFTY 50"),
+    Market.NASDAQ: ("^GSPC", "S&P 500"),
+    Market.NYSE: ("^GSPC", "S&P 500"),
+}
+
 MARKET_CURRENCY = {Market.NSE: "INR", Market.BSE: "INR", Market.NASDAQ: "USD", Market.NYSE: "USD"}
 
 # Letters, digits and a few symbols used by real tickers (M&M, BRK.B, BAJAJ-AUTO); BSE also uses numeric codes

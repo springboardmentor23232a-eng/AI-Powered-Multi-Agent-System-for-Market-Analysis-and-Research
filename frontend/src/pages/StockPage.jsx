@@ -6,6 +6,7 @@ import TechnicalChart from '../components/TechnicalChart'
 import { TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import NewsPanel from '../components/NewsPanel'
+import { RiskSummaryCard } from '../components/RiskPanel'
 import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Select, Spinner } from '../components/ui'
@@ -29,6 +30,8 @@ export default function StockPage() {
   const [techError, setTechError] = useState('')
   const [news, setNews] = useState(null)
   const [newsError, setNewsError] = useState('')
+  const [risk, setRisk] = useState(null)
+  const [riskError, setRiskError] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(null)
   const [saved, setSaved] = useState(null)
@@ -60,6 +63,19 @@ export default function StockPage() {
       .then((items) => setSaved(items.find((s) => s.ticker === ticker.toUpperCase() && s.market === market) || null))
       .catch(() => {})
     return () => record(null)
+  }, [ticker, market])
+
+  // Risk analysis runs the other agents too (rule-based, nothing stored), so it loads on its own and never blocks the page
+  useEffect(() => {
+    let live = true
+    setRisk(null)
+    setRiskError('')
+    Market.risk(ticker, market, '1Y')
+      .then((r) => live && setRisk(r))
+      .catch((e) => live && setRiskError(e.message))
+    return () => {
+      live = false
+    }
   }, [ticker, market])
 
   // News does not depend on the analysis period, so it loads on its own and never blocks the page
@@ -170,7 +186,7 @@ export default function StockPage() {
         <div className="space-y-6">
           <Card title="Run research">
             <p className="mb-3 text-sm text-beige-400">
-              Collects validated market data, then runs the Technical and Fundamental Analysis Agents for the selected period.
+              Collects validated market data, then runs the Technical, Fundamental, News and Risk Analysis Agents for the selected period.
             </p>
             <label className="mb-3 block">
               <span className="mb-1 block text-sm font-medium text-beige-200">Peers (optional)</span>
@@ -272,6 +288,18 @@ export default function StockPage() {
         <Card title="News & sentiment">
           {newsError ? (
             <p className="text-sm text-beige-300">News analysis unavailable: {newsError}. Nothing has been estimated in its place.</p>
+          ) : (
+            <Spinner />
+          )}
+        </Card>
+      )}
+
+      {risk ? (
+        <RiskSummaryCard risk={risk} />
+      ) : (
+        <Card title="Risk">
+          {riskError ? (
+            <p className="text-sm text-beige-300">Risk analysis unavailable: {riskError}. Nothing has been estimated in its place.</p>
           ) : (
             <Spinner />
           )}
