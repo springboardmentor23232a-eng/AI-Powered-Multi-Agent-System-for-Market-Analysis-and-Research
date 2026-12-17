@@ -39,7 +39,12 @@ def create_tables() -> None:
 def _add_missing_columns() -> None:
     """create_all never alters existing tables, so add columns introduced after a database was created.
     Each entry is additive and nullable, so old rows simply have no value."""
-    additions = {"source_documents": [("data_as_of", "VARCHAR(10)")]}
+    additions = {
+        "source_documents": [("data_as_of", "VARCHAR(10)")],
+        "task_steps": [("attempt_log", "JSON"), ("validation", "JSON")],
+        "research_requests": [("report_status", "VARCHAR(16)"), ("report_note", "TEXT"), ("report_triggered_at", "DATETIME"),
+                              ("supervisor_conflicts", "JSON")],
+    }
     insp = inspect(engine)
     for table, columns in additions.items():
         if not insp.has_table(table):

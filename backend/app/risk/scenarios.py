@@ -3,6 +3,7 @@
 import math
 from collections.abc import Sequence
 
+from app.risk.text import plural
 from app.risk.types import ScenarioAnalysis, ScenarioBand, StressTest
 from app.risk.volatility import percentile
 
@@ -60,7 +61,7 @@ def build_triggers(technical=None, fundamental=None, news=None, conflict_count: 
                 ((a.ml_trend.label == "rising" and a.signals.overall_signal == "downward") or (a.ml_trend.label == "dropping" and a.signals.overall_signal == "upward")):
             out.append("The short-term trend model and the longer indicators disagree: whichever one proves right over the coming weeks would settle the direction (from the Technical Agent).")
     if conflict_count:
-        out.append(f"The agents disagree on {conflict_count} point(s): new data resolving any of them would change the overall reading.")
+        out.append(f"The agents disagree on {plural(conflict_count, 'point')}: new data resolving any of them would change the overall reading.")
     return out
 
 

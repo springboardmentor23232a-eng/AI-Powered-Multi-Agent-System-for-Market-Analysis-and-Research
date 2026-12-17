@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     dataset_path: str = "../data/processed/nifty50_clean.csv.gz"
     market_data_cache_seconds: int = 900
     max_peers: int = 3
+    max_step_retries: int = 2  # Supervisor: automatic retries of a step after a transient failure
+    retry_backoff_seconds: float = 1.0  # first wait; doubles each retry (0 in tests)
+
+    # Demo mode (Module 7): lets a research request ask an agent to fail on purpose, to show how the Supervisor
+    # handles a missing step. Always off unless DEMO_FAULTS_ENABLED=true.
+    demo_faults_enabled: bool = False
 
     @property
     def cors_origin_list(self) -> list[str]:

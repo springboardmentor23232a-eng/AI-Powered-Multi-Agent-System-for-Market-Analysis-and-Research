@@ -17,7 +17,9 @@ LangGraph and scikit-learn.
 | **5. News & Sentiment Agent** | Yahoo Finance news and **official press releases** (no API key; company-name search fallback when a ticker has little news): relevance filter and de-duplication, **positive / negative / neutral** sentiment with negation handling, event tags (earnings, acquisition, regulatory, dividend, management, deal, guidance), key figures (money, %, EPS, quarters), per-event summaries with a fixed *why it may matter to investors* line and source links, announcement analysis, **unconfirmed-language flags and conflicting-report detection**. Every item keeps its link and date; no news means "unavailable", never invented items. The report labels each part as Fact / Calculated / Automated interpretation. New **Data sources** page lists every stored source | Notebook 4: news sentiment, TF-IDF + Linear SVM, **78.2%** test accuracy (lexicon fallback: 70.5%) |
 | **6. Risk Analysis Agent** | Rule-based (no LLM, Yahoo Finance only): **historical volatility** (20 / 60 / 252 days, downside deviation, 1-day VaR 95%, beta and "x times as volatile" vs NIFTY 50 or S&P 500), **maximum drawdown** with peak, trough and recovery dates plus the top 3 drawdowns, **financial risk checks** (debt, interest cover, liquidity, margins, free cash flow, rising debt, stability model) and **sector risks** (labelled background knowledge) with peer-relative checks, **conflict detection** between the technical, fundamental and news findings (it highlights the disagreement instead of ignoring it), **missing or outdated data** checks, **scenarios** (bull / base / bear ranges and stress tests from the stock's own history: *historical ranges, not forecasts*) and an **overall risk level and research reliability** from a transparent points table, with the uncertainty and limitations spelled out. Shown on the research page, the stock page, the report and the PDF | Notebook 5 validates the calculations against independent pandas / numpy (largest difference 4e-15) and backtests the scenario ranges (80.3% inside the 10-90% band, ideal 80%) and VaR (5.46% of days beyond VaR 95%, ideal 5%) |
 | Dashboard | "Welcome to StockIT", agent overview, black / orange / beige theme, simple vs detailed view | - |
-| 7-10 | Supervisor, reports, deployment | coming |
+| **7. Supervisor Agent (all 9 features)** | LangGraph, rule-based, no LLM: **understands** a free-text request ("Analyse Infosys vs TCS, focus on risk, last 1 year"; ambiguous companies return choices, never guessed), **plans** the steps with dependencies and required / optional, **assigns** each step to its specialised agent, **tracks** every status and attempt in the database, **validates** every agent result (schema, required fields, finite numbers, dates, source links, same price date), **classifies failures** (temporary / permanent / incomplete), **retries** temporary failures within `MAX_STEP_RETRIES` with back-off, **identifies conflicting findings** (the Risk agent's plus the Supervisor's own checks), and **triggers the report only when the required analyses are finished**, labelled *Complete* or *Partial - unavailable: ...* (a missing section is never filled with invented content). Shown as a timeline of one track per agent (F finished, F* with gaps, N not available, E failed attempt, T retry), a manual **Retry** button, and a "Research process" section in the report and PDF | - |
+| **Excel export and Project coverage** | `GET /api/research/{id}/report.xlsx` (11 sheets: summary, process, prices, technical, fundamentals, news, risk, scenarios, conflicts, data issues, sources; real numbers and dates), and a **Project coverage** page mapping every feature of Modules 1-7 to where it is in the app and the test or notebook that checks it. Notebooks 03, 04 and 05 also save their result tables to `data/processed/*.xlsx` | - |
+| 8-10 | Deployment | coming |
 
 
 ## Quick start
@@ -36,7 +38,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 231 tests
+cd backend && pytest                                   # 301 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -87,13 +89,33 @@ backend/app/
   technicals/     indicators (SMA/EMA/RSI/MACD/volatility), analysis + conditions, multi-stock comparison
   ml/             shared feature code, model registry, trained models (models/*.joblib + *.json)
   agents/         Fundamental, Technical, News and Risk Analysis Agents (LangGraph), optional LLM wrapper, grounding check
+  supervisor/     request parser, planner, agent registry, validation, error classes, conflicts, step store, LangGraph supervisor (Module 7)
   risk/           volatility, drawdown, financial and sector risk, conflicts, data quality, scenarios, assessment (Module 6)
   workflow/       research task runner and Markdown report
-backend/tests/    231 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
+backend/tests/    301 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
 ```
+
+## Supervisor graph (Module 7)
+
+```
+understand_request -> plan -> dispatch -> run_step -> validate --ok-----------------> dispatch (next step)
+                                 ^                        |--transient error--> backoff -> run_step   (retry, up to MAX_STEP_RETRIES)
+                                 |                        |--permanent / retries used up--> mark_unavailable -> dispatch
+                                 |                        '--market data failed--> abort_task -> finalize (task failed, no report)
+                                 '-- queue empty --> collect_conflicts -> report_gate -> generate_report -> finalize
+```
+
+- **validate** (`supervisor/validation.py`): valid / valid_with_gaps / invalid. Invalid counts as a failed attempt, gaps finish the step as *completed with gaps*.
+- **errors** (`supervisor/errors.py`): timeouts, connection errors and rate limits are *transient* (retried); ticker not found or a source without news is *permanent* (no retry, step is *not available*).
+- **report_gate**: the report is built when every required step is finished or permanently unavailable. Status *Complete*, or *Partial - unavailable: News & sentiment*. Nothing is invented for a missing part.
+- **manual retry**: `POST /api/research/{id}/steps/{step}/retry` runs one failed step once more (beyond the limit) and rebuilds the report.
+
+Demo mode: set `DEMO_FAULTS_ENABLED=true` in `backend/.env` and a request may include `"simulate": {"news": "fail_once" | "fail_always" | "incomplete"}`
+(also `technical` and `fundamental`) to show retries, "not available" and gaps live. It is ignored when the switch is off.
+`MAX_STEP_RETRIES` (default 2) and `RETRY_BACKOFF_SECONDS` (default 1, doubling) set the retry limits.
 
 ## API overview
 
@@ -111,9 +133,13 @@ frontend/src/     React pages (dashboard, stock, compare, research) and componen
 | GET | `/api/sources?type=prices\|index\|profile\|financials\|news` | Your stored sources with the research task that used them |
 | GET | `/api/market/compare?tickers=INFY,TCS&market=NSE&period=1Y` | Several stocks on one chart, each Rising / Stable / Dropping |
 | GET | `/api/market/{ticker}/similar?market=&period=` | Same-sector companies to suggest below an analysis |
-| POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history |
+| POST/GET/DELETE | `/api/research`, `/api/research/{id}` | Research tasks and history (POST takes `request_text` or the structured fields) |
+| POST | `/api/research/parse` | Understand a request and preview the plan without running it |
+| GET | `/api/research/{id}/steps` | The plan and the live status of every step |
 | GET | `/api/research/{id}/report.pdf` | PDF report download |
 | GET | `/api/research/{id}/report.md` | Markdown report download |
+| GET | `/api/research/{id}/report.xlsx` | Excel export (11 sheets) |
+| POST | `/api/research/{id}/steps/{step}/retry` | Run one failed or unavailable step again and rebuild the report |
 | GET/POST/DELETE | `/api/history/searches` | Recently viewed stocks |
 | GET/POST | `/api/history/comparisons`, DELETE `/api/history/comparisons/{id}` | Saved comparisons ("Compare again") |
 

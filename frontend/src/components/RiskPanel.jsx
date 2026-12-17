@@ -94,7 +94,7 @@ function VolatilityChart({ vol }) {
   const r = vol.rolling
   const bench = vol.benchmark
   const data = [
-    { x: r.dates, y: r.stock.map((v) => (v == null ? null : v * 100)), type: 'scatter', mode: 'lines', name: 'This stock', line: { color: C.sma50, width: 1.8 } },
+    { x: r.dates, y: r.stock.map((v) => (v == null ? null : v * 100)), type: 'scatter', mode: 'lines', name: 'This stock', line: { color: C.stock, width: 1.8 } },
   ]
   if (bench.status === 'available' && r.benchmark.some((v) => v != null)) {
     data.push({
@@ -120,7 +120,7 @@ function DrawdownChart({ dd }) {
     data.push({
       x: [w.peak_date, w.trough_date], y: [0, w.depth * 100], type: 'scatter', mode: 'markers+text', name: 'Worst drawdown',
       text: ['Peak', `Trough ${pct(w.depth)}`], textposition: ['top right', 'bottom right'], textfont: { color: C.text, size: 11 },
-      marker: { color: C.sma50, size: 9, line: { color: '#000', width: 1 } },
+      marker: { color: C.stock, size: 9, line: { color: '#000', width: 1 } },
     })
     if (w.recovered && w.recovery_date) {
       data.push({ x: [w.recovery_date], y: [0], type: 'scatter', mode: 'markers+text', name: 'Recovered', text: ['Recovered'], textposition: 'top left',
@@ -144,7 +144,7 @@ function Headline({ risk }) {
       <Tile title="Risk level" tag="Automated interpretation" sub={`${risk.overall_risk.total_points} of ${risk.overall_risk.max_points} risk points`}>
         <Badge size="lg" cls={LEVEL[risk.overall_risk.level]}>{risk.overall_risk.level}</Badge>
       </Tile>
-      <Tile title="Research reliability" tag="Automated interpretation" sub={`${risk.reliability.penalty} penalty point(s)`}>
+      <Tile title="Research reliability" tag="Automated interpretation" sub={`${risk.reliability.penalty} penalty point${risk.reliability.penalty === 1 ? '' : 's'}`}>
         <Badge size="lg" cls={RELIABILITY[risk.reliability.level]}>{risk.reliability.level}</Badge>
       </Tile>
       <Tile
@@ -178,7 +178,7 @@ function Disagreements({ conflicts, detailed }) {
     )
   }
   return (
-    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3">
+    <div id="risk-conflicts" className="scroll-mt-20 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3">
       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-amber-100">
         Agents disagree <span className="font-normal text-amber-200/80">({conflicts.conflicts.length})</span> <Tag kind="Automated interpretation" />
       </p>
@@ -338,9 +338,9 @@ function PointsTable({ rows, total, max, head, note }) {
   )
 }
 
-function Section({ title, tags = [], children }) {
+function Section({ title, tags = [], children, id }) {
   return (
-    <div>
+    <div id={id} className="scroll-mt-20">
       <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-beige-100">
         {title}
         {tags.map((t) => <Tag key={t} kind={t} />)}
@@ -365,7 +365,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
   const sec = risk.sector_risks
   const sc = risk.scenarios
   return (
-    <Card title="Risk analysis" className={className}>
+    <Card title="Risk analysis" className={className} id="risk">
       <div className="space-y-6">
         <Headline risk={risk} />
         <Disagreements conflicts={risk.conflicts} detailed={detailed} />
@@ -385,7 +385,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
 
         {detailed && (
           <>
-            <Section title="Why this risk level" tags={['Calculated', 'Automated interpretation']}>
+            <Section id="risk-level" title="Why this risk level" tags={['Calculated', 'Automated interpretation']}>
               <PointsTable rows={risk.overall_risk.rows} total={risk.overall_risk.total_points} max={risk.overall_risk.max_points} head="Points"
                 note={risk.overall_risk.level_table.join(' · ')} />
               <p className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-beige-400">Why this reliability ({risk.reliability.level})</p>
@@ -393,7 +393,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
                 note={risk.reliability.level_table.join(' · ')} />
             </Section>
 
-            <Section title="Historical volatility" tags={['Fact', 'Calculated']}>
+            <Section id="risk-volatility" title="Historical volatility" tags={['Fact', 'Calculated']}>
               <p className="mb-2 text-xs text-beige-500">Daily closes: {v.period_used}.</p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Tile title="20-day" sub="annualised">{pct(v.vol_20d)}</Tile>
@@ -418,7 +418,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
           <VolatilityChart vol={v} />
         </Section>
 
-        <Section title="Drawdown" tags={['Calculated']}>
+        <Section id="risk-drawdown" title="Drawdown" tags={['Calculated']}>
           <p className="mb-2 text-sm text-beige-300">
             {dd.worst ? (
               <>
@@ -447,14 +447,14 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
 
         {detailed && (
           <>
-            <Section title="Financial risks" tags={['Calculated']}>
+            <Section id="risk-financial" title="Financial risks" tags={['Calculated']}>
               <RiskTable checks={risk.financial_risks} detailed />
               {risk.financial_not_applicable.length > 0 && (
                 <p className="mt-2 text-xs text-beige-500">Some checks do not apply to this type of company; see the notes in the table.</p>
               )}
             </Section>
 
-            <Section title={`Sector risks · ${sec.sector_label}`}>
+            <Section id="risk-sector" title={`Sector risks · ${sec.sector_label}`}>
               <p className="mb-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-100">{sec.label} (matched on {sec.matched_on}).</p>
               <Bullets items={sec.risks} empty="" />
             </Section>
@@ -491,12 +491,12 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
 
         {detailed && (
           <>
-            <Section title="Scenarios" tags={['Calculated']}><ScenarioCards sc={sc} currency={cur} /></Section>
-            <Section title="Stress tests" tags={['Calculated']}><StressTests tests={sc.stress_tests} currency={cur} /></Section>
+            <Section id="risk-scenarios" title="Scenarios" tags={['Calculated']}><ScenarioCards sc={sc} currency={cur} /></Section>
+            <Section id="risk-stress-tests" title="Stress tests" tags={['Calculated']}><StressTests tests={sc.stress_tests} currency={cur} /></Section>
             <Section title="What could change this" tags={['Automated interpretation']}>
               <Bullets items={sc.triggers} empty="No specific triggers were found in the other agents' findings." />
             </Section>
-            <Section title="Missing or outdated information" tags={['Fact']}>
+            <Section id="risk-data-issues" title="Missing or outdated information" tags={['Fact']}>
               {risk.data_issues.length === 0 ? (
                 <p className="text-sm text-beige-400">No missing or outdated data was found.</p>
               ) : (

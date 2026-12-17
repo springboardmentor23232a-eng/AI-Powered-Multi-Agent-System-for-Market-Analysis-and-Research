@@ -3,6 +3,7 @@ import os
 # Must be set before the app (and its cached settings) are imported
 os.environ["ENVIRONMENT"] = "test"
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["RETRY_BACKOFF_SECONDS"] = "0"
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-that-is-long-enough-123456"
 
 import pytest

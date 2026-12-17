@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { History, Preferences, Research, Watchlist } from '../api'
 import { useAuth } from '../auth'
+import NewResearch from '../components/NewResearch'
 import StockSearch from '../components/StockSearch'
 import { RecentComparisons, RecentlyViewed } from '../components/History'
 import { Alert, Button, Card, Empty, Select, Spinner, StatusBadge } from '../components/ui'
@@ -14,6 +15,7 @@ const AGENTS = [
   { module: 4, name: 'Technical', text: 'Indicators + trend model', live: true },
   { module: 5, name: 'News & Sentiment', text: 'Headlines + sentiment', live: true },
   { module: 6, name: 'Risk', text: 'Volatility, drawdown, conflicts', live: true },
+  { module: 7, name: 'Supervisor', text: 'Plans, assigns, validates, retries', live: true },
 ]
 
 const POPULAR = {
@@ -179,7 +181,7 @@ export default function Dashboard() {
             Research a stock
           </a>
         </div>
-        <div className="mt-6 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-6 grid gap-2 sm:grid-cols-3 lg:grid-cols-7">
           {AGENTS.map((a) => (
             <div
               key={a.name}
@@ -197,8 +199,10 @@ export default function Dashboard() {
       </section>
       <Alert>{error}</Alert>
 
+      <NewResearch />
+
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card title="Research a stock" className="lg:col-span-2" id="search">
+        <Card title="Research a stock (advanced)" className="lg:col-span-2" id="search">
           <p className="mb-3 text-sm text-beige-400">
             Search {prefs.market} by company name or ticker, then view prices or start a research task.
           </p>

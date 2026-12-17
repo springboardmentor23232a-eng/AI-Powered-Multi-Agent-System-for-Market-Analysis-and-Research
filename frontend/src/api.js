@@ -91,14 +91,33 @@ export const Market = {
   news: (ticker, market, limit = 20) =>
     api(`/api/market/${encodeURIComponent(ticker)}/news?${new URLSearchParams({ market, limit })}`),
   risk: (ticker, market, period = '1Y') =>
-    api(`/api/market/${encodeURIComponent(ticker)}/risk?${new URLSearchParams({ market, period })}`),
+    api(`/api/market/${encodeURIComponent(ticker)}/risk?${new URLSearchParams({ market, period })}`).catch((e) => {
+      // FastAPI's bare "Not Found" means the route does not exist: the backend is running old code
+      if (e instanceof ApiError && e.status === 404 && e.message === 'Not Found') {
+        throw new ApiError(404, 'Risk service not reachable. Restart the backend (an old version may still be running)')
+      }
+      throw e
+    }),
 }
 
 export const Research = {
   start: (data) => api('/api/research', { method: 'POST', body: data }),
+  parse: (data) => api('/api/research/parse', { method: 'POST', body: data }),
+  steps: (id) => api(`/api/research/${id}/steps`),
+  retryStep: (id, step) => api(`/api/research/${id}/steps/${step}/retry`, { method: 'POST' }),
+  capabilities: () => api('/api/research/capabilities'),
   list: () => api('/api/research'),
   get: (id) => api(`/api/research/${id}`),
   remove: (id) => api(`/api/research/${id}`, { method: 'DELETE' }),
+  downloadExcel: async (id) => {
+    const res = await api(`/api/research/${id}/report.xlsx`, { raw: true })
+    const blob = await res.blob()
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `report_${id}.xlsx`
+    const url = URL.createObjectURL(blob)
+    const a = Object.assign(document.createElement('a'), { href: url, download: name })
+    a.click()
+    URL.revokeObjectURL(url)
+  },
   downloadReport: async (id) => {
     const res = await api(`/api/research/${id}/report.pdf`, { raw: true })
     const blob = await res.blob()

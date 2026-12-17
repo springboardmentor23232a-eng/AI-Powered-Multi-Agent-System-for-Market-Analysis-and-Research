@@ -4,9 +4,9 @@ Each conclusion is mapped to positive / negative / neutral / unavailable; every 
 what each side said (with numbers), why it matters and a severity. Nothing is averaged away.
 """
 
+from app.risk import materiality as mat
 from app.risk.types import AgentSignal, Conflict, ConflictReport, Stance
 
-PROFIT_MARGIN_MOVE = 0.01  # a net margin change of 1 percentage point or more counts as improving / declining
 HIGH_VOL_LEVELS = {"High", "Very high"}  # volatility levels that make the market-risk signal negative
 MIN_DIRECTIONAL_SIGNALS = 2  # "all agents point the same way" needs at least this many signals with a direction
 
@@ -53,20 +53,35 @@ def extract_signals(technical=None, fundamental=None, news=None, volatility=None
     else:
         m = fundamental.metrics
         g = m.growth
-        rs: Stance = {"growing": "positive", "declining": "negative"}.get(g.revenue_trend, "neutral" if g.revenue_trend in ("stable", "mixed") else "unavailable")
-        lg = f" (latest year {_pct(g.revenue_growth_latest)})" if g.revenue_growth_latest is not None else ""
-        sig.append(AgentSignal(key="revenue_growth", agent="Fundamental", stance=rs,
-                               statement=f"Revenue trend is {g.revenue_trend.replace('_', ' ')}{lg}" if rs != "unavailable" else "Revenue trend could not be assessed"))
-        margins = [(y.period_end, y.net_margin) for y in m.years if y.net_margin is not None]
-        if len(margins) >= 2:
-            (p0, v0), (p1, v1) = margins[-2], margins[-1]
-            chg = v1 - v0
-            ps: Stance = "negative" if chg <= -PROFIT_MARGIN_MOVE else "positive" if chg >= PROFIT_MARGIN_MOVE else "neutral"
-            word = {"negative": "declining", "positive": "improving", "neutral": "steady"}[ps]
-            sig.append(AgentSignal(key="profitability", agent="Fundamental", stance=ps,
-                                   statement=f"Profitability is {word}: net margin {_pct(v0)} (FY{p0[:4]}) -> {_pct(v1)} (FY{p1[:4]}); earnings trend {g.earnings_trend.replace('_', ' ')}"))
+        # Revenue and profitability use the same materiality rules as the financial-risk list (risk/materiality.py)
+        lg_val = g.revenue_growth_latest
+        rmove = mat.revenue_move(lg_val) if lg_val is not None else None
+        if rmove == "falling":  # the same test as the "Falling revenue" check in the risk list
+            rs: Stance = "negative"
+        elif g.revenue_trend == "growing":
+            rs = "positive"
+        elif g.revenue_trend in ("stable", "mixed", "declining") or rmove is not None:
+            rs = "neutral"
         else:
+            rs = "unavailable"
+        lg = f" (latest year {_pct(lg_val)})" if lg_val is not None else ""
+        word = "falling" if rs == "negative" else g.revenue_trend.replace("_", " ")
+        sig.append(AgentSignal(key="revenue_growth", agent="Fundamental", stance=rs,
+                               statement=f"Revenue trend is {word}{lg}" if rs != "unavailable" else "Revenue trend could not be assessed"))
+        state, moves = mat.profitability_state(m.years)
+        if state == "unavailable":
             sig.append(AgentSignal(key="profitability", agent="Fundamental", stance="unavailable", statement="Profitability trend needs two years of margins"))
+        else:
+            ps: Stance = {"declining": "negative", "improving": "positive", "steady": "neutral"}[state]
+            parts = []
+            for attr, label in (("net_margin", "net margin"), ("operating_margin", "operating margin")):
+                two = [(y.period_end, getattr(y, attr, None)) for y in m.years if getattr(y, attr, None) is not None][-2:]
+                if attr in moves:
+                    mv = moves[attr]
+                    word = {"falling": "falling", "improving": "improving", "stable": f"stable (change of {mv.points_text})"}[mv.direction]
+                    parts.append(f"{label} {word}: {_pct(two[0][1])} (FY{two[0][0][:4]}) -> {_pct(two[1][1])} (FY{two[1][0][:4]})")
+            sig.append(AgentSignal(key="profitability", agent="Fundamental", stance=ps,
+                                   statement=f"Profitability is {state}: " + "; ".join(parts) + f"; earnings trend {g.earnings_trend.replace('_', ' ')}"))
         sm = m.stability_model
         if sm is not None and sm.available and sm.label:
             healthy = sm.label == "stable" and (sm.risk_probability is None or sm.risk_probability < STABLE_POSITIVE_MAX_RISK)

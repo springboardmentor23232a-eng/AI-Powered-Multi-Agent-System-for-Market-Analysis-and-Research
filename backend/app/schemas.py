@@ -132,10 +132,29 @@ class SavedStockOut(BaseModel):
 
 
 class ResearchCreate(BaseModel):
-    ticker: str = Field(min_length=1, max_length=32)
+    """Either the structured form (ticker, market, period, peers) or free text (request_text)."""
+
+    ticker: str | None = Field(default=None, min_length=1, max_length=32)
     market: Market | None = None  # defaults to the user's saved preference
     period: AnalysisPeriod | None = None  # defaults to the user's saved preference
     peers: list[str] | None = Field(default=None, max_length=5)
+    request_text: str | None = Field(default=None, max_length=500)
+    focus: list[str] | None = Field(default=None, max_length=4)
+    simulate: dict[str, str] | None = None  # demo mode only, ignored otherwise
+    choice_ticker: str | None = Field(default=None, max_length=32)  # picked from an ambiguous-company list
+    choice_market: Market | None = None
+
+    @model_validator(mode="after")
+    def _need_something(self):
+        if not self.ticker and not (self.request_text and self.request_text.strip()):
+            raise ValueError("Give a ticker or describe the research in request_text")
+        return self
+
+
+class ParseBody(BaseModel):
+    request_text: str = Field(min_length=1, max_length=500)
+    choice_ticker: str | None = Field(default=None, max_length=32)
+    choice_market: Market | None = None
 
 
 class ResearchTaskOut(BaseModel):

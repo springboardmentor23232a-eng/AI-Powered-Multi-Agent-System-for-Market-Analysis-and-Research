@@ -187,7 +187,7 @@ def test_financial_checks_flag_each_rule():
 
 def test_financial_checks_ok_and_medium_boundaries():
     y0 = _year("2023-12-31", net_margin=0.10, operating_margin=0.2, total_debt=100, free_cash_flow=100)
-    y1 = _year("2024-12-31", revenue_growth=0.05, net_margin=0.09, operating_margin=0.2, total_debt=105, free_cash_flow=90,
+    y1 = _year("2024-12-31", revenue_growth=0.05, net_margin=0.096, operating_margin=0.2, total_debt=105, free_cash_flow=90,
                debt_to_equity=1.5, interest_coverage=2.5, current_ratio=0.9)
     c = _by_id(check_financial_risks(_metrics([y0, y1])))
     assert [c[k].severity for k in ("debt_to_equity", "interest_coverage", "current_ratio")] == ["medium"] * 3
@@ -203,11 +203,54 @@ def test_negative_fcf_two_years_is_high_and_falling_fcf_medium():
     assert c["free_cash_flow"].severity == "medium" and "fell 40.0%" in c["free_cash_flow"].explanation
 
 
-def test_margin_falling_every_year_is_flagged_even_if_small():
-    ys = [_year(f"202{i}-12-31", net_margin=m, operating_margin=0.2) for i, m in enumerate((0.12, 0.115, 0.11))]
+def test_small_margin_moves_are_stable_not_flagged():
+    ys = [_year(f"202{i}-12-31", net_margin=m, operating_margin=0.2) for i, m in enumerate((0.12, 0.115, 0.11))]  # down 0.5 points, 4% of the margin
     c = _by_id(check_financial_risks(_metrics(ys)))
-    assert c["net_margin_trend"].status == "flagged" and c["net_margin_trend"].severity == "medium"
-    assert "fell every year" in c["net_margin_trend"].value_text
+    assert c["net_margin_trend"].status == "ok"
+    assert "stable" in c["net_margin_trend"].explanation and "-0.5 pts" in c["net_margin_trend"].explanation and "not flagged" in c["net_margin_trend"].explanation
+
+
+def test_margin_materiality_points_or_relative():
+    def flagged(v0, v1):
+        ys = [_year("2023-12-31", net_margin=v0, operating_margin=0.2), _year("2024-12-31", net_margin=v1, operating_margin=0.2)]
+        return _by_id(check_financial_risks(_metrics(ys)))["net_margin_trend"]
+    assert flagged(0.20, 0.179).status == "flagged"  # 2.1 points
+    assert flagged(0.20, 0.181).status == "ok"  # 1.9 points and 9.5% relative
+    assert flagged(0.04, 0.0361).status == "ok"  # under 2 points and 9.75% of the earlier margin
+    assert flagged(0.04, 0.0359).status == "flagged"  # more than 10% of the earlier margin although under 2 points
+    assert flagged(0.20, 0.14).severity == "high" and flagged(0.20, 0.17).severity == "medium"
+
+
+def test_revenue_and_debt_materiality():
+    def chk(growth=None, debt=None):
+        y0 = _year("2023-12-31", total_debt=100, net_margin=0.1, operating_margin=0.2)
+        y1 = _year("2024-12-31", revenue_growth=growth, total_debt=debt if debt is not None else 100, net_margin=0.1, operating_margin=0.2)
+        return _by_id(check_financial_risks(_metrics([y0, y1])))
+    assert chk(growth=-0.029)["revenue_trend"].status == "ok" and "stable" in chk(growth=-0.029)["revenue_trend"].explanation
+    assert chk(growth=-0.03)["revenue_trend"].severity == "medium" and chk(growth=-0.11)["revenue_trend"].severity == "high"
+    assert chk(debt=109)["rising_debt"].status == "ok" and "stable (change of +9.0%" in chk(debt=109)["rising_debt"].explanation
+    assert chk(debt=110)["rising_debt"].severity == "low" and chk(debt=125)["rising_debt"].severity == "medium" and chk(debt=150)["rising_debt"].severity == "high"
+
+
+def test_risk_list_and_disagreement_box_use_one_definition_of_declining_profitability():
+    """For every combination of margins, "Agents disagree" calls profitability declining exactly when the risk list flags a margin."""
+    import itertools
+
+    vals = [0.20, 0.19, 0.18, 0.15, 0.10, 0.04, 0.036, -0.02]
+    for n0, n1, o0, o1 in itertools.product(vals, vals, (0.25, 0.20, 0.10), (0.25, 0.23, 0.18, 0.09)):
+        ys = [_year("2023-12-31", net_margin=n0, operating_margin=o0), _year("2024-12-31", net_margin=n1, operating_margin=o1)]
+        flagged = any(c.status == "flagged" for c in check_financial_risks(_metrics(ys)) if c.id in ("net_margin_trend", "operating_margin_trend"))
+        fund = NS(metrics=NS(years=ys, growth=NS(revenue_trend="stable", revenue_growth_latest=0.0, earnings_trend="stable"), stability_model=None))
+        stance = next(s for s in extract_signals(None, fund, None, None, None) if s.key == "profitability").stance
+        assert (stance == "negative") == flagged, (n0, n1, o0, o1)
+        if stance == "negative":
+            assert "declining" in next(s for s in extract_signals(None, fund, None, None, None) if s.key == "profitability").statement
+    # revenue: a fall the risk list does not flag is not negative in the box either
+    for g in (-0.2, -0.05, -0.03, -0.029, -0.01, 0.0, 0.02, 0.05):
+        y = [_year("2023-12-31", revenue=100, net_margin=0.1, operating_margin=0.2), _year("2024-12-31", revenue_growth=g, net_margin=0.1, operating_margin=0.2)]
+        flagged = _by_id(check_financial_risks(_metrics(y)))["revenue_trend"].status == "flagged"
+        fund = NS(metrics=NS(years=y, growth=NS(revenue_trend="declining", revenue_growth_latest=g, earnings_trend="stable"), stability_model=None))
+        assert (next(s for s in extract_signals(None, fund, None, None, None) if s.key == "revenue_growth").stance == "negative") == flagged, g
 
 
 def test_bank_checks_not_applicable():
@@ -454,7 +497,7 @@ def test_triggers_come_only_from_other_agents():
     f = _fund(margins=(0.15, 0.08), rev="declining")
     f.metrics.stability_model = NS(available=True, label="distress_risk")
     t = build_triggers(None, f, None, 2)
-    assert any("distress" in x for x in t) and any("Net margin fell" in x for x in t) and any("2 point(s)" in x for x in t)
+    assert any("distress" in x for x in t) and any("Net margin fell" in x for x in t) and any("2 points" in x for x in t)
 
 
 # ================= 7. assessment =================
@@ -631,7 +674,7 @@ def test_research_task_has_completed_risk_result_and_report_sections(auth_client
     assert "Scenarios (historical ranges, not forecasts)" in md and "**Calculated" in md and "**Automated interpretation" in md and "**Fact" in md
     limits = md.split("## Data limitations and uncertainty")[1].split("## Sources")[0]
     assert "Risk data" in limits and "Limitation: Past data does not guarantee the future" in limits and "Uncertainty:" in limits
-    assert "The Supervisor Agent (Module 7)" in md and "Risk analysis (Module 6)" not in md
+    assert "## Research process" in md and "The Supervisor Agent (Module 7) is not" not in md and "Risk analysis (Module 6)" not in md
 
     pdf = auth_client.get(f"/api/research/{task['task_id']}/report.pdf")
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
@@ -658,3 +701,13 @@ def test_report_builds_without_risk():
 
     md, _summary, _limits = build_report("ACME", "NASDAQ", "1Y", "Acme", None, None, {"risk_analysis": "x"}, [])
     assert "## Conflicting findings" in md and "## Risk assessment" in md
+
+
+def test_penalty_points_grammar():
+    from app.risk.assessment import build_uncertainty
+    from app.risk.text import plural
+    from app.risk.types import Reliability
+
+    assert plural(1, "penalty point") == "1 penalty point" and plural(2, "penalty point") == "2 penalty points" and plural(0, "penalty point") == "0 penalty points"
+    text = lambda n: build_uncertainty(Reliability(level="Medium", penalty=n, rows=[], reasons=[], level_table=[]), [], [], NS(level="Low", vol_1y=0.1, trading_days=1300))[0]  # noqa: E731
+    assert "(1 penalty point)" in text(1) and "(2 penalty points)" in text(2) and "point(s)" not in text(1)

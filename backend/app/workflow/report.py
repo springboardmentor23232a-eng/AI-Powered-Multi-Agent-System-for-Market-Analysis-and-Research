@@ -10,9 +10,6 @@ from typing import Any
 
 from app.market_data.markets import MARKET_LABELS, PERIOD_LABELS, AnalysisPeriod, Market
 
-PENDING_MODULES = "The Supervisor Agent (Module 7) is not part of this workflow yet."
-
-
 METRIC_NAMES = {
     "pe_ratio": "P/E", "pb_ratio": "P/B", "roe": "ROE", "net_margin": "Net margin",
     "debt_to_equity": "Debt-to-equity", "revenue_growth": "Revenue growth",
@@ -178,6 +175,8 @@ def build_report(
     technical: dict[str, Any] | None = None,
     news: dict[str, Any] | None = None,
     risk: dict[str, Any] | None = None,
+    process: dict[str, Any] | None = None,
+    supervisor_conflicts: list[dict[str, Any]] | None = None,
 ) -> tuple[str, str, str]:
     """Return (markdown, summary, limitations)."""
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
@@ -192,10 +191,15 @@ def build_report(
     ]
     limitations: list[str] = []
 
+    from app.workflow.process_report import process_section
     from app.workflow.risk_report import conflicts_section, risk_section  # local import: risk_report uses this module's formatters
 
+    # --- Research process (Module 7): the request, what was understood, the plan and each step's outcome ---
+    if process is not None:
+        lines += process_section(process)
+
     # --- Conflicting findings (near the top: disagreements are shown, not hidden) ---
-    lines += conflicts_section(risk, failures, limitations)
+    lines += conflicts_section(risk, failures, limitations, supervisor_conflicts or [])
 
     # --- Company overview ---
     if fundamental:
@@ -405,8 +409,6 @@ def build_report(
 
     lines += _news_section(news, failures, limitations, ticker)
     lines += risk_section(risk, failures, limitations)
-
-    limitations.append(PENDING_MODULES)
 
     lines += ["## Data limitations and uncertainty", ""] + [f"- {item}" for item in limitations] + [""]
 

@@ -291,7 +291,7 @@ export default function NewsPanel({ news, detailed = false, limit = 5, className
 
   if (!items.length) {
     return (
-      <Card title="News & sentiment" className={className}>
+      <Card title="News & sentiment" className={className} id="news">
         <p className="text-sm text-beige-300">
           News analysis unavailable: {news.data_gaps?.[0] || 'no recent news was found on Yahoo Finance.'} Nothing has been
           estimated in its place.

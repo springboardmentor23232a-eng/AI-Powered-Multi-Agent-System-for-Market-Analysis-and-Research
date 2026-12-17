@@ -5,6 +5,7 @@ get the debt / liquidity / cash-flow checks because those ratios mean something 
 """
 
 from app.fundamentals.analysis import FundamentalMetrics, YearMetrics
+from app.risk import materiality as mat
 from app.risk.types import RiskCheck
 
 # ---- thresholds (latest fiscal year unless noted) ----
@@ -14,12 +15,12 @@ COVERAGE_HIGH = 1.5  # EBIT / interest below this: profits barely cover interest
 COVERAGE_MEDIUM = 3.0
 CURRENT_RATIO_HIGH = 0.7  # current assets / current liabilities below this is a liquidity warning
 CURRENT_RATIO_MEDIUM = 1.0
-REVENUE_DROP_MEDIUM = 0.0  # revenue growth below this (a fall) is medium ...
-REVENUE_DROP_HIGH = -0.10  # ... a fall of more than 10% is high
-MARGIN_DROP_MEDIUM = 0.02  # a margin down by 2 percentage points year on year is medium ...
-MARGIN_DROP_HIGH = 0.05  # ... 5 points is high
+# Falling revenue / margins and rising debt use the shared materiality thresholds (risk/materiality.py): revenue down at least 3%,
+# a margin down at least 2 points or 10% (relative), debt up at least 10%. Smaller moves are "stable" and not flagged.
+REVENUE_DROP_HIGH = -mat.REVENUE_DROP_HIGH  # a revenue fall of more than 10% is high, otherwise a material fall is medium
+MARGIN_DROP_HIGH = mat.MARGIN_DROP_HIGH_POINTS  # a margin fall of 5 points is high, otherwise a material fall is medium
 FCF_DROP_MEDIUM = 0.25  # positive free cash flow that fell by more than 25% year on year
-DEBT_RISE_MEDIUM = 0.25  # total debt up by 25% year on year
+DEBT_RISE_MEDIUM = 0.25  # total debt up by 25% year on year is medium (10-25% is low, 50% is high)
 DEBT_RISE_HIGH = 0.50
 DISTRESS_PROB_MEDIUM = 0.40  # stability model probability: below its own 0.6 alert threshold but not low
 FINANCIAL_SECTOR_WORDS = ("financial", "bank", "insurance")
@@ -62,18 +63,20 @@ def _prev(years: list[YearMetrics]) -> YearMetrics | None:
 
 
 def _margin_check(id_, name, years, attr) -> RiskCheck:
-    thr = f"fall of {_pct(MARGIN_DROP_MEDIUM)} points year on year = medium, {_pct(MARGIN_DROP_HIGH)} = high; also flagged if it fell every year"
+    thr = (f"fall of at least {_pct(mat.MARGIN_MOVE_POINTS)} points or {_pct(mat.MARGIN_MOVE_RELATIVE)} of the margin year on year = medium, "
+           f"{_pct(MARGIN_DROP_HIGH)} points = high; smaller moves are stable")
     vals = [(y.period_end, getattr(y, attr)) for y in years if getattr(y, attr) is not None]
     if len(vals) < 2:
         return _not_checked(id_, name, thr, "fewer than two years of the margin are available")
     (p0, v0), (p1, v1) = vals[-2], vals[-1]
-    drop = v0 - v1
+    move = mat.margin_move(v0, v1)
     falling_every_year = len(vals) >= 3 and all(vals[i][1] > vals[i + 1][1] for i in range(len(vals) - 1))
-    sev = "high" if drop >= MARGIN_DROP_HIGH else "medium" if (drop >= MARGIN_DROP_MEDIUM or (falling_every_year and drop > 0)) else None
-    text = f"{_pct(v0)} -> {_pct(v1)}" + (f" (fell every year since {vals[0][0][:4]})" if falling_every_year else "")
+    sev = None if move.direction != "falling" else "high" if (v0 - v1) >= MARGIN_DROP_HIGH else "medium"
+    text = f"{_pct(v0)} -> {_pct(v1)}" + (f" (fell every year since {vals[0][0][:4]})" if falling_every_year and sev else "")
     return _graded(id_, name, v1, text, sev, thr,
-                   f"The {name.lower()} fell from {_pct(v0)} to {_pct(v1)}: the company keeps less of each unit of sales as profit.",
-                   f"The {name.lower()} did not fall materially ({_pct(v0)} -> {_pct(v1)}).", f"FY {p0[:4]} -> FY {p1[:4]}")
+                   f"The {name.lower()} fell from {_pct(v0)} to {_pct(v1)} ({move.points_text}): the company keeps less of each unit of sales as profit.",
+                   f"The {name.lower().replace('falling ', '')} is {move.direction} (change of {move.points_text}: {_pct(v0)} -> {_pct(v1)}); not flagged.",
+                   f"FY {p0[:4]} -> FY {p1[:4]}")
 
 
 def check_financial_risks(m: FundamentalMetrics | None) -> list[RiskCheck]:
@@ -82,10 +85,10 @@ def check_financial_risks(m: FundamentalMetrics | None) -> list[RiskCheck]:
              ("interest_coverage", "Low interest coverage", f"below {COVERAGE_MEDIUM:g}x = medium, below {COVERAGE_HIGH:g}x = high"),
              ("current_ratio", "Weak current ratio", f"below {CURRENT_RATIO_MEDIUM:g} = medium, below {CURRENT_RATIO_HIGH:g} = high"),
              ("quick_ratio", "Weak quick ratio", "quick ratio needs inventory, which is not retrieved"),
-             ("revenue_trend", "Falling revenue", f"fall = medium, fall of more than {_pct(-REVENUE_DROP_HIGH)} = high"),
+             ("revenue_trend", "Falling revenue", f"decline of at least {_pct(mat.REVENUE_DROP_MIN)} = medium, decline of more than {_pct(-REVENUE_DROP_HIGH)} = high; smaller moves are stable"),
              ("net_margin_trend", "Falling net margin", ""), ("operating_margin_trend", "Falling operating margin", ""),
              ("free_cash_flow", "Negative or falling free cash flow", f"negative = medium (high if also negative the year before), or down more than {_pct(FCF_DROP_MEDIUM)}"),
-             ("rising_debt", "Rising debt", f"total debt up {_pct(DEBT_RISE_MEDIUM)} = medium, {_pct(DEBT_RISE_HIGH)} = high"),
+             ("rising_debt", "Rising debt", f"total debt up at least {_pct(mat.DEBT_RISE_MIN)} = low, {_pct(DEBT_RISE_MEDIUM)} = medium, {_pct(DEBT_RISE_HIGH)} = high"),
              ("distress_model", "Financial distress model", f"probability at or above the model's alert threshold = high, from {DISTRESS_PROB_MEDIUM:.0%} = medium")]
     if m is None or not m.years:
         return [_not_checked(i, n, t, "no financial statements were retrieved") for i, n, t in names]
@@ -141,10 +144,12 @@ def check_financial_risks(m: FundamentalMetrics | None) -> list[RiskCheck]:
     if g is None:
         out.append(_not_checked("revenue_trend", names[4][1], thr, "revenue for two consecutive years is needed"))
     else:
-        sev = "high" if g < REVENUE_DROP_HIGH else "medium" if g < REVENUE_DROP_MEDIUM else None
+        move = mat.revenue_move(g)
+        sev = None if move != "falling" else "high" if g < REVENUE_DROP_HIGH else "medium"
         pp = prev.period_end[:4] if prev else "previous year"
         out.append(_graded("revenue_trend", names[4][1], g, _pct(g), sev, thr,
-                           f"Revenue fell {_pct(-g)} compared with the year before.", f"Revenue grew {_pct(g)} year on year.",
+                           f"Revenue fell {_pct(-g)} compared with the year before.",
+                           f"Revenue is {move} (change of {g * 100:+.1f}% year on year); not flagged.",
                            f"FY {pp} -> FY {latest.period_end[:4]}"))
     # --- margins
     out.append(_margin_check("net_margin_trend", names[5][1], yrs, "net_margin"))
@@ -173,9 +178,10 @@ def check_financial_risks(m: FundamentalMetrics | None) -> list[RiskCheck]:
         out.append(_not_checked("rising_debt", names[8][1], thr, "total debt for two consecutive years is needed"))
     else:
         rise = latest.total_debt / prev.total_debt - 1
-        sev = "high" if rise >= DEBT_RISE_HIGH else "medium" if rise >= DEBT_RISE_MEDIUM else None
+        sev = ("high" if rise >= DEBT_RISE_HIGH else "medium" if rise >= DEBT_RISE_MEDIUM else "low") if mat.debt_rising(rise) else None
         out.append(_graded("rising_debt", names[8][1], rise, _pct(rise), sev, thr,
-                           f"Total debt rose {_pct(rise)} year on year.", f"Total debt changed {_pct(rise)} year on year.",
+                           f"Total debt rose {_pct(rise)} year on year.",
+                           f"Total debt is stable (change of {rise * 100:+.1f}% year on year); not flagged.",
                            f"FY {prev.period_end[:4]} -> FY {latest.period_end[:4]}"))
     # --- stability model
     thr = names[9][2]

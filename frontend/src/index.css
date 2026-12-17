@@ -36,6 +36,12 @@
 
   /* Public pages (landing + auth): white / lime / black.
      lime is a FILL colour with black text - never use it as text on white. */
+  /* Real orange, used for accents inside the signed-in app (section bars, risk lines, supervisor timeline); lime stays on the landing and sign-in pages */
+  --color-ember-300: #fdba74;
+  --color-ember-400: #fb923c;
+  --color-ember-500: #f97316;
+  --color-ember-600: #ea580c;
+
   --color-lime: #d7f25a;
   --color-lime-hover: #e4f77e;
   --color-jet: #0a0a0a;

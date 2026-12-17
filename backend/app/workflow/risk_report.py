@@ -4,6 +4,7 @@ Uses only constructs the PDF builder understands (headings, bullets, tables, bol
 the PDF drops them. Fact / Calculated / Automated interpretation labels follow the news section.
 """
 
+from app.risk.text import plural
 from app.workflow.report import _num, _pct
 
 LABELS = ("**Labels:** **Fact** = retrieved from the data provider, with its date. **Calculated** = computed by code from "
@@ -25,23 +26,30 @@ def _day(iso: str | None) -> str:
     return iso or "n/a"
 
 
-def conflicts_section(risk: dict | None, failures: dict, limitations: list[str]) -> list[str]:
+def conflicts_section(risk: dict | None, failures: dict, limitations: list[str], supervisor_found: list[dict] | None = None) -> list[str]:
+    """Disagreements between findings, each marked with who found it: the Risk agent or the Supervisor."""
     lines = ["## Conflicting findings", ""]
+    supervisor_found = supervisor_found or []
     if risk is None:
         lines += [f"The cross-check between agents is unavailable: {failures.get('risk_analysis', 'risk analysis did not run')}.", ""]
         limitations.append("The risk analysis could not be completed, so disagreements between agents were not checked.")
-        return lines
-    rep = risk["conflicts"]
-    lines += [f"**Automated interpretation:** {rep['summary']}", ""]
-    for c in rep["conflicts"]:
-        first, second = c["first"], c.get("second")
-        lines.append(f"- **{c['severity'].upper()} - {c['kind'].replace('_', ' ')}.** {first['agent']} ({first['stance']}): {first['statement']}"
-                     + (f" **versus** {second['agent']} ({second['stance']}): {second['statement']}." if second else ".")
-                     + f" Why it matters: {c['why_it_matters']}")
-    if rep["conflicts"]:
+    else:
+        rep = risk["conflicts"]
+        total = len(rep["conflicts"]) + len(supervisor_found)
+        lines += [f"**Automated interpretation:** {total} disagreement(s) or consistency issue(s) found. "
+                  f"{rep['summary']}" if supervisor_found else f"**Automated interpretation:** {rep['summary']}", ""]
+        for c in rep["conflicts"]:
+            first, second = c["first"], c.get("second")
+            lines.append(f"- **{c['severity'].upper()} - {c['kind'].replace('_', ' ')}** (found by: Risk agent). {first['agent']} ({first['stance']}): {first['statement']}"
+                         + (f" **versus** {second['agent']} ({second['stance']}): {second['statement']}." if second else ".")
+                         + f" Why it matters: {c['why_it_matters']}")
+    for c in supervisor_found:
+        lines.append(f"- **{c['severity'].upper()} - {c['kind'].replace('_', ' ')}** (found by: Supervisor). {c['summary']} Why it matters: {c['why_it_matters']}")
+    if (risk and risk["conflicts"]["conflicts"]) or supervisor_found:
         lines.append("")
-    lines += ["**Findings compared** (Fact where the agent quotes retrieved numbers; the positive / negative mapping is an automated interpretation):", ""]
-    lines += [f"- {s['agent']} - {s['stance']}: {s['statement']}" for s in rep["signals"]]
+    if risk is not None:
+        lines += ["**Findings compared** (Fact where the agent quotes retrieved numbers; the positive / negative mapping is an automated interpretation):", ""]
+        lines += [f"- {s['agent']} - {s['stance']}: {s['statement']}" for s in risk["conflicts"]["signals"]]
     return lines + [""]
 
 
@@ -56,7 +64,7 @@ def risk_section(risk: dict | None, failures: dict, limitations: list[str]) -> l
               f"**Automated interpretation - overall risk level: {ov['level']}** ({ov['total_points']} of {ov['max_points']} points). "
               f"Bands: {'; '.join(ov['level_table'])}.", ""]
     lines += _table(["Factor", "Points", "Max", "Reason (calculated)"], [[r["factor"], r["points"], r["max_points"], r["reason"]] for r in ov["rows"]])
-    lines += [f"**Automated interpretation - research reliability: {rel['level']}** ({rel['penalty']} penalty point(s)). "
+    lines += [f"**Automated interpretation - research reliability: {rel['level']}** ({plural(rel['penalty'], 'penalty point')}). "
               f"Bands: {'; '.join(rel['level_table'])}.", ""]
     lines += _table(["Factor", "Penalty", "Max", "Reason"], [[r["factor"], r["points"], r["max_points"], r["reason"]] for r in rel["rows"]])
 

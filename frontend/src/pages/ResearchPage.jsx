@@ -7,6 +7,7 @@ import { StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import NewsPanel from '../components/NewsPanel'
 import RiskPanel from '../components/RiskPanel'
+import SupervisorTimeline from '../components/SupervisorTimeline'
 import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Spinner, StatusBadge } from '../components/ui'
@@ -46,8 +47,29 @@ const METRIC_ROWS = [
   ['Free cash flow', 'free_cash_flow', big],
 ]
 
+// /research/latest (used by the Project coverage page) opens the most recent completed research
+function Latest() {
+  const navigate = useNavigate()
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    Research.list()
+      .then((list) => {
+        const t = list.find((x) => x.status === 'Completed')
+        if (t) navigate(`/research/${t.task_id}${window.location.hash}`, { replace: true })
+        else setMsg('No completed research yet. Start one from the Dashboard ("New research"), then open this link again.')
+      })
+      .catch((e) => setMsg(e.message))
+  }, [navigate])
+  return msg ? <Alert kind="warning">{msg}</Alert> : <Spinner className="mt-16" />
+}
+
 export default function ResearchPage() {
   const { id } = useParams()
+  if (id === 'latest') return <Latest />
+  return <ResearchView id={id} />
+}
+
+function ResearchView({ id }) {
   const navigate = useNavigate()
   const [task, setTask] = useState(null)
   const [error, setError] = useState('')
@@ -64,6 +86,13 @@ export default function ResearchPage() {
     const t = setInterval(load, 2500)
     return () => clearInterval(t)
   }, [task, load])
+
+  // links from the Project coverage page open a section of the report (#risk-drawdown, #supervisor-timeline, ...)
+  useEffect(() => {
+    if (!task || !window.location.hash) return
+    const el = document.getElementById(window.location.hash.slice(1))
+    if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+  }, [task?.task_id, task?.status])
 
   const remove = async () => {
     if (!window.confirm('Delete this research task and its report?')) return
@@ -107,9 +136,14 @@ export default function ResearchPage() {
         <div className="flex flex-wrap items-center gap-2">
           <ViewToggle detailed={detailed} onChange={setDetailed} />
           {task.report && (
-            <Button variant="secondary" onClick={() => Research.downloadReport(task.task_id).catch((e) => setError(e.message))}>
-              Download report
-            </Button>
+            <>
+              <Button variant="secondary" onClick={() => Research.downloadReport(task.task_id).catch((e) => setError(e.message))}>
+                Download PDF
+              </Button>
+              <Button variant="secondary" onClick={() => Research.downloadExcel(task.task_id).catch((e) => setError(e.message))}>
+                Download Excel
+              </Button>
+            </>
           )}
           {!running && (
             <Button variant="danger" onClick={remove}>
@@ -120,10 +154,10 @@ export default function ResearchPage() {
       </div>
 
       <Alert>{error}</Alert>
-      {running && <Progress results={results} />}
+      <div id="supervisor-timeline"><SupervisorTimeline taskId={task.task_id} running={running} detailed={detailed} onChange={load} /></div>
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
-      {t && <TechnicalSection t={t} detailed={detailed} />}
+      <div id="technical" className="scroll-mt-20">{t && <TechnicalSection t={t} detailed={detailed} />}</div>
       {technicalResult?.status === 'failed' && <Alert>Technical analysis failed: {technicalResult.error_message}</Alert>}
       {!t && marketData && (
         <Card title="Price history (validated)">
@@ -131,7 +165,7 @@ export default function ResearchPage() {
         </Card>
       )}
 
-      {f && <FundamentalSummary f={f} />}
+      <div id="fundamental" className="scroll-mt-20">{f && <FundamentalSummary f={f} />}</div>
       {f && detailed && <FundamentalDetails f={f} />}
       {f && !detailed && <FundamentalSimple f={f} />}
       {news && <NewsPanel news={news} detailed={detailed} limit={detailed ? null : 5} />}

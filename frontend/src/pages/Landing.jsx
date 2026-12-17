@@ -229,7 +229,10 @@ const AGENTS = [
   { name: 'Technical Analysis', text: 'RSI, MACD, moving averages and a trend model.', state: 'Active' },
   { name: 'News & Sentiment', text: 'Yahoo Finance headlines and press releases, tagged by event and tone, with links and dates.', state: 'Active' },
   { name: 'Risk', text: 'Volatility, drawdown, scenarios and a check for agents that disagree.', state: 'Active' },
+  { name: 'Supervisor', text: 'Understands your request, plans the steps, assigns them to the agents, validates each result, retries temporary failures and writes the report only when the required analyses are done.', state: 'Active' },
 ]
+
+const FLOW = ['Your request', 'Plan', 'Agents', 'Validate / retry', 'Report']
 
 function HowItWorks() {
   return (
@@ -238,6 +241,14 @@ function HowItWorks() {
         <h2 className="text-3xl font-bold tracking-tight text-jet sm:text-5xl">How it works</h2>
         <p className="mt-3 max-w-xl text-mute">Each agent owns one part of the analysis. Together they write the report.</p>
       </Reveal>
+      <div className="mt-6 flex flex-wrap items-center gap-2 text-sm font-semibold text-jet">
+        {FLOW.map((f, i) => (
+          <span key={f} className="flex items-center gap-2">
+            <span className="rounded-full bg-lime px-4 py-1.5">{f}</span>
+            {i < FLOW.length - 1 && <span className="text-jet/40">→</span>}
+          </span>
+        ))}
+      </div>
       <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {AGENTS.map((a, i) => {
           const soon = a.state === 'Coming soon'
@@ -266,7 +277,7 @@ function HowItWorks() {
 const STATS = [
   { to: 94.3, decimals: 1, suffix: '%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
   { to: 96, decimals: 1, suffix: '%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
-  { to: 231, label: 'Automated tests', text: 'Backend checks run on every change.' },
+  { to: 301, label: 'Automated tests', text: 'Backend checks run on every change.' },
   { to: 100, suffix: '%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
 ]
 

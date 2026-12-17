@@ -24,6 +24,7 @@ export const C = {
   histUp: 'rgba(52, 211, 153, 0.55)',
   histDown: 'rgba(244, 63, 94, 0.55)',
   vol: '#ECFA9E',
+  stock: '#f97316', // "this stock" in the risk charts (real orange; the other lines keep the lime scale)
 }
 
 export function baseLayout(extra = {}) {

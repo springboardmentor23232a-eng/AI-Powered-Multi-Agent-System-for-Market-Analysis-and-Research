@@ -53,6 +53,8 @@ def _industry_name(raw: str) -> str:
 
 class DatasetProvider:
     name = "NIFTY-50 dataset (Kaggle, cleaned)"
+    has_financials = False  # the Supervisor plans fundamental analysis as unavailable for this source
+    has_news = False
 
     def __init__(self, path: str | Path):
         self.path = Path(path)

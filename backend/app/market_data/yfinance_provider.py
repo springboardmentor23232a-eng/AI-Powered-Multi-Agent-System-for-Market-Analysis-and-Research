@@ -163,6 +163,10 @@ class _TTLCache:
         self._data: dict[tuple, tuple[float, Any]] = {}
         self._lock = threading.Lock()
 
+    def drop(self, key: tuple) -> None:
+        with self._lock:
+            self._data.pop(key, None)
+
     def get_or_set(self, key: tuple, fn: Callable[[], T]) -> T:
         now = time.monotonic()
         with self._lock:
@@ -187,10 +191,17 @@ class YFinanceProvider:
         if not query:
             return []
         try:
-            quotes = self._cache.get_or_set(
-                ("search", query.lower()),
-                lambda: yf.Search(query, max_results=20, news_count=0, lists_count=0, raise_errors=True).quotes,
-            )
+            def fetch():
+                for attempt in (1, 2):  # Yahoo sometimes answers a search with nothing when it is busy: ask once more
+                    found = yf.Search(query, max_results=20, news_count=0, lists_count=0, raise_errors=True).quotes
+                    if found or attempt == 2:
+                        return found
+                    time.sleep(0.6)
+
+            key = ("search", query.lower())
+            quotes = self._cache.get_or_set(key, fetch)
+            if not quotes:
+                self._cache.drop(key)  # an empty answer is not remembered, so a later search can succeed
         except Exception as exc:  # network / rate limit
             raise ProviderError(f"Search failed: {exc}") from exc
 

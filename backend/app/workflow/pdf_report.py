@@ -18,7 +18,6 @@ from reportlab.platypus import (
     HRFlowable, KeepTogether, ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle,
 )
 
-from app.workflow.report import PENDING_MODULES
 
 INK = colors.HexColor("#0A0A0A")
 LIME = colors.HexColor("#D7F25A")
@@ -101,8 +100,6 @@ def _prepare(markdown: str) -> list[str]:
     out = []
     in_conditions, met, total = False, 0, 0
     for line in markdown.splitlines():
-        if PENDING_MODULES in line:
-            continue
         # The summary box at the top already carries these paragraphs
         if line.startswith("**Summary.**"):
             continue

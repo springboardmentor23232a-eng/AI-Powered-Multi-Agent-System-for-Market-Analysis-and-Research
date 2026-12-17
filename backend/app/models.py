@@ -119,6 +119,12 @@ class ResearchTask(Base):
     report: Mapped["ResearchReport | None"] = relationship(
         back_populates="task", uselist=False, cascade="all, delete-orphan"
     )
+    request: Mapped["ResearchRequest | None"] = relationship(
+        back_populates="task", uselist=False, cascade="all, delete-orphan"
+    )
+    steps: Mapped[list["TaskStep"]] = relationship(
+        back_populates="task", cascade="all, delete-orphan", order_by="TaskStep.step_id"
+    )
 
 
 class AgentResult(Base):
@@ -164,6 +170,51 @@ class ResearchReport(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
     task: Mapped[ResearchTask] = relationship(back_populates="report")
+
+
+class ResearchRequest(Base):
+    """What the user asked for and how the Supervisor understood and planned it (Module 7)."""
+
+    __tablename__ = "research_requests"
+
+    request_id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("research_tasks.task_id", ondelete="CASCADE"), unique=True, index=True
+    )
+    request_text: Mapped[str | None] = mapped_column(Text)  # None when the structured form was used
+    parsed: Mapped[dict[str, Any]] = mapped_column(JSON)  # ParsedRequest
+    plan: Mapped[dict[str, Any]] = mapped_column(JSON)  # ResearchPlan
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    report_status: Mapped[str | None] = mapped_column(String(16))  # Complete | Partial, set when the report is triggered
+    report_note: Mapped[str | None] = mapped_column(Text)  # e.g. 'Partial - unavailable: news'
+    report_triggered_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    supervisor_conflicts: Mapped[list[Any] | None] = mapped_column(JSON)
+
+    task: Mapped[ResearchTask] = relationship(back_populates="request")
+
+
+class TaskStep(Base):
+    """One planned step of a research task; every status change is written immediately so the UI can poll it."""
+
+    __tablename__ = "task_steps"
+
+    step_id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("research_tasks.task_id", ondelete="CASCADE"), index=True)
+    step: Mapped[str] = mapped_column(String(32))  # market_data | technical | fundamental | news | risk | report
+    agent: Mapped[str] = mapped_column(String(64))
+    required: Mapped[bool] = mapped_column(default=True)
+    status: Mapped[str] = mapped_column(String(24), default="pending")  # pending|running|completed|completed_with_gaps|retrying|failed|unavailable|skipped
+    attempts: Mapped[int] = mapped_column(default=0)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    duration_ms: Mapped[int | None] = mapped_column()
+    error_message: Mapped[str | None] = mapped_column(Text)
+    attempt_log: Mapped[list[Any] | None] = mapped_column(JSON)  # [{n, started, ended, outcome, error_type, error}]
+    validation: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # {status, issues[]}
+    input_summary: Mapped[str | None] = mapped_column(Text)  # set when the step is assigned to its agent
+    output_summary: Mapped[str | None] = mapped_column(Text)
+
+    task: Mapped[ResearchTask] = relationship(back_populates="steps")
 
 
 class SearchHistory(Base):

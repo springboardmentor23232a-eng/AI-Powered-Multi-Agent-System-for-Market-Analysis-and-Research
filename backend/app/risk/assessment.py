@@ -1,6 +1,7 @@
 """Feature 7: overall risk level (transparent points table), research reliability, uncertainty and limitations."""
 
 from app.ml.registry import model_metadata
+from app.risk.text import plural
 from app.risk.types import (Conflict, DataIssue, DrawdownAnalysis, PeerRiskCheck, PointsRow, Reliability, RiskAssessment,
                             RiskCheck, SectorRisk, VolatilityAnalysis)
 
@@ -98,9 +99,9 @@ def assess_reliability(issues: list[DataIssue], conflicts: list[Conflict], agent
 
 
 def build_uncertainty(reliability: Reliability, conflicts: list[Conflict], issues: list[DataIssue], vol: VolatilityAnalysis) -> list[str]:
-    out = [f"Research reliability is {reliability.level.lower()} ({reliability.penalty} penalty point(s)); see the reasons listed with it."]
+    out = [f"Research reliability is {reliability.level.lower()} ({plural(reliability.penalty, 'penalty point')}); see the reasons listed with it."]
     if conflicts:
-        out.append(f"The findings disagree on {len(conflicts)} point(s). The agents were not forced to agree, so the overall reading is less certain than any single finding.")
+        out.append(f"The findings disagree on {plural(len(conflicts), 'point')}. The agents were not forced to agree, so the overall reading is less certain than any single finding.")
     else:
         out.append("No disagreement between findings was detected, but agreement between rule-based readings is not proof that they are right.")
     hi = [i for i in issues if i.severity == "high"]
