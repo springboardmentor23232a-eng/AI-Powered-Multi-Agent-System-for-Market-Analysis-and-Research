@@ -67,6 +67,11 @@ export default function Dashboard({ user, onLogout }) {
   const [riskResult, setRiskResult] = useState(null);
   const [loadingRisk, setLoadingRisk] = useState(false);
   const [showRiskPage, setShowRiskPage] = useState(false);
+  const [supervisorQuery, setSupervisorQuery] = useState("");
+  const [supervisorResult, setSupervisorResult] = useState(null);
+  const [loadingSupervisor, setLoadingSupervisor] = useState(false);
+  const [supervisorProgressPct, setSupervisorProgressPct] = useState(0);
+  const [showSupervisorPage, setShowSupervisorPage] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [runningResearch, setRunningResearch] = useState(false);
@@ -249,7 +254,7 @@ export default function Dashboard({ user, onLogout }) {
           ticker: target,
           market: selectedTask?.market || market,
         });
-setSentimentResult(res.data);
+        setSentimentResult(res.data);
         setShowSentimentPage(true);
         setStatusMsg(`News & Sentiment Analysis completed for ${res.data.yf_symbol} (${res.data.overall_sentiment}).`);
       } catch (err) {
@@ -268,11 +273,15 @@ setSentimentResult(res.data);
       setRiskResult(null);
       setErrorMsg("");
       try {
-        const res = await api.post("/api/workspace/agents/risk", {
-          ticker: target,
-          market: selectedTask?.market || market,
-          analysis_period: period,
-        });
+        const res = await api.post(
+          "/api/workspace/agents/risk",
+          {
+            ticker: target,
+            market: selectedTask?.market || market,
+            analysis_period: period,
+          },
+          { timeout: 25000 }
+        );
         setRiskResult(res.data);
         setShowRiskPage(true);
         setStatusMsg(`Risk Analysis completed for ${res.data.yf_symbol} (${res.data.overall_risk_rating}).`);
@@ -310,6 +319,73 @@ setSentimentResult(res.data);
     }
   };
 
+
+  const downloadSupervisorPdf = async (supData) => {
+    if (!supData) return;
+    try {
+      const res = await api.post(
+        "/api/workspace/agents/supervisor/pdf",
+        {
+          ticker: supData.ticker,
+          market: supData.market,
+          analysis_period: supData.analysis_period,
+          research_query: supData.research_query || "",
+          final_report: supData.final_report || "",
+          conflicts: supData.conflicts || [],
+        },
+        { responseType: "blob" }
+      );
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${supData.ticker}_${supData.market}_${supData.analysis_period}_supervisor_report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Could not download Supervisor PDF report.");
+    }
+  };
+
+  const runSupervisorAgent = async () => {
+    const target = selectedTask?.ticker || searchQuery.trim().toUpperCase();
+    if (!target) {
+      setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
+      return;
+    }
+    setLoadingSupervisor(true);
+    setSupervisorResult(null);
+    setErrorMsg("");
+    // Continue from last loaded percentage if retrying, otherwise start at 10%
+    setSupervisorProgressPct((prev) => (prev > 0 && prev < 100 ? prev : 10));
+    const timer = setInterval(() => {
+      setSupervisorProgressPct((prev) => (prev < 92 ? Math.min(92, prev + 7) : prev));
+    }, 800);
+    try {
+      const res = await api.post(
+        "/api/workspace/agents/supervisor",
+        {
+          ticker: target,
+          market: selectedTask?.market || market,
+          analysis_period: period,
+          research_query: supervisorQuery.trim(),
+        },
+        { timeout: 180000 }
+      );
+      clearInterval(timer);
+      setSupervisorProgressPct(res.data.progress_pct ?? 100);
+      setSupervisorResult(res.data);
+      setShowSupervisorPage(true);
+      setStatusMsg(`Supervisor Agent completed orchestration for ${res.data.ticker} (100%).`);
+    } catch (err) {
+      clearInterval(timer);
+      setErrorMsg(err.response?.data?.detail || "Supervisor orchestration failed.");
+    } finally {
+      setLoadingSupervisor(false);
+    }
+  };
 
   const compareCustomPeer = async (e) => {
     e.preventDefault();
@@ -497,7 +573,8 @@ setSentimentResult(res.data);
                 </div>
               </div>
             </div>
-{/* 2. Separate Profitability Analysis */}
+
+            {/* 2. Separate Profitability Analysis */}
             <div className="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
               <h3 className="text-sm font-semibold text-indigo-300 uppercase tracking-wide">
                 Profitability Analysis
@@ -733,8 +810,7 @@ setSentimentResult(res.data);
                 </div>
               </div>
             </div>
-
-            {/* Historical Price Trend Analysis */}
+{/* Historical Price Trend Analysis */}
             <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
                 Historical Price Trend Analysis
@@ -776,7 +852,7 @@ setSentimentResult(res.data);
             </div>
 
             {/* Moving Averages (SMA & EMA) */}
-<div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
                 Simple Moving Average (SMA) &amp; Exponential Moving Average (EMA)
               </div>
@@ -1436,7 +1512,7 @@ setSentimentResult(res.data);
                     <div className="text-slate-400">{pair.positive_source}</div>
                   </div>
                   <div className="rounded-lg bg-rose-950/30 border border-rose-800/50 p-3 space-y-1">
-<div className="font-semibold text-rose-300">Negative Perspective</div>
+                    <div className="font-semibold text-rose-300">Negative Perspective</div>
                     <a href={pair.negative_link} target="_blank" rel="noreferrer" className="text-white hover:underline block">
                       {pair.negative_headline}
                     </a>
@@ -1543,6 +1619,101 @@ setSentimentResult(res.data);
                   </div>
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
+                <div className="rounded-lg bg-rose-950/30 border border-rose-800/60 p-3">
+                  <div className="text-rose-300 font-semibold">Predicted High Volatility</div>
+                  <div className="text-base font-bold text-rose-400">
+                    {riskResult.volatility_analysis?.predicted_high_volatility_pct ?? "N/A"}%
+                  </div>
+                  <div className="text-slate-400">Stressed / Upper Volatility Regime</div>
+                </div>
+                <div className="rounded-lg bg-amber-950/30 border border-amber-800/60 p-3">
+                  <div className="text-amber-300 font-semibold">Predicted Medium Volatility</div>
+                  <div className="text-base font-bold text-amber-300">
+                    {riskResult.volatility_analysis?.predicted_medium_volatility_pct ?? "N/A"}%
+                  </div>
+                  <div className="text-slate-400">Baseline Volatility Regime</div>
+                </div>
+                <div className="rounded-lg bg-emerald-950/30 border border-emerald-800/60 p-3">
+                  <div className="text-emerald-300 font-semibold">Predicted Low Volatility</div>
+                  <div className="text-base font-bold text-emerald-400">
+                    {riskResult.volatility_analysis?.predicted_low_volatility_pct ?? "N/A"}%
+                  </div>
+                  <div className="text-slate-400">Calm / Lower Volatility Regime</div>
+                </div>
+              </div>
+
+              {riskResult.volatility_analysis?.volatility_chart && (
+                <div className="pt-2">
+                  <div className="text-xs font-medium text-slate-300 mb-1">
+                    Historical Volatility &amp; Predicted High / Medium / Low Volatility Graph
+                  </div>
+                  <Plot
+                    data={[
+                      {
+                        x: riskResult.volatility_analysis.volatility_chart.hist_dates,
+                        y: riskResult.volatility_analysis.volatility_chart.hist_vol,
+                        type: "scatter",
+                        mode: "lines",
+                        name: "Historical Volatility (%)",
+                        line: { color: "#38bdf8", width: 2.2 },
+                      },
+                      {
+                        x: riskResult.volatility_analysis.volatility_chart.pred_dates,
+                        y: riskResult.volatility_analysis.volatility_chart.pred_high,
+                        type: "scatter",
+                        mode: "lines",
+                        name: "Predicted High (%)",
+                        line: { color: "#f43f5e", width: 2.2, dash: "dash" },
+                      },
+                      {
+                        x: riskResult.volatility_analysis.volatility_chart.pred_dates,
+                        y: riskResult.volatility_analysis.volatility_chart.pred_medium,
+                        type: "scatter",
+                        mode: "lines",
+                        name: "Predicted Medium (%)",
+                        line: { color: "#f59e0b", width: 2.2, dash: "dash" },
+                      },
+                      {
+                        x: riskResult.volatility_analysis.volatility_chart.pred_dates,
+                        y: riskResult.volatility_analysis.volatility_chart.pred_low,
+                        type: "scatter",
+                        mode: "lines",
+                        name: "Predicted Low (%)",
+                        line: { color: "#10b981", width: 2.2, dash: "dash" },
+                      },
+                    ]}
+                    layout={{
+                      autosize: true,
+                      height: 250,
+                      paper_bgcolor: "rgba(0,0,0,0)",
+                      plot_bgcolor: "rgba(0,0,0,0)",
+                      font: { color: "#cbd5e1", size: 11 },
+                      margin: { l: 50, r: 20, t: 25, b: 35 },
+                      xaxis: { gridcolor: "#1e293b" },
+                      yaxis: { title: "Volatility (%)", gridcolor: "#1e293b" },
+                      legend: { orientation: "h", y: 1.15 },
+                      shapes: riskResult.volatility_analysis.volatility_chart.split_date
+                        ? [
+                            {
+                              type: "line",
+                              xref: "x",
+                              yref: "paper",
+                              x0: riskResult.volatility_analysis.volatility_chart.split_date,
+                              x1: riskResult.volatility_analysis.volatility_chart.split_date,
+                              y0: 0,
+                              y1: 1,
+                              line: { color: "#ef4444", width: 3 },
+                            },
+                          ]
+                        : [],
+                    }}
+                    useResizeHandler
+                    style={{ width: "100%" }}
+                  />
+                </div>
+              )}
             </div>
 
             {/* Maximum Drawdown Calculation & Chart */}
@@ -1672,7 +1843,7 @@ setSentimentResult(res.data);
             </div>
 
             {/* Missing or Outdated Information + Alternative Scenarios */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
                   Missing or Outdated Information Check
@@ -1717,6 +1888,185 @@ setSentimentResult(res.data);
             </div>
           </section>
         </main>
+      ) : showSupervisorPage && supervisorResult ? (
+        <main className="max-w-7xl mx-auto p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setShowSupervisorPage(false)}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4 py-2 text-sm font-medium text-white"
+            >
+              ← Back to Dashboard
+            </button>
+            <span className="text-xs text-slate-400">
+              LangGraph Orchestration · Completed in {supervisorResult.execution_time_sec}s · Retry Limit: {supervisorResult.max_retries}
+            </span>
+          </div>
+
+          <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
+            <div>
+              <h2 className="text-2xl font-bold text-white">
+                Supervisor Agent — {supervisorResult.ticker} ({supervisorResult.market} · {supervisorResult.analysis_period})
+              </h2>
+              <p className="text-sm text-indigo-300 mt-1">
+                Research Request: {supervisorResult.research_query}
+              </p>
+            </div>
+
+            {/* Execution Plan */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                1. Plan the Required Research Steps
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                {(supervisorResult.plan || []).map((step, idx) => (
+                  <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                    <div className="font-semibold text-white">
+                      Step {step.step}: {step.agent}
+                    </div>
+                    <div className="text-slate-400">{step.objective}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Task Progress, Validation & Retry Handling */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                  2. Track Task Progress &amp; Agent Outputs ({supervisorResult.progress_pct ?? 100}% Loaded)
+                </div>
+                <span className="text-xs font-semibold text-emerald-400">
+                  Loaded: {supervisorResult.progress_pct ?? 100}%
+                </span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-indigo-500 transition-all duration-300"
+                  style={{ width: `${supervisorResult.progress_pct ?? 100}%` }}
+                />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="py-2 pr-3">Specialized Agent</th>
+                      <th className="py-2 pr-3">Attempt</th>
+                      <th className="py-2 pr-3">Loaded %</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3">Validation</th>
+                      <th className="py-2">Supervisor Note</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(supervisorResult.task_progress || []).map((t, idx) => (
+                      <tr key={idx} className="border-b border-slate-900">
+                        <td className="py-2 pr-3 font-semibold text-white">{t.agent}</td>
+                        <td className="py-2 pr-3 text-slate-300">#{t.attempt}</td>
+                        <td className="py-2 pr-3 font-semibold text-indigo-300">{t.progress_pct ?? 100}%</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 font-medium ${
+                              t.status === "Completed"
+                                ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
+                                : t.status === "Retrying"
+                                ? "bg-amber-950 text-amber-300 border border-amber-800"
+                                : "bg-rose-950 text-rose-300 border border-rose-800"
+                            }`}
+                          >
+                            {t.status}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 text-slate-300">{t.validation}</td>
+                        <td className="py-2 text-slate-400">{t.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {(supervisorResult.unavailable_agents || []).length > 0 && (
+                <div className="rounded-lg bg-rose-950/30 border border-rose-800/60 p-3 text-xs text-rose-200">
+                  Unavailable after retry limit: {supervisorResult.unavailable_agents.join(", ")} (Supervisor marked these as unavailable without inventing data).
+                </div>
+              )}
+            </div>
+
+            {/* Agent Outputs Summary */}
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+              <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                3. Specialized Agent Outputs
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                  <div className="font-semibold text-white">
+                    Fundamental Agent — {supervisorResult.agent_summaries?.fundamental?.condition_rating}
+                  </div>
+                  <div className="text-slate-300">{supervisorResult.agent_summaries?.fundamental?.summary}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                  <div className="font-semibold text-white">
+                    Technical Agent — {supervisorResult.agent_summaries?.technical?.overall_trend}
+                  </div>
+                  <div className="text-slate-300">{supervisorResult.agent_summaries?.technical?.summary}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                  <div className="font-semibold text-white">
+                    News &amp; Sentiment Agent — {supervisorResult.agent_summaries?.sentiment?.overall_sentiment}
+                  </div>
+                  <div className="text-slate-300">{supervisorResult.agent_summaries?.sentiment?.summary}</div>
+                </div>
+                <div className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                  <div className="font-semibold text-white">
+                    Risk Agent — {supervisorResult.agent_summaries?.risk?.overall_risk_rating}
+                  </div>
+                  <div className="text-slate-300">{supervisorResult.agent_summaries?.risk?.summary}</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Conflicting Findings (Attached Risk Analysis Agent) */}
+            <div className="rounded-xl bg-slate-950/70 border border-amber-800/50 p-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+                  4. Identify Conflicting Findings (Risk Analysis Agent)
+                </div>
+                <span className="text-[11px] text-amber-200 bg-amber-950/60 border border-amber-800/60 rounded-full px-2.5 py-0.5">
+                  Attached: Risk Analysis Agent
+                </span>
+              </div>
+              {(supervisorResult.conflicts || []).map((c, idx) => (
+                <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-3 text-xs flex flex-wrap justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-white">{c.agents}: </span>
+                    <span className="text-slate-300">{c.detail}</span>
+                  </div>
+                  <span className="rounded-full bg-amber-950 border border-amber-800 px-2.5 py-0.5 text-amber-300">
+                    {c.severity}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Final Report (PDF Download) */}
+            <div className="rounded-xl bg-slate-950 border border-indigo-800/60 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                  5. Final Report Generation (PDF Ready)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadSupervisorPdf(supervisorResult)}
+                  className="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white"
+                >
+                  Download Report (PDF)
+                </button>
+              </div>
+              <pre className="whitespace-pre-wrap text-xs leading-relaxed text-slate-200 font-sans">
+                {supervisorResult.final_report}
+              </pre>
+            </div>
+          </section>
+        </main>
       ) : (
       <>
       {/* Clean Tab Navigation (No Module 1/2/3/4/5 prefixes) */}
@@ -1752,7 +2102,7 @@ setSentimentResult(res.data);
         )}
 
         {/* TAB 1: Search & Market Data (Search + Market/Period Selectors + OHLCV + Profile + Financials) */}
-        {activeTab === "search" && (
+{activeTab === "search" && (
           <div className="space-y-6">
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
               <h2 className="text-lg font-semibold text-white mb-3">Company & Ticker Search</h2>
@@ -1833,7 +2183,7 @@ setSentimentResult(res.data);
                           Market: {item.market} · Exchange: {item.exchange}
                           {item.latest_price ? ` · Last Close: ${item.latest_price} ${item.currency}` : ""}
                         </div>
-</div>
+                      </div>
                       <div className="flex gap-2">
                         <button
                           onClick={() => addToWatchlist(item)}
@@ -2019,7 +2369,8 @@ setSentimentResult(res.data);
                       </div>
                     </div>
                   )}
-{activeSection === "profile" && reportData && (
+
+                  {activeSection === "profile" && reportData && (
                     <div className="space-y-3">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                         <div className="rounded-lg bg-slate-950/70 border border-slate-800 p-2.5">
@@ -2162,6 +2513,49 @@ setSentimentResult(res.data);
               <span className="text-xs text-slate-400">
                 Active Ticker: {selectedTask?.ticker || searchQuery.trim().toUpperCase() || "None selected"}
               </span>
+            </div>
+
+            {/* Supervisor Agent (LangGraph Multi-Agent Orchestrator) */}
+            <div className="rounded-xl bg-indigo-950/30 border border-indigo-700/60 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-semibold text-white">
+                    Supervisor Agent &amp; Multi-Agent Orchestration (LangGraph)
+                  </div>
+                  <div className="text-xs text-slate-300">
+                    Plans research steps, assigns all 4 specialized agents, validates outputs, retries failed steps, detects conflicts, and generates the final report.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={loadingSupervisor}
+                  onClick={runSupervisorAgent}
+                  className="rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white"
+                >
+                  {loadingSupervisor ? "Orchestrating Agents..." : "Run Supervisor Agent"}
+                </button>
+              </div>
+              <input
+                type="text"
+                value={supervisorQuery}
+                onChange={(e) => setSupervisorQuery(e.target.value)}
+                placeholder="Optional research request (e.g., Evaluate RELIANCE growth, news sentiment, and downside risk)"
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white placeholder-slate-400"
+              />
+              {(loadingSupervisor || (supervisorProgressPct > 0 && supervisorProgressPct < 100)) && (
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs text-indigo-300">
+                    <span>{loadingSupervisor ? "Orchestrating specialized agents..." : "Paused / Retry will continue from last loaded percentage"}</span>
+                    <span>{supervisorProgressPct}%</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-500 transition-all duration-300"
+                      style={{ width: `${supervisorProgressPct}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2330,7 +2724,7 @@ setSentimentResult(res.data);
         )}
 
         {/* TAB 4: Buy / Sell & Portfolio */}
-        {activeTab === "trading" && (
+{activeTab === "trading" && (
           <div className="space-y-6">
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
               <h2 className="text-lg font-semibold text-white mb-3">Buy / Sell Stocks ({market})</h2>
@@ -2556,4 +2950,4 @@ setSentimentResult(res.data);
       )}
     </div>
   );
-}                                          
+}                                                    

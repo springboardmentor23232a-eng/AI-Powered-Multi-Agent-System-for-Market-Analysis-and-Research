@@ -5,14 +5,20 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from app.services.fundamental_agent import run_fundamental_analysis
+from app.services.fundamental_agent import (
+    _RESULT_CACHE as _FUND_CACHE,
+    _find_metric,
+    _load_csv_company,
+    _pct_change,
+)
+from app.services.market_data import _get_profile_and_financials
 from app.services.market_data import (
     PERIOD_MAP,
     _resolve_symbol_with_fallback,
     utc_iso_now,
     validate_and_clean_ohlcv,
 )
-from app.services.sentiment_agent import run_sentiment_analysis
+from app.services.sentiment_agent import _SENTIMENT_CACHE, run_sentiment_analysis
 
 _RISK_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _CACHE_TTL_SEC = 600
@@ -99,22 +105,83 @@ def run_risk_analysis(
         "momentum_indicators": {"rsi_14": rsi_fast},
     }
 
-    # Gather Fundamental and Sentiment findings concurrently with strict timeouts so Risk Agent never hangs
+    # Fast Fundamental snapshot (reuses cache or lightweight single-stock lookup; never spawns TensorFlow in a thread)
     fund_res: dict[str, Any] = {}
-    sent_res: dict[str, Any] = {}
+    f_cache_key = f"{clean_ticker}:{mkt}"
+    if f_cache_key in _FUND_CACHE:
+        fund_res = _FUND_CACHE[f_cache_key][1]
+    else:
+        try:
+            csv_df, _, csv_issues = _load_csv_company(clean_ticker)
+            if csv_df is not None and not csv_df.empty:
+                latest_r = csv_df.iloc[-1]
+                prev_r = csv_df.iloc[-2] if len(csv_df) > 1 else None
+                rev_l = float(latest_r["Revenue"])
+                rev_p = float(prev_r["Revenue"]) if prev_r is not None else None
+                ni_l = float(latest_r["Net Income"])
+                ni_p = float(prev_r["Net Income"]) if prev_r is not None else None
+                de_r = round(float(latest_r["Debt/Equity Ratio"]), 2)
+                cr_r = round(float(latest_r["Current Ratio"]), 2)
+                stab = "Strong" if (cr_r >= 1.2 and 0 <= de_r <= 1.5) else ("Moderate" if (cr_r >= 0.9 and 0 <= de_r <= 2.5) else "Elevated Leverage")
+                fund_res = {
+                    "condition_rating": stab,
+                    "revenue_and_earnings": {
+                        "revenue_yoy_growth_pct": _pct_change(rev_l, rev_p),
+                        "net_income_yoy_growth_pct": _pct_change(ni_l, ni_p),
+                    },
+                    "profitability": {"net_profit_margin_pct": round(float(latest_r["Net Profit Margin"]), 2)},
+                    "debt_and_stability": {"debt_to_equity_ratio": de_r, "current_ratio": cr_r, "stability_rating": stab},
+                    "valuation_ratios": {"pe_ratio": None},
+                    "data_quality_issues": csv_issues,
+                    "data_source": "Financial Statements.csv",
+                    "retrieved_at": str(int(latest_r["Year"])),
+                }
+            else:
+                p_info, p_stmts = _get_profile_and_financials(yf_symbol)
+                inc = p_stmts.get("income_statement") or []
+                bal = p_stmts.get("balance_sheet") or []
+                rev_l, rev_p, _ = _find_metric(inc, ["Total Revenue", "TotalRevenue", "Operating Revenue", "Revenue"])
+                ni_l, ni_p, _ = _find_metric(inc, ["Net Income", "NetIncome", "Net Income Common Stockholders"])
+                eq_l, _, _ = _find_metric(bal, ["Stockholders Equity", "StockholdersEquity", "Total Equity", "Common Stock Equity"])
+                debt_l, _, _ = _find_metric(bal, ["Total Debt", "TotalDebt", "Long Term Debt"])
+                ca_l, _, _ = _find_metric(bal, ["Current Assets", "CurrentAssets"])
+                cl_l, _, _ = _find_metric(bal, ["Current Liabilities", "CurrentLiabilities"])
+                de_r = round(debt_l / eq_l, 2) if (debt_l is not None and eq_l and eq_l > 0) else (
+                    round(float(p_info["debtToEquity"]) / 100.0, 2) if p_info.get("debtToEquity") is not None else None
+                )
+                cr_r = round(ca_l / cl_l, 2) if (ca_l is not None and cl_l and cl_l > 0) else (
+                    round(float(p_info["currentRatio"]), 2) if p_info.get("currentRatio") is not None else None
+                )
+                stab = "Strong" if (cr_r is not None and de_r is not None and cr_r >= 1.2 and de_r <= 1.5) else (
+                    "Moderate" if (cr_r is not None and de_r is not None and cr_r >= 0.9 and de_r <= 2.5) else (
+                        "Elevated Leverage" if (cr_r is not None and de_r is not None) else "Moderate"
+                    )
+                )
+                pe_r = round(float(p_info["trailingPE"]), 2) if p_info.get("trailingPE") else None
+                fund_res = {
+                    "condition_rating": stab,
+                    "revenue_and_earnings": {
+                        "revenue_yoy_growth_pct": _pct_change(rev_l, rev_p),
+                        "net_income_yoy_growth_pct": _pct_change(ni_l, ni_p),
+                    },
+                    "profitability": {"net_profit_margin_pct": round((ni_l / rev_l) * 100.0, 2) if (ni_l is not None and rev_l) else None},
+                    "debt_and_stability": {"debt_to_equity_ratio": de_r, "current_ratio": cr_r, "stability_rating": stab},
+                    "valuation_ratios": {"pe_ratio": pe_r},
+                    "data_quality_issues": [],
+                    "data_source": "Yahoo Finance",
+                }
+        except Exception:
+            fund_res = {}
 
-    pool = ThreadPoolExecutor(max_workers=2)
-    f_fut = pool.submit(run_fundamental_analysis, clean_ticker, mkt)
-    s_fut = pool.submit(run_sentiment_analysis, clean_ticker, mkt)
-    try:
-        fund_res = f_fut.result(timeout=18)
-    except Exception:
-        fund_res = {}
-    try:
-        sent_res = s_fut.result(timeout=12)
-    except Exception:
-        sent_res = {}
-    pool.shutdown(wait=False, cancel_futures=True)
+    # Fast Sentiment snapshot (reuses cache or runs directly on main thread)
+    sent_res: dict[str, Any] = {}
+    if f_cache_key in _SENTIMENT_CACHE:
+        sent_res = _SENTIMENT_CACHE[f_cache_key][1]
+    else:
+        try:
+            sent_res = run_sentiment_analysis(clean_ticker, mkt)
+        except Exception:
+            sent_res = {}
 
     if fund_res.get("company_name") and "(" not in str(fund_res.get("company_name")):
         company_name = fund_res["company_name"]
@@ -335,6 +402,30 @@ def run_risk_analysis(
     dd_dates = [idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10] for idx in dd_tail.index]
     dd_vals = [_safe_float(v, 2) for v in dd_tail.tolist()]
 
+    # Historical rolling volatility (left half) + Predicted High / Medium / Low volatility (right half)
+    roll_vol = (returns.rolling(20, min_periods=5).std() * np.sqrt(252) * 100.0).dropna().tail(30)
+    vol_hist_dates = [idx.strftime("%Y-%m-%d") if hasattr(idx, "strftime") else str(idx)[:10] for idx in roll_vol.index]
+    vol_hist_vals = [_safe_float(v, 2) for v in roll_vol.tolist()]
+    n_pred = max(15, len(vol_hist_dates))
+    last_vol_dt = pd.Timestamp(roll_vol.index[-1]).tz_localize(None) if not roll_vol.empty else pd.Timestamp.utcnow().tz_localize(None)
+    last_vol_val = float(vol_hist_vals[-1]) if vol_hist_vals else annual_vol
+    pred_vol_high = round(max(annual_vol * 1.25, downside_vol or annual_vol), 2)
+    pred_vol_med = round(annual_vol, 2)
+    pred_vol_low = round(annual_vol * 0.75, 2)
+    future_vol_idx = pd.bdate_range(start=last_vol_dt + pd.Timedelta(days=1), periods=n_pred)
+    vol_pred_dates = ([vol_hist_dates[-1]] if vol_hist_dates else [last_vol_dt.strftime("%Y-%m-%d")]) + [
+        d.strftime("%Y-%m-%d") for d in future_vol_idx
+    ]
+    vol_pred_high = [last_vol_val] + [
+        round(last_vol_val + (pred_vol_high - last_vol_val) * (i / float(n_pred)), 2) for i in range(1, n_pred + 1)
+    ]
+    vol_pred_med = [last_vol_val] + [
+        round(last_vol_val + (pred_vol_med - last_vol_val) * (i / float(n_pred)), 2) for i in range(1, n_pred + 1)
+    ]
+    vol_pred_low = [last_vol_val] + [
+        round(last_vol_val + (pred_vol_low - last_vol_val) * (i / float(n_pred)), 2) for i in range(1, n_pred + 1)
+    ]
+
     summary_text = (
         f"Risk Analysis for {company_name} ({yf_symbol}) indicates an overall {overall_risk} profile over the {period_key} window. "
         f"Annualized historical volatility is {annual_vol:.2f}% ({vol_regime}) with a maximum drawdown of {max_dd_pct:.2f}% "
@@ -357,6 +448,18 @@ def run_risk_analysis(
             "downside_volatility_pct": downside_vol,
             "daily_var_95_pct": var_95,
             "volatility_regime": vol_regime,
+            "predicted_high_volatility_pct": pred_vol_high,
+            "predicted_medium_volatility_pct": pred_vol_med,
+            "predicted_low_volatility_pct": pred_vol_low,
+            "volatility_chart": {
+                "hist_dates": vol_hist_dates,
+                "hist_vol": vol_hist_vals,
+                "split_date": vol_hist_dates[-1] if vol_hist_dates else "",
+                "pred_dates": vol_pred_dates,
+                "pred_high": vol_pred_high,
+                "pred_medium": vol_pred_med,
+                "pred_low": vol_pred_low,
+            },
         },
         "drawdown_analysis": {
             "max_drawdown_pct": max_dd_pct,

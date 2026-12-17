@@ -35,7 +35,9 @@ from app.services.market_data import (
 from app.services.fundamental_agent import run_fundamental_analysis
 from app.services.technical_agent import run_technical_analysis
 from app.services.sentiment_agent import run_sentiment_analysis
+from pydantic import BaseModel
 from app.services.risk_agent import run_risk_analysis
+from app.services.supervisor_agent import run_supervisor_orchestration
 from app.services.research_graph import run_stock_research
 
 router = APIRouter(prefix="/api/workspace", tags=["Research Workspace"])
@@ -486,6 +488,111 @@ def run_risk_agent_endpoint(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 
 
+class SupervisorRequest(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    analysis_period: str = "1Y"
+    research_query: str = ""
+
+
+@router.post("/agents/supervisor")
+def run_supervisor_agent_endpoint(
+    payload: SupervisorRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        saved = db.query(SavedStock).filter(SavedStock.user_id == current_user.user_id).all()
+        watchlist_items = [(w.ticker, w.market) for w in saved]
+        return run_supervisor_orchestration(
+            ticker=payload.ticker,
+            market=payload.market or "NSE",
+            analysis_period=payload.analysis_period or "1Y",
+            research_query=payload.research_query or "",
+            watchlist_items=watchlist_items,
+            max_retries=2,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+class SupervisorPdfRequest(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    analysis_period: str = "1Y"
+    research_query: str = ""
+    final_report: str = ""
+    conflicts: list[dict] = []
+
+
+def _wrap_long_tokens(text: str, max_len: int = 65) -> str:
+    parts = []
+    for word in (text or "").split(" "):
+        if len(word) > max_len:
+            parts.extend(word[i : i + max_len] for i in range(0, len(word), max_len))
+        else:
+            parts.append(word)
+    return " ".join(parts)
+
+
+@router.post("/agents/supervisor/pdf")
+def download_supervisor_report_pdf(
+    payload: SupervisorPdfRequest,
+    current_user: User = Depends(get_current_user),
+):
+    import importlib
+    FPDF = importlib.import_module("fpdf").FPDF
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(0, 8, _wrap_long_tokens(_safe_ascii(f"{payload.ticker} ({payload.market}) - Supervisor Research Report")))
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(0, 6, _wrap_long_tokens(_safe_ascii(f"Period: {payload.analysis_period} | Research Request: {payload.research_query or 'Comprehensive multi-agent equity research'}")))
+    pdf.ln(4)
+
+    if payload.conflicts:
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_x(pdf.l_margin)
+        pdf.cell(0, 8, "Conflicting Findings (Risk Analysis Agent)", ln=True)
+        pdf.set_font("Helvetica", "", 10)
+        for c in payload.conflicts:
+            line = f"- {c.get('agents', 'Conflict')} [{c.get('severity', 'Info')}]: {c.get('detail', '')}"
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(0, 5.5, _wrap_long_tokens(_safe_ascii(line)))
+        pdf.ln(3)
+
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_x(pdf.l_margin)
+    pdf.cell(0, 8, "Final Orchestrated Research Report", ln=True)
+    pdf.set_font("Helvetica", "", 10)
+    for para in (payload.final_report or "No report content.").splitlines():
+        if para.strip():
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(0, 5.5, _wrap_long_tokens(_safe_ascii(para.strip())))
+            pdf.ln(1.5)
+
+    try:
+        raw_out = pdf.output()
+    except TypeError:
+        raw_out = pdf.output(dest="S")
+    if isinstance(raw_out, str):
+        pdf_bytes = raw_out.encode("latin-1", "replace")
+    else:
+        pdf_bytes = bytes(raw_out)
+
+    filename = f"{payload.ticker}_{payload.market}_{payload.analysis_period}_supervisor_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 
 def _safe_ascii(text: str) -> str:
     return (
@@ -505,7 +612,8 @@ def download_research_pdf(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    from fpdf import FPDF
+    import importlib
+    FPDF = importlib.import_module("fpdf").FPDF
 
     task = (
         db.query(ResearchTask)
