@@ -167,8 +167,10 @@ def retry_step(task_id: int, step: str, background: BackgroundTasks, user: User 
     if task is None:
         raise HTTPException(status_code=404, detail="Research task not found")
     row = next((r for r in task.steps if r.step == step), None)
-    if row is None or step not in AGENTS:
+    if row is None or step == "report":
         raise HTTPException(status_code=404, detail="Unknown step")
+    if row.status == "not_needed":
+        raise HTTPException(status_code=409, detail="This step was not needed for this request, so there is nothing to retry")
     if task.status in (TaskStatus.PENDING, TaskStatus.PROCESSING):
         raise HTTPException(status_code=409, detail="Task is still running")
     if step == "market_data":

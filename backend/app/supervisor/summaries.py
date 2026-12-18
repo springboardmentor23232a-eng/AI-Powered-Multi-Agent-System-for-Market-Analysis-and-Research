@@ -48,3 +48,9 @@ def risk(out) -> str:
 
 def report(sections: int) -> str:
     return f"Report built with {sections} sections"
+
+
+def comparison(out) -> str:
+    ok = [c.ticker for c in out.companies if c.status == "ok"]
+    gone = [c.ticker for c in out.companies if c.status != "ok"]
+    return f"Compared {', '.join(ok)}" + (f"; unavailable: {', '.join(gone)}" if gone else "") + f" on {len(out.rows)} measures"

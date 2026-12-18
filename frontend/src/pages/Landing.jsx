@@ -228,7 +228,7 @@ const AGENTS = [
   { name: 'Fundamental Analysis', text: 'Financial ratios plus a bankruptcy-risk model.', state: 'Active', highlight: true },
   { name: 'Technical Analysis', text: 'RSI, MACD, moving averages and a trend model.', state: 'Active' },
   { name: 'News & Sentiment', text: 'Yahoo Finance headlines and press releases, tagged by event and tone, with links and dates.', state: 'Active' },
-  { name: 'Risk', text: 'Volatility, drawdown, scenarios and a check for agents that disagree.', state: 'Active' },
+  { name: 'Risk', text: 'Volatility, drawdown, scenarios and a check for agents that disagree.', state: 'Active', highlight: true },
   { name: 'Supervisor', text: 'Understands your request, plans the steps, assigns them to the agents, validates each result, retries temporary failures and writes the report only when the required analyses are done.', state: 'Active' },
 ]
 
@@ -277,7 +277,7 @@ function HowItWorks() {
 const STATS = [
   { to: 94.3, decimals: 1, suffix: '%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
   { to: 96, decimals: 1, suffix: '%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
-  { to: 301, label: 'Automated tests', text: 'Backend checks run on every change.' },
+  { to: 333, label: 'Automated tests', text: 'Backend checks run on every change.' },
   { to: 100, suffix: '%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
 ]
 

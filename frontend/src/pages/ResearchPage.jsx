@@ -5,6 +5,7 @@ import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
 import { StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
+import ComparisonPanel from '../components/ComparisonPanel'
 import NewsPanel from '../components/NewsPanel'
 import RiskPanel from '../components/RiskPanel'
 import SupervisorTimeline from '../components/SupervisorTimeline'
@@ -47,25 +48,8 @@ const METRIC_ROWS = [
   ['Free cash flow', 'free_cash_flow', big],
 ]
 
-// /research/latest (used by the Project coverage page) opens the most recent completed research
-function Latest() {
-  const navigate = useNavigate()
-  const [msg, setMsg] = useState('')
-  useEffect(() => {
-    Research.list()
-      .then((list) => {
-        const t = list.find((x) => x.status === 'Completed')
-        if (t) navigate(`/research/${t.task_id}${window.location.hash}`, { replace: true })
-        else setMsg('No completed research yet. Start one from the Dashboard ("New research"), then open this link again.')
-      })
-      .catch((e) => setMsg(e.message))
-  }, [navigate])
-  return msg ? <Alert kind="warning">{msg}</Alert> : <Spinner className="mt-16" />
-}
-
 export default function ResearchPage() {
   const { id } = useParams()
-  if (id === 'latest') return <Latest />
   return <ResearchView id={id} />
 }
 
@@ -76,6 +60,7 @@ function ResearchView({ id }) {
   const [detailed, setDetailed] = useDetailed()
 
   const load = useCallback(() => Research.get(id).then(setTask).catch((e) => setError(e.message)), [id])
+  const [plan, setPlan] = useState(null) // the routing: scope, and each step's role (requested | supporting | not_needed | always)
 
   useEffect(() => {
     load()
@@ -87,7 +72,11 @@ function ResearchView({ id }) {
     return () => clearInterval(t)
   }, [task, load])
 
-  // links from the Project coverage page open a section of the report (#risk-drawdown, #supervisor-timeline, ...)
+  useEffect(() => {
+    Research.steps(id).then(setPlan).catch(() => {})
+  }, [id, task?.status])
+
+  // links with a #section anchor open a section of the report (#risk-drawdown, #supervisor-timeline, ...)
   useEffect(() => {
     if (!task || !window.location.hash) return
     const el = document.getElementById(window.location.hash.slice(1))
@@ -118,6 +107,49 @@ function ResearchView({ id }) {
   const riskResult = results.risk_analysis
   const risk = riskResult?.output_json
   const running = ['Pending', 'Processing'].includes(task.status)
+  const comparisonResult = results.comparison_agent
+  const cmp = comparisonResult?.output_json
+  const comparing = plan?.mode === 'comparison' || !!cmp
+  const roleOf = Object.fromEntries((plan?.steps || []).map((s) => [s.step, s.role]))
+  const supporting = (step) => roleOf[step] === 'supporting'
+  const notRequested = comparing ? [] : ['technical', 'fundamental', 'news', 'risk'].filter((k) => roleOf[k] === 'not_needed')
+  const title = comparing && plan?.companies?.length > 1 ? plan.companies.map((c) => c.ticker).join(' vs ') : task.ticker
+
+  const technicalBlock = (
+    <>
+      <div id="technical" className="scroll-mt-20">{t && <TechnicalSection t={t} detailed={detailed} />}</div>
+      {technicalResult?.status === 'failed' && <Alert>Technical analysis failed: {technicalResult.error_message}</Alert>}
+    </>
+  )
+  const fundamentalBlock = (
+    <>
+      <div id="fundamental" className="scroll-mt-20">{f && <FundamentalSummary f={f} />}</div>
+      {f && detailed && <FundamentalDetails f={f} />}
+      {f && !detailed && <FundamentalSimple f={f} />}
+      {fundamentalResult?.status === 'failed' && <Alert>Fundamental analysis failed: {fundamentalResult.error_message}</Alert>}
+    </>
+  )
+  const newsBlock = (
+    <>
+      {news && <NewsPanel news={news} detailed={detailed} limit={detailed ? null : 5} />}
+      {newsResult?.status === 'failed' && (
+        <Card title="News & sentiment">
+          <p className="text-sm text-beige-300">News analysis unavailable: {newsResult.error_message}. No news was used in this report.</p>
+        </Card>
+      )}
+    </>
+  )
+  const riskBlock = (
+    <>
+      {risk && <RiskPanel risk={risk} detailed={detailed} />}
+      {riskResult?.status === 'failed' && (
+        <Card title="Risk analysis">
+          <p className="text-sm text-beige-300">Risk analysis unavailable: {riskResult.error_message}. The disagreement check between agents was not run for this report.</p>
+        </Card>
+      )}
+    </>
+  )
+  const supportingShown = [['technical', technicalResult], ['fundamental', fundamentalResult], ['news', newsResult]].some(([k, r]) => supporting(k) && r)
 
   return (
     <div className="space-y-6">
@@ -127,10 +159,11 @@ function ResearchView({ id }) {
             ← Dashboard
           </Link>
           <h1 className="mt-1 text-2xl font-semibold text-beige-50">
-            {task.ticker} {task.company_name && <span className="font-normal text-beige-400">· {task.company_name}</span>}
+            {title} {!comparing && task.company_name && <span className="font-normal text-beige-400">· {task.company_name}</span>}
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-beige-400">
             <StatusBadge status={task.status} /> {task.market} · {task.requested_period} · started {dateTime(task.created_at)}
+            {plan?.scope && <span className="rounded-full border border-orange-500/60 px-2.5 py-0.5 text-xs font-semibold text-orange-400">{plan.scope}</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -157,37 +190,47 @@ function ResearchView({ id }) {
       <div id="supervisor-timeline"><SupervisorTimeline taskId={task.task_id} running={running} detailed={detailed} onChange={load} /></div>
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
-      <div id="technical" className="scroll-mt-20">{t && <TechnicalSection t={t} detailed={detailed} />}</div>
-      {technicalResult?.status === 'failed' && <Alert>Technical analysis failed: {technicalResult.error_message}</Alert>}
-      {!t && marketData && (
+      {cmp && (
+        <div id="comparison" className="scroll-mt-20">
+          <ComparisonPanel cmp={cmp} detailed={detailed} />
+        </div>
+      )}
+      {comparisonResult?.status === 'failed' && <Alert>Comparison unavailable: {comparisonResult.error_message}</Alert>}
+      {notRequested.length > 0 && <p className="text-xs text-beige-500">Not requested: {notRequested.join(', ')}.</p>}
+
+      {!comparing && !supporting('technical') && technicalBlock}
+      {!comparing && !(t && !supporting('technical')) && marketData && (
         <Card title="Price history (validated)">
           <PriceChart bars={marketData.bars} currency={marketData.currency} />
         </Card>
       )}
-
-      <div id="fundamental" className="scroll-mt-20">{f && <FundamentalSummary f={f} />}</div>
-      {f && detailed && <FundamentalDetails f={f} />}
-      {f && !detailed && <FundamentalSimple f={f} />}
-      {news && <NewsPanel news={news} detailed={detailed} limit={detailed ? null : 5} />}
-      {newsResult?.status === 'failed' && (
-        <Card title="News & sentiment">
-          <p className="text-sm text-beige-300">News analysis unavailable: {newsResult.error_message}. No news was used in this report.</p>
-        </Card>
-      )}
-      {risk && <RiskPanel risk={risk} detailed={detailed} />}
-      {riskResult?.status === 'failed' && (
-        <Card title="Risk analysis">
-          <p className="text-sm text-beige-300">Risk analysis unavailable: {riskResult.error_message}. The disagreement check between agents was not run for this report.</p>
-        </Card>
+      {!comparing && !supporting('fundamental') && fundamentalBlock}
+      {!comparing && !supporting('news') && newsBlock}
+      {!comparing && riskBlock}
+      {supportingShown && (
+        <details id="supporting" className="group rounded-xl border border-ink-700 bg-ink-900/90 shadow-lg shadow-black/40">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-beige-400">
+            <span className="h-3 w-1 rounded-full bg-orange-500" />
+            Supporting analyses (used by risk)
+            <span className="ml-auto text-[11px] font-normal normal-case tracking-normal text-beige-500 group-open:hidden">click to open</span>
+          </summary>
+          <div className="space-y-6 border-t border-ink-800 p-5">
+            <p className="text-sm text-beige-400">
+              These ran because the risk analysis evaluates the combined findings of the other agents. You did not ask for them, so they are collapsed.
+            </p>
+            {supporting('technical') && technicalBlock}
+            {supporting('fundamental') && fundamentalBlock}
+            {supporting('news') && newsBlock}
+          </div>
+        </details>
       )}
       {!detailed && (t || f) && (
         <Card title="New to these terms?">
           <Glossary keys={['trend', 'rsi', 'macd', 'pe', 'roe', 'debt', 'stability', 'volatility', 'drawdown', 'var', 'beta']} />
         </Card>
       )}
-      {fundamentalResult?.status === 'failed' && <Alert>Fundamental analysis failed: {fundamentalResult.error_message}</Alert>}
 
-      {marketData && (
+      {marketData && !comparing && (
         <Card title="Price data quality">
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-beige-300">
             <span>
@@ -240,7 +283,7 @@ function ResearchView({ id }) {
         </Card>
       )}
 
-      {task.status === 'Completed' && (
+      {task.status === 'Completed' && !comparing && (
         <SimilarCompanies ticker={task.ticker} market={task.market} period={task.requested_period} />
       )}
     </div>

@@ -17,8 +17,8 @@ LangGraph and scikit-learn.
 | **5. News & Sentiment Agent** | Yahoo Finance news and **official press releases** (no API key; company-name search fallback when a ticker has little news): relevance filter and de-duplication, **positive / negative / neutral** sentiment with negation handling, event tags (earnings, acquisition, regulatory, dividend, management, deal, guidance), key figures (money, %, EPS, quarters), per-event summaries with a fixed *why it may matter to investors* line and source links, announcement analysis, **unconfirmed-language flags and conflicting-report detection**. Every item keeps its link and date; no news means "unavailable", never invented items. The report labels each part as Fact / Calculated / Automated interpretation. New **Data sources** page lists every stored source | Notebook 4: news sentiment, TF-IDF + Linear SVM, **78.2%** test accuracy (lexicon fallback: 70.5%) |
 | **6. Risk Analysis Agent** | Rule-based (no LLM, Yahoo Finance only): **historical volatility** (20 / 60 / 252 days, downside deviation, 1-day VaR 95%, beta and "x times as volatile" vs NIFTY 50 or S&P 500), **maximum drawdown** with peak, trough and recovery dates plus the top 3 drawdowns, **financial risk checks** (debt, interest cover, liquidity, margins, free cash flow, rising debt, stability model) and **sector risks** (labelled background knowledge) with peer-relative checks, **conflict detection** between the technical, fundamental and news findings (it highlights the disagreement instead of ignoring it), **missing or outdated data** checks, **scenarios** (bull / base / bear ranges and stress tests from the stock's own history: *historical ranges, not forecasts*) and an **overall risk level and research reliability** from a transparent points table, with the uncertainty and limitations spelled out. Shown on the research page, the stock page, the report and the PDF | Notebook 5 validates the calculations against independent pandas / numpy (largest difference 4e-15) and backtests the scenario ranges (80.3% inside the 10-90% band, ideal 80%) and VaR (5.46% of days beyond VaR 95%, ideal 5%) |
 | Dashboard | "Welcome to StockIT", agent overview, black / orange / beige theme, simple vs detailed view | - |
-| **7. Supervisor Agent (all 9 features)** | LangGraph, rule-based, no LLM: **understands** a free-text request ("Analyse Infosys vs TCS, focus on risk, last 1 year"; ambiguous companies return choices, never guessed), **plans** the steps with dependencies and required / optional, **assigns** each step to its specialised agent, **tracks** every status and attempt in the database, **validates** every agent result (schema, required fields, finite numbers, dates, source links, same price date), **classifies failures** (temporary / permanent / incomplete), **retries** temporary failures within `MAX_STEP_RETRIES` with back-off, **identifies conflicting findings** (the Risk agent's plus the Supervisor's own checks), and **triggers the report only when the required analyses are finished**, labelled *Complete* or *Partial - unavailable: ...* (a missing section is never filled with invented content). Shown as a timeline of one track per agent (F finished, F* with gaps, N not available, E failed attempt, T retry), a manual **Retry** button, and a "Research process" section in the report and PDF | - |
-| **Excel export and Project coverage** | `GET /api/research/{id}/report.xlsx` (11 sheets: summary, process, prices, technical, fundamentals, news, risk, scenarios, conflicts, data issues, sources; real numbers and dates), and a **Project coverage** page mapping every feature of Modules 1-7 to where it is in the app and the test or notebook that checks it. Notebooks 03, 04 and 05 also save their result tables to `data/processed/*.xlsx` | - |
+| **7. Supervisor Agent (all 9 features)** | LangGraph, rule-based, no LLM: **understands** a free-text request ("Analyse Infosys vs TCS, focus on risk, last 1 year"; ambiguous companies return choices, never guessed), **plans** the steps with dependencies and **routes** the request to the agents it needs (focus, supporting steps for risk, comparison of up to 4 companies; steps that are not needed are shown as "Not needed for this request" and never run), **assigns** each step to its specialised agent, **tracks** every status and attempt in the database, **validates** every agent result (schema, required fields, finite numbers, dates, source links, same price date), **classifies failures** (temporary / permanent / incomplete), **retries** temporary failures within `MAX_STEP_RETRIES` with back-off, **identifies conflicting findings** (the Risk agent's plus the Supervisor's own checks), and **triggers the report only when the required analyses are finished**, labelled *Complete* or *Partial - unavailable: ...* (a missing section is never filled with invented content). Shown as a timeline of one track per agent (F finished, F* with gaps, N not available, E failed attempt, T retry), a manual **Retry** button, and a "Research process" section in the report and PDF | - |
+| **Excel export** | `GET /api/research/{id}/report.xlsx` (11 sheets: summary, process, prices, technical, fundamentals, news, risk, scenarios, conflicts, data issues, sources; real numbers and dates), and a **Project coverage** page mapping every feature of Modules 1-7 to where it is in the app and the test or notebook that checks it. Notebooks 03, 04 and 05 also save their result tables to `data/processed/*.xlsx` | - |
 | 8-10 | Deployment | coming |
 
 
@@ -38,7 +38,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 301 tests
+cd backend && pytest                                   # 333 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -92,7 +92,7 @@ backend/app/
   supervisor/     request parser, planner, agent registry, validation, error classes, conflicts, step store, LangGraph supervisor (Module 7)
   risk/           volatility, drawdown, financial and sector risk, conflicts, data quality, scenarios, assessment (Module 6)
   workflow/       research task runner and Markdown report
-backend/tests/    301 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
+backend/tests/    333 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
@@ -107,6 +107,35 @@ understand_request -> plan -> dispatch -> run_step -> validate --ok-------------
                                  |                        '--market data failed--> abort_task -> finalize (task failed, no report)
                                  '-- queue empty --> collect_conflicts -> report_gate -> generate_report -> finalize
 ```
+
+### Routing: the plan depends on the request
+
+The Supervisor does not run every agent for every request. `supervisor/planner.py` routes the request to the agents it needs
+(`market_data` and `report` are always part of the plan). A step that is not needed stays in the plan and the timeline as
+**"Not needed for this request"** (dimmed, with the reason), is never run, and has no section in the report, PDF or Excel
+(the report says `Not requested: technical, news.`). Every step that runs has a role: `always`, `requested` or `supporting`.
+
+| Request | Steps that run |
+|---|---|
+| "Analyse TCS" (no focus) | market data, technical, fundamental, news, risk, report |
+| "TCS technical" / "fundamental" / "news" | market data, that analysis, report |
+| "TCS technical and news" | the union of the above |
+| "TCS risk" | market data, **technical, fundamental, news as supporting steps**, risk, report |
+| "TCS vs INFY", "compare TCS with INFY" | market data per company (up to 4 companies), **comparison**, report |
+| "TCS vs INFY focus on risk" | as above; the comparison also runs the risk agent per company and the table leads with risk measures |
+
+Why risk pulls in the other agents: the Risk agent (Module 6) does not only measure volatility and drawdown, it evaluates the
+*combined findings* of the technical, fundamental and news agents (disagreements between them, missing or outdated inputs,
+research reliability). Without them it would have nothing to cross-check, so they run as **supporting** steps. In the report they are
+collapsed under "Supporting analyses (used by risk)" as headline results, and the report is *Complete* only when the requested and
+the supporting steps finished.
+
+The **comparison agent** (`agents/comparison_agent.py`) reuses the Module 4 multi-stock snapshot (`technicals/comparison.compare_stocks`),
+the Module 6 volatility and drawdown functions and the Module 5 fundamental metrics to build a side-by-side table from real outputs
+only: price change, 20-day trend, RSI and MACD, technical signal, volatility vs the index, maximum drawdown, ROE, net margin,
+debt-to-equity, revenue growth and P/E, plus plain notes such as "TCS was less volatile than Infosys (18% vs 24% a year)". There is no
+winner and no advice. A company whose data fails is shown as unavailable and the others are still compared. The report header carries
+the scope: "Full analysis", "Focus: risk" or "Comparison: TCS vs INFY".
 
 - **validate** (`supervisor/validation.py`): valid / valid_with_gaps / invalid. Invalid counts as a failed attempt, gaps finish the step as *completed with gaps*.
 - **errors** (`supervisor/errors.py`): timeouts, connection errors and rate limits are *transient* (retried); ticker not found or a source without news is *permanent* (no retry, step is *not available*).

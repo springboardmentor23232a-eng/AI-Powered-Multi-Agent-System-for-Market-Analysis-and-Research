@@ -3,7 +3,7 @@ export function Card({ title, actions, children, className = '', id }) {
     <section id={id} className={`rounded-xl border border-ink-700 bg-ink-900/90 shadow-lg shadow-black/40 ${className}`}>
       {(title || actions) && (
         <header className="flex items-center justify-between gap-3 border-b border-ink-800 px-5 py-3">
-          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-beige-400"><span className="h-3 w-1 rounded-full bg-ember-500" />{title}</h2>
+          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-beige-400"><span className="h-3 w-1 rounded-full bg-orange-500" />{title}</h2>
           {actions}
         </header>
       )}

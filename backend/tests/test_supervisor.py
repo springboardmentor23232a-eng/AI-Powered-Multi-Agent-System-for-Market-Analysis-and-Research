@@ -120,10 +120,13 @@ def test_full_analysis_makes_everything_required():
     assert all(s.required for s in plan_for().steps)
 
 
-def test_focus_decides_required_vs_optional():
+def test_focus_decides_which_steps_run():
     by = {s.step: s for s in plan_for("ACME focus on risk").steps}
-    assert by["risk"].required and by["market_data"].required and by["report"].required
-    assert not by["news"].required and not by["technical"].required
+    assert by["risk"].role == "requested" and by["market_data"].role == "always" and by["report"].role == "always"
+    # the risk analysis reads the other agents' findings, so they run as supporting steps (still required for a Complete report)
+    assert all(by[k].role == "supporting" and by[k].required for k in ("technical", "fundamental", "news"))
+    by = {s.step: s for s in plan_for("ACME technical").steps}
+    assert by["technical"].role == "requested" and all(by[k].role == "not_needed" and not by[k].required for k in ("fundamental", "news", "risk"))
 
 
 def test_dataset_provider_plans_unavailable_steps():
@@ -142,7 +145,7 @@ def test_dataset_provider_plans_unavailable_steps():
 def test_registry_has_the_right_agents():
     assert {s: a.agent for s, a in AGENTS.items()} == {
         "market_data": "market_data", "technical": "technical_analysis", "fundamental": "fundamental_analysis",
-        "news": "news_analysis", "risk": "risk_analysis"}
+        "news": "news_analysis", "risk": "risk_analysis", "comparison": "comparison_agent"}
 
 
 def test_inputs_are_built_from_the_plan():
@@ -239,7 +242,9 @@ def test_parse_endpoint_previews_without_running(auth_client, provider):
     assert r.status_code == 200
     body = r.json()
     assert body["outcome"]["status"] == "ok" and body["outcome"]["parsed"]["period"] == "6M"
-    assert [s["step"] for s in body["plan"]["steps"]] == STEP_ORDER
+    # "ACME vs PEER1" is a comparison: market data per company, then the comparison step
+    assert [s["step"] for s in body["plan"]["steps"]] == ["market_data", "market_data:PEER1", "technical", "fundamental", "news", "risk", "comparison", "report"]
+    assert body["plan"]["scope"] == "Comparison: ACME vs PEER1 (focus: risk)"
     assert auth_client.get("/api/research").json() == []
     assert not [c for c in provider.calls if c[0] in ("prices", "financials", "news")]
 
@@ -675,3 +680,46 @@ def test_us_listing_on_two_exchanges_is_one_company():
 def test_choosing_an_also_listed_market_overrides():
     o = parse("Analyse Infosys", MultiListingProvider(), pref_market="NSE", override_ticker="INFY", override_market="NYSE")
     assert o.status == "ok" and o.parsed.market == "NYSE"
+
+
+# ---------------------------------------------------------------- filler words around peer / company names
+
+class PhraseProvider(FakeProvider):
+    """Search that, like Yahoo, finds nothing for a phrase such as 'INFY stocks' (it matches whole names / tickers only)."""
+
+    _ROWS = [("TCS", Market.NSE, "Tata Consultancy Services Limited"), ("INFY", Market.NSE, "Infosys Limited"),
+             ("WIPRO", Market.NSE, "Wipro Limited"), ("AAPL", Market.NASDAQ, "Apple Inc."), ("MSFT", Market.NASDAQ, "Microsoft Corporation")]
+
+    def search(self, query, market=None, limit=10):
+        q = query.strip().upper()
+        return [SearchResult(ticker=t, market=m, name=n, exchange=m.value, provider_symbol=t)
+                for t, m, n in self._ROWS if (q == t or q in n.upper()) and (market is None or m == market)][:limit]
+
+
+@pytest.mark.parametrize("text, pref, subject, peers, period", [
+    ("analyse TCS vs INFY stocks for 3 months", "NSE", "TCS", ["INFY"], "3M"),
+    ("Infosys shares vs Wipro stock", "NSE", "INFY", ["WIPRO"], "1Y"),
+    ("compare TCS stock with INFY shares over 1 year", "NSE", "TCS", ["INFY"], "1Y"),
+    ("Apple stock vs Microsoft shares", "NASDAQ", "AAPL", ["MSFT"], "1Y"),
+])
+def test_filler_words_after_peer_and_subject_names_are_ignored(text, pref, subject, peers, period):
+    o = parse(text, PhraseProvider(), pref_market=pref)
+    assert o.status == "ok"
+    assert o.parsed.ticker == subject and [p.ticker for p in o.parsed.peers] == peers and o.parsed.period == period
+    assert o.parsed.not_understood == []
+
+
+def test_ticker_word_fallback_for_peer_and_subject():
+    # 'INFY results' is not a name or a ticker, but INFY is a ticker on the subject's market
+    o = parse("TCS vs INFY results", PhraseProvider(), pref_market="NSE")
+    assert [p.ticker for p in o.parsed.peers] == ["INFY"] and o.parsed.not_understood == []
+    o = parse("TCS numbers vs Wipro", PhraseProvider(), pref_market="NSE")
+    assert o.status == "ok" and o.parsed.ticker == "TCS" and [p.ticker for p in o.parsed.peers] == ["WIPRO"]
+
+
+def test_peer_that_really_does_not_exist_is_still_reported_and_empty_peer_is_skipped():
+    o = parse("TCS vs Nonexistentco stocks", PhraseProvider(), pref_market="NSE")
+    assert o.status == "ok" and o.parsed.peers == []
+    assert any("Nonexistentco" in n and "not found" in n for n in o.parsed.not_understood)
+    o = parse("TCS vs stocks", PhraseProvider(), pref_market="NSE")
+    assert o.status == "ok" and o.parsed.peers == [] and o.parsed.not_understood == []

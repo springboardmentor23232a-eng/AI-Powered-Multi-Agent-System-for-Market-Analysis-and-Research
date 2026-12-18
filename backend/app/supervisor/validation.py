@@ -24,6 +24,7 @@ REQUIRED = {
     "fundamental": ["company_name", "metrics.years", "interpretation"],
     "news": ["status", "items", "overall"],
     "risk": ["volatility", "drawdown", "overall_risk", "reliability", "conflicts", "scenarios"],
+    "comparison": ["companies", "rows", "groups"],
 }
 
 
@@ -104,6 +105,12 @@ def _step_checks(step: str, d: dict, issues: list[dict]) -> None:
                 issues.append(_issue("news_links", "gap", f"{n_nolink} news item(s) have no link"))
             if n_nodate:
                 issues.append(_issue("news_dates", "gap", f"{n_nodate} news item(s) have no date"))
+    elif step == "comparison":
+        gone = [c["ticker"] for c in d.get("companies", []) if c.get("status") != "ok"]
+        if gone:
+            issues.append(_issue("company_data", "gap", f"no data for {', '.join(gone)}; the others are still compared"))
+        elif len(d.get("companies", [])) < 2:
+            issues.append(_issue("companies", "gap", "fewer than two companies to compare"))
     elif step == "risk":
         if any(i.get("severity") == "high" for i in d.get("data_issues", [])):
             issues.append(_issue("risk_inputs", "gap", "the risk analysis lists high-severity data issues (see its data issues)"))

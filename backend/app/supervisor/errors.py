@@ -8,6 +8,7 @@ INCOMPLETE - not an error: the agent returned, but with gaps (see validation.py)
 import json
 from dataclasses import dataclass
 
+from app.agents.comparison_agent import ComparisonAgentError
 from app.agents.fundamental_agent import FundamentalAgentError
 from app.agents.news_agent import NewsAgentError
 from app.agents.risk_agent import RiskAgentError
@@ -47,6 +48,8 @@ def classify(exc: BaseException) -> Classified:
         return Classified(PERMANENT, "SimulatedFailure", msg)
     if isinstance(exc, (TimeoutError, ConnectionError)):
         return Classified(TRANSIENT, name, msg)
+    if isinstance(exc, ComparisonAgentError):  # none of the companies had data: asking again will not change that
+        return Classified(PERMANENT, name, msg)
     if isinstance(exc, TickerNotFoundError):
         return Classified(PERMANENT, name, msg)
     if isinstance(exc, NewsAgentError) and exc.not_found:

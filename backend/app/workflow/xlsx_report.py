@@ -16,7 +16,7 @@ from openpyxl.utils import get_column_letter
 
 PCT, NUM2, NUM4, INT, DATE = "0.0%", "#,##0.00", "0.0000", "#,##0", "yyyy-mm-dd"
 HEAD_FILL = PatternFill("solid", fgColor="D7F25A")
-SHEETS = ["Summary", "Process", "Prices", "Technical", "Fundamentals", "News", "Risk", "Scenarios", "Conflicts", "Data issues", "Sources"]
+SHEETS = ["Summary", "Process", "Comparison", "Prices", "Technical", "Fundamentals", "News", "Risk", "Scenarios", "Conflicts", "Data issues", "Sources"]
 
 
 @dataclass
@@ -94,6 +94,15 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) 
     md, tech, fund = results.get("market_data"), results.get("technical_analysis"), results.get("fundamental_analysis")
     news, risk = results.get("news_analysis"), results.get("risk_analysis")
     req = task.request
+    plan = (req.plan if req else None) or {}
+    roles = {s["step"]: s.get("role") or "requested" for s in plan.get("steps", [])}
+    comparing = plan.get("mode") == "comparison"
+    cmp_out = results.get("comparison_agent")
+
+    def needed(step: str) -> bool:
+        return roles.get(step, "requested") != "not_needed"
+
+    skipped = [st for st in ("technical", "fundamental", "news", "risk") if not needed(st)] if not comparing else []
     wb = Workbook()
     wb.remove(wb.active)
 
@@ -104,12 +113,14 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) 
                              ["Request (as typed)", (req.request_text if req and req.request_text else "structured form")],
                              ["Understood", parsed.get("understood")], ["Assumptions", parsed.get("assumptions")],
                              ["Focus", ", ".join(parsed.get("focus") or []) or "full analysis"],
+                             ["Scope", plan.get("scope") or "Full analysis"],
+                             ["Not requested", ", ".join(skipped) if skipped else None],
                              ["Report status", (req.report_note or req.report_status) if req else None]]
     if risk:
         rows += [["Overall risk level", risk["overall_risk"]["level"]],
                  ["Risk points", F(risk["overall_risk"]["total_points"], "0")], ["Risk points maximum", F(risk["overall_risk"]["max_points"], "0")],
                  ["Research reliability", risk["reliability"]["level"]]]
-    else:
+    elif needed("risk") and not comparing:
         rows += [["Overall risk level", _na(risk, failures, "risk_analysis")]]
     rows += [["Task started", task.started_at], ["Task completed", task.completed_at],
              ["Disclaimer", "For research and education. Not investment advice."]]
@@ -119,15 +130,41 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) 
     prow = []
     for s in sorted(task.steps, key=lambda r: r.step_id):
         v = s.validation or {}
-        prow.append([s.step, s.agent, "required" if s.required else "optional", s.status, F(s.attempts, "0"), v.get("status"),
+        prow.append([s.step, s.agent, roles.get(s.step) or ("required" if s.required else "optional"), s.status, F(s.attempts, "0"), v.get("status"),
                      "; ".join(i["detail"] for i in v.get("issues", [])) or None,
                      "; ".join(f"#{a['n']} {a['outcome']}" + (f" ({a.get('kind')}: {a.get('error')})" if a.get("error") else "") for a in (s.attempt_log or [])) or None,
                      s.started_at, s.finished_at, F(s.duration_ms, "0") if s.duration_ms is not None else None, s.output_summary or s.error_message])
-    _sheet(wb, "Process", ["Step", "Agent", "Required", "Status", "Attempts", "Validation", "Validation issues", "Attempt log", "Started", "Finished",
+    _sheet(wb, "Process", ["Step", "Agent", "Role", "Status", "Attempts", "Validation", "Validation issues", "Attempt log", "Started", "Finished",
                            "Duration (ms)", "Summary / reason"], prow)
 
+    # ---- Comparison (only when the request compared companies)
+    if comparing:
+        if cmp_out:
+            cols = cmp_out["companies"]
+            crows = []
+            for r in cmp_out["rows"]:
+                if not any(v is not None for v in r["values"].values()):
+                    continue
+                fmt = {"pct": PCT, "x": NUM2, "num": NUM2}.get(r["fmt"])
+                crows.append([next(g["title"] for g in cmp_out["groups"] if g["key"] == r["group"]), r["label"], r["basis"]]
+                             + [F(r["values"].get(c["ticker"]), fmt) if fmt and r["values"].get(c["ticker"]) is not None else r["values"].get(c["ticker"]) for c in cols])
+            for n in cmp_out["notes"]:
+                crows.append(["Note", n, None] + [None] * len(cols))
+            _sheet(wb, "Comparison", ["Group", "Measure", "Basis"] + [c["ticker"] + ("" if c["status"] == "ok" else " (unavailable)") for c in cols], crows)
+        else:
+            _sheet(wb, "Comparison", ["Group", "Measure", "Basis"], [], _na(None, failures, "comparison_agent"))
+
     # ---- Prices
-    if md:
+    if comparing:
+        prow2 = []
+        for key, out in results.items():
+            if (key == "market_data" or key.startswith("market_data:")) and out:
+                src = out.get("source", {})
+                prow2 += [[out["ticker"], b["date"], F(b["open"], NUM2), F(b["high"], NUM2), F(b["low"], NUM2), F(b["close"], NUM2), F(b["volume"], INT),
+                           out.get("currency"), src.get("title"), src.get("url")] for b in out["bars"]]
+        _sheet(wb, "Prices", ["Ticker", "Date", "Open", "High", "Low", "Close", "Volume", "Currency", "Source", "Source URL"], prow2,
+               "Not available: no company had price data")
+    elif md:
         src = md.get("source", {})
         cur = md.get("currency")
         _sheet(wb, "Prices", ["Date", "Open", "High", "Low", "Close", "Volume", "Currency", "Source", "Source URL"],
@@ -271,7 +308,17 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) 
     # ---- Sources
     _sheet(wb, "Sources", ["Type", "Title", "URL", "Published", "Data as of", "Retrieved", "Content hash"],
            [[s.source_type, s.title, s.source_url, s.published_at, s.data_as_of, s.retrieved_at, s.content_hash] for s in task.source_documents], "No sources were stored.")
-    assert [w.title for w in wb.worksheets] == SHEETS
+    drop = [n for n, st in (("Technical", "technical"), ("Fundamentals", "fundamental"), ("News", "news"), ("Risk", "risk"), ("Scenarios", "risk")) if not needed(st)]
+    if comparing:
+        drop += [n for n in ("Technical", "Fundamentals", "News", "Risk", "Scenarios", "Conflicts") if n not in drop]
+    elif not needed("risk") and not (req and req.supervisor_conflicts):
+        drop.append("Conflicts")  # nothing to say: the cross-check belongs to the risk analysis
+    if not comparing:
+        drop.append("Comparison")
+    for n in drop:  # sections that were not needed for this request are left out of the workbook
+        if n in wb.sheetnames:
+            wb.remove(wb[n])
+    assert [w.title for w in wb.worksheets] == [n for n in SHEETS if n not in drop]
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

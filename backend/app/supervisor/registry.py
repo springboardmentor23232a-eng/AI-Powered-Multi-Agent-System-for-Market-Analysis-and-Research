@@ -11,6 +11,8 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.agents.comparison_agent import AGENT_NAME as COMPARISON_AGENT
+from app.agents.comparison_agent import ComparisonAgent, ComparisonAgentOutput
 from app.agents.fundamental_agent import AGENT_NAME as FUNDAMENTAL_AGENT
 from app.agents.fundamental_agent import FundamentalAgentOutput, FundamentalAnalysisAgent
 from app.agents.news_agent import AGENT_NAME as NEWS_AGENT
@@ -48,6 +50,9 @@ class Context:
     company_name: str | None
     peers: list[str] | None
     simulate: dict[str, str]
+    focus: list[str] = field(default_factory=list)  # the focus areas of the request (empty = full analysis)
+    companies: list[dict[str, Any]] = field(default_factory=list)  # a comparison: [{"ticker", "name"}], the subject first
+    subject: str | None = None  # the Supervisor sets this while a per-company market data step runs ("market_data:INFY")
     attempt: int = 1  # the Supervisor sets this before each try (demo mode: fail_once fails attempt 1 only)
     outputs: dict[str, Any] = field(default_factory=dict)  # step -> agent output
     failures: dict[str, str] = field(default_factory=dict)  # agent name -> reason, for steps that produced nothing
@@ -119,8 +124,19 @@ def _run_risk(ctx, inp):
                                                news=o.get("news"), failures=dict(ctx.failures))
 
 
+def _run_comparison(ctx: Context, inp: dict[str, Any]):
+    failures = {t: ctx.failures[name] for t, name in ((c["ticker"], agent_name(market_step(c["ticker"], ctx))) for c in ctx.companies) if name in ctx.failures}
+    summaries_ = {c["ticker"]: ctx.outputs[market_step(c["ticker"], ctx)]["summary"] for c in ctx.companies if market_step(c["ticker"], ctx) in ctx.outputs}
+    return ComparisonAgent(ctx.provider).run(ctx.companies, ctx.market, ctx.period, ctx.focus, failures, summaries_)  # ComparisonAgentError = permanent
+
+
+def market_step(ticker: str, ctx: Context) -> str:
+    """The plan step that fetches `ticker`'s prices: 'market_data' for the first company, 'market_data:T' for the others."""
+    return "market_data" if not ctx.companies or ticker == ctx.companies[0]["ticker"] else f"market_data:{ticker}"
+
+
 def _basic(ctx: Context) -> dict[str, Any]:
-    return {"ticker": ctx.ticker, "market": ctx.market.value, "period": ctx.period.value}
+    return {"ticker": ctx.subject or ctx.ticker, "market": ctx.market.value, "period": ctx.period.value}
 
 
 def _describe_basic(inp: dict[str, Any]) -> str:
@@ -141,6 +157,11 @@ AGENTS: dict[str, AgentSpec] = {
     "news": AgentSpec(
         "news", NEWS_AGENT, lambda c: {**_basic(c), "company_name": c.company_name}, _run_news, NewsAgentOutput, summaries.news,
         lambda out: out.sources, lambda i: f"{i['ticker']} on {i['market']}" + (f" ({i['company_name']})" if i.get("company_name") else "")),
+    "comparison": AgentSpec(
+        "comparison", COMPARISON_AGENT,
+        lambda c: {**_basic(c), "companies": [x["ticker"] for x in c.companies], "focus": list(c.focus)},
+        _run_comparison, ComparisonAgentOutput, summaries.comparison, lambda out: out.sources,
+        lambda i: _describe_basic(i) + "; companies " + ", ".join(i["companies"]) + (f"; focus {', '.join(i['focus'])}" if i["focus"] else "")),
     "risk": AgentSpec(
         "risk", RISK_AGENT,
         lambda c: {**_basic(c), "inputs_available": sorted(k for k in ("technical", "fundamental", "news") if k in c.outputs),
@@ -153,3 +174,18 @@ AGENTS: dict[str, AgentSpec] = {
 
 def dump(out: Any) -> dict[str, Any]:
     return out.model_dump(mode="json") if isinstance(out, BaseModel) else out
+
+
+def spec_for(step: str) -> AgentSpec:
+    """'market_data:INFY' (a company in a comparison) is handled by the market data agent like 'market_data'."""
+    return AGENTS["market_data" if step.startswith("market_data:") else step]
+
+
+def agent_name(step: str) -> str:
+    """Name under which a step's result (or failure) is stored: the agent's name, with the company for per-company market data."""
+    return step if step.startswith("market_data:") else spec_for(step).agent
+
+
+def base_step(step: str) -> str:
+    """The step kind: 'market_data:INFY' -> 'market_data' (validation rules and summaries are per kind)."""
+    return "market_data" if step.startswith("market_data:") else step

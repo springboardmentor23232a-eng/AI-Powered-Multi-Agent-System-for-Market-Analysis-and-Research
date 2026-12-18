@@ -163,74 +163,8 @@ def _also_mentions(news) -> list[str]:
     return lines + [""]
 
 
-def build_report(
-    ticker: str,
-    market: str,
-    period: str,
-    company_name: str | None,
-    market_data: dict[str, Any] | None,
-    fundamental: dict[str, Any] | None,
-    failures: dict[str, str],
-    sources: list[dict[str, Any]],
-    technical: dict[str, Any] | None = None,
-    news: dict[str, Any] | None = None,
-    risk: dict[str, Any] | None = None,
-    process: dict[str, Any] | None = None,
-    supervisor_conflicts: list[dict[str, Any]] | None = None,
-) -> tuple[str, str, str]:
-    """Return (markdown, summary, limitations)."""
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    name = company_name or ticker
-    lines: list[str] = [
-        f"# {name} ({ticker}) - Stock Research Report",
-        "",
-        f"- **Market:** {MARKET_LABELS.get(Market(market), market)}",
-        f"- **Analysis period:** {PERIOD_LABELS.get(AnalysisPeriod(period), period)}",
-        f"- **Generated:** {now}",
-        "",
-    ]
-    limitations: list[str] = []
-
-    from app.workflow.process_report import process_section
-    from app.workflow.risk_report import conflicts_section, risk_section  # local import: risk_report uses this module's formatters
-
-    # --- Research process (Module 7): the request, what was understood, the plan and each step's outcome ---
-    if process is not None:
-        lines += process_section(process)
-
-    # --- Conflicting findings (near the top: disagreements are shown, not hidden) ---
-    lines += conflicts_section(risk, failures, limitations, supervisor_conflicts or [])
-
-    # --- Company overview ---
-    if fundamental:
-        m = fundamental["metrics"]
-        lines += ["## Company overview", ""]
-        lines.append(f"- **Sector / industry:** {m.get('sector') or 'n/a'} / {m.get('industry') or 'n/a'}")
-        lines.append(f"- **Statement currency:** {m.get('currency') or 'n/a'}")
-        lines.append(f"- **Latest fiscal year:** {m.get('latest_period') or 'n/a'}")
-        lines.append("")
-
-    # --- Price data ---
-    lines += ["## Price data (reported)", ""]
-    if market_data:
-        s, v = market_data["summary"], market_data["validation"]
-        cur = s.get("currency") or ""
-        lines += [
-            f"- **Range:** {s.get('first_date')} to {s.get('last_date')} ({s.get('observations')} trading days)",
-            f"- **Last close:** {_num(s.get('last_close'))} {cur}",
-            f"- **Period return (calculated):** {_pct(s.get('period_return'))}",
-            f"- **Period high / low:** {_num(s.get('period_high'))} / {_num(s.get('period_low'))} {cur}",
-            f"- **Data checks:** {v['output_rows']} of {v['input_rows']} rows kept; {len(v['issues'])} issue(s) found",
-            "",
-        ]
-        for issue in v["issues"]:
-            if issue["severity"] == "error" or issue["check"] == "coverage":
-                limitations.append(f"Price data: {issue['message']}" + (f" ({issue['date']})" if issue.get("date") else ""))
-    else:
-        lines += [f"Price data unavailable: {failures.get('market_data', 'unknown error')}", ""]
-        limitations.append("Price data could not be retrieved.")
-
-    # --- Technical analysis ---
+def _technical_section(technical, failures, limitations) -> list[str]:
+    lines: list[str] = []
     lines += ["## Technical analysis", ""]
     if technical:
         a, ti = technical["analysis"], technical["interpretation"]
@@ -298,7 +232,11 @@ def build_report(
         lines += [f"Technical analysis unavailable: {failures.get('technical_analysis', 'unknown error')}", ""]
         limitations.append("Technical analysis could not be completed.")
 
-    # --- Fundamentals ---
+    return lines
+
+
+def _fundamental_section(fundamental, failures, limitations) -> tuple[list[str], str]:
+    lines: list[str] = []
     summary = ""
     lines += ["## Fundamental analysis", ""]
     if fundamental:
@@ -392,24 +330,260 @@ def build_report(
         lines += [f"Fundamental analysis unavailable: {failures.get('fundamental_analysis', 'unknown error')}", ""]
         limitations.append("Fundamental analysis could not be completed.")
 
-    if technical:
-        tsum = technical["interpretation"]["summary"]
-        summary = f"{summary} {tsum}".strip()
+    return lines, summary
 
+
+SUPPORTING_TITLE = "Supporting analyses (used by risk)"
+STEP_WORDS = {"technical": "technical", "fundamental": "fundamental", "news": "news", "risk": "risk"}
+DIGITS = {"last_close": 2, "rsi": 1, "beta": 2, "risk_points": 0, "risk_conflicts": 0}
+
+
+def _roles(process: dict | None) -> dict[str, str]:
+    """step -> role (always | requested | supporting | not_needed). Without a recorded process every analysis counts as requested."""
+    return {s["step"]: s.get("role") or "requested" for s in (process or {}).get("steps", [])}
+
+
+def _supporting_section(technical, fundamental, news, failures, limitations, ticker, steps: list[str]) -> list[str]:
+    """The analyses that ran only because the risk analysis reads them: headline results only, never the full sections."""
+    lines = [f"## {SUPPORTING_TITLE}", "",
+             "These ran because the risk analysis evaluates the combined findings of the other agents. You did not ask for them, "
+             "so only their headline results are shown here.", ""]
+    if "technical" in steps:
+        if technical:
+            ti, a = technical["interpretation"], technical["analysis"]
+            ml = a.get("ml_trend")
+            lines.append(f"- **Technical analysis:** overall signal {ti['overall_signal'].replace('_', ' ')} (confidence {ti['confidence']}); RSI (14) "
+                         f"{_num(a['latest']['rsi_14'], 1)}" + (f"; 20-day trend {ml['display']}" if ml else "") + f". {ti['summary']}")
+            limitations.extend(f"Technical: {g}" for g in ti.get("data_gaps", []))
+        else:
+            lines.append(f"- **Technical analysis:** not available - {failures.get('technical_analysis', 'unknown error')}.")
+            limitations.append("Technical analysis could not be completed; the risk analysis ran without it.")
+    if "fundamental" in steps:
+        if fundamental:
+            i, sm = fundamental["interpretation"], fundamental["metrics"].get("stability_model")
+            lines.append(f"- **Fundamental analysis:** overall {i['overall_assessment'].replace('_', ' ')} (confidence {i['confidence']})"
+                         + (f"; stability model {sm['display']}" if sm and sm.get("available") else "") + f". {i['summary']}")
+            limitations.extend(i.get("data_gaps", []))
+        else:
+            lines.append(f"- **Fundamental analysis:** not available - {failures.get('fundamental_analysis', 'unknown error')}.")
+            limitations.append("Fundamental analysis could not be completed; the risk analysis ran without it.")
+    if "news" in steps:
+        if news is None:
+            lines.append(f"- **News and sentiment:** not available - {failures.get('news_analysis', 'unknown error')}.")
+            limitations.append("News analysis could not be completed; the risk analysis ran without it.")
+        elif not news["items"]:
+            lines.append(f"- **News and sentiment:** no recent news found for {ticker}, so there is no sentiment reading.")
+            limitations.extend(f"News: {g}" for g in news.get("data_gaps", []))
+        else:
+            ov = news["overall"]
+            lines.append(f"- **News and sentiment:** overall {ov['label']} - {ov['positive']} positive, {ov['negative']} negative and {ov['neutral']} neutral "
+                         f"of {ov['total']} items ({ov['date_range']}).")
+            limitations.extend(f"News: {g}" for g in news.get("data_gaps", []))
+    return lines + [""]
+
+
+def _cell(row: dict, v) -> str:
+    if v is None:
+        return "n/a"
+    if row["fmt"] == "text":
+        return str(v)
+    if row["fmt"] == "pct":
+        return _pct(v)
+    if row["fmt"] == "x":
+        return _x(v)
+    return _num(v, DIGITS.get(row["key"], 0 if float(v).is_integer() else 2))
+
+
+def _comparison_section(cmp: dict | None, failures: dict, limitations: list[str]) -> tuple[list[str], str]:
+    lines = ["## Comparison", ""]
+    if cmp is None:
+        lines += [f"The comparison is unavailable: {failures.get('comparison_agent', 'it did not run')}", ""]
+        limitations.append("The comparison could not be completed.")
+        return lines, ""
+    cols = cmp["companies"]
+    heads = [c["ticker"] + ("" if c["status"] == "ok" else " (unavailable)") for c in cols]
+    lines += [f"**Calculated:** measured over {cmp['period']} (volatility over 1 year), as of {cmp['as_of'] or 'the latest trading day'}; every number comes from "
+              "each company's own retrieved data. Nothing is ranked and nothing here is advice.", ""]
+    for g in cmp["groups"]:
+        rows = [r for r in cmp["rows"] if r["group"] == g["key"] and any(v is not None for v in r["values"].values())]
+        if not rows:
+            continue
+        lines += [f"### {g['title']}", "", "| Measure | " + " | ".join(heads) + " | Basis |", "|---|" + "---|" * (len(cols) + 1)]
+        for r in rows:
+            lines.append(f"| {r['label']} | " + " | ".join(_cell(r, r['values'].get(c['ticker'])) for c in cols) + f" | {r['basis']} |")
+        lines.append("")
+    if cmp["notes"]:
+        lines += ["### What the numbers say (calculated, not advice)", ""] + [f"- {n}" for n in cmp["notes"]] + [""]
+    if cmp.get("risk"):
+        for t, r in cmp["risk"].items():
+            if r.get("top_risks"):
+                lines.append(f"- **{t} - main risks (risk agent):** " + "; ".join(r["top_risks"]))
+        lines.append("")
+    for c in cols:
+        if c["status"] != "ok":
+            lines.append(f"- **{c['ticker']}** is unavailable: {c['reason']}")
+    if any(c["status"] != "ok" for c in cols):
+        lines.append("")
+    limitations.extend(cmp.get("data_gaps", []))
+    lines += [f"_{cmp.get('disclaimer', '')}_", ""]
+    names = [c["ticker"] for c in cols if c["status"] == "ok"]
+    summary = (f"{', '.join(names)} were compared on {len(cmp['rows'])} measures over {cmp['period']}. " + " ".join(cmp["notes"][:2])).strip()
+    return lines, summary
+
+
+def _prices_table(company_markets: dict[str, dict], failures: dict, limitations: list[str]) -> list[str]:
+    lines = ["## Price data (reported)", "", "| Company | Range | Last close | Period return (calculated) | Data checks |", "|---|---|---|---|---|"]
+    for st, md in company_markets.items():
+        t = st.split(":", 1)[1] if ":" in st else None
+        s, v = md["summary"], md["validation"]
+        lines.append(f"| {t or md['ticker']} | {s.get('first_date')} to {s.get('last_date')} | {_num(s.get('last_close'))} {s.get('currency') or ''} | "
+                     f"{_pct(s.get('period_return'))} | {v['output_rows']} of {v['input_rows']} rows kept |")
+        for issue in v["issues"]:
+            if issue["severity"] == "error" or issue["check"] == "coverage":
+                limitations.append(f"Price data ({md['ticker']}): {issue['message']}")
+    return lines + [""]
+
+
+def _consistency_only(supervisor_found: list[dict]) -> list[str]:
+    """The risk analysis was not requested, but the Supervisor's own consistency checks may still have found something."""
+    lines = ["## Consistency checks", ""]
+    for c in supervisor_found:
+        lines.append(f"- **{c['severity'].upper()} - {c['kind'].replace('_', ' ')}** (found by: Supervisor). {c['summary']} Why it matters: {c['why_it_matters']}")
+    return lines + [""]
+
+
+def build_report(
+    ticker: str,
+    market: str,
+    period: str,
+    company_name: str | None,
+    market_data: dict[str, Any] | None,
+    fundamental: dict[str, Any] | None,
+    failures: dict[str, str],
+    sources: list[dict[str, Any]],
+    technical: dict[str, Any] | None = None,
+    news: dict[str, Any] | None = None,
+    risk: dict[str, Any] | None = None,
+    process: dict[str, Any] | None = None,
+    supervisor_conflicts: list[dict[str, Any]] | None = None,
+    comparison: dict[str, Any] | None = None,
+    company_markets: dict[str, dict[str, Any]] | None = None,
+) -> tuple[str, str, str]:
+    """Return (markdown, summary, limitations). The plan decides what is shown: requested sections in full, supporting ones (they
+    ran only because the risk analysis reads them) as headline results, and sections that were not needed are left out with one line."""
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    name = company_name or ticker
+    roles = _roles(process)
+    comparing = (process or {}).get("mode") == "comparison" or comparison is not None
+
+    def role(step: str) -> str:
+        return roles.get(step, "requested")
+
+    shown = {st: role(st) in ("requested", "always") for st in STEP_WORDS}
+    supporting = [st for st in STEP_WORDS if role(st) == "supporting"]
+    scope = (process or {}).get("scope")
+    title = (f"{' vs '.join(c['ticker'] for c in process['companies'])} - Comparison Report" if comparing and process and process.get("companies")
+             else f"{name} ({ticker}) - Stock Research Report")
+    lines: list[str] = [
+        f"# {title}",
+        "",
+        f"- **Market:** {MARKET_LABELS.get(Market(market), market)}",
+        f"- **Analysis period:** {PERIOD_LABELS.get(AnalysisPeriod(period), period)}",
+    ]
+    if scope:
+        lines.append(f"- **Scope:** {scope}")
+    lines += [f"- **Generated:** {now}", ""]
+    limitations: list[str] = []
+
+    from app.workflow.process_report import process_section
+    from app.workflow.risk_report import conflicts_section, risk_section  # local import: risk_report uses this module's formatters
+
+    # --- Research process (Module 7): the request, what was understood, the plan and each step's outcome ---
+    if process is not None:
+        lines += process_section(process)
+        skipped = [STEP_WORDS[st] for st in STEP_WORDS if role(st) == "not_needed"]
+        if skipped and not comparing:
+            lines += [f"Not requested: {', '.join(skipped)}.", ""]
+
+    if comparing:
+        cmp_lines, summary = _comparison_section(comparison, failures, limitations)
+        lines += cmp_lines
+        markets = company_markets or ({"market_data": market_data} if market_data else {})
+        if markets:
+            lines += _prices_table(markets, failures, limitations)
+        else:
+            lines += ["## Price data (reported)", "", f"Price data unavailable: {failures.get('market_data', 'unknown error')}", ""]
+            limitations.append("Price data could not be retrieved.")
+        if not summary:
+            summary = f"The comparison of {name} with the other companies could not be completed."
+        return _finish(lines, limitations, sources, summary)
+
+    # --- Conflicting findings (near the top: disagreements are shown, not hidden) ---
+    if shown["risk"]:
+        lines += conflicts_section(risk, failures, limitations, supervisor_conflicts or [])
+    elif supervisor_conflicts:
+        lines += _consistency_only(supervisor_conflicts)
+
+    # --- Company overview ---
+    if fundamental and shown["fundamental"]:
+        m = fundamental["metrics"]
+        lines += ["## Company overview", ""]
+        lines.append(f"- **Sector / industry:** {m.get('sector') or 'n/a'} / {m.get('industry') or 'n/a'}")
+        lines.append(f"- **Statement currency:** {m.get('currency') or 'n/a'}")
+        lines.append(f"- **Latest fiscal year:** {m.get('latest_period') or 'n/a'}")
+        lines.append("")
+
+    # --- Price data ---
+    lines += ["## Price data (reported)", ""]
+    if market_data:
+        s, v = market_data["summary"], market_data["validation"]
+        cur = s.get("currency") or ""
+        lines += [
+            f"- **Range:** {s.get('first_date')} to {s.get('last_date')} ({s.get('observations')} trading days)",
+            f"- **Last close:** {_num(s.get('last_close'))} {cur}",
+            f"- **Period return (calculated):** {_pct(s.get('period_return'))}",
+            f"- **Period high / low:** {_num(s.get('period_high'))} / {_num(s.get('period_low'))} {cur}",
+            f"- **Data checks:** {v['output_rows']} of {v['input_rows']} rows kept; {len(v['issues'])} issue(s) found",
+            "",
+        ]
+        for issue in v["issues"]:
+            if issue["severity"] == "error" or issue["check"] == "coverage":
+                limitations.append(f"Price data: {issue['message']}" + (f" ({issue['date']})" if issue.get("date") else ""))
+    else:
+        lines += [f"Price data unavailable: {failures.get('market_data', 'unknown error')}", ""]
+        limitations.append("Price data could not be retrieved.")
+
+    # --- Requested analyses, in full ---
+    if shown["technical"]:
+        lines += _technical_section(technical, failures, limitations)
+    summary = ""
+    if shown["fundamental"]:
+        f_lines, summary = _fundamental_section(fundamental, failures, limitations)
+        lines += f_lines
+    if technical and shown["technical"]:
+        summary = f"{summary} {technical['interpretation']['summary']}".strip()
+    if shown["news"] and news and news.get("items") and not summary:
+        ov = news["overall"]
+        summary = f"News sentiment for {name} reads {ov['label']}: {ov['positive']} positive, {ov['negative']} negative and {ov['neutral']} neutral of {ov['total']} items."
     if not summary and market_data:
         s = market_data["summary"]
         summary = (
             f"{name} closed at {_num(s.get('last_close'))} on {s.get('last_date')}, "
             f"a {_pct(s.get('period_return'))} change over the analysis period."
         )
-
-    if risk:
+    if risk and shown["risk"]:
         summary = (f"{summary} Overall risk is {risk['overall_risk']['level'].lower()} and research reliability is "
                    f"{risk['reliability']['level'].lower()}, with {len(risk['conflicts']['conflicts'])} disagreement(s) between findings.").strip()
+    if shown["news"]:
+        lines += _news_section(news, failures, limitations, ticker)
+    if shown["risk"]:
+        lines += risk_section(risk, failures, limitations)
+    if supporting:
+        lines += _supporting_section(technical, fundamental, news, failures, limitations, ticker, supporting)
+    return _finish(lines, limitations, sources, summary)
 
-    lines += _news_section(news, failures, limitations, ticker)
-    lines += risk_section(risk, failures, limitations)
 
+def _finish(lines: list[str], limitations: list[str], sources: list[dict[str, Any]], summary: str) -> tuple[str, str, str]:
     lines += ["## Data limitations and uncertainty", ""] + [f"- {item}" for item in limitations] + [""]
 
     lines += ["## Sources", ""]

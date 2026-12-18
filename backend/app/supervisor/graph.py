@@ -37,9 +37,9 @@ from app.supervisor import store, summaries
 from app.supervisor.conflicts import supervisor_conflicts
 from app.supervisor.errors import PERMANENT, TRANSIENT, classify
 from app.supervisor.planner import build_plan
-from app.supervisor.registry import AGENTS, Context, dump
+from app.supervisor.registry import AGENTS, Context, agent_name, base_step, dump, spec_for
 from app.supervisor.request_parser import from_structured
-from app.supervisor.types import ParsedRequest, PlanStep, ResearchPlan
+from app.supervisor.types import ParsedRequest, PlanStep, ResearchPlan, is_market_step
 from app.supervisor.validation import validate, validate_report
 from app.workflow.report import build_report
 
@@ -62,6 +62,7 @@ class SupervisorState(TypedDict, total=False):
     step_ms: int
     stop: bool
     gate: str
+    abort: bool  # nothing to analyse: no company had price data
 
 
 class Supervisor:
@@ -94,7 +95,8 @@ class Supervisor:
         g.add_conditional_edges("understand_request", lambda s: "stop" if s.get("stop") else "go", {"stop": END, "go": "plan"})
         g.add_edge("plan", "dispatch")
         g.add_edge("prepare_rerun", "dispatch")
-        g.add_conditional_edges("dispatch", lambda s: "run" if s.get("current") else "done", {"run": "run_step", "done": "collect_conflicts"})
+        g.add_conditional_edges("dispatch", lambda s: "abort" if s.get("abort") else "run" if s.get("current") else "done",
+                                {"run": "run_step", "done": "collect_conflicts", "abort": "abort_task"})
         g.add_edge("run_step", "validate")
         g.add_conditional_edges("validate", self._after_validate,
                                 {"next": "dispatch", "retry": "backoff", "unavailable": "mark_unavailable", "abort": "abort_task"})
@@ -141,8 +143,10 @@ class Supervisor:
         self.task = task
         self.parsed = ParsedRequest.model_validate(task.request.parsed)
         simulate = self.parsed.simulate if get_settings().demo_faults_enabled else {}  # ignored unless demo mode is on
+        plan = ResearchPlan.model_validate(task.request.plan)
         self.ctx = Context(provider=self.provider, llm=self.llm, ticker=task.ticker, market=Market(task.market),
-                           period=AnalysisPeriod(task.requested_period), company_name=task.company_name, peers=task.peers, simulate=simulate)
+                           period=AnalysisPeriod(task.requested_period), company_name=task.company_name, peers=task.peers, simulate=simulate,
+                           focus=list(plan.focus), companies=[c.model_dump() for c in plan.companies] if plan.mode == "comparison" else [])
 
     def _understand(self, state: SupervisorState) -> dict:
         """Feature 1: load what the user asked for (or build it from the task's own fields)."""
@@ -169,10 +173,12 @@ class Supervisor:
         self.rows = store.load_steps(self.db, self.task.task_id)
         if not self.rows:
             for ps in self.plan.steps:
-                self.db.add(store.TaskStep(task_id=self.task.task_id, step=ps.step, agent=ps.agent, required=ps.required, status="pending", attempts=0))
+                self.db.add(store.TaskStep(task_id=self.task.task_id, step=ps.step, agent=ps.agent, required=ps.required,
+                                           status="pending" if ps.needed else "not_needed", attempts=0))
             self.db.commit()
             self.rows = store.load_steps(self.db, self.task.task_id)
-        return {"queue": [s.step for s in self.plan.steps if s.step != "report"], "current": None, "error": None}
+        # only the steps this request needs are queued; a not-needed step stays in the plan (and the timeline) but is never run
+        return {"queue": [s.step for s in self.plan.steps if s.step != "report" and s.needed], "current": None, "error": None}
 
     def _prepare_rerun(self, state: SupervisorState) -> dict:
         """Manual retry: rebuild what the earlier steps produced from the stored results, then queue the step again."""
@@ -183,19 +189,24 @@ class Supervisor:
         self.rows = store.load_steps(self.db, task.task_id)
         step = state["rerun"]
         results = {r.agent_name: r for r in self.db.scalars(select(AgentResult).where(AgentResult.task_id == task.task_id)) if r.status == "completed"}
-        for st, spec in AGENTS.items():
-            r = results.get(spec.agent)
+        runnable = [st for st, ps in self.plan_steps.items() if st != "report" and ps.needed]
+        for st in runnable:
+            spec = spec_for(st)
+            r = results.get(agent_name(st))
             if r is not None and r.output_json is not None and st != step:
                 self.outputs_json[st] = r.output_json
                 self.ctx.outputs[st] = spec.output_model.model_validate(r.output_json) if spec.output_model else r.output_json
         self.market_output = self.outputs_json.get("market_data")
-        for st, row in self.rows.items():
-            if row.status == "unavailable" and st != step and st in AGENTS:
-                self.ctx.failures[AGENTS[st].agent] = row.error_message or "unavailable"
+        for st in runnable:
+            row = self.rows[st]
+            if row.status == "unavailable" and st != step:
+                self.ctx.failures[agent_name(st)] = row.error_message or "unavailable"
         for src in self.db.scalars(select(SourceDocument).where(SourceDocument.task_id == task.task_id)):
             self.seen_sources.add((src.source_type, src.source_url, src.title))
         self.ctx.company_name = task.company_name
         queue = [step] + (["risk"] if step in FEEDS_RISK and self.rows["risk"].status in GOOD + ("unavailable",) else [])
+        if is_market_step(step) and "comparison" in self.rows and self.rows["comparison"].status in GOOD + ("unavailable",):
+            queue.append("comparison")  # the comparison reads every company's prices
         self.max_attempts = 1  # one manual attempt, beyond the automatic limit
         self.db.execute(delete(ResearchReport).where(ResearchReport.task_id == task.task_id))
         task.status = TaskStatus.PROCESSING
@@ -204,7 +215,7 @@ class Supervisor:
         self.db.refresh(task)
         for st in queue:  # the step itself is queued again; a planned-unavailable step is run for real this time
             self.plan_steps[st] = self.plan_steps[st].model_copy(update={"availability": "planned"})
-            self.ctx.failures.pop(AGENTS[st].agent, None)
+            self.ctx.failures.pop(agent_name(st), None)
         return {"queue": queue, "current": None, "error": None}
 
     def _dispatch(self, state: SupervisorState) -> dict:
@@ -213,6 +224,10 @@ class Supervisor:
         while queue:
             step = queue.pop(0)
             ps = self.plan_steps[step]
+            if step == "comparison" and not any(self.rows[st].status in GOOD for st in self.rows if is_market_step(st)):
+                why = "; ".join(f"{st}: {self.rows[st].error_message}" for st in self.rows if is_market_step(st) and self.rows[st].error_message)
+                return {"queue": [], "current": None, "abort": True,
+                        "error": {"kind": PERMANENT, "type": "NoMarketData", "message": f"no company had price data ({why or 'none fetched'})"}}
             if ps.availability == "unavailable":
                 self._record_unavailable(step, ps.reason.replace("Planned as ", "").rstrip("."), planned=True)
                 continue
@@ -223,8 +238,9 @@ class Supervisor:
         """Feature 3: build the agent's input from the plan and the earlier outputs, hand the task over, keep the output.
         One attempt only: the outcome goes to `validate`, which decides between accept, retry and unavailable."""
         step = state["current"]
-        spec, row = AGENTS[step], self.rows[step]
+        spec, row = spec_for(step), self.rows[step]
         self.run_attempts[step] = self.run_attempts.get(step, 0) + 1
+        self.ctx.subject = self.plan_steps[step].subject if is_market_step(step) else None  # which company this step is about
         inp = spec.build_input(self.ctx)
         if self.run_attempts[step] == 1:
             self._update(row, input_summary=f"{spec.agent}: {spec.describe_input(inp)}")  # assigned
@@ -248,7 +264,7 @@ class Supervisor:
 
     def _validate(self, state: SupervisorState) -> dict:
         """Feature 5: validate the structured result. An invalid result counts as a failed attempt; gaps are accepted and listed."""
-        step, row, spec = state["current"], self.rows[state["current"]], AGENTS[state["current"]]
+        step, row, spec = state["current"], self.rows[state["current"]], spec_for(state["current"])
         ms = state.get("step_ms")
         if state.get("error"):
             e = state["error"]
@@ -256,8 +272,8 @@ class Supervisor:
             return {}
         out, dumped, summary = self.pending.pop(step)
         md = self.market_output
-        price_date = (md["summary"].get("last_date") if md and step != "market_data" else None)
-        result = validate(step, out, dumped, spec.output_model, price_date=price_date,
+        price_date = (md["summary"].get("last_date") if md and not is_market_step(step) and step != "comparison" else None)
+        result = validate(base_step(step), out, dumped, spec.output_model, price_date=price_date,
                           sources=spec.sources(out) if step in ("news", "risk") else None)
         self._update(row, validation=result)
         if result["status"] == "invalid":
@@ -270,13 +286,13 @@ class Supervisor:
         self.outputs_json[step] = dumped
         if step == "market_data":
             self.market_output = dumped
-        self._agent_result(spec.agent, "completed", dumped)
+        self._agent_result(agent_name(step), "completed", dumped)
         for src in spec.sources(out):
             self._add_source(src)
         if step == "fundamental":
             self.task.company_name = out.company_name
             self.ctx.company_name = out.company_name
-        self.ctx.failures.pop(spec.agent, None)
+        self.ctx.failures.pop(agent_name(step), None)
         self.db.commit()
         self._log_attempt(row, _finish=True, ended=_now().isoformat(), outcome="gaps" if gaps else "ok", error_type=None, error=None)
         text = summary + (f" (gaps: {'; '.join(i['detail'] for i in result['issues'][:2])})" if gaps else "")
@@ -290,7 +306,9 @@ class Supervisor:
             return "next"
         if err["kind"] == TRANSIENT and self.run_attempts.get(step, 0) < self.max_attempts:
             return "retry"
-        return "abort" if step == "market_data" else "unavailable"
+        # a failed subject market data step ends a single-company task; in a comparison the company is just shown as unavailable
+        # (the dispatcher ends the task when no company at all had prices)
+        return "abort" if step == "market_data" and not self.ctx.companies else "unavailable"
 
     def _backoff(self, state: SupervisorState) -> dict:
         step, row = state["current"], self.rows[state["current"]]
@@ -301,11 +319,10 @@ class Supervisor:
         return {}
 
     def _record_unavailable(self, step: str, reason: str, planned: bool = False, ms: int | None = None, error_type: str | None = None) -> None:
-        spec = AGENTS[step]
         row = self.rows[step]
         now = _now()
-        self._agent_result(spec.agent, "failed", None, reason)
-        self.ctx.failures[spec.agent] = reason
+        self._agent_result(agent_name(step), "failed", None, reason)
+        self.ctx.failures[agent_name(step)] = reason
         self._update(row, status="unavailable", error_message=reason, finished_at=now,
                      started_at=row.started_at or (None if planned else now), duration_ms=ms,
                      output_summary=f"Not available: {reason}" if planned else None)
@@ -347,7 +364,8 @@ class Supervisor:
 
     def _report_gate(self, state: SupervisorState) -> dict:
         """Feature 9: trigger the report only when every required step is finished (completed, with gaps, or permanently unavailable)."""
-        waiting = [st for st, r in self.rows.items() if st != "report" and self.plan_steps[st].required and r.status not in GOOD + ("unavailable",)]
+        # a not-needed step is never waited for: only requested, supporting and always-on steps count
+        waiting = [st for st, r in self.rows.items() if st != "report" and self.plan_steps[st].needed and r.status not in GOOD + ("unavailable",)]
         req = self.task.request
         if waiting:
             req.report_status, req.report_note = None, f"Report held: waiting for {', '.join(waiting)}"
@@ -368,13 +386,16 @@ class Supervisor:
         for ps in self.plan.steps:
             r = self.rows[ps.step]
             steps.append({"step": ps.step, "label": ps.label, "agent": ps.agent, "required": ps.required, "reason": ps.reason,
+                          "role": ps.role, "needed": ps.needed, "subject": ps.subject,
                           "depends_on": ps.depends_on, "status": r.status, "duration_ms": r.duration_ms,
                           "summary": r.output_summary, "error": r.error_message, "attempts": r.attempts,
                           "attempt_log": r.attempt_log or [], "validation": r.validation})
         return {"request_text": self.parsed.request_text, "source": self.parsed.source, "understood": self.parsed.understood,
                 "assumptions": self.parsed.assumptions, "not_understood": self.parsed.not_understood, "plan_note": self.plan.note,
                 "data_source": self.plan.data_source, "steps": steps, "report_status": req.report_status, "report_note": req.report_note,
-                "simulated": {k: v for k, v in self.ctx.simulate.items()}, "max_retries": self.max_attempts - 1}
+                "simulated": {k: v for k, v in self.ctx.simulate.items()}, "max_retries": self.max_attempts - 1,
+                "mode": self.plan.mode, "scope": self.plan.scope, "focus": self.plan.focus,
+                "companies": [c.model_dump() for c in self.plan.companies]}
 
     def _generate_report(self, state: SupervisorState) -> dict:
         row = self.rows["report"]
@@ -388,7 +409,8 @@ class Supervisor:
         markdown, summary, limitations = build_report(
             task.ticker, task.market, task.requested_period, task.company_name, self.market_output, o.get("fundamental"),
             self.ctx.failures, sources, technical=o.get("technical"), news=o.get("news"), risk=o.get("risk"), process=self._process_info(),
-            supervisor_conflicts=task.request.supervisor_conflicts or [])
+            supervisor_conflicts=task.request.supervisor_conflicts or [], comparison=o.get("comparison"),
+            company_markets={st: out for st, out in o.items() if is_market_step(st)})
         v = validate_report(markdown, len(sources) + len(o.get("news", {}).get("items", [])))
         self.db.add(ResearchReport(task_id=task.task_id, report_content=markdown, summary=summary, limitations=limitations))
         self.db.commit()

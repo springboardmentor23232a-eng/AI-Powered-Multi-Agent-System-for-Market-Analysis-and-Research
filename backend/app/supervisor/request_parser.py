@@ -10,9 +10,9 @@ import re
 
 from app.market_data.base import MarketDataProvider, SearchResult
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
-from app.supervisor.types import ANALYSES, Choice, ParsedRequest, ParseOutcome, PeerRef
+from app.supervisor.types import ANALYSES, MAX_COMPANIES, Choice, ParsedRequest, ParseOutcome, PeerRef
 
-MAX_PEERS_IN_REQUEST = 5
+MAX_PEERS_IN_REQUEST = MAX_COMPANIES - 1  # a comparison has at most four companies: the subject and three others
 MAX_CHOICES = 8
 PERIOD_TOLERANCE = 0.15  # a requested length within 15% of a supported period counts as that period
 SUPPORTED_MONTHS = {1: AnalysisPeriod.ONE_MONTH, 3: AnalysisPeriod.THREE_MONTHS, 6: AnalysisPeriod.SIX_MONTHS,
@@ -244,6 +244,29 @@ def _name_for(provider, ticker: str, market: Market) -> str | None:
     return None
 
 
+_TICKER_LIKE = re.compile(r"^[A-Za-z0-9&\-]{2,15}$")
+
+
+def _ticker_tokens(text: str) -> list[str]:
+    """Words of `text` (fillers dropped) that could be a ticker symbol: 2-15 letters, digits, & or -."""
+    out = []
+    for t in text.split():
+        t = t.strip(",;:!?()\"'.")
+        if t.lower() in _FILLER or not _TICKER_LIKE.match(t) or not re.search(r"[A-Za-z]", t):
+            continue
+        out.append(t)
+    return out
+
+
+def _find_by_ticker_token(provider, text: str, market: Market):
+    """Fallback when a whole phrase finds nothing: try each ticker-like word and accept only an EXACT ticker match on `market`."""
+    for tok in _ticker_tokens(text):
+        for r in _search(provider, tok, market):
+            if r.market == market and r.ticker.upper() == tok.upper():
+                return r
+    return None
+
+
 def _split_names(text: str) -> list[str]:
     return [p.strip(" .") for p in re.split(r",|&|\band\b|\bor\b|\bplus\b", text, flags=re.I) if p.strip(" .")]
 
@@ -294,7 +317,7 @@ def parse_request(text: str, provider: MarketDataProvider, pref_market: str, pre
     # ---- focus
     if focus and not explicit_full:
         parsed.focus, parsed.full_analysis = focus, False
-        parsed.understood.append("Focus: " + ", ".join(focus) + " (the other analyses still run, but are optional)")
+        parsed.understood.append("Focus: " + ", ".join(focus) + " (only the agents this needs are run)")
     else:
         parsed.focus, parsed.full_analysis = [], True
         parsed.assumptions.append("No focus area named: running the full analysis (technical, fundamental, news and risk)")
@@ -325,6 +348,19 @@ def parse_request(text: str, provider: MarketDataProvider, pref_market: str, pre
                     peer_texts = names[1:] + peer_texts
                     parsed.assumptions.append(f"Several companies named without 'vs': '{names[0]}' is the subject and the others are peers")
                     query = names[0]
+        if picked is None and not choices:  # "TCS stock please" style leftovers: try each ticker-like word on its own
+            work_tokens = query.split()
+            for tok in _ticker_tokens(query):
+                if tok.upper() == query.upper():
+                    continue
+                p2, c2, n2, a2 = _resolve_company(provider, tok, market, us, pref)
+                if p2 is not None and p2.ticker.upper() == tok.upper():
+                    picked, choices, note, also, query = p2, [], n2, a2, tok
+                    for other in _ticker_tokens(" ".join(x for x in work_tokens if x != tok)):  # "ACME CO1 CO2": the others are companies too
+                        if other.upper() != tok.upper() and _find_by_ticker_token(provider, other, p2.market) is not None:
+                            peer_texts.append(other)
+                            parsed.assumptions.append(f"Several companies named without 'vs': '{tok}' is the subject and '{other}' is another company")
+                    break
         if picked is None:
             if choices:
                 parsed.not_understood.append(f"'{query}' matches several listings")
@@ -351,9 +387,14 @@ def parse_request(text: str, provider: MarketDataProvider, pref_market: str, pre
 
     # ---- peers (same market as the subject)
     subject_market = Market(mk_value)
-    for name in peer_texts[:MAX_PEERS_IN_REQUEST]:
+    for raw_name in peer_texts[:MAX_PEERS_IN_REQUEST]:
+        name = _trim_fillers(raw_name)  # "INFY stocks" -> "INFY"
+        if not name:
+            continue
         results = _search(provider, name, subject_market)
         peer, pchoices = _pick(results, name)
+        if peer is None and not pchoices:
+            peer = _find_by_ticker_token(provider, name, subject_market)
         if peer is None:
             parsed.not_understood.append(
                 f"Peer '{name}' matches several listings on {mk_value}; add its ticker to use it" if pchoices
@@ -363,8 +404,9 @@ def parse_request(text: str, provider: MarketDataProvider, pref_market: str, pre
             continue
         parsed.peers.append(PeerRef(ticker=peer.ticker, name=peer.name))
     if len(peer_texts) > MAX_PEERS_IN_REQUEST:
-        parsed.not_understood.append(f"Only the first {MAX_PEERS_IN_REQUEST} peers are used")
+        parsed.not_understood.append(f"Only the first {MAX_PEERS_IN_REQUEST} other companies are used (a comparison has at most {MAX_COMPANIES} companies)")
     if parsed.peers:
+        parsed.comparison = True  # naming other companies turns the request into a comparison
         parsed.understood.append("Compare with: " + ", ".join(p.name or p.ticker for p in parsed.peers))
     parsed.experience_level = experience_level
     parsed.understood.append(f"Experience level: {experience_level} (from your preferences)")
@@ -381,7 +423,7 @@ def from_structured(ticker: str, market: Market, period: AnalysisPeriod, peers: 
         full_analysis=not focus, peers=[PeerRef(ticker=p) for p in (peers or [])], experience_level=experience_level)
     parsed.understood = [f"Company: {ticker} on {market.value}", f"Period: {_display_period(period.value)}"]
     if focus:
-        parsed.understood.append("Focus: " + ", ".join(focus) + " (the other analyses still run, but are optional)")
+        parsed.understood.append("Focus: " + ", ".join(focus) + " (only the agents this needs are run)")
     else:
         parsed.assumptions.append("No focus area named: running the full analysis (technical, fundamental, news and risk)")
     if parsed.peers:

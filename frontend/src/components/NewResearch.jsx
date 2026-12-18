@@ -11,6 +11,44 @@ function Chip({ label, value }) {
   )
 }
 
+// Which agents will run, which only support another one, and which are not needed (and why)
+function Routing({ plan }) {
+  const groups = [
+    ['Will run', plan.steps.filter((s) => s.role === 'requested' || s.role === 'always'), 'text-orange-400'],
+    ['Supporting: used by the risk analysis, not the focus', plan.steps.filter((s) => s.role === 'supporting'), 'text-beige-200'],
+    ['Not needed for this request (will not run)', plan.steps.filter((s) => s.role === 'not_needed'), 'text-beige-500'],
+  ].filter(([, list]) => list.length)
+  let n = 0
+  return (
+    <div>
+      <p className="mb-2 text-xs uppercase tracking-wide text-beige-500">Routing</p>
+      <div className="space-y-3">
+        {groups.map(([title, list, cls]) => (
+          <div key={title}>
+            <p className={`mb-1 text-xs font-medium ${cls}`}>{title}</p>
+            <ol className={`space-y-1.5 ${title.startsWith('Not needed') ? 'opacity-60' : ''}`}>
+              {list.map((s) => {
+                const ran = title.startsWith('Not needed') ? null : ++n
+                return (
+                  <li key={s.step} className="flex gap-3 text-sm">
+                    <span className="w-5 text-right text-beige-500">{ran ? `${ran}.` : '–'}</span>
+                    <span>
+                      <span className="font-medium text-beige-50">{s.label}</span> <span className="text-beige-500">→ {s.agent}</span>
+                      {s.availability === 'unavailable' && <span className="text-[11px] text-amber-300"> · not available for this data source</span>}
+                      <span className="block text-xs text-beige-400">{s.reason}</span>
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        ))}
+      </div>
+      {plan.note && <p className="mt-2 text-xs text-beige-400">{plan.note}</p>}
+    </div>
+  )
+}
+
 export default function NewResearch() {
   const navigate = useNavigate()
   const [text, setText] = useState('')
@@ -123,7 +161,7 @@ export default function NewResearch() {
               <Chip label="Company" value={`${p.company_name || p.ticker} (${p.ticker})`} />
               <Chip label="Market" value={p.market} />
               <Chip label="Period" value={p.period} />
-              <Chip label="Focus" value={p.full_analysis ? 'full analysis' : p.focus.join(', ')} />
+              <Chip label="Request" value={res.plan.scope} />
               {p.peers.length > 0 && <Chip label="Compare with" value={p.peers.map((x) => x.name || x.ticker).join(', ')} />}
             </div>
             {p.assumptions
@@ -135,7 +173,7 @@ export default function NewResearch() {
               <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-beige-400">
                 Also listed on:
                 {p.also_listed.map((c) => (
-                  <button key={`${c.ticker}:${c.market}`} type="button" onClick={() => understand(c)} className="rounded-full border border-ink-600 px-2 py-0.5 text-beige-200 hover:border-ember-500 hover:text-ember-400" title={`Use ${c.name} on ${c.market} instead`}>
+                  <button key={`${c.ticker}:${c.market}`} type="button" onClick={() => understand(c)} className="rounded-full border border-ink-600 px-2 py-0.5 text-beige-200 hover:border-orange-500 hover:text-orange-400" title={`Use ${c.name} on ${c.market} instead`}>
                     {c.market} - change
                   </button>
                 ))}
@@ -145,24 +183,7 @@ export default function NewResearch() {
               <p key={a} className="mt-1 text-xs text-rose-300">Not understood: {a}</p>
             ))}
           </div>
-          <div>
-            <p className="mb-2 text-xs uppercase tracking-wide text-beige-500">Planned steps</p>
-            <ol className="space-y-1.5">
-              {res.plan.steps.map((s, i) => (
-                <li key={s.step} className="flex gap-3 text-sm">
-                  <span className="w-5 text-right text-beige-500">{i + 1}.</span>
-                  <span>
-                    <span className="font-medium text-beige-50">{s.label}</span>{' '}
-                    <span className="text-beige-500">→ {s.agent}</span>{' '}
-                    <span className={`text-[11px] ${s.required ? 'text-orange-400' : 'text-beige-500'}`}>{s.required ? 'required' : 'optional'}</span>
-                    {s.availability === 'unavailable' && <span className="text-[11px] text-amber-300"> · not available for this data source</span>}
-                    <span className="block text-xs text-beige-400">{s.reason}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            {res.plan.note && <p className="mt-2 text-xs text-beige-400">{res.plan.note}</p>}
-          </div>
+          <Routing plan={res.plan} />
           <Button onClick={start} disabled={busy}>
             Start research
           </Button>
