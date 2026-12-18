@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Activity, BarChart3, Building2, Gauge, LineChart, Newspaper, Play, ShieldAlert, Star, Wallet } from 'lucide-react'
 import { History, Market, Preferences, Research, Watchlist } from '../api'
-import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
-import { TrendBadge } from '../components/Badges'
+import { Badge, RiskBadge, StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import NewsPanel from '../components/NewsPanel'
-import { RiskSummaryCard } from '../components/RiskPanel'
+import RiskPanel from '../components/RiskPanel'
 import SimilarCompanies from '../components/SimilarCompanies'
+import { Skeleton } from '../components/Skeleton'
+import { CandleChart, FundamentalsRadar, RiskMeter, RsiGauge, ScenarioFan, SentimentDonut } from '../components/StockCharts'
+import Tabs, { TabPanel } from '../components/Tabs'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
-import { Alert, Button, Card, Select, Spinner } from '../components/ui'
-import { big, num, pct } from '../format'
+import { changeClass, signed } from '../components/WatchlistTable'
+import { Alert, Button, Card, Select } from '../components/ui'
+import { big, mult, num, pct } from '../format'
 
 const PERIODS = [
   { value: '1M', label: '1 Month' },
@@ -19,10 +23,61 @@ const PERIODS = [
   { value: '1Y', label: '1 Year' },
   { value: '5Y', label: '5 Years' },
 ]
+const TABS = [
+  { id: 'overview', label: 'Overview', icon: LineChart },
+  { id: 'technical', label: 'Technical', icon: Activity },
+  { id: 'fundamental', label: 'Fundamental', icon: Wallet },
+  { id: 'news', label: 'News', icon: Newspaper },
+  { id: 'risk', label: 'Risk', icon: ShieldAlert },
+]
+
+// Shown while a section's data loads, or why it is missing (never an estimate)
+function Pending({ error, what, height = 260 }) {
+  if (error) return <p className="py-8 text-center text-sm text-beige-300">{what} unavailable: {error}. Nothing has been estimated in its place.</p>
+  return <Skeleton className="w-full rounded-xl" style={{ height }} />
+}
+
+// 52-week low ... high with a marker at today's close
+function RangeBar({ low, high, value, currency }) {
+  if (low == null || high == null || value == null || high <= low) return <p className="text-xs text-beige-500">52-week range not available</p>
+  const k = Math.max(0, Math.min(1, (value - low) / (high - low)))
+  return (
+    <div className="w-full max-w-sm" title={`Lowest and highest daily close of the last 52 weeks (intraday highs and lows can go further). Today's close is ${(k * 100).toFixed(0)}% of the way from the low to the high.`}>
+      <div className="flex justify-between text-[11px] uppercase tracking-[0.1em] text-beige-500"><span>52-week low</span><span>high · closes</span></div>
+      <div className="relative mt-1.5 h-1.5 rounded-full bg-gradient-to-r from-rose-500/50 via-amber-300/40 to-emerald-400/60">
+        <span className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-950 bg-orange-400 shadow-[0_0_10px_rgb(215_242_90/0.6)]" style={{ left: `${k * 100}%` }} />
+      </div>
+      <div className="mono-num mt-1.5 flex justify-between text-xs text-beige-300"><span>{num(low)}</span><span>{num(high)} {currency}</span></div>
+    </div>
+  )
+}
+
+function Chip({ icon: Icon, label, value, title }) {
+  return (
+    <span title={title} className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.04] px-3 py-1 text-xs ring-1 ring-white/10">
+      {Icon && <Icon size={12} className="text-beige-400" aria-hidden />}
+      <span className="text-beige-500">{label}</span>
+      <span className="tnum font-medium text-beige-100">{value}</span>
+    </span>
+  )
+}
+
+function Stat({ label, value, tone }) {
+  const color = tone === 'up' ? 'text-emerald-300' : tone === 'down' ? 'text-rose-300' : 'text-beige-50'
+  return (
+    <div className="rounded-xl bg-white/[0.02] px-3 py-2 ring-1 ring-white/[0.05]">
+      <dt className="text-[11px] uppercase tracking-[0.08em] text-beige-500">{label}</dt>
+      <dd className={`tnum mt-0.5 font-semibold ${color}`}>{value}</dd>
+    </div>
+  )
+}
 
 export default function StockPage() {
   const { market, ticker } = useParams()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'overview'
+  const setTab = (id) => setParams((p) => { const n = new URLSearchParams(p); n.set('tab', id); return n }, { replace: true })
   const [period, setPeriod] = useState(null)
   const [profile, setProfile] = useState(null)
   const [prices, setPrices] = useState(null)
@@ -40,10 +95,10 @@ export default function StockPage() {
   const [detailed, setDetailed] = useDetailed()
 
   useEffect(() => {
+    setProfile(null)
+    setError('')
     Preferences.get().then((p) => setPeriod(p.analysis_period)).catch(() => setPeriod('1Y'))
-    // Save this stock in the user's "recently viewed" list exactly once: with the company name
-    // when the profile loads, or without it if the profile fails or the user leaves first
-    // (for example by clicking Research straight away).
+    // Save this stock in "recently viewed" exactly once: with the name when the profile loads, without it otherwise
     let recorded = false
     const record = (name) => {
       if (recorded) return
@@ -51,44 +106,27 @@ export default function StockPage() {
       History.recordSearch({ ticker, market, ...(name ? { company_name: name } : {}) }).catch(() => {})
     }
     Market.profile(ticker, market)
-      .then((p) => {
-        setProfile(p)
-        record(p.name)
-      })
-      .catch((e) => {
-        setError(e.message)
-        record(null)
-      })
-    Watchlist.list()
-      .then((items) => setSaved(items.find((s) => s.ticker === ticker.toUpperCase() && s.market === market) || null))
-      .catch(() => {})
+      .then((p) => { setProfile(p); record(p.name) })
+      .catch((e) => { setError(e.message); record(null) })
+    Watchlist.list().then((items) => setSaved(items.find((s) => s.ticker === ticker.toUpperCase() && s.market === market) || null)).catch(() => {})
     return () => record(null)
   }, [ticker, market])
 
-  // Risk analysis runs the other agents too (rule-based, nothing stored), so it loads on its own and never blocks the page
+  // Risk runs the other agents too (rule-based, nothing stored); it also returns the fundamental ratios for the radar
   useEffect(() => {
     let live = true
     setRisk(null)
     setRiskError('')
-    Market.risk(ticker, market, '1Y')
-      .then((r) => live && setRisk(r))
-      .catch((e) => live && setRiskError(e.message))
-    return () => {
-      live = false
-    }
+    Market.risk(ticker, market, '1Y').then((r) => live && setRisk(r)).catch((e) => live && setRiskError(e.message))
+    return () => { live = false }
   }, [ticker, market])
 
-  // News does not depend on the analysis period, so it loads on its own and never blocks the page
   useEffect(() => {
     let live = true
     setNews(null)
     setNewsError('')
-    Market.news(ticker, market, 20)
-      .then((n) => live && setNews(n))
-      .catch((e) => live && setNewsError(e.message))
-    return () => {
-      live = false
-    }
+    Market.news(ticker, market, 20).then((n) => live && setNews(n)).catch((e) => live && setNewsError(e.message))
+    return () => { live = false }
   }, [ticker, market])
 
   useEffect(() => {
@@ -129,200 +167,205 @@ export default function StockPage() {
 
   const s = prices?.summary
   const issues = prices?.validation?.issues || []
+  const closes = (tech?.series || []).map((p) => p.close)
+  const last = tech?.latest?.close ?? s?.last_close ?? profile?.current_price
+  const dayChange = closes.length >= 2 ? closes.at(-1) / closes.at(-2) - 1 : null
+  const currency = tech?.currency || s?.currency || profile?.currency
+  const fm = risk?.fundamental_metrics
+  const pe = fm?.valuation?.pe_ratio
+  const T = ticker.toUpperCase()
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-beige-400">{market}</p>
-          <h1 className="text-2xl font-semibold text-beige-50">
-            {ticker.toUpperCase()} {profile && <span className="font-normal text-beige-400">· {profile.name}</span>}
-          </h1>
-          {profile && (
-            <p className="text-sm text-beige-400">
-              {[profile.sector, profile.industry, profile.country].filter(Boolean).join(' · ')}
-            </p>
-          )}
+    <div className="enter space-y-6">
+      {/* Hero */}
+      <section className="panel relative overflow-hidden p-5 sm:p-6">
+        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-orange-500/[0.07] blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-6">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-beige-500">{market}{profile?.exchange ? ` · ${profile.exchange}` : ''}</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-beige-50 sm:text-3xl">
+              {T} {profile ? <span className="font-normal text-beige-400">· {profile.name}</span> : !error && <Skeleton className="inline-block h-6 w-48 align-middle" />}
+            </h1>
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              {last != null ? <span className="mono-num text-4xl font-semibold tracking-tight text-beige-50">{num(last)}</span> : <Skeleton className="h-10 w-40" />}
+              <span className="text-sm text-beige-500">{currency}</span>
+              {tech && <span className={`tnum text-lg font-semibold ${changeClass(dayChange)}`}>{signed(dayChange)} <span className="text-xs font-normal text-beige-500">day</span></span>}
+              {s && <span className={`tnum text-sm ${changeClass(s.period_return)}`}>{signed(s.period_return)} <span className="text-xs text-beige-500">{period}</span></span>}
+            </div>
+            {tech?.latest?.date && <p className="mt-1 text-xs text-beige-500">Close of {tech.latest.date}</p>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Chip icon={Building2} label="Mkt cap" value={profile ? big(profile.market_cap) : '…'} />
+              <Chip icon={BarChart3} label="P/E" value={risk ? (pe != null ? mult(pe).replace('x', '') : 'n/a') : riskError ? 'n/a' : '…'} title={fm?.valuation?.eps_basis ? `EPS basis: ${fm.valuation.eps_basis}` : 'Price / earnings per share'} />
+              {profile?.sector && <Chip label="Sector" value={profile.sector} />}
+              {profile?.industry && <Chip label="Industry" value={profile.industry} />}
+            </div>
+          </div>
+          <div className="flex w-full flex-col items-start gap-4 sm:w-auto sm:items-end">
+            <div className="flex flex-wrap items-center gap-2">
+              <ViewToggle detailed={detailed} onChange={setDetailed} />
+              <Button variant="secondary" onClick={toggleWatchlist} disabled={!profile}>
+                <Star size={14} className={saved ? 'fill-orange-400 text-orange-400' : ''} /> {saved ? 'In watchlist' : 'Add to watchlist'}
+              </Button>
+            </div>
+            {tech ? <RangeBar low={tech.trend.low_52w} high={tech.trend.high_52w} value={last} currency={currency} /> : <Skeleton className="h-12 w-72" />}
+            <div className="flex flex-wrap gap-2">
+              {tech && <TrendBadge trend={tech.ml_trend} prefix="20 days" />}
+              {risk && <RiskBadge level={risk.overall_risk.level} />}
+            </div>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ViewToggle detailed={detailed} onChange={setDetailed} />
-          <Button variant="secondary" onClick={toggleWatchlist} disabled={!profile}>
-            {saved ? '★ In watchlist' : '☆ Add to watchlist'}
-          </Button>
-        </div>
-      </div>
+      </section>
       <Alert>{error}</Alert>
       {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
 
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <Card
-          title={detailed ? 'Price & indicators' : 'Price'}
-          className="lg:col-span-2"
-          actions={
-            period && (
-              <div className="w-36">
-                <Select options={PERIODS} value={period} onChange={(e) => setPeriod(e.target.value)} />
-              </div>
-            )
-          }
-        >
-          {tech && detailed ? (
-            <TechnicalChart series={tech.series} currency={tech.currency} />
-          ) : tech ? (
-            <PriceChart bars={tech.series} currency={tech.currency} />
-          ) : prices && techError ? (
-            <PriceChart bars={prices.bars} currency={prices.currency} />
-          ) : (
-            <Spinner className="py-24" />
-          )}
-          {techError && <p className="mt-2 text-xs text-amber-300">Indicators unavailable: {techError}</p>}
-          {prices && (
-            <p className="mt-2 text-xs text-beige-500">
-              Source: {prices.source.provider} · retrieved {new Date(prices.source.retrieved_at).toLocaleString()}
-            </p>
-          )}
-        </Card>
+      <div className="sticky top-16 z-10 -mx-1 bg-ink-950/60 px-1 py-2 backdrop-blur-xl">
+        <Tabs tabs={TABS} value={tab} onChange={setTab} idBase="stock" />
+      </div>
 
-        <div className="space-y-6">
-          <Card title="Run research">
-            <p className="mb-3 text-sm text-beige-400">
-              Collects validated market data, then runs the Technical, Fundamental, News and Risk Analysis Agents for the selected period.
-            </p>
-            <label className="mb-3 block">
-              <span className="mb-1 block text-sm font-medium text-beige-200">Peers (optional)</span>
-              <input
-                value={peers}
-                onChange={(e) => setPeers(e.target.value)}
-                placeholder="e.g. MSFT, GOOGL"
-                className="w-full rounded-lg border border-ink-600 bg-ink-950 px-3 text-beige-50 placeholder:text-beige-500 py-2 text-sm outline-none focus:border-orange-500"
-              />
-              <span className="mt-1 block text-xs text-beige-500">Leave empty to use default sector peers.</span>
-            </label>
-            <Button onClick={runResearch} disabled={busy || !profile} className="w-full">
-              {busy ? 'Starting…' : `Research ${ticker.toUpperCase()} (${period || ''})`}
-            </Button>
+      <TabPanel id="overview" value={tab} idBase="stock">
+        <div className="grid items-start gap-6 lg:grid-cols-3">
+          <Card
+            title="Price & volume"
+            icon={LineChart}
+            className="lg:col-span-2"
+            actions={period && <div className="w-36"><Select options={PERIODS} value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Chart period" /></div>}
+          >
+            {tech ? <CandleChart series={tech.series} currency={tech.currency} /> : prices && techError ? (
+              <CandleChart series={prices.bars} currency={prices.currency} />
+            ) : <Skeleton className="h-[476px] w-full rounded-xl" />}
+            {techError && <p className="mt-2 text-xs text-amber-300">Indicators unavailable: {techError}</p>}
+            {prices && <p className="mt-2 text-xs text-beige-500">Source: {prices.source.provider} · retrieved {new Date(prices.source.retrieved_at).toLocaleString()}</p>}
           </Card>
-
-          {s && (
-            <Card title="Period summary">
-              <dl className="grid grid-cols-2 gap-3 text-sm">
-                <Stat label="Last close" value={`${num(s.last_close)} ${s.currency || ''}`} />
-                <Stat label="Period return" value={pct(s.period_return)} tone={s.period_return >= 0 ? 'up' : 'down'} />
-                <Stat label="High" value={num(s.period_high)} />
-                <Stat label="Low" value={num(s.period_low)} />
-                <Stat label="Trading days" value={s.observations} />
-                <Stat label="Market cap" value={big(profile?.market_cap)} />
-              </dl>
+          <div className="space-y-6">
+            <Card title="Run research" icon={Play}>
+              <p className="mb-3 text-sm text-beige-400">Validated market data, then the Technical, Fundamental, News and Risk agents for the selected period.</p>
+              <label className="mb-3 block">
+                <span className="mb-1 block text-sm font-medium text-beige-200">Peers (optional)</span>
+                <input value={peers} onChange={(e) => setPeers(e.target.value)} placeholder="e.g. MSFT, GOOGL" className="w-full rounded-xl border border-white/10 bg-ink-950/70 px-3 py-2 text-sm text-beige-50 outline-none placeholder:text-beige-500 focus:border-orange-500" />
+                <span className="mt-1 block text-xs text-beige-500">Leave empty to use default sector peers.</span>
+              </label>
+              <Button onClick={runResearch} disabled={busy || !profile} className="w-full">{busy ? 'Starting…' : `Research ${T} (${period || ''})`}</Button>
             </Card>
-          )}
-
-          {prices && (
+            <Card title="Period summary" icon={Gauge}>
+              {s ? (
+                <dl className="grid grid-cols-2 gap-2 text-sm">
+                  <Stat label="Last close" value={`${num(s.last_close)} ${s.currency || ''}`} />
+                  <Stat label="Period return" value={pct(s.period_return)} tone={s.period_return >= 0 ? 'up' : 'down'} />
+                  <Stat label="High" value={num(s.period_high)} />
+                  <Stat label="Low" value={num(s.period_low)} />
+                  <Stat label="Trading days" value={s.observations} />
+                  <Stat label="Market cap" value={big(profile?.market_cap)} />
+                </dl>
+              ) : <Skeleton className="h-[188px] w-full rounded-xl" />}
+            </Card>
             <Card title="Data checks">
-              {issues.length === 0 ? (
-                <p className="text-sm text-emerald-400">No missing values, duplicate dates or inconsistent bars found.</p>
+              {!prices ? <Skeleton className="h-10 w-full" /> : issues.length === 0 ? (
+                <p className="text-sm text-emerald-300">No missing values, duplicate dates or inconsistent bars found.</p>
               ) : (
                 <ul className="max-h-48 space-y-1 overflow-auto text-sm">
-                  {issues.map((i, k) => (
-                    <li key={k} className={i.severity === 'error' ? 'text-rose-400' : 'text-amber-400'}>
-                      {i.date && <span className="font-mono text-xs">{i.date} </span>}
-                      {i.message}
-                    </li>
-                  ))}
+                  {issues.map((i, k) => <li key={k} className={i.severity === 'error' ? 'text-rose-300' : 'text-amber-300'}>{i.date && <span className="font-mono text-xs">{i.date} </span>}{i.message}</li>)}
                 </ul>
               )}
             </Card>
-          )}
+          </div>
         </div>
-      </div>
+        {profile?.description && (
+          <Card title="About" className="mt-6"><p className="text-sm leading-relaxed text-beige-300">{profile.description}</p></Card>
+        )}
+      </TabPanel>
 
-      {tech && (
-        <div className="grid items-start gap-6 lg:grid-cols-3">
-          <Card
-            title="Technical snapshot"
-            className="lg:col-span-2"
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                <TrendBadge trend={tech.ml_trend} prefix="Last 20 days" />
-                <SignalBadge signal={tech.signals.overall_signal} prefix={`Indicators (${tech.period})`} />
-              </div>
-            }
-          >
-            {tech.ml_trend && (
-              <p className="mb-3 text-sm text-beige-200">
-                Over the last {tech.ml_trend.window_days} trading days this stock has been{' '}
-                <b className="text-beige-50">{tech.ml_trend.display.toLowerCase()}</b>, according to our trend model (
-                {Math.round(tech.ml_trend.confidence * 100)}% confidence). The indicators below give the detail.
-              </p>
-            )}
-            <IndicatorTiles analysis={tech} />
-            <div className="mt-4">
-              <TrendDetails trend={tech.trend} />
+      <TabPanel id="technical" value={tab} idBase="stock">
+        {!tech ? <Pending error={techError} what="Technical analysis" height={420} /> : (
+          <div className="space-y-6">
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              <Card
+                title="Technical snapshot"
+                className="lg:col-span-2"
+                actions={<div className="flex flex-wrap items-center gap-2"><TrendBadge trend={tech.ml_trend} prefix="Last 20 days" /><SignalBadge signal={tech.signals.overall_signal} prefix={`Indicators (${tech.period})`} /></div>}
+              >
+                {tech.ml_trend && (
+                  <p className="mb-3 text-sm text-beige-200">
+                    Over the last {tech.ml_trend.window_days} trading days this stock has been <b className="text-beige-50">{tech.ml_trend.display.toLowerCase()}</b>, according to our trend model ({Math.round(tech.ml_trend.confidence * 100)}% confidence).
+                  </p>
+                )}
+                <IndicatorTiles analysis={tech} />
+                <div className="mt-4"><TrendDetails trend={tech.trend} /></div>
+                {tech.issues.length > 0 && <ul className="mt-3 space-y-1 text-xs text-amber-300">{tech.issues.map((i) => <li key={i}>• {i}</li>)}</ul>}
+                <p className="mt-3 text-xs text-beige-500">Window {tech.analysis_start} to {tech.analysis_end} · {tech.bars_in_window} trading days. Indicators describe past prices and are not predictions.</p>
+              </Card>
+              <Card title="RSI (14)" icon={Gauge}>
+                <RsiGauge value={tech.latest.rsi_14} />
+                <p className="mt-2 text-xs text-beige-500">Relative Strength Index on {tech.latest.date}. Under 30 is called oversold, over 70 overbought.</p>
+              </Card>
             </div>
-            {tech.issues.length > 0 && (
-              <ul className="mt-3 space-y-1 text-xs text-amber-300">
-                {tech.issues.map((i) => (
-                  <li key={i}>• {i}</li>
-                ))}
-              </ul>
-            )}
-            <p className="mt-3 text-xs text-beige-500">
-              Window {tech.analysis_start} to {tech.analysis_end} · {tech.bars_in_window} trading days. Run research for a
-              written explanation. Indicators describe past prices and are not predictions.
-            </p>
-          </Card>
-          <Card title={detailed ? 'Technical conditions' : 'Signals present now'}>
-            <ConditionsTable conditions={detailed ? tech.conditions : tech.conditions.filter((c) => c.status === 'met')} />
-          </Card>
-        </div>
-      )}
+            <Card title={detailed ? 'Price & indicators (MACD, RSI, volatility)' : 'Signals present now'}>
+              {detailed ? <TechnicalChart series={tech.series} currency={tech.currency} /> : <ConditionsTable conditions={tech.conditions.filter((c) => c.status === 'met')} />}
+            </Card>
+            {detailed ? <Card title="Technical conditions"><ConditionsTable conditions={tech.conditions} /></Card> : <Card title="New to these terms?"><Glossary keys={['trend', 'ema', 'rsi', 'macd', 'volatility']} /></Card>}
+          </div>
+        )}
+      </TabPanel>
 
-      {!detailed && tech && (
-        <Card title="New to these terms?">
-          <Glossary keys={['trend', 'ema', 'rsi', 'macd', 'volatility']} />
-        </Card>
-      )}
+      <TabPanel id="fundamental" value={tab} idBase="stock">
+        {!risk ? <Pending error={riskError} what="Fundamental data" height={360} /> : !fm ? (
+          <Card title="Fundamentals"><p className="text-sm text-beige-300">The fundamental agent could not get financial statements for {T}. Nothing has been estimated in its place.</p></Card>
+        ) : (
+          <div className="grid items-start gap-6 lg:grid-cols-5">
+            <Card title="Fundamentals radar" icon={Wallet} className="lg:col-span-3" actions={<StabilityBadge stability={fm.stability_model} />}>
+              <FundamentalsRadar metrics={fm} />
+            </Card>
+            <Card title={`Key ratios${fm.latest_period ? ` · FY to ${fm.latest_period}` : ''}`} className="lg:col-span-2">
+              {(() => {
+                const y = fm.years.at(-1) || {}
+                const v = fm.valuation
+                return (
+                  <dl className="grid grid-cols-2 gap-2 text-sm">
+                    <Stat label="P/E" value={v.pe_ratio == null ? 'n/a' : num(v.pe_ratio)} />
+                    <Stat label="P/B" value={v.pb_ratio == null ? 'n/a' : num(v.pb_ratio)} />
+                    <Stat label="Revenue" value={big(y.revenue)} />
+                    <Stat label="Revenue growth" value={pct(y.revenue_growth)} tone={y.revenue_growth == null ? null : y.revenue_growth >= 0 ? 'up' : 'down'} />
+                    <Stat label="Net margin" value={pct(y.net_margin)} />
+                    <Stat label="ROE" value={pct(y.roe)} />
+                    <Stat label="Debt / equity" value={y.debt_to_equity == null ? 'n/a' : num(y.debt_to_equity)} />
+                    <Stat label="Current ratio" value={y.current_ratio == null ? 'n/a' : num(y.current_ratio)} />
+                  </dl>
+                )
+              })()}
+              <p className="mt-3 text-xs text-beige-500">Figures in {fm.currency || 'the reporting currency'}, from the latest annual statements. {fm.issues?.length ? `${fm.issues.length} data note(s); run research for the full fundamental report.` : 'Run research for the full fundamental report.'}</p>
+            </Card>
+          </div>
+        )}
+      </TabPanel>
 
-      {news ? (
-        <NewsPanel news={news} detailed={detailed} limit={5} />
-      ) : (
-        <Card title="News & sentiment">
-          {newsError ? (
-            <p className="text-sm text-beige-300">News analysis unavailable: {newsError}. Nothing has been estimated in its place.</p>
-          ) : (
-            <Spinner />
-          )}
-        </Card>
-      )}
+      <TabPanel id="news" value={tab} idBase="stock">
+        {!news ? <Pending error={newsError} what="News analysis" height={300} /> : (
+          <div className="grid items-start gap-6 lg:grid-cols-3">
+            <Card title="Sentiment mix" icon={Newspaper}>
+              <SentimentDonut overall={news.overall} />
+              {news.overall?.date_range && <p className="mt-2 text-center text-xs text-beige-500">Headlines dated {news.overall.date_range}</p>}
+            </Card>
+            <NewsPanel news={news} detailed={detailed} limit={6} className="lg:col-span-2" />
+          </div>
+        )}
+      </TabPanel>
 
-      {risk ? (
-        <RiskSummaryCard risk={risk} />
-      ) : (
-        <Card title="Risk">
-          {riskError ? (
-            <p className="text-sm text-beige-300">Risk analysis unavailable: {riskError}. Nothing has been estimated in its place.</p>
-          ) : (
-            <Spinner />
-          )}
-        </Card>
-      )}
+      <TabPanel id="risk" value={tab} idBase="stock">
+        {!risk ? <Pending error={riskError} what="Risk analysis" height={360} /> : (
+          <div className="space-y-6">
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              <Card title="Risk meter" icon={ShieldAlert} actions={<Badge tone={risk.reliability.level === 'High' ? 'up' : risk.reliability.level === 'Medium' ? 'warn' : 'down'}>Reliability {risk.reliability.level}</Badge>}>
+                <RiskMeter assessment={risk.overall_risk} />
+              </Card>
+              <Card title="Scenario range (1 and 3 months)" className="lg:col-span-2">
+                <ScenarioFan scenarios={risk.scenarios} series={tech?.series} />
+              </Card>
+            </div>
+            <RiskPanel risk={risk} detailed={detailed} />
+          </div>
+        )}
+      </TabPanel>
 
       {period && <SimilarCompanies ticker={ticker} market={market} period={period} />}
-
-      {profile?.description && (
-        <Card title="About">
-          <p className="text-sm leading-relaxed text-beige-300">{profile.description}</p>
-        </Card>
-      )}
-    </div>
-  )
-}
-
-function Stat({ label, value, tone }) {
-  const color = tone === 'up' ? 'text-emerald-400' : tone === 'down' ? 'text-rose-400' : 'text-beige-50'
-  return (
-    <div>
-      <dt className="text-xs text-beige-400">{label}</dt>
-      <dd className={`font-semibold ${color}`}>{value}</dd>
     </div>
   )
 }

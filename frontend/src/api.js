@@ -78,6 +78,7 @@ export const Watchlist = {
 }
 
 export const Market = {
+  indices: () => api('/api/market/indices'),
   search: (q, market) => api(`/api/market/search?${new URLSearchParams({ q, ...(market ? { market } : {}) })}`),
   prices: (ticker, market, period) =>
     api(`/api/market/${encodeURIComponent(ticker)}/prices?${new URLSearchParams({ market, period })}`),
@@ -107,6 +108,7 @@ export const Research = {
   retryStep: (id, step) => api(`/api/research/${id}/steps/${step}/retry`, { method: 'POST' }),
   capabilities: () => api('/api/research/capabilities'),
   list: () => api('/api/research'),
+  stats: (limit = 5) => api(`/api/research/stats?limit=${limit}`),
   get: (id) => api(`/api/research/${id}`),
   remove: (id) => api(`/api/research/${id}`, { method: 'DELETE' }),
   downloadExcel: async (id) => {

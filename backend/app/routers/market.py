@@ -32,6 +32,38 @@ def _handle(exc: Exception) -> HTTPException:
     return HTTPException(status_code=502, detail=f"Market data provider error: {exc}")
 
 
+# The dashboard's market strip: Yahoo symbol and display name
+INDICES = [("^NSEI", "NIFTY 50"), ("^BSESN", "SENSEX"), ("^GSPC", "S&P 500"), ("^IXIC", "NASDAQ Composite")]
+
+
+@router.get("/indices")
+def indices(_: User = Depends(get_current_user), provider: MarketDataProvider = Depends(get_provider)) -> dict:
+    """Last value, day change and one month of closes for the main indices. A failed index is marked unavailable, never filled in."""
+    fetch = getattr(provider, "get_index_history", None)
+    out = []
+    for symbol, name in INDICES:
+        item: dict = {"symbol": symbol, "name": name, "status": "unavailable"}
+        if fetch is None:
+            item["reason"] = f"{getattr(provider, 'name', 'This data source')} has no index data"
+            out.append(item)
+            continue
+        try:
+            h = fetch(symbol, name, AnalysisPeriod.ONE_MONTH)
+            bars = [b for b in h.bars if b.close is not None]
+            if len(bars) < 2:
+                raise ProviderError("fewer than two closes")
+            last, prev = bars[-1].close, bars[-2].close
+            item.update(status="available", last=last, last_date=bars[-1].date, prev_close=prev,
+                        day_change=(last / prev - 1) if prev else None,
+                        month_change=(last / bars[0].close - 1) if bars[0].close else None,
+                        series=[{"date": b.date, "close": b.close} for b in bars], source=h.source.model_dump(mode="json"))
+        except Exception as exc:  # one index failing must not hide the others
+            log.info("Index %s unavailable: %s", symbol, exc)
+            item["reason"] = str(exc)
+        out.append(item)
+    return {"indices": out}
+
+
 @router.get("/search")
 def search(
     q: str = Query(min_length=1, max_length=64),
@@ -186,7 +218,9 @@ def risk(
                                                  news=outputs.get(NEWS_AGENT), failures=failures)
     except RiskAgentError as exc:
         raise HTTPException(status_code=404 if exc.not_found else 502, detail=str(exc)) from exc
-    return result.model_dump(mode="json")
+    fund = outputs.get(FUNDAMENTAL_AGENT)
+    # The fundamental ratios were computed anyway: the stock page's radar chart reads them from here (None when that agent failed)
+    return {**result.model_dump(mode="json"), "fundamental_metrics": fund.metrics.model_dump(mode="json") if fund else None}
 
 
 @router.get("/{ticker}/technicals")

@@ -1,13 +1,18 @@
-export function Card({ title, actions, children, className = '', id }) {
+import { Badge } from './Badge'
+
+export function Card({ title, actions, children, className = '', id, icon: Icon, bodyClass = 'p-5' }) {
   return (
-    <section id={id} className={`rounded-xl border border-ink-700 bg-ink-900/90 shadow-lg shadow-black/40 ${className}`}>
+    <section id={id} className={`panel min-w-0 scroll-mt-24 ${className}`}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-ink-800 px-5 py-3">
-          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-beige-400"><span className="h-3 w-1 rounded-full bg-orange-500" />{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3.5">
+          <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-beige-300">
+            {Icon ? <Icon size={14} className="text-orange-400" aria-hidden /> : <span className="h-3 w-1 rounded-full bg-orange-500" />}
+            {title}
+          </h2>
           {actions}
         </header>
       )}
-      <div className="p-5">{children}</div>
+      <div className={bodyClass}>{children}</div>
     </section>
   )
 }
@@ -23,7 +28,7 @@ const variants = {
 export function Button({ variant = 'primary', className = '', ...props }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium ${variants[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium ${variants[variant]} ${className}`}
       {...props}
     />
   )
@@ -34,7 +39,7 @@ export function Field({ label, error, ...props }) {
     <label className="block">
       <span className="mb-1 block text-sm font-medium text-beige-200">{label}</span>
       <input
-        className="w-full rounded-lg border border-ink-600 bg-ink-950 px-3 text-beige-50 placeholder:text-beige-500 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+        className="w-full rounded-xl border border-white/10 bg-ink-950/80 px-3 text-beige-50 placeholder:text-beige-500 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
         {...props}
       />
       {error && <span className="mt-1 block text-xs text-rose-400">{error}</span>}
@@ -47,7 +52,7 @@ export function Select({ label, options, ...props }) {
     <label className="block">
       {label && <span className="mb-1 block text-sm font-medium text-beige-200">{label}</span>}
       <select
-        className="w-full rounded-lg border border-ink-600 bg-ink-900 px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+        className="w-full rounded-xl border border-white/10 bg-ink-900 px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
         {...props}
       >
         {options.map((o) => (
@@ -74,24 +79,19 @@ export function Alert({ kind = 'error', children }) {
 export function Spinner({ className = '' }) {
   return (
     <div className={`flex justify-center ${className}`}>
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-ink-600 border-t-orange-500" />
+      <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-orange-500" />
     </div>
   )
 }
 
-const statusStyles = {
-  Pending: 'bg-ink-800 text-beige-300 ring-1 ring-ink-600',
-  Processing: 'bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/40',
-  Completed: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30',
-  Failed: 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30',
-}
+const statusTone = { Pending: 'muted', Processing: 'accent', Completed: 'up', Failed: 'down' }
 
 export function StatusBadge({ status }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${statusStyles[status] || ''}`}>
+    <Badge tone={statusTone[status] || 'neutral'}>
       {status === 'Processing' && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-orange-400" />}
       {status}
-    </span>
+    </Badge>
   )
 }
 

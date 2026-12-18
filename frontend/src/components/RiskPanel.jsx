@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Card } from './ui'
+import { Badge as SharedBadge } from './Badge'
 import { C, axis, baseLayout, loadPlotly, purgeChart } from './plotly'
 import { label, num, pct } from '../format'
 
@@ -7,22 +8,11 @@ import { label, num, pct } from '../format'
 // Fact = retrieved data, Calculated = computed by code from it, Automated interpretation = rule-based levels and explanations.
 // Scenarios are historical ranges, not forecasts. Nothing here is investment advice.
 
-const LEVEL = {
-  Low: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
-  Moderate: 'bg-sky-500/15 text-sky-200 ring-sky-500/30',
-  Elevated: 'bg-amber-500/15 text-amber-200 ring-amber-500/30',
-  High: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
-  'Very high': 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
-  Medium: 'bg-amber-500/15 text-amber-200 ring-amber-500/30',
-  Unavailable: 'bg-white/5 text-beige-400 ring-white/10',
-}
+// Tones of the shared Badge: green good / low, amber warning, red high, grey unavailable
+const LEVEL = { Low: 'up', Moderate: 'warn', Elevated: 'warn', High: 'down', 'Very high': 'down', Medium: 'warn', Unavailable: 'muted' }
 // For reliability, "High" is good, so its colours are reversed
-const RELIABILITY = { High: LEVEL.Low, Medium: LEVEL.Medium, Low: LEVEL.High }
-const SEVERITY = {
-  high: 'bg-rose-500/15 text-rose-300 ring-rose-500/30',
-  medium: 'bg-amber-500/15 text-amber-200 ring-amber-500/30',
-  low: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
-}
+const RELIABILITY = { High: 'up', Medium: 'warn', Low: 'down' }
+const SEVERITY = { high: 'down', medium: 'warn', low: 'up' }
 const STATUS = {
   flagged: 'text-rose-300',
   ok: 'text-emerald-300',
@@ -32,15 +22,10 @@ const STATUS = {
 const STATUS_TEXT = { flagged: 'Flagged', ok: 'OK', not_checked: 'Not checked', not_applicable: 'Not applicable' }
 
 export function Badge({ children, cls, size = 'sm' }) {
-  const pad = size === 'lg' ? 'px-3 py-1 text-sm' : 'px-2 py-0.5 text-xs'
-  return <span className={`inline-flex items-center rounded-full font-semibold capitalize ring-1 ${cls} ${pad}`}>{children}</span>
+  return <SharedBadge tone={cls} size={size} className="font-semibold capitalize">{children}</SharedBadge>
 }
 
-const TAGS = {
-  Fact: 'bg-sky-500/10 text-sky-200 ring-sky-500/25',
-  Calculated: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
-  'Automated interpretation': 'bg-amber-500/10 text-amber-200 ring-amber-500/25',
-}
+const TAGS = { Fact: 'neutral', Calculated: 'accent', 'Automated interpretation': 'muted' }
 const TAG_TITLE = {
   Fact: 'Retrieved from the data provider',
   Calculated: 'Computed by code from retrieved data',
@@ -48,15 +33,13 @@ const TAG_TITLE = {
 }
 function Tag({ kind }) {
   return (
-    <span title={TAG_TITLE[kind]} className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ${TAGS[kind]}`}>
-      {kind}
-    </span>
+    <SharedBadge tone={TAGS[kind]} size="xs" title={TAG_TITLE[kind]} className="shrink-0">{kind}</SharedBadge>
   )
 }
 
 function Tile({ title, children, sub, tag }) {
   return (
-    <div className="rounded-lg border border-ink-700 bg-ink-850 px-3 py-2.5">
+    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] uppercase tracking-wide text-beige-500">{title}</p>
         {tag && <Tag kind={tag} />}
@@ -235,7 +218,7 @@ function ScenarioCards({ sc, currency, plain }) {
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2">
         {sc.bands.map((b) => (
-          <div key={b.horizon} className="rounded-lg border border-ink-700 bg-ink-850 p-3">
+          <div key={b.horizon} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-beige-400">{b.horizon}</p>
             {plain ? (
               <p className="mt-1 text-sm text-beige-200">
@@ -267,7 +250,7 @@ function StressTests({ tests, currency }) {
   return (
     <ul className="space-y-2 text-sm">
       {tests.map((s) => (
-        <li key={s.id} className="rounded-lg border border-ink-700 bg-ink-850 px-3 py-2">
+        <li key={s.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <span className="font-semibold text-beige-100">{s.name}</span>
             <span className={s.status === 'computed' ? 'font-semibold text-rose-300' : 'text-beige-500'}>
@@ -295,7 +278,7 @@ function RiskTable({ checks, detailed }) {
             <th>Period</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-ink-800">
+        <tbody className="divide-y divide-white/[0.05]">
           {checks.map((c) => (
             <tr key={c.id} className="align-top" title={c.explanation}>
               <td className="py-1.5 pr-3 text-beige-100">
@@ -322,7 +305,7 @@ function PointsTable({ rows, total, max, head, note }) {
         <thead className="text-[11px] uppercase tracking-wide text-beige-500">
           <tr><th className="py-1.5 pr-3">Factor</th><th className="pr-3">{head}</th><th className="pr-3">Max</th><th>Reason</th></tr>
         </thead>
-        <tbody className="divide-y divide-ink-800">
+        <tbody className="divide-y divide-white/[0.05]">
           {rows.map((r) => (
             <tr key={r.factor} className="align-top">
               <td className="py-1.5 pr-3 text-beige-100">{r.factor}</td>
@@ -435,7 +418,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="text-[11px] uppercase tracking-wide text-beige-500"><tr><th className="py-1.5 pr-3">#</th><th className="pr-3">Depth</th><th className="pr-3">Peak</th><th className="pr-3">Trough</th><th>Recovered</th></tr></thead>
-                <tbody className="divide-y divide-ink-800">
+                <tbody className="divide-y divide-white/[0.05]">
                   {dd.top.map((e, i) => (
                     <tr key={e.peak_date}><td className="py-1.5 pr-3 text-beige-400">{i + 1}</td><td className="pr-3 font-semibold text-rose-300">{pct(e.depth)}</td><td className="pr-3">{e.peak_date}</td><td className="pr-3">{e.trough_date}</td><td>{e.recovery_date || 'not yet recovered'}</td></tr>
                   ))}
@@ -464,7 +447,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead className="text-[11px] uppercase tracking-wide text-beige-500"><tr><th className="py-1.5 pr-3">Metric</th><th className="pr-3">Company</th><th className="pr-3">Peer median</th><th className="pr-3">Peers</th><th>Flag</th></tr></thead>
-                    <tbody className="divide-y divide-ink-800">
+                    <tbody className="divide-y divide-white/[0.05]">
                       {risk.peer_comparison.map((p) => (
                         <tr key={p.id} title={p.note}>
                           <td className="py-1.5 pr-3 text-beige-100">{p.metric}</td>
@@ -502,7 +485,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
               ) : (
                 <ul className="space-y-2">
                   {risk.data_issues.map((i) => (
-                    <li key={i.id} className="rounded-lg border border-ink-700 bg-ink-850 px-3 py-2 text-sm">
+                    <li key={i.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-sm">
                       <div className="flex flex-wrap items-center gap-2"><Badge cls={SEVERITY[i.severity]}>{i.severity}</Badge><span className="font-semibold text-beige-100">{i.what}</span><span className="text-xs text-beige-500">{i.category}</span></div>
                       <p className="mt-1 text-beige-300">{i.detail}</p>
                       <p className="text-xs text-beige-400"><span className="font-semibold">Effect: </span>{i.effect}</p>
@@ -526,7 +509,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
           {!detailed && <p className="mt-1 text-xs text-beige-500">Switch to Detailed for the full list of limitations.</p>}
         </Section>
 
-        <p className="border-t border-ink-800 pt-3 text-xs text-beige-500">{risk.disclaimer} Scenarios are historical ranges, not forecasts.</p>
+        <p className="border-t border-white/[0.05] pt-3 text-xs text-beige-500">{risk.disclaimer} Scenarios are historical ranges, not forecasts.</p>
       </div>
     </Card>
   )

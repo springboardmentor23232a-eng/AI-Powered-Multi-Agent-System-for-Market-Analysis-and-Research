@@ -49,7 +49,7 @@ export default function SimilarCompanies({ ticker, market, period }) {
             <Link
               key={s.ticker}
               to={`/stock/${s.market}/${encodeURIComponent(s.ticker)}`}
-              className="group rounded-xl border border-ink-700 bg-ink-850 p-3 transition hover:border-orange-500/60 hover:bg-ink-800"
+              className="group rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 transition hover:border-orange-500/60 hover:bg-ink-800"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">

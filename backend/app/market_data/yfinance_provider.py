@@ -157,6 +157,9 @@ def parse_yahoo_news_item(
     return with_content_hash(item)
 
 
+INDEX_CACHE_SECONDS = 300  # market strip on the dashboard: about five minutes
+
+
 class _TTLCache:
     def __init__(self, ttl_seconds: int):
         self.ttl = ttl_seconds
@@ -184,6 +187,32 @@ class YFinanceProvider:
 
     def __init__(self, cache_seconds: int = 900):
         self._cache = _TTLCache(cache_seconds)
+        self._index_cache = _TTLCache(INDEX_CACHE_SECONDS)  # the dashboard's market strip: refreshed more often
+
+    # ----- market indices (dashboard strip) -----
+    def get_index_history(self, symbol: str, name: str, period: AnalysisPeriod) -> BenchmarkHistory:
+        """Daily closes of a market index such as ^NSEI or ^BSESN (not a stock ticker, so no normalize_ticker)."""
+
+        def fetch() -> pd.DataFrame:
+            try:
+                return yf.Ticker(symbol).history(period=YFINANCE_PERIODS[period], interval="1d", auto_adjust=False, actions=False)
+            except Exception as exc:
+                raise ProviderError(f"Index download failed for {symbol}: {exc}") from exc
+
+        df = self._index_cache.get_or_set(("index", symbol, period.value), fetch)
+        if df is None or df.empty:
+            self._index_cache.drop(("index", symbol, period.value))  # do not keep an empty answer
+            raise TickerNotFoundError(f"No price data for the {name} index ({symbol})")
+        bars = [PriceBar(date=pd.Timestamp(idx).date().isoformat(), open=_clean(row.get("Open")), high=_clean(row.get("High")),
+                         low=_clean(row.get("Low")), close=_clean(row.get("Close")), adj_close=_clean(row.get("Adj Close")),
+                         volume=_clean(row.get("Volume")))
+                for idx, row in df.iterrows()]
+        market = Market.NSE if symbol in ("^NSEI", "^BSESN") else Market.NASDAQ
+        return with_content_hash(BenchmarkHistory(
+            market=market, name=name, symbol=symbol, period=period, bars=bars,
+            source=SourceInfo(provider=self.name, source_type="benchmark_history", title=f"{name} index ({symbol}) daily prices ({period.value})",
+                              url=f"https://finance.yahoo.com/quote/{symbol}/history"),
+        ))
 
     # ----- search -----
     def search(self, query: str, market: Market | None = None, limit: int = 10) -> list[SearchResult]:

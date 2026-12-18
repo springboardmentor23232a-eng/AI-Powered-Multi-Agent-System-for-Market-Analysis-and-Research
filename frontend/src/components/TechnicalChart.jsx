@@ -94,7 +94,7 @@ export default function TechnicalChart({ series, currency }) {
             key={o.key}
             onClick={() => setShown((s) => ({ ...s, [o.key]: !s[o.key] }))}
             className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
-              shown[o.key] ? 'border-orange-500/50 bg-orange-500/10 text-beige-100' : 'border-ink-600 text-beige-500 hover:text-beige-300'
+              shown[o.key] ? 'border-orange-500/50 bg-orange-500/10 text-beige-100' : 'border-white/10 text-beige-500 hover:text-beige-300'
             }`}
           >
             <span className="h-0.5 w-3 rounded" style={{ background: o.color }} />

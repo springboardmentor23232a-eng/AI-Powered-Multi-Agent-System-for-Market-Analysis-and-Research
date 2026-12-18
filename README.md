@@ -38,7 +38,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 333 tests
+cd backend && pytest                                   # 345 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -92,7 +92,7 @@ backend/app/
   supervisor/     request parser, planner, agent registry, validation, error classes, conflicts, step store, LangGraph supervisor (Module 7)
   risk/           volatility, drawdown, financial and sector risk, conflicts, data quality, scenarios, assessment (Module 6)
   workflow/       research task runner and Markdown report
-backend/tests/    333 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
+backend/tests/    345 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components

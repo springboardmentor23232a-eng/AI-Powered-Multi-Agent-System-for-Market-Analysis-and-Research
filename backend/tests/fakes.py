@@ -196,6 +196,21 @@ class FakeProvider:
             return []  # other fake companies have no news: exercises the "no news" path
         return sorted(FAKE_NEWS, key=lambda n: n.published_at, reverse=True)[:limit]
 
+    def get_index_history(self, symbol, name, period):
+        """Deterministic index closes for the dashboard strip (seeded by the symbol)."""
+        self.calls.append(("index", symbol, period))
+        rng = random.Random(sum(map(ord, symbol)))
+        end = date(2025, 6, 30)
+        days = [d for d in ((end - timedelta(days=i)) for i in range(31)) if d.weekday() < 5][::-1]
+        level, bars = 1000.0, []
+        for d in days:
+            level *= math.exp(rng.gauss(0.0005, 0.01))
+            bars.append(PriceBar(date=d.isoformat(), open=level, high=level, low=level, close=level, adj_close=level, volume=None))
+        return with_content_hash(BenchmarkHistory(
+            market=Market.NSE, name=name, symbol=symbol, period=period, bars=bars,
+            source=SourceInfo(provider=self.name, source_type="benchmark_history", title=f"{name} prices", url="https://example.com/index"),
+        ))
+
     def get_benchmark_history(self, market, period):
         """Deterministic seeded index path (same dates as the fake stocks), so beta and correlation are repeatable."""
         self.calls.append(("benchmark", market, period))

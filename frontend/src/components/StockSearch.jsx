@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Market } from '../api'
 
 // Debounced company/ticker search, filtered to the selected market.
-export default function StockSearch({ market, onSelect, placeholder = 'Search company or ticker…' }) {
+export default function StockSearch({ market, onSelect, placeholder = 'Search company or ticker…', compact = false }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [open, setOpen] = useState(false)
@@ -49,13 +49,14 @@ export default function StockSearch({ market, onSelect, placeholder = 'Search co
         onChange={(e) => setQuery(e.target.value)}
         onFocus={() => results.length && setOpen(true)}
         placeholder={placeholder}
-        className="w-full rounded-lg border border-ink-600 bg-ink-950 px-3 text-beige-50 placeholder:text-beige-500 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+        aria-label={placeholder}
+        className={`w-full rounded-xl border border-white/10 bg-ink-950/70 px-3 text-beige-50 placeholder:text-beige-500 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 ${compact ? 'py-1.5' : 'py-2.5'}`}
       />
-      {loading && <span className="absolute right-3 top-2.5 text-xs text-beige-500">searching…</span>}
+      {loading && <span className={`absolute right-3 text-xs text-beige-500 ${compact ? 'top-2' : 'top-2.5'}`}>searching…</span>}
       {error && <p className="mt-1 text-xs text-rose-400">{error}</p>}
       {open && (
-        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-ink-700 bg-ink-900 shadow-lg">
-          {results.length === 0 && <li className="px-3 py-2 text-sm text-beige-400">No {market} stocks found</li>}
+        <ul className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-white/10 bg-ink-900 shadow-2xl shadow-black/60">
+          {results.length === 0 && <li className="px-3 py-2 text-sm text-beige-400">No {market ? `${market} ` : ''}stocks found</li>}
           {results.map((r) => (
             <li key={`${r.ticker}-${r.market}`}>
               <button

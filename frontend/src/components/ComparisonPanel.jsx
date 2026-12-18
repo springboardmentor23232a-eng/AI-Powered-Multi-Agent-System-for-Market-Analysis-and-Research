@@ -49,7 +49,7 @@ export default function ComparisonPanel({ cmp, detailed }) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-ink-700 text-left text-xs text-beige-500">
+                  <tr className="border-b border-white/[0.07] text-left text-xs text-beige-500">
                     <th className="py-1.5 pr-3 font-medium">Measure</th>
                     {cols.map((c, i) => (
                       <th key={c.ticker} className={`px-3 py-1.5 text-right font-medium ${c.status === 'ok' ? '' : 'opacity-60'}`}>
@@ -63,7 +63,7 @@ export default function ComparisonPanel({ cmp, detailed }) {
                 </thead>
                 <tbody>
                   {g.rows.map((r) => (
-                    <tr key={r.key} className="border-b border-ink-800">
+                    <tr key={r.key} className="border-b border-white/[0.05]">
                       <td className="py-1.5 pr-3 text-beige-200">{r.label}</td>
                       {cols.map((c) => (
                         <td key={c.ticker} className={`px-3 py-1.5 text-right tabular-nums ${r.values[c.ticker] == null ? 'text-beige-500' : 'text-beige-50'}`}>

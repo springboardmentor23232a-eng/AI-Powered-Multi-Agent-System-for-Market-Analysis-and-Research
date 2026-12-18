@@ -5,9 +5,9 @@ export const purgeChart = (node) => node && plotlyPromise && plotlyPromise.then(
 
 // Colours shared by all charts (black / white / lime theme)
 export const C = {
-  bg: '#111111',
+  bg: 'rgba(0,0,0,0)', // transparent: charts sit on the glass cards
   grid: '#2a2a2a',
-  axis: '#6f6f6b',
+  axis: '#85857f',
   text: '#e0e0dc',
   up: '#34d399',
   down: '#f43f5e',
@@ -24,7 +24,7 @@ export const C = {
   histUp: 'rgba(52, 211, 153, 0.55)',
   histDown: 'rgba(244, 63, 94, 0.55)',
   vol: '#ECFA9E',
-  stock: '#f97316', // "this stock" in the risk charts (real orange; the other lines keep the lime scale)
+  stock: '#d7f25a', // "this stock" in the risk charts (the lime accent)
 }
 
 export function baseLayout(extra = {}) {

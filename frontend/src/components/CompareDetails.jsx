@@ -73,7 +73,7 @@ export function RiskReturnCard({ stocks }) {
               <th className="px-5 py-2 text-right">Up days</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink-800">
+          <tbody className="divide-y divide-white/[0.05]">
             {rows.map(({ s, maxDd, best, worst, upDays, ratio }, i) => (
               <tr key={s.ticker}>
                 <td className="px-5 py-2.5 font-semibold text-beige-50">

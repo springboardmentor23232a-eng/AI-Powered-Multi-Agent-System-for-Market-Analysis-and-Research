@@ -31,7 +31,7 @@ export function RecentComparisons({ limit = 6, refreshKey = 0, title = 'Previous
       ) : items.length === 0 ? (
         <Empty>{emptyText || 'Comparisons you run will appear here.'}</Empty>
       ) : (
-        <ul className="divide-y divide-ink-800">
+        <ul className="divide-y divide-white/[0.05]">
           {items.map((c) => {
             const byTicker = Object.fromEntries((c.results || []).map((r) => [r.ticker, r]))
             return (
@@ -43,7 +43,7 @@ export function RecentComparisons({ limit = 6, refreshKey = 0, title = 'Previous
                       return (
                         <span
                           key={t}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-ink-600 bg-ink-850 px-2.5 py-0.5 text-xs text-beige-100"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-beige-100"
                           title={r?.label ? `${r.label}${r.period_return != null ? `, ${pct(r.period_return)}` : ''} when compared` : ''}
                         >
                           <span className="h-1.5 w-1.5 rounded-full" style={{ background: trendColor[r?.label] || '#6f6f6b' }} />
@@ -109,7 +109,7 @@ export function RecentlyViewed({ limit = 8 }) {
             key={s.search_id}
             to={`/stock/${s.market}/${encodeURIComponent(s.ticker)}`}
             title={`${s.company_name || s.ticker} · ${timeAgo(s.last_viewed_at)}`}
-            className="group inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-ink-850 px-3 py-1 text-sm text-beige-100 hover:border-orange-500/70"
+            className="group inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-white/[0.03] px-3 py-1 text-sm text-beige-100 hover:border-orange-500/70"
           >
             {s.ticker}
             <span className="text-xs text-beige-500">{s.market}</span>

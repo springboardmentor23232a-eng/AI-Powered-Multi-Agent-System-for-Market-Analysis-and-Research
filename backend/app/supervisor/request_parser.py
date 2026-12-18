@@ -286,9 +286,13 @@ def parse_request(text: str, provider: MarketDataProvider, pref_market: str, pre
 
     # peers
     peer_texts: list[str] = []
+    peer_period: tuple = (None, None, None)
     m = _PEER_CLAUSE.search(work)
     if m:
-        peer_texts = _split_names(m.group(1))
+        # 'TCS vs INFY 3 months': the period sits inside the peer clause, so take it out before reading peer names
+        clause, p_period, p_phrase, p_note = _extract_period(m.group(1))
+        peer_period = (p_period, p_phrase, p_note)
+        peer_texts = _split_names(clause)
         work = work[: m.start()] + " " + work[m.end():]
 
     # ticker written with an exchange suffix, e.g. INFY.NS
@@ -299,6 +303,8 @@ def parse_request(text: str, provider: MarketDataProvider, pref_market: str, pre
         work = work[: m.start()] + f" {m.group(1)} " + work[m.end():]
 
     work, period, period_phrase, period_note = _extract_period(work)
+    if period is None and peer_period[0] is not None:
+        period, period_phrase, period_note = peer_period
     work, market, us, market_note = _extract_market(work)
     work, focus, explicit_full = _extract_focus(work)
     market = market or suffix_market

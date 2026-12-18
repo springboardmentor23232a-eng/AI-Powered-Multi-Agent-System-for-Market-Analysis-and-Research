@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Research } from '../api'
 import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
-import { StabilityBadge, TrendBadge } from '../components/Badges'
+import { ArrowLeft, ClipboardList, FileDown, Sheet, Trash2 } from 'lucide-react'
+import { Badge, ReportBadge, RiskBadge, RouteChip, StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import ComparisonPanel from '../components/ComparisonPanel'
 import NewsPanel from '../components/NewsPanel'
@@ -14,13 +15,7 @@ import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../c
 import { Alert, Button, Card, Spinner, StatusBadge } from '../components/ui'
 import { big, dateTime, label, mult, num, pct } from '../format'
 
-const assessmentStyle = {
-  strong: 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30',
-  moderate: 'bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30',
-  mixed: 'bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/30',
-  weak: 'bg-rose-500/15 text-rose-300 ring-1 ring-rose-500/30',
-  insufficient_data: 'bg-ink-800 text-beige-300 ring-1 ring-ink-600',
-}
+const assessmentTone = { strong: 'up', moderate: 'accent', mixed: 'warn', weak: 'down', insufficient_data: 'muted' }
 
 const PEER_METRIC_NAMES = {
   pe_ratio: 'P/E',
@@ -117,13 +112,13 @@ function ResearchView({ id }) {
 
   const technicalBlock = (
     <>
-      <div id="technical" className="scroll-mt-20">{t && <TechnicalSection t={t} detailed={detailed} />}</div>
+      <div id="technical" className="scroll-mt-32">{t && <TechnicalSection t={t} detailed={detailed} />}</div>
       {technicalResult?.status === 'failed' && <Alert>Technical analysis failed: {technicalResult.error_message}</Alert>}
     </>
   )
   const fundamentalBlock = (
     <>
-      <div id="fundamental" className="scroll-mt-20">{f && <FundamentalSummary f={f} />}</div>
+      <div id="fundamental" className="scroll-mt-32">{f && <FundamentalSummary f={f} />}</div>
       {f && detailed && <FundamentalDetails f={f} />}
       {f && !detailed && <FundamentalSimple f={f} />}
       {fundamentalResult?.status === 'failed' && <Alert>Fundamental analysis failed: {fundamentalResult.error_message}</Alert>}
@@ -151,47 +146,61 @@ function ResearchView({ id }) {
   )
   const supportingShown = [['technical', technicalResult], ['fundamental', fundamentalResult], ['news', newsResult]].some(([k, r]) => supporting(k) && r)
 
+  const reportStatus = plan?.report_status
+  const toc = [
+    ['summary', 'Summary', true],
+    ['supervisor-timeline', 'Supervisor', true],
+    ['comparison', 'Comparison', !!cmp],
+    ['technical', 'Technical', !comparing && !supporting('technical') && !!t],
+    ['prices', 'Price history', !comparing && !(t && !supporting('technical')) && !!marketData],
+    ['fundamental', 'Fundamental', !comparing && !supporting('fundamental') && !!f],
+    ['news', 'News', !comparing && !supporting('news') && !!news],
+    ['risk', 'Risk', !comparing && !!risk],
+    ['supporting', 'Supporting', supportingShown],
+    ['data-quality', 'Data quality', !!marketData && !comparing],
+    ['limitations', 'Limitations', !!task.report?.limitations?.trim()],
+    ['sources', 'Sources', task.source_documents.length > 0],
+  ].filter(([, , show]) => show)
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <Link to="/" className="text-sm text-orange-400 hover:underline">
-            ← Dashboard
-          </Link>
-          <h1 className="mt-1 text-2xl font-semibold text-beige-50">
-            {title} {!comparing && task.company_name && <span className="font-normal text-beige-400">· {task.company_name}</span>}
-          </h1>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-beige-400">
-            <StatusBadge status={task.status} /> {task.market} · {task.requested_period} · started {dateTime(task.created_at)}
-            {plan?.scope && <span className="rounded-full border border-orange-500/60 px-2.5 py-0.5 text-xs font-semibold text-orange-400">{plan.scope}</span>}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ViewToggle detailed={detailed} onChange={setDetailed} />
+    <div className="enter grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+      <TableOfContents items={toc} />
+      <div className="min-w-0 space-y-6">
+      <div>
+        <Link to="/research" className="inline-flex items-center gap-1 text-sm text-orange-400 hover:underline"><ArrowLeft size={14} /> Research</Link>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-beige-50 sm:text-3xl">
+          {title} {!comparing && task.company_name && <span className="font-normal text-beige-400">· {task.company_name}</span>}
+        </h1>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-beige-400">
+          <StatusBadge status={task.status} /> <span className="tnum">{task.market} · {task.requested_period} · started {dateTime(task.created_at)}</span>
+          {plan?.mode && <RouteChip mode={plan.mode} scope={plan.scope} />}
+          {reportStatus && <ReportBadge status={reportStatus} />}
+        </p>
+      </div>
+
+      {/* Sticky action bar */}
+      <div className="sticky top-16 z-10 -mx-1 flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.06] bg-ink-950/75 px-3 py-2 backdrop-blur-xl">
+        <ViewToggle detailed={detailed} onChange={setDetailed} />
+        <span className="hidden text-xs text-beige-500 sm:inline">{plan?.scope || ''}</span>
+        <div className="ml-auto flex flex-wrap gap-2">
           {task.report && (
             <>
-              <Button variant="secondary" onClick={() => Research.downloadReport(task.task_id).catch((e) => setError(e.message))}>
-                Download PDF
-              </Button>
-              <Button variant="secondary" onClick={() => Research.downloadExcel(task.task_id).catch((e) => setError(e.message))}>
-                Download Excel
-              </Button>
+              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.downloadReport(task.task_id).catch((e) => setError(e.message))}><FileDown size={14} /> PDF</Button>
+              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.downloadExcel(task.task_id).catch((e) => setError(e.message))}><Sheet size={14} /> Excel</Button>
             </>
           )}
-          {!running && (
-            <Button variant="danger" onClick={remove}>
-              Delete
-            </Button>
-          )}
+          {!running && <Button variant="danger" className="px-3 py-1.5" onClick={remove}><Trash2 size={14} /> Delete</Button>}
         </div>
       </div>
 
       <Alert>{error}</Alert>
-      <div id="supervisor-timeline"><SupervisorTimeline taskId={task.task_id} running={running} detailed={detailed} onChange={load} /></div>
+      <div id="supervisor-timeline" className="scroll-mt-32"><SupervisorTimeline taskId={task.task_id} running={running} detailed={detailed} onChange={load} /></div>
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
+      <ExecutiveSummary id="summary" plan={plan} reportStatus={reportStatus} running={running} marketData={marketData} t={t} f={f} news={news} risk={risk} cmp={cmp} roleOf={roleOf} comparing={comparing} />
+
       {cmp && (
-        <div id="comparison" className="scroll-mt-20">
+        <div id="comparison" className="scroll-mt-32">
           <ComparisonPanel cmp={cmp} detailed={detailed} />
         </div>
       )}
@@ -200,7 +209,7 @@ function ResearchView({ id }) {
 
       {!comparing && !supporting('technical') && technicalBlock}
       {!comparing && !(t && !supporting('technical')) && marketData && (
-        <Card title="Price history (validated)">
+        <Card title="Price history (validated)" id="prices">
           <PriceChart bars={marketData.bars} currency={marketData.currency} />
         </Card>
       )}
@@ -208,13 +217,13 @@ function ResearchView({ id }) {
       {!comparing && !supporting('news') && newsBlock}
       {!comparing && riskBlock}
       {supportingShown && (
-        <details id="supporting" className="group rounded-xl border border-ink-700 bg-ink-900/90 shadow-lg shadow-black/40">
-          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-beige-400">
+        <details id="supporting" className="panel group scroll-mt-32">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-beige-300">
             <span className="h-3 w-1 rounded-full bg-orange-500" />
             Supporting analyses (used by risk)
             <span className="ml-auto text-[11px] font-normal normal-case tracking-normal text-beige-500 group-open:hidden">click to open</span>
           </summary>
-          <div className="space-y-6 border-t border-ink-800 p-5">
+          <div className="space-y-6 border-t border-white/[0.06] p-5">
             <p className="text-sm text-beige-400">
               These ran because the risk analysis evaluates the combined findings of the other agents. You did not ask for them, so they are collapsed.
             </p>
@@ -231,50 +240,33 @@ function ResearchView({ id }) {
       )}
 
       {marketData && !comparing && (
-        <Card title="Price data quality">
-          <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-beige-300">
-            <span>
-              Last close: <b className="text-beige-50">{num(marketData.summary.last_close)} {marketData.currency}</b>
-            </span>
-            <span>
-              Range: {marketData.summary.first_date} to {marketData.summary.last_date}
-            </span>
-            <span>
-              Rows kept: {marketData.validation.output_rows}/{marketData.validation.input_rows}
-            </span>
+        <Card title="Price data quality" id="data-quality">
+          <div className="tnum flex flex-wrap gap-x-6 gap-y-1 text-sm text-beige-300">
+            <span>Last close: <b className="text-beige-50">{num(marketData.summary.last_close)} {marketData.currency}</b></span>
+            <span>Range: {marketData.summary.first_date} to {marketData.summary.last_date}</span>
+            <span>Rows kept: {marketData.validation.output_rows}/{marketData.validation.input_rows}</span>
             <span>Issues found: {marketData.validation.issues.length}</span>
             <span>Coverage of requested period: {pct(marketData.validation.coverage_ratio, 0)}</span>
           </div>
         </Card>
       )}
 
-      {task.report && (
-        <Card title="Data limitations and uncertainty">
+      {task.report?.limitations?.trim() && (
+        <Card title="Data limitations and uncertainty" id="limitations">
           <ul className="list-disc space-y-1 pl-5 text-sm text-beige-300">
-            {task.report.limitations
-              .split('\n')
-              .filter(Boolean)
-              .map((l, i) => (
-                <li key={i}>{l.replace(/^- /, '')}</li>
-              ))}
+            {task.report.limitations.split('\n').filter(Boolean).map((l, i) => <li key={i}>{l.replace(/^- /, '')}</li>)}
           </ul>
         </Card>
       )}
 
       {task.source_documents.length > 0 && (
-        <Card title="Sources">
+        <Card title="Sources" id="sources">
           <ul className="space-y-1.5 text-sm">
             {task.source_documents.filter((s) => !['news', 'press_release'].includes(s.source_type)).map((s) => (
               <li key={s.source_id} className="flex flex-wrap justify-between gap-2">
                 <span>
-                  <span className="mr-2 rounded bg-ink-800 px-1.5 py-0.5 text-xs text-beige-300">{label(s.source_type)}</span>
-                  {s.source_url ? (
-                    <a href={s.source_url} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">
-                      {s.title}
-                    </a>
-                  ) : (
-                    s.title
-                  )}
+                  <Badge tone="muted" size="xs" className="mr-2">{label(s.source_type)}</Badge>
+                  {s.source_url ? <a href={s.source_url} target="_blank" rel="noreferrer" className="text-orange-400 hover:underline">{s.title}</a> : s.title}
                 </span>
                 <span className="text-xs text-beige-500">retrieved {dateTime(s.retrieved_at)}</span>
               </li>
@@ -286,9 +278,108 @@ function ResearchView({ id }) {
       {task.status === 'Completed' && !comparing && (
         <SimilarCompanies ticker={task.ticker} market={task.market} period={task.requested_period} />
       )}
+      </div>
     </div>
   )
 }
+
+// Sticky list of the report's sections; the one in view is highlighted
+function TableOfContents({ items }) {
+  const [active, setActive] = useState(items[0]?.[0])
+  const ids = items.map(([id]) => id).join(',')
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (vis[0]) setActive(vis[0].target.id)
+      },
+      { rootMargin: '-120px 0px -60% 0px' },
+    )
+    ids.split(',').forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el) })
+    return () => io.disconnect()
+  }, [ids])
+  return (
+    <nav aria-label="Report sections" className="hidden lg:block">
+      <div className="sticky top-24">
+        <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-beige-500">On this page</p>
+        <ul className="space-y-0.5 border-l border-white/[0.06]">
+          {items.map(([id, name]) => (
+            <li key={id}>
+              <a href={`#${id}`} className={`-ml-px block border-l-2 px-3 py-1.5 text-sm transition-colors ${active === id ? 'border-orange-500 text-orange-200' : 'border-transparent text-beige-400 hover:text-beige-100'}`}>{name}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  )
+}
+
+// 4-5 numbers from the sections this request asked for, plus the risk level and reliability
+function ExecutiveSummary({ id, plan, reportStatus, running, marketData, t, f, news, risk, cmp, roleOf, comparing }) {
+  const wanted = (k) => roleOf[k] && roleOf[k] !== 'not_needed' && roleOf[k] !== 'supporting'
+  const items = []
+  if (comparing && cmp) {
+    const row = (k) => cmp.rows.find((r) => r.key === k)
+    const ret = row('period_return')
+    cmp.companies.slice(0, 4).forEach((c) => {
+      const v = ret?.values?.[c.ticker]
+      items.push({ k: `${c.ticker} change (${cmp.period})`, v: typeof v === 'number' ? signedPct(v) : 'n/a', tone: typeof v === 'number' ? (v >= 0 ? 'up' : 'down') : null })
+    })
+    const lv = row('risk_level')
+    if (lv) items.push({ k: 'Risk levels', v: cmp.companies.map((c) => `${c.ticker} ${lv.values[c.ticker] || 'n/a'}`).join(' · '), small: true })
+  } else {
+    const ms = marketData?.summary
+    if (ms) {
+      items.push({ k: 'Last close', v: `${num(ms.last_close)} ${marketData.currency || ''}` })
+      items.push({ k: `Change (${ms.first_date} → ${ms.last_date})`, v: signedPct(ms.period_return), tone: ms.period_return >= 0 ? 'up' : 'down' })
+    }
+    const a = t?.analysis
+    if (wanted('technical') && a) {
+      items.push({ k: '20-day trend', v: a.ml_trend ? a.ml_trend.display : 'n/a' })
+      items.push({ k: 'RSI (14)', v: a.latest?.rsi_14 == null ? 'n/a' : a.latest.rsi_14.toFixed(1) })
+    }
+    if (wanted('fundamental') && f) {
+      const y = f.metrics.years.at(-1) || {}
+      items.push({ k: 'P/E', v: f.metrics.valuation.pe_ratio == null ? 'n/a' : num(f.metrics.valuation.pe_ratio) })
+      items.push({ k: 'ROE', v: pct(y.roe) })
+    }
+    if (wanted('news') && news) items.push({ k: 'News sentiment', v: news.items?.length ? `${news.overall.label} (${news.overall.total})` : 'n/a' })
+    if (wanted('risk') && risk) {
+      items.push({ k: 'Max drawdown', v: pct(risk.drawdown.max_drawdown), tone: 'down' })
+      items.push({ k: 'Volatility (1Y)', v: pct(risk.volatility.vol_1y) })
+    }
+  }
+  const shown = items.slice(0, 5)
+  return (
+    <section id={id} className="panel scroll-mt-32 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-beige-300"><ClipboardList size={14} className="text-orange-400" />Executive summary</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {plan?.mode && <RouteChip mode={plan.mode} scope={plan.scope} />}
+          {risk && <RiskBadge level={risk.overall_risk.level} />}
+          {risk && <Badge tone={risk.reliability.level === 'High' ? 'up' : risk.reliability.level === 'Medium' ? 'warn' : 'down'}>Reliability: {risk.reliability.level}</Badge>}
+          {reportStatus && <ReportBadge status={reportStatus} />}
+        </div>
+      </div>
+      {plan?.scope && <p className="mt-2 text-sm text-beige-400">{plan.scope}</p>}
+      {shown.length === 0 ? (
+        <p className="mt-4 text-sm text-beige-500">{running ? 'Numbers appear here as the agents finish.' : 'No figures were produced for this request.'}</p>
+      ) : (
+        <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          {shown.map((it) => (
+            <div key={it.k} className="rounded-xl bg-white/[0.02] px-3 py-2.5 ring-1 ring-white/[0.05]">
+              <dt className="truncate text-[11px] uppercase tracking-[0.08em] text-beige-500" title={it.k}>{it.k}</dt>
+              <dd className={`tnum mt-1 font-semibold capitalize ${it.small ? 'text-sm' : 'text-lg'} ${it.tone === 'up' ? 'text-emerald-300' : it.tone === 'down' ? 'text-rose-300' : 'text-beige-50'}`}>{it.v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  )
+}
+
+const signedPct = (v) => (v == null ? 'n/a' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`)
 
 const STEPS = [
   ['market_data', 'Market data', 'Fetching and validating prices'],
@@ -312,9 +403,9 @@ function Progress({ results }) {
             <li key={key} className="flex items-center gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center">
                 {state === 'running' ? (
-                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-ink-600 border-t-orange-500" />
+                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/10 border-t-orange-500" />
                 ) : (
-                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${state === 'done' ? 'bg-orange-500 text-ink-950' : state === 'failed' ? 'bg-rose-500/80 text-white' : 'border border-ink-600 text-beige-500'}`}>
+                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${state === 'done' ? 'bg-orange-500 text-ink-950' : state === 'failed' ? 'bg-rose-500/80 text-white' : 'border border-white/10 text-beige-500'}`}>
                     {state === 'done' ? '✓' : state === 'failed' ? '!' : ''}
                   </span>
                 )}
@@ -341,9 +432,9 @@ function FundamentalSummary({ f }) {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <StabilityBadge stability={f.metrics.stability_model} />
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${assessmentStyle[i.overall_assessment]}`}>
+          <Badge tone={assessmentTone[i.overall_assessment] || 'muted'} className="font-semibold capitalize">
             {label(i.overall_assessment)} · {i.confidence} confidence
-          </span>
+          </Badge>
         </div>
       }
     >
@@ -398,7 +489,7 @@ function FundamentalDetails({ f }) {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-ink-800">
+              <tbody className="divide-y divide-white/[0.05]">
                 {METRIC_ROWS.map(([name, key, fmt]) => (
                   <tr key={key}>
                     <td className="px-5 py-1.5 text-beige-300">{name}</td>
@@ -449,7 +540,7 @@ function FundamentalDetails({ f }) {
                   <th className="py-1 text-right">Position</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-ink-800">
+              <tbody className="divide-y divide-white/[0.05]">
                 {pc.comparisons.map((c) => {
                   const fmt = ['pe_ratio', 'pb_ratio', 'debt_to_equity'].includes(c.metric) ? mult : pct
                   return (
@@ -475,9 +566,9 @@ function FundamentalDetails({ f }) {
 
 function Tile({ label: l, value }) {
   return (
-    <div className="rounded-lg bg-ink-850 px-3 py-2">
+    <div className="rounded-xl bg-white/[0.02] px-3 py-2 ring-1 ring-white/[0.05]">
       <p className="text-xs text-beige-400">{l}</p>
-      <p className="font-semibold text-beige-50">{value}</p>
+      <p className="tnum font-semibold text-beige-50">{value}</p>
     </div>
   )
 }

@@ -110,6 +110,9 @@ def test_a_comparison_has_at_most_four_companies():
 @pytest.mark.parametrize("text, subject, peers, period", [
     ("analyse TCS vs INFY stocks for 3 months", "TCS", ["INFY"], "3M"),
     ("Infosys shares vs Wipro stock", "INFY", ["WIPRO"], "1Y"),
+    ("TCS vs INFY 3 months", "TCS", ["INFY"], "3M"),  # the period sits inside the peer clause
+    ("TCS vs INFY 6M", "TCS", ["INFY"], "6M"),
+    ("TCS vs INFY, last 3 months", "TCS", ["INFY"], "3M"),
 ])
 def test_vs_requests_become_comparisons_of_the_named_companies(text, subject, peers, period):
     prov = PhraseProvider()

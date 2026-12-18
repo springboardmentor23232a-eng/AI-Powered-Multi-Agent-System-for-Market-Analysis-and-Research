@@ -46,7 +46,7 @@ export function Glossary({ keys = Object.keys(TERMS) }) {
   return (
     <dl className="grid gap-3 sm:grid-cols-2">
       {keys.map((k) => (
-        <div key={k} className="rounded-lg border border-ink-700 bg-ink-850 px-3 py-2">
+        <div key={k} className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
           <dt className="text-sm font-semibold text-orange-300">{TERMS[k][0]}</dt>
           <dd className="mt-0.5 text-sm text-beige-300">{TERMS[k][1]}</dd>
         </div>

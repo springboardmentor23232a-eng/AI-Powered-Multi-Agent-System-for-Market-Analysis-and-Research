@@ -116,7 +116,7 @@ export default function SourcesPage() {
                   <th className="py-2 pr-3 font-medium">Research task</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-ink-700">
+              <tbody className="divide-y divide-white/[0.05]">
                 {rows.map((r) => {
                   const published = publishedCell(r)
                   return (

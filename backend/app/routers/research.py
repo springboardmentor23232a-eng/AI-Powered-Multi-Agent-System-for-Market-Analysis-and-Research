@@ -2,14 +2,14 @@
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from fastapi.responses import PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.deps import get_current_user, get_provider
 from app.market_data.base import MarketDataProvider
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
-from app.models import ResearchTask, TaskStatus, User
+from app.models import ResearchTask, TaskStatus, TaskStep, User
 from app.routers.preferences import get_or_create_preferences
 from app.config import get_settings
 from app.schemas import ParseBody, ResearchCreate, ResearchTaskDetail, ResearchTaskOut
@@ -142,6 +142,46 @@ def research_history(
         .limit(limit)
     )
     return [_to_out(t) for t in tasks]
+
+
+RAN = ("completed", "completed_with_gaps", "unavailable", "failed")  # a step that was attempted and finished one way or another
+GOOD_STEPS = ("completed", "completed_with_gaps")
+
+
+@router.get("/stats")
+def research_stats(limit: int = Query(default=5, ge=1, le=12), user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """Dashboard numbers from the user's own tasks: tasks run, agent success rate, and the latest runs with each step's outcome."""
+    total = db.scalar(select(func.count()).select_from(ResearchTask).where(ResearchTask.user_id == user.user_id)) or 0
+    rows = db.execute(
+        select(TaskStep.status, func.count()).join(ResearchTask, ResearchTask.task_id == TaskStep.task_id)
+        .where(ResearchTask.user_id == user.user_id, TaskStep.step != "report", TaskStep.attempts > 0).group_by(TaskStep.status)).all()
+    counts = {st: n for st, n in rows}
+    ran = sum(n for st, n in counts.items() if st in RAN)
+    good = sum(n for st, n in counts.items() if st in GOOD_STEPS)
+    tasks = db.scalars(
+        select(ResearchTask).where(ResearchTask.user_id == user.user_id)
+        .options(selectinload(ResearchTask.request), selectinload(ResearchTask.steps), selectinload(ResearchTask.agent_results),
+                 selectinload(ResearchTask.report))
+        .order_by(ResearchTask.created_at.desc(), ResearchTask.task_id.desc()).limit(limit)).all()
+    recent = []
+    for t in tasks:
+        view = store.steps_view(t) if t.request else {"steps": [], "scope": None, "mode": None}
+        res = {a.agent_name: a.output_json for a in t.agent_results if a.status == "completed" and a.output_json}
+        risk, news = res.get("risk_analysis"), res.get("news_analysis")
+        recent.append({
+            "task_id": t.task_id, "ticker": t.ticker, "company_name": t.company_name, "market": t.market, "period": t.requested_period,
+            "created_at": t.created_at.isoformat() if t.created_at else None, "status": t.status, "has_report": t.report is not None,
+            "scope": view.get("scope") or "Full analysis", "mode": view.get("mode") or "full",
+            "companies": [c["ticker"] for c in view.get("companies", [])],
+            "report_status": t.request.report_status if t.request else None,
+            "risk_level": risk["overall_risk"]["level"] if risk else None,
+            "sentiment": (news.get("overall") or {}).get("label") if news and news.get("items") else None,
+            "steps": [{"step": s_["step"], "label": s_["label"], "status": s_["status"], "role": s_.get("role")} for s_ in view["steps"]],
+        })
+    return {"tasks_run": total, "steps_ran": ran, "steps_succeeded": good,
+            "agent_success_rate": (good / ran) if ran else None,
+            "success_rate_basis": "finished agent steps (completed or completed with gaps) / agent steps that ran; not-needed and skipped steps are left out",
+            "recent": recent}
 
 
 @router.get("/{task_id}", response_model=ResearchTaskDetail)

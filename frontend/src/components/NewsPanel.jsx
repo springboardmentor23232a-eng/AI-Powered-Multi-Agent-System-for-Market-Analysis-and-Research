@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Card } from './ui'
+import { Badge } from './Badge'
 import { label } from '../format'
 
 // News & sentiment (Module 5). Used by the research page and the stock page.
@@ -7,22 +8,21 @@ import { label } from '../format'
 // explanations are automated interpretations and are labelled as such.
 
 const SENTIMENT = {
-  positive: { cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30', icon: '↗' },
-  negative: { cls: 'bg-rose-500/15 text-rose-300 ring-rose-500/30', icon: '↘' },
-  neutral: { cls: 'bg-white/5 text-beige-300 ring-white/15', icon: '→' },
-  mixed: { cls: 'bg-amber-500/15 text-amber-200 ring-amber-500/30', icon: '↔' },
-  unavailable: { cls: 'bg-white/5 text-beige-400 ring-white/10', icon: '–' },
+  positive: { tone: 'up', icon: '↗' },
+  negative: { tone: 'down', icon: '↘' },
+  neutral: { tone: 'neutral', icon: '→' },
+  mixed: { tone: 'warn', icon: '↔' },
+  unavailable: { tone: 'muted', icon: '–' },
 }
 
 export function SentimentBadge({ value, prefix, size = 'sm' }) {
   const s = SENTIMENT[value] || SENTIMENT.neutral
-  const pad = size === 'lg' ? 'px-3 py-1 text-sm' : 'px-2 py-0.5 text-xs'
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full font-semibold capitalize ring-1 ${s.cls} ${pad}`}>
+    <Badge tone={s.tone} size={size} className="font-semibold capitalize">
       {prefix && <span className="font-normal normal-case opacity-70">{prefix}:</span>}
       <span aria-hidden>{s.icon}</span>
       {value}
-    </span>
+    </Badge>
   )
 }
 
@@ -62,7 +62,7 @@ function SourceLink({ url, children, className = '' }) {
 function NewsCard({ item, detailed, conflicted }) {
   const figs = figureTexts(item.figures)
   return (
-    <li className="rounded-xl border border-ink-700 bg-ink-850 px-4 py-3">
+    <li className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <SourceLink url={item.url} className="min-w-0 flex-1 font-medium text-beige-50">
           {item.title}
@@ -94,7 +94,7 @@ function NewsCard({ item, detailed, conflicted }) {
         {conflicted && <Chip tone="warn">Conflicting reports</Chip>}
       </div>
       {detailed && (
-        <div className="mt-2 border-t border-ink-700 pt-2 text-xs text-beige-400">
+        <div className="mt-2 border-t border-white/[0.07] pt-2 text-xs text-beige-400">
           {item.summary && <p className="mb-1.5 text-beige-300">{item.summary}</p>}
           <p className="flex flex-wrap items-center gap-1.5">
             <span>Score {item.sentiment.score.toFixed(2)}.</span>
@@ -178,7 +178,7 @@ function Announcements({ news }) {
     <div>
       <p className="mb-2 text-xs uppercase tracking-wide text-beige-500">Official announcements · press releases issued by the company</p>
       {news.announcements.length === 0 && (
-        <p className="rounded-xl border border-ink-700 bg-ink-850 px-4 py-3 text-sm text-beige-300">
+        <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-sm text-beige-300">
           No official company announcements in the retrieved news.
         </p>
       )}
@@ -186,7 +186,7 @@ function Announcements({ news }) {
         {news.announcements.map((a) => {
           const figs = figureTexts(a.figures)
           return (
-            <li key={a.item.id} className="rounded-xl border border-ink-700 bg-ink-850 px-4 py-3">
+            <li key={a.item.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
               <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                 <SourceLink url={a.item.url} className="min-w-0 flex-1 font-medium text-beige-50">
                   {a.item.title}
@@ -258,7 +258,7 @@ function AlsoMentions({ news }) {
   const items = news.also_mentions || []
   if (!items.length) return null
   return (
-    <details className="rounded-xl border border-ink-700 bg-ink-900/60 px-4 py-2.5 text-sm">
+    <details className="rounded-xl border border-white/[0.07] bg-ink-900/60 px-4 py-2.5 text-sm">
       <summary className="cursor-pointer text-beige-300">
         Also mentions {news.subject || 'this stock'} <span className="text-beige-500">({items.length})</span>
       </summary>

@@ -23,7 +23,7 @@ const GOOD = ['completed', 'completed_with_gaps']
 
 // why a step is in the plan; a step that is "not needed" is shown dimmed and never ran
 const ROLE = {
-  always: { text: 'always', cls: 'border-ink-600 text-beige-400' },
+  always: { text: 'always', cls: 'border-white/10 text-beige-400' },
   requested: { text: 'requested', cls: 'border-orange-500/60 text-orange-400' },
   supporting: { text: 'supporting (used by risk)', cls: 'border-beige-500/50 text-beige-200' },
 }
@@ -36,7 +36,7 @@ function RoleChip({ role }) {
 // A step that was planned but is not needed for this request: dimmed, not a failure and not "N" (not available)
 function NotNeeded({ step }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-dashed border-ink-700 px-3 py-2 opacity-60">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-dashed border-white/[0.07] px-3 py-2 opacity-60">
       <div className="w-44 shrink-0">
         <p className="text-sm font-medium text-beige-300">{step.label}</p>
         <p className="text-[11px] text-beige-500">{step.agent}</p>
@@ -69,7 +69,7 @@ function Track({ step, selected, onSelect, detailed }) {
     <button
       type="button"
       onClick={onSelect}
-      className={`block w-full rounded-lg border px-3 py-2 text-left transition ${selected ? 'border-orange-500/60 bg-ink-850' : 'border-ink-700 hover:border-ink-600'}`}
+      className={`block w-full rounded-lg border px-3 py-2 text-left transition ${selected ? 'border-orange-500/60 bg-white/[0.03]' : 'border-white/[0.07] hover:border-white/10'}`}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <div className="w-44 shrink-0">
@@ -104,9 +104,9 @@ function Track({ step, selected, onSelect, detailed }) {
               {end.letter}
             </span>
           ) : step.status === 'running' ? (
-            <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-ink-600 border-t-orange-500" />
+            <span className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-white/10 border-t-orange-500" />
           ) : (
-            <span className="h-5 w-5 shrink-0 rounded-full border border-dashed border-ink-600" />
+            <span className="h-5 w-5 shrink-0 rounded-full border border-dashed border-white/10" />
           )}
         </div>
         <div className="min-w-[130px] text-right text-xs text-beige-400">
@@ -133,7 +133,7 @@ function Track({ step, selected, onSelect, detailed }) {
 
 function Detail({ step, canRetry, onRetry, busy }) {
   return (
-    <div className="mt-3 rounded-lg border border-ink-700 bg-ink-850 p-3 text-xs text-beige-300">
+    <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 text-xs text-beige-300">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium text-beige-50">{step.label} → {step.agent}</p>
         {canRetry && (

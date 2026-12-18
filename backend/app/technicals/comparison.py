@@ -38,6 +38,7 @@ class StockSnapshot(BaseModel):
     last_date: str | None = None
     period_return: float | None = None
     period_volatility: float | None = None
+    max_drawdown: float | None = None  # deepest fall from a peak within the period (negative fraction)
     rsi_14: float | None = None
     macd_state: str | None = None  # above_signal | below_signal
     rule_signal: OverallSignal | None = None
@@ -93,6 +94,7 @@ def snapshot(
         last_date=L.date,
         period_return=a.trend.period_return,
         period_volatility=a.trend.period_volatility,
+        max_drawdown=a.trend.max_drawdown,
         rsi_14=L.rsi_14,
         macd_state=None if L.macd is None or L.macd_signal is None
         else ("above_signal" if L.macd > L.macd_signal else "below_signal"),
