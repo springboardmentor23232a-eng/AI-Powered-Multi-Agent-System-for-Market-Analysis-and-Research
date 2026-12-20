@@ -6,6 +6,8 @@ behaviour only and are not predictions.
 from datetime import datetime, timezone
 
 from ..analysis import indicators as ind
+from ..analysis import patterns as patterns_mod
+from ..analysis.patterns import detect_patterns
 from ..analysis.technical_rules import detect_conditions, overall_bias
 from .context import ResearchContext
 from .schemas import ChartSeries, Condition, Finding, SourceRef, TechnicalOutput
@@ -40,6 +42,7 @@ def run(ctx: ResearchContext) -> TechnicalOutput:
     vol = ind.annualised_volatility(wc) if len(wc) >= 20 else ind.annualised_volatility(closes)
     conditions = detect_conditions(closes)
     bias = overall_bias(conditions)
+    patterns, levels = detect_patterns([b.date.isoformat() for b in bars], [b.high for b in bars], [b.low for b in bars], closes)
     ret = (wc[-1] / wc[0] - 1) if len(wc) > 1 and wc[0] else None
 
     indicators = {k: _r(v) for k, v in {
@@ -57,7 +60,7 @@ def run(ctx: ResearchContext) -> TechnicalOutput:
     tail = slice(len(bars) - n, None) if n else slice(0, None)
     chart = ChartSeries(
         dates=[b.date.isoformat() for b in bars[tail]], open=[b.open for b in bars[tail]], high=[b.high for b in bars[tail]],
-        low=[b.low for b in bars[tail]], close=[b.close for b in bars[tail]],
+        low=[b.low for b in bars[tail]], close=[b.close for b in bars[tail]], levels=levels,
         **{name: [_r(v) for v in series[tail]] for name, series in (
             ("sma20", s20), ("sma50", s50), ("ema12", e12), ("ema26", e26), ("rsi14", rsi14),
             ("macd", macd_line), ("macd_signal", signal), ("macd_hist", hist))})
@@ -69,6 +72,9 @@ def run(ctx: ResearchContext) -> TechnicalOutput:
     for c in conditions:
         findings.append(Finding(text=c["text"], kind="interpretation",
                                 tone={"bullish": "positive", "bearish": "negative", "neutral": "neutral"}[c["bias"]]))
+    for pt in patterns:
+        findings.append(Finding(text=f"Chart pattern: {pt['text']}", kind="interpretation",
+                                tone={"bullish": "positive", "bearish": "negative", "neutral": "neutral"}[pt["bias"]]))
     if vol is not None:
         findings.append(Finding(text=f"Annualised historical volatility is {vol * 100:.1f}%.", kind="calculated"))
     label = {"upward": "an upward trend", "downward": "a downward trend", "mixed": "mixed signals",
@@ -77,5 +83,12 @@ def run(ctx: ResearchContext) -> TechnicalOutput:
     ns = sum(c["bias"] == "bearish" for c in conditions)
     summary = (f"Selected technical indicators show {label} ({nb} bullish vs {ns} bearish conditions)"
                + (f"; RSI(14) {indicators['rsi_14']:.0f}" if indicators.get("rsi_14") is not None else "") + ". Historical, not a prediction.")
+    if len(bars) < patterns_mod.MIN_BARS:
+        limitations.append(f"Chart patterns need at least {patterns_mod.MIN_BARS} daily bars.")
+    else:
+        limitations.append("Chart patterns (support/resistance, breakouts, double tops/bottoms) are rule-based descriptions of past prices "
+                           "and often fail; they are not signals to buy or sell.")
+    if patterns:
+        summary += f" {len(patterns)} chart pattern(s) noted."
     return TechnicalOutput(summary=summary, findings=findings, limitations=limitations, bias=bias, indicators=indicators,
-                           conditions=[Condition(**c) for c in conditions], chart=chart, **base)
+                           conditions=[Condition(**c) for c in conditions], patterns=[Condition(**p) for p in patterns], chart=chart, **base)

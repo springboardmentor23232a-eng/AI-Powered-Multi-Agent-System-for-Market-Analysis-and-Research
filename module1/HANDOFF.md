@@ -22,7 +22,7 @@ Run: backend `uvicorn app.main:app --reload --port 8000` (venv in `backend/.venv
 **Milestone 1** (added by me, tested): schema (`agent_results`, `source_documents`), OHLCV + company profile + financial statements endpoints
 (`/api/stocks/{market}/{ticker}/history|profile|financials`, `/api/stocks/sources`), data validation (`validation.py`: missing, duplicate, inconsistent,
 negative volume, extreme moves), source + retrieval timestamp logging, Plotly candlestick chart + Profile/Financials tabs (`StockExplorer.jsx`).
-`MARKET_DATA_PROVIDER=demo` (default, clearly-labelled SYNTHETIC data) or `yahoo` (real; parsing tested only with mocks, never run live).
+`MARKET_DATA_PROVIDER=yahoo` (default, real) or `demo` (clearly-labelled SYNTHETIC, offline). Yahoo/EDGAR/BSE parsing is tested only with mocks (`tests/test_m4_live_sources.py`); run `python -m app.tools.check_live` to test the real servers.
 **Continue with Google / Apple** (code + tests done): `app/oauth.py`, routes in `routers/auth.py`
 (`/api/auth/providers`, `/api/auth/{google|apple}/login`, `/google/callback` GET, `/apple/callback` POST), `components/SocialButtons.jsx`,
 `oauth_identities` table, ID-token verification (signature/iss/aud/exp/nonce), signed state + state cookie, link by verified email.
@@ -59,12 +59,12 @@ dark overrides as `.dark .<utility>` rules, `PriceChart.jsx` theme-aware. Not ve
 * **Never invent data.** Missing -> "not available" with a reason. Synthetic demo data (prices, financials, SAMPLE news) is always labelled.
 * Milestone 2 = ratios, indicators, the four agents with structured outputs, validation tests. **Supervisor / LangGraph / retries / consolidated report / PDF export are Milestone 3+ – do not build them yet.**
 * Findings must distinguish fact / calculated / interpretation; interpretations are rule-based and are not investment advice or predictions.
-* The dataset's units/currency are unknown: only unit-free ratios are computed from it; its currency is assumed USD (stated as a limitation); P/E from stale (>1 yr) financials is refused.
+* The Kaggle dataset's money amounts are in USD MILLIONS (Apple 2022 revenue 394,328 = $394.3 B); this is stated in the report, the history carries `unit_multiplier=1e6`, and the currency is assumed USD (a limitation). P/E from stale (>1 yr) financials is refused.
 * Be upfront with the user about what was not verified live (Google/Apple round trip, Yahoo live data, Kaggle CSV).
 
 ## 6. Known gaps / honest caveats
 * Kaggle CSV never seen -> column mapping is best-effort; run `check_dataset` and fix `ALIASES` in `financial_dataset.py` if headers differ.
-* No login rate-limiting, email verification, password reset. Tables auto-created (no Alembic). `users.password_hash` is nullable (existing PostgreSQL DBs need `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;`).
+* Rate limiting is in-memory per process (fine for one server). No email verification or password reset. Tables auto-created (no Alembic). `users.password_hash` is nullable (existing PostgreSQL DBs need `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;`).
 * Ticker catalog (`catalog.py`) is a ~70-symbol sample list.
 * Plotly bundle ~1 MB (lazy-loaded; build warns about chunk size).
 
@@ -85,3 +85,20 @@ module1/
                              Preferences,StartResearch,Watchlist,ResearchHistory,ReportModal}.jsx
   database/schema.sql  docker-compose.yml  Caddyfile  README.md  HANDOFF.md
 ```
+
+## Added after Milestone 3
+* `announcements.py` (SEC EDGAR + BSE, `ANNOUNCEMENTS_PROVIDER`, `SEC_USER_AGENT`), wired into `agents/news.py` (`announcements`, `announcements_note` on `NewsOutput`), the report and the News panel. Headlines failing while announcements work = partial result (Completed + limitation), not Unavailable.
+* `live_search.py` (Yahoo search; `catalog.lookup` falls back to it), `peers.py` (live sector peers, used by `agents/fundamental.py` when the Kaggle dataset has no match), `tools/check_live.py`.
+* Defaults switched to real data; tests force `demo` in `tests/conftest.py`. No database schema change (announcements use doc_type `news`).
+
+
+## Added for Milestone 4 / the PDF gap list
+* DB now matches PDF section 8 (source_documents: title, published_at, content_hash, one row per article/filing; research_reports.limitations). `ensure_columns()` upgrades old databases; `database/schema.sql` regenerated.
+* Technical chart-pattern analysis (`analysis/patterns.py`): support/resistance, breakouts, 52-week proximity, higher/lower highs-lows, double top/bottom; drawn on the chart.
+* News "why it may matter" per event; Risk agent adds VIX / India VIX market context (`market_context.py`, context only, never changes the level).
+* Charts: Fundamentals dashboard chart (revenue, net income, margin) and the price/RSI charts are in the web report AND the PDF (`report.charts`).
+* Evaluation: `evaluation.py`, `/api/research/{id}/evaluation`, `/api/evaluation/summary`, "Quality" tab, `python -m app.tools.evaluate [--benchmark]`, results in `docs/EVALUATION.md`.
+* Metrics per task stored in the report (`content.metrics`) and in the supervisor row: seconds per agent, attempts, LLM tokens, estimated cost.
+* Logging with request ids and timings (`logging_setup.py`), rate limits (429), `Dockerfile` + `docker-compose.yml` (+ Caddy HTTPS profile), `render.yaml`, CI template, Postman collection, `.vscode/`.
+* Docs: `DEPLOY.md`, `docs/TESTING.md`, `docs/EVALUATION.md`, `docs/LIMITATIONS.md`, `docs/postman_collection.json`.
+* NOT verified from the sandbox (no internet / Docker daemon): live Yahoo/SEC/BSE responses, the Docker image build, cloud deployment, Google/Apple login round trip, GitHub Actions run.

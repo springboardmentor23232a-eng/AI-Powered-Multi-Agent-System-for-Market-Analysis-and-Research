@@ -69,6 +69,8 @@ class Run:
     sleep: Callable[[float], None] = time.sleep
     ctx: object | None = None
     profile: object | None = None
+    durations: dict = field(default_factory=dict)      # seconds spent in each agent, retries included
+    usage: dict = field(default_factory=dict)          # LLM tokens / calls (empty when no LLM is used)
 
 
 @dataclass
@@ -81,6 +83,8 @@ class SupervisorResult:
     plan: list[str]
     report: dict | None
     ctx: object | None
+    durations: dict = field(default_factory=dict)
+    usage: dict = field(default_factory=dict)
 
 
 def _event(state: State, node: str, message: str, agent: str | None = None, status: str | None = None, attempt: int | None = None) -> list[dict]:
@@ -168,7 +172,9 @@ def build_graph(run: Run):
     def run_agent_node(state: State) -> State:
         name = state["current"]
         attempts = {**state["attempts"], name: state["attempts"].get(name, 0) + 1}
+        t0 = time.perf_counter()
         out = run_agent(name, run.ctx, state["results"])
+        run.durations[name] = round(run.durations.get(name, 0.0) + time.perf_counter() - t0, 4)
         out = out.model_copy(update={"attempts": attempts[name]})
         results = {**state["results"], name: out}
         return {"attempts": attempts, "results": results,
@@ -244,4 +250,4 @@ def run_supervisor(stock: Stock, period: str, db=None, user_id: int | None = Non
         run.max_retries = max_retries
     final = build_graph(run).invoke({"trace": []}, {"recursion_limit": 80})
     return SupervisorResult(final.get("outcome", "failed"), final.get("error"), final.get("results", {}), final.get("conflicts", []),
-                            final.get("trace", []), final.get("plan", []), final.get("report"), run.ctx)
+                            final.get("trace", []), final.get("plan", []), final.get("report"), run.ctx, dict(run.durations), dict(run.usage))

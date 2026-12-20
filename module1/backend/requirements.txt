@@ -10,3 +10,5 @@ httpx>=0.27
 langgraph>=0.2              # Supervisor Agent (Milestone 3)
 reportlab>=4.0             # PDF report download
 python-multipart>=0.0.9   # Apple posts its sign-in response as a form
+numpy>=1.26                # evaluation (independent recalculation)
+pandas>=2.2

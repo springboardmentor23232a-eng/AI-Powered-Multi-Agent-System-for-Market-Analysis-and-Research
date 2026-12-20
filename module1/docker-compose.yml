@@ -1,12 +1,49 @@
-# Optional: a local PostgreSQL for development.   docker compose up -d
+# Local PostgreSQL only:                 docker compose up -d db
+# Whole app (API + web + PostgreSQL):    docker compose up --build        -> http://localhost:8000
+# With automatic HTTPS (real domain):    SITE_ADDRESS=research.example.com docker compose --profile https up -d --build
 services:
   db:
     image: postgres:16
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: stockresearch
     ports: ["5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stockresearch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+    env_file:
+      - path: backend/.env      # optional; values below override it
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/stockresearch
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      CORS_ORIGINS: '["${PUBLIC_BASE_URL:-http://localhost:8000}"]'
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}          # set true when served over HTTPS
+      SECRET_KEY: ${SECRET_KEY:-change-me-change-me-change-me-change-me-please}
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  caddy:                          # HTTPS reverse proxy (automatic Let's Encrypt certificates). Needs ports 80/443 and a real domain.
+    image: caddy:2
+    profiles: ["https"]
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    volumes:
+      - ./deploy/Caddyfile.compose:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:

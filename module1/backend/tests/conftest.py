@@ -6,8 +6,12 @@ import tempfile
 _db = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tempfile.mkdtemp()}/test.db"
 os.environ["DATABASE_URL"] = _db
 os.environ["WORKFLOW_DELAY_SECONDS"] = "0"
-os.environ["MARKET_DATA_PROVIDER"] = "demo"
+os.environ["MARKET_DATA_PROVIDER"] = "demo"   # the real default is "yahoo"; tests must never touch the network
+os.environ["NEWS_PROVIDER"] = "demo"
+os.environ["ANNOUNCEMENTS_PROVIDER"] = "demo"
 os.environ["BCRYPT_ROUNDS"] = "4"
+os.environ["RATE_LIMIT_AUTH_PER_MINUTE"] = "0"       # the many test logins must not hit the limiter; test_m4 turns it on explicitly
+os.environ["RATE_LIMIT_RESEARCH_PER_MINUTE"] = "0"
 os.environ["COOKIE_SECURE"] = "false"
 
 import pytest

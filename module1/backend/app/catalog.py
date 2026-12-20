@@ -94,6 +94,9 @@ def lookup(ticker: str, market: str | None = None, prefer_market: str | None = N
     ticker = ticker.strip().upper()
     matches = [s for s in CATALOG if s.ticker == ticker and (market is None or s.market == market)]
     if not matches:
+        if market is not None:   # not in the built-in list: ask the live provider (only when MARKET_DATA_PROVIDER=yahoo)
+            from . import live_search
+            return live_search.resolve(ticker, market)
         return None
     for s in matches:
         if s.market == prefer_market:

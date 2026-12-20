@@ -92,7 +92,15 @@ volume are removed; duplicate dates keep the last occurrence; out-of-order rows 
 * **UI**: new tabs *Technical, Fundamentals, News, Risk* in Stock search, and an *Agent analysis* section in the report.
 * **Reference dataset**: put the Kaggle CSV at `backend/data/financial_statements.csv` (or set `FINANCIALS_DATASET_PATH`) and run `python -m app.tools.check_dataset` to see which columns were
   recognised. It supplies financial history and peer medians when the live provider has none. Its currency is assumed to be USD.
-* **News**: `NEWS_PROVIDER=demo` (SAMPLE headlines, clearly labelled) | `yahoo` (RSS, no key) | `newsapi`.
+* **News**: `NEWS_PROVIDER=yahoo` (default; RSS, no key) | `newsapi` | `demo` (SAMPLE headlines, clearly labelled).
+
+## Real data, official announcements, live search and peers (added after Milestone 3)
+
+* **Real data is the default** (`MARKET_DATA_PROVIDER=yahoo`, `NEWS_PROVIDER=yahoo`). If a provider fails, the agent reports *Unavailable* with the reason; it never silently falls back to fake data. Set `demo` only for offline demonstrations.
+* **Official announcements** (`ANNOUNCEMENTS_PROVIDER=auto`): NASDAQ/NYSE -> SEC EDGAR filings (8-K, 10-K, 10-Q ...; set `SEC_USER_AGENT=Your Name your@email`), NSE/BSE -> BSE corporate announcements (the BSE scrip code is checked against the company name BSE returns). They are listed in the News panel and the report with links and dates; the documents are **not read or scored**. Stored in `source_documents` under type `news`.
+* **Search**: the built-in list first, then Yahoo Finance's live search, so any listed NSE/BSE/NASDAQ/NYSE company can be researched.
+* **Peers**: companies in the Kaggle dataset use it; any other company gets peers from Yahoo's "similar companies" (same exchange), compared on net margin, ROE and debt-to-equity (median of at least 2 peers).
+* **Check it works on your machine**: `cd backend && python -m app.tools.check_live` tests every live source and prints PASS/FAIL with the reason. These sources could not be reached from the build environment, so this check has never been run against the real servers.
 
 ## Milestone 3 (PDF section 5, weeks 5–6) – Supervisor Agent and Report Generation
 ```
@@ -111,6 +119,12 @@ plan -> fetch_data -> dispatch -> run_agent -> validate -+-> dispatch (next agen
 * **Persistence**: each research task stores `research_tasks`, one `agent_results` row per agent (with `attempts`), one `supervisor` row (plan, outcome, full step log, conflicts), `research_reports` (consolidated JSON) and the `source_documents` logged during the run. Verified on PostgreSQL 16 (JSONB) as well as SQLite.
 * **UI**: NSE-inspired chrome (navy bars, orange accent, market-watch strip, dense tables; independent of NSE, no NSE logo or data) in light and dark; the report window shows the executive summary, conflicts, the supervisor workflow with retries, per-agent tabs, sources and limitations.
   The market-watch strip is display-only (not research input) and shows a **SYNTHETIC DEMO** badge with the demo provider.
+
+## Milestone 4 (PDF section 5, week 8) – dashboard, reliability, evaluation, deployment
+* **Dashboard:** price + RSI/MACD charts with support/resistance, fundamentals chart, news with "why it may matter", risk, saved stocks, history, PDF/Markdown export (charts are in the PDF and web view; Markdown is text only).
+* **Reliability tests:** `backend/tests/test_m4_reliability.py` (every outside service timing out / 5xx / 429 / garbage) + supervisor retry tests. See `docs/TESTING.md`.
+* **Evaluation:** "Quality" tab in every report, `GET /api/evaluation/summary`, `python -m app.tools.evaluate --benchmark` -> `docs/EVALUATION.md`.
+* **Deployment:** `DEPLOY.md` (Docker Compose + HTTPS, Render blueprint, PostgreSQL, env vars, CORS). **Limits and future work:** `docs/LIMITATIONS.md`.
 
 ## Continue with Google / Continue with Apple
 Buttons on **Login and Register** → `GET /api/auth/{google|apple}/login` → provider consent screen → `/api/auth/{provider}/callback`

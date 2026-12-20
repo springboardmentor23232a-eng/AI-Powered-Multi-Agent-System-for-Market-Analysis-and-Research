@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..catalog import MARKET_INFO, PERIOD_INFO, Stock
 from ..market_data import Fetched, fetch_ohlcv
-from ..sources import record_source
+from ..sources import record_documents, record_source
 from ..validation import Bar, validate_ohlcv
 
 WARMUP_PERIOD = "1Y"      # indicators like SMA50/MACD/RSI need history before the window starts
@@ -43,6 +43,12 @@ class ResearchContext:
         if self.db is not None:
             record_source(self.db, self.stock, doc_type, fetched, user_id=self.user_id, task_id=self.task_id,
                           record_count=count, quality=quality)
+
+
+    def record_documents(self, doc_type: str, source: str, retrieved_at: datetime, synthetic: bool, items: list[dict]) -> None:
+        """Log every individual article / announcement (title, link, publication date, content hash) when a database is attached."""
+        if self.db is not None and items:
+            record_documents(self.db, self.stock, doc_type, source, retrieved_at, synthetic, items, user_id=self.user_id, task_id=self.task_id)
 
 
 def build_context(stock: Stock, period: str, db: Session | None = None, user_id: int | None = None,

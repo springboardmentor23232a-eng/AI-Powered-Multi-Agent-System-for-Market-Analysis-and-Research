@@ -1,0 +1,32 @@
+# Render Blueprint: one web service (API + React app in one Docker image) + a PostgreSQL database.
+# Render dashboard -> New -> Blueprint -> pick this repo. Then set SEC_USER_AGENT (and, if used, Google keys) in the dashboard.
+databases:
+  - name: stockresearch-db
+    plan: free
+    databaseName: stockresearch
+services:
+  - type: web
+    name: stockresearch
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: stockresearch-db, property: connectionString }
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: MARKET_DATA_PROVIDER
+        value: yahoo
+      - key: NEWS_PROVIDER
+        value: yahoo
+      - key: ANNOUNCEMENTS_PROVIDER
+        value: auto
+      - key: PUBLIC_BASE_URL          # replace with your service URL after the first deploy, e.g. https://stockresearch.onrender.com
+        sync: false
+      - key: CORS_ORIGINS             # JSON list with the same URL, e.g. ["https://stockresearch.onrender.com"]
+        sync: false
+      - key: SEC_USER_AGENT
+        sync: false

@@ -50,9 +50,12 @@ def check_output(name: str, out: AgentOutput, ticker: str, market: str) -> list[
         rsi = d["indicators"].get("rsi_14")
         if rsi is not None and not 0 <= rsi <= 100:
             problems.append(f"RSI {rsi} is outside 0-100")
-        sizes = {len(v) for v in d["chart"].values()}
+        sizes = {len(v) for k, v in d["chart"].items() if k != "levels"}      # 'levels' = support/resistance lines, not a price series
         if len(sizes) > 1:
             problems.append("chart series have different lengths")
+        bad = [lv for lv in d["chart"].get("levels", []) if not lv["price"] > 0]
+        if bad:
+            problems.append("a support/resistance level is not a positive price")
     elif name == "risk":
         m = d["metrics"]
         if (m.get("annualised_volatility_pct") or 0) < 0 or (m.get("max_drawdown_pct") or 0) > 0 or (m.get("var_95_1d_pct") or 0) < 0:

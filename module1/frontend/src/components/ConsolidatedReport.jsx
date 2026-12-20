@@ -1,5 +1,10 @@
 import { useState } from "react";
+import { lazy, Suspense } from "react";
 import { Banner, Findings } from "./AgentPanels.jsx";
+
+const TechnicalChart = lazy(() => import("./TechnicalChart.jsx"));
+const EvaluationCard = lazy(() => import("./EvaluationCard.jsx"));
+const FundamentalChart = lazy(() => import("./FundamentalChart.jsx"));
 
 const when = (s) => (s ? new Date(s).toLocaleString() : "not given");
 const STATUS = {
@@ -24,7 +29,7 @@ export function DataTable({ title, columns, rows }) {
   );
 }
 
-function Section({ sec }) {
+function Section({ sec, charts, name }) {
   const shown = new Set(sec.lists.flatMap((l) => l.items));      // findings already printed in a list below are not repeated
   return (
     <div className="space-y-3" role="tabpanel">
@@ -36,6 +41,8 @@ function Section({ sec }) {
       {sec.status !== "Completed" && <Banner tone="red">This analysis is {sec.status.toLowerCase()}{sec.error ? `: ${sec.error.replace(/\.?$/, ".")}` : "."} Nothing was estimated or invented in its place.</Banner>}
       {sec.validation_issues?.length > 0 && <Banner>Supervisor validation issues: {sec.validation_issues.join("; ")}</Banner>}
       <Findings items={sec.findings.filter((f) => !shown.has(f.text))} />
+      {name === "technical" && charts?.price && <Suspense fallback={<div className="skeleton h-80" />}><TechnicalChart chart={charts.price} currency={charts.currency} /></Suspense>}
+      {name === "fundamental" && charts?.fundamental?.periods?.length > 1 && <Suspense fallback={<div className="skeleton h-64" />}><FundamentalChart history={charts.fundamental} currency={charts.currency} /></Suspense>}
       {sec.tables.map((t) => <DataTable key={t.title} {...t} />)}
       {sec.lists.map((l) => <div key={l.title}><h4 className="text-sm font-semibold">{l.title}</h4><ul className="list-disc pl-5 text-sm">{l.items.map((x, i) => <li key={i}>{x}</li>)}</ul></div>)}
       {sec.limitations?.length > 0 && <div className="text-xs text-slate-500"><b>Limitations of this analysis</b><ul className="list-disc pl-5">{sec.limitations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
@@ -71,9 +78,9 @@ function Workflow({ wf }) {
 }
 
 export default function ConsolidatedReport({ taskId, rep }) {
-  const keys = ["overview", ...Object.keys(rep.sections), "sources"];
+  const keys = ["overview", ...Object.keys(rep.sections), "sources", "quality"];
   const [tab, setTab] = useState("overview");
-  const label = (k) => (k === "overview" ? "Overview" : k === "sources" ? "Sources" : rep.sections[k].title);
+  const label = (k) => (k === "overview" ? "Overview" : k === "sources" ? "Sources" : k === "quality" ? "Quality" : rep.sections[k].title);
   const es = rep.executive_summary;
   return (
     <div className="space-y-4">
@@ -117,7 +124,8 @@ export default function ConsolidatedReport({ taskId, rep }) {
             {rep.overview.note && <Banner>{rep.overview.note}</Banner>}
           </div>
         )}
-        {rep.sections[tab] && <Section sec={rep.sections[tab]} />}
+        {rep.sections[tab] && <Section sec={rep.sections[tab]} charts={rep.charts} name={tab} />}
+        {tab === "quality" && <Suspense fallback={<div className="skeleton h-40" />}><EvaluationCard taskId={taskId} /></Suspense>}
         {tab === "sources" && (
           <div role="tabpanel" className="space-y-2">
             <DataTable columns={["Source", "Retrieved", "Used by", "Data"]}

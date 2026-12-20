@@ -3,7 +3,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import catalog
+from .. import catalog, live_search
 from ..database import get_db
 from ..deps import get_current_user
 from ..models import SavedStock, User
@@ -17,8 +17,12 @@ router = APIRouter(prefix="/api", tags=["watchlist"])
 @router.get("/stocks/search", response_model=list[StockOut])
 def search_stocks(q: str = Query(..., min_length=1, max_length=50), market: Market | None = None,
                   limit: int = Query(10, ge=1, le=25), _: User = Depends(get_current_user)):
-    """Search the validated ticker list by company name or ticker symbol."""
-    return [StockOut(ticker=s.ticker, name=s.name, market=s.market) for s in catalog.search(q, market, limit)]
+    """Search by company name or ticker: the built-in list first, then (when real data is on) Yahoo Finance's search."""
+    found = catalog.search(q, market, limit)
+    if len(found) < limit:
+        have = {(s.ticker, s.market) for s in found}
+        found += [s for s in live_search.search_live(q, market, limit) if (s.ticker, s.market) not in have][: limit - len(found)]
+    return [StockOut(ticker=s.ticker, name=s.name, market=s.market) for s in found]
 
 
 @router.get("/watchlist", response_model=list[WatchlistItemOut])

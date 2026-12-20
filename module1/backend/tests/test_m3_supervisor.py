@@ -472,6 +472,7 @@ def test_task_with_unreachable_data_fails_cleanly_and_the_supervisor_row_explain
 def test_failed_news_provider_still_produces_a_report_with_news_unavailable(user_client, monkeypatch):
     import app.news_data as nd
     monkeypatch.setattr(settings, "news_provider", "yahoo")
+    monkeypatch.setattr(settings, "announcements_provider", "none")
     monkeypatch.setattr(nd.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no internet")))
     tid = start(user_client)
     rep = user_client.get(f"/api/research/{tid}/report").json()["content"]["report"]

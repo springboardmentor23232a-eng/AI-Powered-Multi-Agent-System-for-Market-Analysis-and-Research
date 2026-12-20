@@ -31,9 +31,13 @@ class Settings(BaseSettings):
     # Kaggle "Financial Statements of Major Companies (2009-2023)" CSV (optional; default backend/data/financial_statements.csv)
     financials_dataset_path: str = ""
 
-    market_data_provider: str = "demo"  # "demo" | "yahoo"
-    news_provider: str = "demo"         # "demo" (clearly-labelled SAMPLE headlines) | "yahoo" (RSS, no key) | "newsapi" (needs NEWSAPI_KEY)
+    market_data_provider: str = "yahoo"  # "yahoo" (real data, the default) | "demo" (labelled SYNTHETIC data, works offline)
+    news_provider: str = "yahoo"         # "yahoo" (RSS, no key) | "newsapi" (needs NEWSAPI_KEY) | "demo" (clearly-labelled SAMPLE headlines)
     newsapi_key: str = ""
+    # Official company announcements: "auto" = SEC EDGAR for NASDAQ/NYSE + BSE announcements for NSE/BSE | "demo" | "none"
+    announcements_provider: str = "auto"
+    # SEC EDGAR requires every client to identify itself, e.g. "Palak Mishra palak@example.com". Without it US filings are skipped.
+    sec_user_agent: str = ""
     workflow_delay_seconds: float = 3.0
     # Supervisor: a failed agent step is retried at most this many times (so up to 1 + N attempts), waiting backoff * 2^(n-1) seconds
     agent_max_retries: int = 2
@@ -42,6 +46,15 @@ class Settings(BaseSettings):
     llm_provider: str = "none"
     anthropic_api_key: str = ""
     llm_model: str = "claude-sonnet-5-5"
+    # Cost per million tokens in USD, used only to estimate the cost of the optional LLM summary (0 = unknown / free). See docs/EVALUATION.md.
+    llm_input_price_per_mtok: float = 0.0
+    llm_output_price_per_mtok: float = 0.0
+    log_level: str = "INFO"
+    # If set to a built frontend folder (frontend/dist), the API also serves the web app from the same origin (one-container deployment).
+    frontend_dist: str = ""
+    # Simple in-memory rate limits (per client IP, per minute); 0 turns a limit off. Protects login and the costly research endpoint.
+    rate_limit_auth_per_minute: int = 20
+    rate_limit_research_per_minute: int = 10
     bcrypt_rounds: int = 12
 
 

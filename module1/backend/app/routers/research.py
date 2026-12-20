@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from .. import catalog
 from ..database import get_db
 from ..deps import get_current_user
-from .. import report_export
+from .. import evaluation, report_export
 from ..models import ResearchReport, ResearchTask, User
 from ..schemas import ReportOut, ResearchCreate, ResearchTaskOut, Status
 from ..workflow import run_research_task
@@ -79,7 +79,7 @@ def get_report(task_id: int, user: User = Depends(get_current_user), db: Session
     if task.report is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Report is not available yet (task status: {task.status}).")
     r = task.report
-    return ReportOut(task_id=task.task_id, title=r.title, summary=r.summary, content=r.content, created_at=r.created_at)
+    return ReportOut(task_id=task.task_id, title=r.title, summary=r.summary, content=r.content, limitations=r.limitations, created_at=r.created_at)
 
 
 def _consolidated(db: Session, user: User, task_id: int) -> dict:
@@ -90,6 +90,12 @@ def _consolidated(db: Session, user: User, task_id: int) -> dict:
     if rep is None:  # reports saved by an older version have no consolidated document
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This report was created before consolidated reports existed; run the research again.")
     return rep
+
+
+@router.get("/{task_id}/evaluation")
+def task_evaluation(task_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Quality, citation and performance metrics of one task (recomputed from what is stored)."""
+    return evaluation.evaluate_task(db, _own_task(db, user, task_id))
 
 
 @router.get("/{task_id}/report.md")

@@ -82,6 +82,12 @@ class Condition(BaseModel):
     text: str
 
 
+class ChartLevel(BaseModel):
+    kind: Literal["support", "resistance"]
+    price: float
+    touches: int
+
+
 class ChartSeries(BaseModel):
     dates: list[str] = Field(default_factory=list)
     open: list[Optional[float]] = Field(default_factory=list)
@@ -96,6 +102,7 @@ class ChartSeries(BaseModel):
     macd: list[Optional[float]] = Field(default_factory=list)
     macd_signal: list[Optional[float]] = Field(default_factory=list)
     macd_hist: list[Optional[float]] = Field(default_factory=list)
+    levels: list[ChartLevel] = Field(default_factory=list)        # support / resistance drawn on the price panel
 
 
 class TechnicalOutput(AgentOutput):
@@ -104,6 +111,7 @@ class TechnicalOutput(AgentOutput):
     currency: Optional[str] = None
     indicators: dict[str, Optional[float]] = Field(default_factory=dict)
     conditions: list[Condition] = Field(default_factory=list)
+    patterns: list[Condition] = Field(default_factory=list)       # chart patterns (descriptive, never predictive)
     chart: ChartSeries = Field(default_factory=ChartSeries)
 
 
@@ -117,13 +125,29 @@ class Article(BaseModel):
     sentiment: Literal["Positive", "Negative", "Neutral"]
     score: float
     events: list[str] = Field(default_factory=list)
+    why_it_matters: Optional[str] = None        # interpretation: why this kind of event may matter to an investor
     uncertain: bool = False
+    synthetic: bool = False
+
+
+class Announcement(BaseModel):
+    """An official company filing / exchange announcement (listed from the source's index; the document is not read or scored)."""
+    title: str
+    url: Optional[str] = None
+    source: str
+    published_at: Optional[datetime] = None
+    form: Optional[str] = None
+    category: Optional[str] = None
+    events: list[str] = Field(default_factory=list)
+    why_it_matters: Optional[str] = None
     synthetic: bool = False
 
 
 class NewsOutput(AgentOutput):
     agent: Literal["news"] = "news"
     articles: list[Article] = Field(default_factory=list)
+    announcements: list[Announcement] = Field(default_factory=list)
+    announcements_note: Optional[str] = None                   # why announcements are missing (provider error / none filed)
     counts: dict[str, int] = Field(default_factory=dict)       # {"Positive": n, "Negative": n, "Neutral": n}
     net_score: Optional[float] = None                          # mean article score, -1..1
     tone: Optional[Literal["Positive", "Negative", "Neutral", "Mixed"]] = None
@@ -157,6 +181,7 @@ class RiskOutput(AgentOutput):
     sector_risks: list[str] = Field(default_factory=list)
     conflicts: list[Conflict] = Field(default_factory=list)
     data_gaps: list[str] = Field(default_factory=list)
+    market_context: Optional[dict] = None      # market-wide volatility index (VIX / India VIX); context only, never changes the level
 
 
 AGENT_MODELS = {"fundamental": FundamentalOutput, "technical": TechnicalOutput, "news": NewsOutput, "risk": RiskOutput}

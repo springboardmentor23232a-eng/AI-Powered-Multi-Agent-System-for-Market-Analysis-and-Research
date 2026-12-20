@@ -11,7 +11,9 @@ from datetime import datetime, timezone
 
 from ..analysis.ratios import compute_ratios, safe_div
 from ..financial_dataset import (DATASET_NAME, DATASET_URL, get_dataset, match_company, peers as ds_peers, series_for)
+from ..config import settings
 from ..market_data import Fetched, MarketDataError, fetch_financials
+from ..peers import PeerError, live_peer_block
 from .context import ResearchContext
 from .schemas import Finding, FundamentalOutput, RatioItem, SourceRef
 
@@ -112,6 +114,7 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
             ctx.record("financials", Fetched(None, f"{DATASET_NAME} - local CSV", DATASET_URL, False, ds.loaded_at),
                        len(ds_series["periods"]), {"dataset_rows": ds.report})
 
+    money_mult = 1.0              # multiply a stored money amount by this to get whole currency units
     # ---- choose the basis
     if fin is not None and not fin.synthetic:
         basis, periods, m = fin.source, *_provider_metrics(fin.data)
@@ -121,10 +124,12 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
         basis, periods, m = f"{DATASET_NAME} (company '{ds_company}')", ds_series["periods"], ds_series["metrics"]
         sources.append(SourceRef(name=DATASET_NAME, url=DATASET_URL, retrieved_at=ds.loaded_at))
         currency, synthetic = ("USD" if stock.market in USD_MARKETS else None), False
+        money_mult = 1e6          # the Kaggle file lists money in millions (Apple FY2022 revenue 394,328 = the reported $394.3 billion)
         if currency is None:
-            limitations.append("The dataset's currency is not stated; amounts are shown without a currency.")
+            limitations.append("The dataset's currency is not stated; amounts are shown without a currency (in millions).")
         else:
-            limitations.append("The dataset's currency is assumed to be USD.")
+            limitations.append("The dataset's currency is assumed to be USD and its amounts are in millions "
+                               "(its Apple 2022 revenue of 394,328 matches the reported $394.3 billion). Ratios are unit-free.")
     elif fin is not None:
         basis, (periods, m) = fin.source, _provider_metrics(fin.data)
         sources.append(SourceRef(name=fin.source, retrieved_at=fin.retrieved_at, synthetic=True))
@@ -137,10 +142,11 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
                                  limitations=limitations + ["No financial statements could be retrieved; nothing was estimated."],
                                  error=fin_error, **base)
 
+    peer_note = None   # why the reference dataset gave no peers; reported only if live peers fail too
     if ds_series is None and ds is not None:
-        limitations.append(f"'{stock.name}' was not found in the reference dataset, so there is no peer comparison.")
+        peer_note = f"'{stock.name}' was not found in the reference dataset."
     if ds is None and fin is not None and not fin.synthetic:
-        limitations.append("No reference dataset loaded; peer comparison is unavailable.")
+        peer_note = "No reference dataset is loaded."
 
     # ---- valuation inputs must be current, real and in one currency
     latest = periods[-1] if periods else None
@@ -166,7 +172,8 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
     margin = [safe_div(n, r) if r and r > 0 else None for n, r in zip(ni, rev)]
     series = {"revenue": rev, "net_income": ni, "net_margin": margin, "equity": m.get("equity") or [],
               "operating_cash_flow": m.get("operating_cash_flow") or [], "eps": m.get("eps") or []}
-    history = {"periods": periods, "series": {k: v for k, v in series.items() if any(x is not None for x in v)}}
+    history = {"periods": periods, "series": {k: v for k, v in series.items() if any(x is not None for x in v)},
+               "unit_multiplier": money_mult, "unit": "millions" if money_mult == 1e6 else "units"}
 
     issues = _data_issues(periods, m)
     unavailable = [r.name for r in ratios if r.value is None]
@@ -180,11 +187,20 @@ def run(ctx: ResearchContext) -> FundamentalOutput:
         if years:
             peers_block = _peer_block(ds, ds_company, ds_series["category"], max(years))
         if peers_block is None:
-            limitations.append("No comparable companies in the same category were found for the latest year.")
+            peer_note = "No comparable companies in the same category were found in the reference dataset for the latest year."
+    if peers_block is None and fin is not None and not fin.synthetic and basis == fin.source and settings.market_data_provider == "yahoo":
+        try:   # companies outside the dataset: peers from live provider data, using the same source as the company itself
+            peers_block = live_peer_block(stock, fin.data)
+            sources.append(SourceRef(name="Yahoo Finance (similar companies + annual fundamentals)",
+                                     url=f"https://finance.yahoo.com/quote/{stock.ticker}", retrieved_at=datetime.now(timezone.utc)))
+        except PeerError as exc:
+            limitations.append(f"Peer comparison is unavailable: {exc}")
+    if peers_block is None and not any(l.startswith("Peer comparison is unavailable") for l in limitations):
+        limitations.append(f"Peer comparison is unavailable: {peer_note or 'no comparable data source is available.'}")
 
     # ---- findings (facts, then rule-based interpretations)
     F: list[Finding] = []
-    unit = f" {currency}" if currency else ""
+    unit = (f" {currency}" if currency else "") + (" million" if money_mult == 1e6 else "")
     if latest and rev and rev[-1] is not None:
         F.append(Finding(text=f"Latest revenue ({latest}): {rev[-1]:,.0f}{unit}; net income: "
                               f"{('n/a' if not ni or ni[-1] is None else format(ni[-1], ',.0f'))}{unit}. Source: {basis}.", kind="fact"))

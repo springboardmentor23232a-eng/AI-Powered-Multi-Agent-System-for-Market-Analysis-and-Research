@@ -9,6 +9,7 @@ The risk level is a deterministic score (documented in `level_basis`) so the sam
 from datetime import datetime, timezone
 
 from ..analysis import indicators as ind
+from ..market_context import MarketContextError, fetch_market_context
 from .context import ResearchContext
 from .schemas import Conflict, Finding, RiskOutput, Scenario, SourceRef
 
@@ -148,6 +149,16 @@ def run(ctx: ResearchContext, fund=None, tech=None, news=None) -> RiskOutput:
     if bad_quality:
         gaps.append("Price data quality: " + " ".join(bad_quality[:2]))
 
+    # ---- market-wide context (volatility index); optional, never affects the level
+    mctx = None
+    try:
+        mctx = fetch_market_context(stock.market)
+    except MarketContextError as exc:
+        gaps.append(f"Market-wide context is unavailable: {exc}")
+    if mctx:
+        base["sources"] = base["sources"] + [SourceRef(name=f"Yahoo Finance ({mctx['index']})", url=mctx["url"],
+                                                       retrieved_at=datetime.now(timezone.utc), synthetic=False)]
+
     # ---- deterministic level
     points, basis = [], []
     if vol is not None:
@@ -172,6 +183,10 @@ def run(ctx: ResearchContext, fund=None, tech=None, news=None) -> RiskOutput:
                                      f"{'recovered' if dd['recovered'] else 'not yet recovered'}).", kind="calculated", tone="caution"))
     if var is not None:
         findings.append(Finding(text=f"On 5% of days the stock lost at least {var * 100:.2f}% (1-day historical VaR, 95%).", kind="calculated"))
+    if mctx:
+        findings.append(Finding(text=(f"Market context: {mctx['index']} is {mctx['value']} ({mctx['regime']}; 3-month average {mctx['average_3m']}, "
+                                      f"as of {mctx['as_of']}). It describes the whole market, not this stock, and is not part of the risk level."),
+                                kind="fact"))
     for t in flags:
         findings.append(Finding(text=t, kind="interpretation", tone="negative"))
     for t in sector:
@@ -186,4 +201,4 @@ def run(ctx: ResearchContext, fund=None, tech=None, news=None) -> RiskOutput:
                + f"; {len(conflicts)} conflicting finding(s), {len(gaps)} data gap(s).")
     return RiskOutput(summary=summary, findings=findings, limitations=limitations, level=level, level_basis=basis, metrics=metrics,
                       drawdown=dd, scenarios=scenarios, financial_risks=flags, sector_risks=sector, conflicts=conflicts,
-                      data_gaps=gaps, **base)
+                      data_gaps=gaps, market_context=mctx, **base)

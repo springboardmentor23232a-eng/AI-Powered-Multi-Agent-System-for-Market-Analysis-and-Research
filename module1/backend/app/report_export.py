@@ -76,6 +76,125 @@ def _t(x) -> str:
     return escape(s.encode("cp1252", "replace").decode("cp1252"))
 
 
+def _unit(values):
+    """A readable divisor for big money numbers -> (divisor, label)."""
+    top = max((abs(v) for v in values if v is not None), default=0)
+    for div, name in ((1e12, "trillions"), (1e9, "billions"), (1e6, "millions"), (1e3, "thousands")):
+        if top >= div:
+            return div, name
+    return 1, "units"
+
+
+def _price_drawing(c: dict, currency: str, width: float, height: float):
+    """Close price with SMA 20/50 and the support / resistance levels (lines only, no candles, to stay legible in print)."""
+    from reportlab.graphics.charts.lineplots import LinePlot
+    from reportlab.graphics.shapes import Drawing, Line, String
+    from reportlab.lib import colors
+    dates, close = c["dates"], c["close"]
+    n = len(dates)
+    series = [("Close", close, "#0b2c5f", None), ("SMA 20", c.get("sma20"), "#f26522", None), ("SMA 50", c.get("sma50"), "#7c3aed", None)]
+    data, styles = [], []
+    for name, vals, col, dash in series:
+        pts = [(i, v) for i, v in enumerate(vals or []) if v is not None]
+        if pts:
+            data.append(pts)
+            styles.append((name, col, dash))
+    for lv in c.get("levels") or []:
+        data.append([(0, lv["price"]), (n - 1, lv["price"])])
+        styles.append((f"{lv['kind']} {lv['price']}", "#15803d" if lv["kind"] == "support" else "#b91c1c", [3, 2]))
+    if not data or n < 2:
+        return None
+    allv = [y for ser in data for _, y in ser]
+    lo, hi = min(allv), max(allv)
+    pad = (hi - lo) * 0.05 or 1
+    d = Drawing(width, height)
+    lp = LinePlot()
+    lp.x, lp.y, lp.width, lp.height = 38, 22, width - 48, height - 40
+    lp.data = data
+    for k, (name, col, dash) in enumerate(styles):
+        lp.lines[k].strokeColor = colors.HexColor(col)
+        lp.lines[k].strokeWidth = 1.1 if k < 3 else 0.8
+        if dash:
+            lp.lines[k].strokeDashArray = dash
+    lp.xValueAxis.valueMin, lp.xValueAxis.valueMax = 0, n - 1
+    lp.xValueAxis.valueSteps = sorted({int(i * (n - 1) / 4) for i in range(5)})
+    lp.xValueAxis.labelTextFormat = lambda v: dates[min(int(v), n - 1)][:7]
+    lp.yValueAxis.valueMin, lp.yValueAxis.valueMax = lo - pad, hi + pad
+    lp.yValueAxis.labelTextFormat = "%.0f" if hi > 200 else "%.2f"
+    for ax in (lp.xValueAxis, lp.yValueAxis):
+        ax.labels.fontSize = 6.5
+    d.add(lp)
+    x = 40
+    for name, col, dash in styles:
+        d.add(Line(x, height - 8, x + 12, height - 8, strokeColor=colors.HexColor(col), strokeWidth=1.4))
+        d.add(String(x + 15, height - 10.5, _t(name).replace("&amp;", "&"), fontSize=6.5))
+        x += 24 + 4.2 * len(name)
+    d.add(String(width - 6, 4, f"price in {_t(currency)}", fontSize=6, textAnchor="end", fillColor=colors.HexColor("#5a6477")))
+    return d
+
+
+def _rsi_drawing(c: dict, width: float, height: float):
+    from reportlab.graphics.charts.lineplots import LinePlot
+    from reportlab.graphics.shapes import Drawing, String
+    from reportlab.lib import colors
+    dates, rsi = c["dates"], c.get("rsi14") or []
+    pts = [(i, v) for i, v in enumerate(rsi) if v is not None]
+    n = len(dates)
+    if len(pts) < 2:
+        return None
+    d = Drawing(width, height)
+    lp = LinePlot()
+    lp.x, lp.y, lp.width, lp.height = 38, 18, width - 48, height - 28
+    lp.data = [pts, [(0, 70), (n - 1, 70)], [(0, 30), (n - 1, 30)]]
+    lp.lines[0].strokeColor, lp.lines[0].strokeWidth = colors.HexColor("#7c3aed"), 1.1
+    for k in (1, 2):
+        lp.lines[k].strokeColor, lp.lines[k].strokeDashArray, lp.lines[k].strokeWidth = colors.HexColor("#94a3b8"), [3, 2], 0.7
+    lp.xValueAxis.valueMin, lp.xValueAxis.valueMax = 0, n - 1
+    lp.xValueAxis.valueSteps = sorted({int(i * (n - 1) / 4) for i in range(5)})
+    lp.xValueAxis.labelTextFormat = lambda v: dates[min(int(v), n - 1)][:7]
+    lp.yValueAxis.valueMin, lp.yValueAxis.valueMax, lp.yValueAxis.valueSteps = 0, 100, [30, 50, 70]
+    for ax in (lp.xValueAxis, lp.yValueAxis):
+        ax.labels.fontSize = 6.5
+    d.add(lp)
+    d.add(String(40, height - 8, "RSI (14), with 30 and 70 lines", fontSize=6.5))
+    return d
+
+
+def _fund_drawing(h: dict, currency: str, width: float, height: float):
+    """Revenue and net income per year as grouped bars."""
+    from reportlab.graphics.charts.barcharts import VerticalBarChart
+    from reportlab.graphics.shapes import Drawing, Rect, String
+    from reportlab.lib import colors
+    ser = h.get("series") or {}
+    rev, ni = ser.get("revenue"), ser.get("net_income")
+    if not rev or not any(v is not None for v in rev):
+        return None
+    mult = h.get("unit_multiplier") or 1                      # the Kaggle dataset stores millions
+    rev = [None if v is None else v * mult for v in rev]
+    ni = [None if v is None else v * mult for v in (ni or [])] or None
+    div, unit = _unit(list(rev) + list(ni or []))
+    data = [[0 if v is None else v / div for v in rev]] + ([[0 if v is None else v / div for v in ni]] if ni else [])
+    d = Drawing(width, height)
+    bc = VerticalBarChart()
+    bc.x, bc.y, bc.width, bc.height = 38, 20, width - 48, height - 38
+    bc.data = data
+    bc.categoryAxis.categoryNames = [str(p)[:4] for p in h["periods"]]
+    bc.bars[0].fillColor = colors.HexColor("#0b2c5f")
+    if len(data) > 1:
+        bc.bars[1].fillColor = colors.HexColor("#f26522")
+    bc.valueAxis.valueMin = min(0, min(min(r) for r in data))
+    bc.valueAxis.labelTextFormat = "%.1f"
+    bc.categoryAxis.labels.fontSize = bc.valueAxis.labels.fontSize = 6.5
+    d.add(bc)
+    d.add(Rect(40, height - 11, 8, 6, fillColor=colors.HexColor("#0b2c5f"), strokeColor=None))
+    d.add(String(51, height - 10.5, "Revenue", fontSize=6.5))
+    if len(data) > 1:
+        d.add(Rect(92, height - 11, 8, 6, fillColor=colors.HexColor("#f26522"), strokeColor=None))
+        d.add(String(103, height - 10.5, "Net income", fontSize=6.5))
+    d.add(String(width - 6, height - 10.5, f"{_t(currency)}, {unit}", fontSize=6.5, textAnchor="end", fillColor=colors.HexColor("#5a6477")))
+    return d
+
+
 def to_pdf(r: dict) -> bytes:
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_LEFT
@@ -116,10 +235,25 @@ def to_pdf(r: dict) -> bytes:
     story += [P("Company overview", h2), table(["Item", "Value", "Type"], [[a, b, c.upper()] for a, b, c in r["overview"]["facts"]], [45 * mm, 100 * mm, 28 * mm])]
     if r["overview"].get("note"):
         story.append(P(r["overview"]["note"], small))
-    for i, sec in enumerate(r["sections"].values(), 1):
+    def _section_charts(rep, name):
+        ch, out = rep.get("charts") or {}, []
+        if name == "technical" and ch.get("price"):
+            for dr in (_price_drawing(ch["price"], rep["currency"], 173 * mm, 62 * mm), _rsi_drawing(ch["price"], 173 * mm, 30 * mm)):
+                if dr is not None:
+                    out.append(dr)
+            if out:
+                out = [KeepTogether([P("Price and indicator charts (past prices only)", h3), out[0]]), *out[1:]]
+        if name == "fundamental" and ch.get("fundamental"):
+            dr = _fund_drawing(ch["fundamental"], rep["currency"], 173 * mm, 52 * mm)
+            if dr is not None:
+                out = [KeepTogether([P("Revenue and net income by year", h3), dr])]
+        return out
+
+    for i, (name, sec) in enumerate(r["sections"].items(), 1):
         story += [P(f"{i}. {sec['title']}", h2), P(f"Status: {sec['status']} (attempts: {sec['attempts']})", small), P(sec["summary"])]
         if sec["status"] != "Completed":
             story.append(P(f"Not available. {_sentence(sec.get('error'))}Nothing was estimated or invented in its place.", small))
+        story += _section_charts(r, name)
         for f in sec["findings"]:
             c = kind_color.get(f["kind"], "#334155")
             story.append(Paragraph(f"<font color='{c}'><b>[{TAG.get(f['kind'], f['kind'].upper())}]</b></font> {_t(f['text'])}", bullet, bulletText="\u2022"))

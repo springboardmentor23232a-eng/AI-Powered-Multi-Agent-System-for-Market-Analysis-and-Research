@@ -58,6 +58,18 @@ def _list(title, items):
 
 
 # --------------------------------------------------------------------------------------------- sections
+MONEY_SERIES = {"revenue", "net_income", "equity", "operating_cash_flow"}
+
+
+def _compact(x: float) -> str:
+    """12,345,000,000 -> 12.35B (readable in a narrow table column)."""
+    a = abs(x)
+    for div, suf in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if a >= div:
+            return f"{x / div:,.2f}{suf}"
+    return f"{x:,.2f}"
+
+
 def _fundamental_details(f):
     tables, lists = [], []
     if f.ratios:
@@ -65,8 +77,16 @@ def _fundamental_details(f):
                              [[r.name, _ratio_text(r), r.kind, r.formula if r.value is not None else (r.reason_unavailable or "")] for r in f.ratios]))
     h = f.history or {}
     if h.get("periods"):
+        mult = h.get("unit_multiplier") or 1
+
         def cell(k, v):
-            return "n/a" if v is None else (_pct(v) if k == "net_margin" else f"{v:,.2f}")
+            if v is None:
+                return "n/a"
+            if k == "net_margin":
+                return _pct(v)
+            if k in MONEY_SERIES:
+                return _compact(v * mult)
+            return f"{v:,.2f}"
         tables.append(_table("History", ["Metric", *[str(p)[:4] for p in h["periods"]]],
                              [[k.replace("_", " ").capitalize(), *[cell(k, v) for v in vals]] for k, vals in h["series"].items()]))
     if f.peers:
@@ -86,6 +106,8 @@ def _technical_details(t):
     tables = [_table("Indicators (calculated)", ["Indicator", "Value"], rows)]
     if t.conditions:
         tables.append(_table("What the indicators show (rule-based)", ["Signal", "Reading"], [[c.bias.capitalize(), c.text] for c in t.conditions]))
+    if t.patterns:
+        tables.append(_table("Chart patterns (descriptive of past prices, not predictions)", ["Type", "Pattern"], [[c.bias.capitalize(), c.text] for c in t.patterns]))
     return tables, []
 
 
@@ -95,6 +117,10 @@ def _news_details(n):
         tables.append(_table("Headlines", ["Sentiment", "Headline", "Source", "Published", "Link"],
                              [[a.sentiment, a.title + (" [uncertain wording]" if a.uncertain else ""), a.source or "unknown", _day(a.published_at), a.url or ("sample, no link" if a.synthetic else "no link")]
                               for a in n.articles]))
+    if n.announcements:
+        tables.append(_table("Official announcements (listed from the source; documents not read)", ["Date", "Announcement", "Source", "Events", "Link"],
+                             [[_day(a.published_at), a.title, a.source, ", ".join(a.events) or "-", a.url or ("sample, no link" if a.synthetic else "no link")]
+                              for a in n.announcements]))
     lists.append(_list("Conflicting or uncertain reports", n.conflicts))
     return tables, [x for x in lists if x]
 
@@ -207,7 +233,7 @@ def numbers_are_grounded(text: str, facts_text: str) -> bool:
     return True
 
 
-def llm_summary(facts: dict, post=None) -> tuple[str | None, str | None]:
+def llm_summary(facts: dict, post=None, usage: dict | None = None) -> tuple[str | None, str | None]:
     """(text, None) on success or (None, reason). Never raises. Only called when LLM_PROVIDER=anthropic."""
     if settings.llm_provider != "anthropic":
         return None, None
@@ -224,6 +250,11 @@ def llm_summary(facts: dict, post=None) -> tuple[str | None, str | None]:
                                   "Mention the conflicting findings and the data limitations. At most 150 words, plain prose, no headings."),
                        "messages": [{"role": "user", "content": facts_text}]})
         r.raise_for_status()
+        if usage is not None:                                  # tokens are what the provider bills, so keep them for the cost metric
+            u = r.json().get("usage") or {}
+            usage["input_tokens"] = usage.get("input_tokens", 0) + int(u.get("input_tokens") or 0)
+            usage["output_tokens"] = usage.get("output_tokens", 0) + int(u.get("output_tokens") or 0)
+            usage["calls"] = usage.get("calls", 0) + 1
         text = "".join(b.get("text", "") for b in r.json()["content"] if b.get("type") == "text").strip()
     except Exception as exc:
         return None, f"The AI summary could not be generated ({exc.__class__.__name__}); the rule-based summary is shown instead."
@@ -237,6 +268,23 @@ def llm_summary(facts: dict, post=None) -> tuple[str | None, str | None]:
 
 
 # ------------------------------------------------------------------------------------------------ build
+CHART_POINTS = 260     # about one trading year of bars is enough for the report charts
+
+
+def _charts(results: dict) -> dict:
+    """Chart data kept inside the stored report, so the web view and the PDF can draw charts without re-fetching anything."""
+    out: dict = {}
+    t = results.get("technical")
+    if t is not None and t.status == "Completed" and t.chart.dates:
+        c = t.chart.model_dump(mode="json")
+        out["price"] = {k: (v[-CHART_POINTS:] if isinstance(v, list) and k != "levels" else v) for k, v in c.items()}
+    f = results.get("fundamental")
+    if f is not None and f.status == "Completed" and f.history.get("periods"):
+        out["fundamental"] = f.history
+        out["currency"] = getattr(f, "currency", None)
+    return out
+
+
 def build_report(run, state) -> dict:
     ctx, results, conflicts = run.ctx, state["results"], state["conflicts"]
     now = datetime.now(timezone.utc)
@@ -247,7 +295,7 @@ def build_report(run, state) -> dict:
     facts = {"company": run.stock.name, "ticker": run.stock.ticker, "period": run.period, "deterministic_summary": base_summary,
              "analyses": {k: {"status": v.status, "summary": v.summary} for k, v in results.items()},
              "conflicts": [c.description for c in conflicts], "limitations": [x for v in results.values() for x in v.limitations][:12]}
-    text, why = llm_summary(facts)
+    text, why = llm_summary(facts, usage=run.usage)
     generator = f"llm:{settings.llm_model}" if text else "rule-based"
     exec_summary = {"text": text or base_summary, "kind": "interpretation", "generated_by": generator, "note": why}
 
@@ -291,6 +339,7 @@ def build_report(run, state) -> dict:
         "period_label": PERIOD_INFO[run.period]["label"], "currency": ctx.currency, "generated_at": now.isoformat(), "task_id": run.task_id,
         "generator": generator, "executive_summary": exec_summary, "overview": overview, "sections": sections,
         "conflicts": [c.model_dump() for c in conflicts], "sources": list(srcs.values()), "limitations": limits,
+        "charts": _charts(results),
         "workflow": {"plan": state["plan"], "max_retries": run.max_retries,
                      "agents": {k: {"status": v.status, "attempts": v.attempts, "error": v.error} for k, v in results.items()},
                      "trace": state["trace"]},

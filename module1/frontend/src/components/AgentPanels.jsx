@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 
 const TechnicalChart = lazy(() => import("./TechnicalChart.jsx"));
+const FundamentalChart = lazy(() => import("./FundamentalChart.jsx"));
 
 const label = (k) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const PEER_LABEL = { net_margin: "Net profit margin", roe: "ROE (on year-end equity)", debt_to_equity: "Debt-to-equity (reported)" };
@@ -85,7 +86,17 @@ export function TechnicalPanel({ a }) {
           <li key={c.code}><span className={`mr-2 text-xs font-semibold uppercase ${c.bias === "bullish" ? "text-green-700" : c.bias === "bearish" ? "text-red-700" : "text-slate-500"}`}>{c.bias}</span>{c.text}</li>
         ))}
       </ul>
-      <Findings items={a.findings.filter((f) => !a.conditions.some((c) => c.text === f.text))} />
+      {(a.patterns || []).length > 0 && (
+        <>
+          <h4 className="text-sm font-semibold">Chart patterns <span className="font-normal text-slate-500">(descriptions of past prices, not predictions)</span></h4>
+          <ul className="space-y-1 text-sm">
+            {a.patterns.map((c) => (
+              <li key={c.code}><span className={`mr-2 text-xs font-semibold uppercase ${c.bias === "bullish" ? "text-green-700" : c.bias === "bearish" ? "text-red-700" : "text-slate-500"}`}>{c.bias}</span>{c.text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Findings items={a.findings.filter((f) => !a.conditions.some((c) => c.text === f.text) && !f.text.startsWith("Chart pattern:"))} />
       <Foot a={a} />
     </div>
   );
@@ -95,7 +106,10 @@ export function TechnicalPanel({ a }) {
 export function FundamentalPanel({ a }) {
   if (a.status !== "Completed") return <NotDone a={a} name="Fundamental" />;
   const hist = a.history?.periods?.length ? a.history : null;
-  const fmtHist = (k, v) => (v == null ? "—" : k === "net_margin" ? `${num(v * 100, 1)}%` : num(v, 2).length > 9 ? new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 2 }).format(v) : num(v, 2));
+  const mult = hist?.unit_multiplier || 1;
+  const money = new Set(["revenue", "net_income", "equity", "operating_cash_flow"]);
+  const compact = (v) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 2 }).format(v);
+  const fmtHist = (k, v) => (v == null ? "—" : k === "net_margin" ? `${num(v * 100, 1)}%` : money.has(k) ? compact(v * mult) : num(v, 2));
   return (
     <div className="space-y-3">
       <Head a={a} />
@@ -110,6 +124,9 @@ export function FundamentalPanel({ a }) {
           </div>
         ))}
       </div>
+      {hist && hist.periods.length > 1 && (hist.series.revenue || hist.series.net_income) && (
+        <Suspense fallback={<div className="skeleton h-64" />}><FundamentalChart history={hist} currency={a.currency} /></Suspense>
+      )}
       {hist && (
         <div className="overflow-x-auto">
           <h4 className="mb-1 text-sm font-semibold">History</h4>
@@ -168,6 +185,20 @@ export function NewsPanel({ a }) {
           </li>
         ))}
       </ul>
+      {a.articles.length === 0 && <Banner>No headlines could be retrieved; only official announcements are shown.</Banner>}
+      <div className="pt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Official company announcements</div>
+      {(a.announcements || []).length === 0 ? (
+        <p className="text-sm text-slate-500">{a.announcements_note || "None listed."}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {a.announcements.map((x, i) => (
+            <li key={i} className="py-2 text-sm">
+              {x.url ? <a className="font-medium text-brand-600 underline" href={x.url} target="_blank" rel="noreferrer">{x.title}</a> : <span className="font-medium">{x.title}</span>}
+              <div className="text-xs text-slate-500">{x.source} · {when(x.published_at)}{x.category && ` · ${x.category}`}{x.events.length > 0 && ` · events: ${x.events.join(", ")}`}{x.synthetic && " · SAMPLE, not a real filing"}</div>
+            </li>
+          ))}
+        </ul>
+      )}
       <Findings items={a.findings} />
       <Foot a={a} />
     </div>

@@ -154,6 +154,7 @@ class ReportOut(BaseModel):
     title: str
     summary: str
     content: dict
+    limitations: list | None = None
     created_at: datetime
 
 
@@ -205,7 +206,10 @@ class SourceDocOut(BaseModel):
     market: Market
     doc_type: str
     source_name: str
+    title: str | None = None
     source_url: str | None
+    published_at: datetime | None = None
+    content_hash: str | None = None
     is_synthetic: bool
     retrieved_at: datetime
     record_count: int | None

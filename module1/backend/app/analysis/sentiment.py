@@ -31,6 +31,36 @@ EVENT_PATTERNS = {
     "product": r"\b(launch\w*|unveil\w*|new product|partnership|contract|deal)\b",
     "workforce": r"\b(layoffs?|job cuts|hiring freeze|restructuring)\b",
 }
+# Why an event type may matter to an investor (fixed wording - an interpretation, not a forecast of what the price will do).
+WHY_IT_MATTERS = {
+    "earnings": "Results show whether revenue and profit are growing, and a gap against what investors expected often moves the share price.",
+    "acquisition": "A deal can change the company's size, debt and strategy, and brings both growth potential and integration risk.",
+    "regulatory": "Regulatory action can bring fines, restrictions or approvals that change what the company may do and what it costs.",
+    "dividend": "Dividends and buybacks return cash to shareholders and show how management views the company's cash flow.",
+    "leadership": "A change of senior leadership can shift strategy and affect investor confidence.",
+    "product": "New products, partnerships or contracts can open new revenue, but their size is often not yet known.",
+    "workforce": "Job cuts or restructuring can lower costs later, but usually cost money now and can signal weaker demand.",
+    "agreement": "A material agreement can add or remove revenue, partners or obligations.",
+    "management": "Changes among directors and officers can affect strategy and investor confidence.",
+    "debt": "New borrowing creates obligations that must be repaid and can affect financial stability.",
+    "restructuring": "Restructuring can cut future costs but usually lowers near-term profit.",
+    "financing": "Share or debt offerings can dilute existing owners or raise funds the company needs.",
+    "ownership": "Large ownership filings show who is buying or selling big stakes in the company.",
+    "governance": "Shareholder votes and proxy items shape who controls the board and how executives are paid.",
+    "disclosure": "A general disclosure of company information; the document itself holds the specifics.",
+}
+WHY_ORDER = ("earnings", "acquisition", "regulatory", "dividend", "leadership", "agreement", "debt", "financing", "ownership",
+             "management", "restructuring", "workforce", "product", "governance", "disclosure")
+
+
+def why_it_matters(events: list[str]) -> str | None:
+    """The explanation for the most important event in the list, or None."""
+    for e in WHY_ORDER:
+        if e in events:
+            return WHY_IT_MATTERS[e]
+    return None
+
+
 _WORD = re.compile(r"[a-z][a-z'&-]*")
 THRESHOLD = 0.2  # |score| below this = neutral
 

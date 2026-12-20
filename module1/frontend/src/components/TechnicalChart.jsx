@@ -31,7 +31,10 @@ export default function TechnicalChart({ chart, currency }) {
     yaxis: { title: { text: `Price (${currency || ""})` }, domain: [0.42, 1], gridcolor: t.gridcolor },
     yaxis2: { title: { text: "RSI" }, domain: [0.22, 0.38], range: [0, 100], tickvals: [30, 50, 70], gridcolor: t.gridcolor },
     yaxis3: { title: { text: "MACD" }, domain: [0, 0.18], gridcolor: t.gridcolor },
-    shapes: [guide(30), guide(70)],
+    shapes: [guide(30), guide(70), ...(chart.levels || []).map((l) => ({ type: "line", xref: "paper", yref: "y", x0: 0, x1: 1, y0: l.price, y1: l.price,
+      line: { color: l.kind === "support" ? t.up : t.down, width: 1.2, dash: "dashdot" } }))],
+    annotations: (chart.levels || []).map((l) => ({ xref: "paper", yref: "y", x: 1, y: l.price, xanchor: "right", yanchor: "bottom", showarrow: false,
+      text: `${l.kind} ${l.price}`, font: { size: 10, color: l.kind === "support" ? t.up : t.down } })),
   };
   return <Plot data={data} layout={layout} config={{ displaylogo: false, responsive: true }} style={{ width: "100%" }} useResizeHandler />;
 }

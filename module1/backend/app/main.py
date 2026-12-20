@@ -1,18 +1,24 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .config import settings
-from .database import Base, engine
-from .routers import analysis, auth, market, preferences, research, watchlist
+from .logging_setup import access_log, setup_logging
+from .database import Base, ensure_columns, engine
+from .routers import analysis, auth, evaluation as evaluation_router, market, preferences, research, watchlist
+
+
+setup_logging()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    Base.metadata.create_all(engine)  # creates missing tables (use Alembic migrations in production)
+    Base.metadata.create_all(engine)  # creates missing tables
+    ensure_columns(engine)            # adds new columns to a database created by an older version (use Alembic for bigger changes)
     yield
 
 
@@ -22,6 +28,9 @@ app.add_middleware(
     CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
 )
+
+
+app.middleware("http")(access_log)
 
 
 @app.middleware("http")
@@ -52,5 +61,19 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, preferences.router, research.router, watchlist.router, market.router, analysis.router):
+for r in (auth.router, preferences.router, research.router, watchlist.router, market.router, analysis.router, evaluation_router.router):
     app.include_router(r)
+
+
+# Optional single-origin deployment: serve the built React app (FRONTEND_DIST=/path/to/frontend/dist). API routes always win.
+if settings.frontend_dist and Path(settings.frontend_dist).is_dir():
+    _dist = Path(settings.frontend_dist).resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            return JSONResponse(status_code=404, content={"detail": "Not found."})
+        f = (_dist / path).resolve()
+        if path and f.is_file() and _dist in f.parents:      # never serve anything outside the dist folder
+            return FileResponse(f)
+        return FileResponse(_dist / "index.html")

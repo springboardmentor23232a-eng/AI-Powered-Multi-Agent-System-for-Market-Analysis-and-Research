@@ -254,6 +254,7 @@ def test_news_yahoo_rss_parsing_links_dates_events(monkeypatch):
 
 def test_news_provider_failure_is_unavailable_not_invented(monkeypatch):
     monkeypatch.setattr(settings, "news_provider", "yahoo")
+    monkeypatch.setattr(settings, "announcements_provider", "none")   # with no announcements either, nothing is left to analyse
     monkeypatch.setattr(nd.httpx, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no internet")))
     n = run_agent("news", ctx())
     assert n.status == "Unavailable" and n.articles == [] and "no internet" in n.error
@@ -261,6 +262,7 @@ def test_news_provider_failure_is_unavailable_not_invented(monkeypatch):
 
 
 def test_news_empty_feed_and_missing_newsapi_key(monkeypatch):
+    monkeypatch.setattr(settings, "announcements_provider", "none")
     monkeypatch.setattr(settings, "news_provider", "yahoo")
     monkeypatch.setattr(nd.httpx, "get", lambda *a, **k: FakeResp("<rss><channel></channel></rss>"))
     assert run_agent("news", ctx()).status == "Unavailable"
