@@ -74,6 +74,23 @@ export default function ReportViewPage() {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    try {
+      const res = await api.get(`/research/${taskId}/export/pdf`, { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${task?.ticker || 'stock'}_${task?.market || 'market'}_research_report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('PDF download failed:', err);
+    }
+  };
+
   if (loading) {
     return (
       <div className="py-20 text-center space-y-4">
@@ -129,7 +146,14 @@ export default function ReportViewPage() {
           ARCHIVE
         </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            onClick={handleDownloadPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold text-white bg-[#1E3A5F] hover:bg-[#162D4A] transition-all"
+          >
+            <Download className="w-3.5 h-3.5" />
+            EXPORT .PDF
+          </button>
           <button
             onClick={handleDownloadMarkdown}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-mono font-bold text-white bg-[#0A624C] hover:bg-[#084C3B] transition-all"
@@ -254,9 +278,28 @@ export default function ReportViewPage() {
               </button>
             </div>
           )}
+          {/* Epistemic Legend Banner */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200">
+              <span className="text-[10px] font-mono font-bold uppercase text-sky-800 block">Factual Data</span>
+              <p className="text-[11px] text-sky-900 mt-0.5">Directly retrieved from exchange quotes, filings, company profiles & news feeds.</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#0A624C] block">Calculated Metrics</span>
+              <p className="text-[11px] text-emerald-950 mt-0.5">Computed deterministically with financial ratios, SMA/EMA, RSI, MACD, drawdown & VaR.</p>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+              <span className="text-[10px] font-mono font-bold uppercase text-amber-800 block">AI Interpretations</span>
+              <p className="text-[11px] text-amber-950 mt-0.5">Synthesized narratives, sentiment labels, conflict alerts & alternative scenarios.</p>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="glass-card p-5 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-500 uppercase block mb-1">P/E Ratio</span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[10px] font-mono text-slate-500 uppercase">P/E Ratio</span>
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-[#0A624C] border border-emerald-200">CALC</span>
+              </div>
               <div className="font-mono text-xl font-extrabold text-slate-900">
                 {metrics.pe_ratio && metrics.pe_ratio !== 'N/A'
                   ? typeof metrics.pe_ratio === 'number'
@@ -268,7 +311,10 @@ export default function ReportViewPage() {
             </div>
 
             <div className="glass-card p-5 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-500 uppercase block mb-1">Market Cap</span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[10px] font-mono text-slate-500 uppercase">Market Cap</span>
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">FACT</span>
+              </div>
               <div className="font-mono text-xl font-extrabold text-slate-900">
                 {metrics.market_cap && typeof metrics.market_cap === 'number'
                   ? metrics.currency === 'INR'
@@ -280,7 +326,10 @@ export default function ReportViewPage() {
             </div>
 
             <div className="glass-card p-5 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-500 uppercase block mb-1">52-Week Range</span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[10px] font-mono text-slate-500 uppercase">52-Week Range</span>
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">FACT</span>
+              </div>
               <div className="font-mono text-sm font-bold text-slate-900">
                 {metrics.fifty_two_week_low ? `${metrics.currency === 'INR' ? '₹' : '$'}${metrics.fifty_two_week_low}` : 'N/A'} –{' '}
                 {metrics.fifty_two_week_high ? `${metrics.currency === 'INR' ? '₹' : '$'}${metrics.fifty_two_week_high}` : 'N/A'}
@@ -289,7 +338,10 @@ export default function ReportViewPage() {
             </div>
 
             <div className="glass-card p-5 rounded-2xl">
-              <span className="text-[10px] font-mono text-slate-500 uppercase block mb-1">Sector / Industry</span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[10px] font-mono text-slate-500 uppercase">Sector / Industry</span>
+                <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200">FACT</span>
+              </div>
               <div className="text-sm font-bold text-slate-900 truncate" title={metrics.sector}>
                 {metrics.sector || 'General Equity'}
               </div>
@@ -299,9 +351,14 @@ export default function ReportViewPage() {
 
           {(content.executive_summary || report?.summary) && (
             <div className="glass-panel p-6 sm:p-8 rounded-3xl space-y-3">
-              <div className="flex items-center gap-2.5 pb-2 border-b border-[#E4E1D8]">
-                <FileText className="w-5 h-5 text-[#0A624C]" />
-                <h2 className="font-display text-base font-bold text-slate-900">Executive Research Summary</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E4E1D8]">
+                <div className="flex items-center gap-2.5">
+                  <FileText className="w-5 h-5 text-[#0A624C]" />
+                  <h2 className="font-display text-base font-bold text-slate-900">Executive Research Summary</h2>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                  AI INTERPRETATION
+                </span>
               </div>
               <p className="text-sm text-slate-700 leading-relaxed">
                 {content.executive_summary || report?.summary}
@@ -310,14 +367,31 @@ export default function ReportViewPage() {
           )}
 
           <div className="glass-panel p-6 sm:p-8 rounded-3xl space-y-3">
-            <div className="flex items-center gap-2.5 pb-2 border-b border-[#E4E1D8]">
-              <Building2 className="w-5 h-5 text-[#1E3A5F]" />
-              <h2 className="font-display text-base font-bold text-slate-900">Company Profile & Operations</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E4E1D8]">
+              <div className="flex items-center gap-2.5">
+                <Building2 className="w-5 h-5 text-[#1E3A5F]" />
+                <h2 className="font-display text-base font-bold text-slate-900">Company Profile & Operations</h2>
+              </div>
+              <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+                FACTUAL DATA
+              </span>
             </div>
             <p className="text-sm text-slate-700 leading-relaxed pt-1">
               {content.company_overview || 'No extended business summary provided by market feed.'}
             </p>
           </div>
+
+          {(content.limitations?.length > 0 || report?.limitations) && (
+            <div className="p-5 rounded-3xl bg-[#FAF9F5] border border-[#E4E1D8] space-y-2">
+              <div className="text-xs font-mono font-bold text-slate-700 uppercase flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                Data Limitations & Uncertainty
+              </div>
+              {(content.limitations?.length ? content.limitations : (report?.limitations || '').split('\n').filter(Boolean)).slice(0, 8).map((lim, i) => (
+                <p key={i} className="text-xs text-slate-600 leading-relaxed">• {lim}</p>
+              ))}
+            </div>
+          )}
 
           <div className="glass-panel p-6 sm:p-8 rounded-3xl space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-[#E4E1D8]">

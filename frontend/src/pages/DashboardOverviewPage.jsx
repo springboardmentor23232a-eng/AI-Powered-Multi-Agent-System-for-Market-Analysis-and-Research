@@ -10,11 +10,14 @@ import {
   Database,
   PieChart,
   Activity,
-  FileCheck2,
   Search,
   Play,
   Layers,
   Clock,
+  Download,
+  Newspaper,
+  ShieldAlert,
+  GitBranch,
 } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -135,6 +138,26 @@ export default function DashboardOverviewPage() {
     navigate(`/explorer?ticker=${encodeURIComponent(quickTicker.trim().toUpperCase())}&market=${encodeURIComponent(mkt)}`);
   };
 
+  const handleQuickExport = async (task, format) => {
+    try {
+      const endpoint = format === 'pdf' ? `/research/${task.task_id}/export/pdf` : `/research/${task.task_id}/export/markdown`;
+      const mime = format === 'pdf' ? 'application/pdf' : 'text/markdown;charset=utf-8';
+      const ext = format === 'pdf' ? 'pdf' : 'md';
+      const res = await api.get(endpoint, { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${task.ticker}_${task.market}_research_report.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(`Quick export ${format} failed:`, err);
+    }
+  };
+
   if (loading) {
     return (
       <div className="space-y-6 animate-pulse">
@@ -163,10 +186,12 @@ export default function DashboardOverviewPage() {
   const strokeDashoffset = circumference - (completionPct / 100) * circumference;
 
   const pipelineNodes = [
-    { step: '01', name: 'OHLCV Collector', desc: 'Validation & Provenance', icon: Database, color: 'text-emerald-700 border-emerald-200 bg-emerald-50' },
-    { step: '02', name: 'Fundamental Agent', desc: 'P/E, P/B, ROE & Peers', icon: PieChart, color: 'text-sky-700 border-sky-200 bg-sky-50' },
-    { step: '03', name: 'Technical Agent', desc: 'SMA, EMA, RSI, MACD', icon: Activity, color: 'text-amber-700 border-amber-200 bg-amber-50' },
-    { step: '04', name: 'Dossier Compiler', desc: 'PostgreSQL + Markdown', icon: FileCheck2, color: 'text-indigo-700 border-indigo-200 bg-indigo-50' },
+    { step: '01', name: 'Market Data', desc: 'OHLCV & Validation', icon: Database, to: '/agents/market-data', color: 'text-emerald-700 border-emerald-200 bg-emerald-50' },
+    { step: '02', name: 'Fundamental', desc: 'P/E, P/B, ROE & Peers', icon: PieChart, to: '/agents/fundamental', color: 'text-sky-700 border-sky-200 bg-sky-50' },
+    { step: '03', name: 'Technical', desc: 'SMA, EMA, RSI, MACD', icon: Activity, to: '/agents/technical', color: 'text-amber-700 border-amber-200 bg-amber-50' },
+    { step: '04', name: 'News & Sent.', desc: 'Events & Sources', icon: Newspaper, to: '/agents/news', color: 'text-orange-700 border-orange-200 bg-orange-50' },
+    { step: '05', name: 'Risk Analysis', desc: 'VaR, DD & Conflicts', icon: ShieldAlert, to: '/agents/risk', color: 'text-rose-700 border-rose-200 bg-rose-50' },
+    { step: '06', name: 'Supervisor', desc: 'LangGraph + PDF/MD', icon: GitBranch, to: '/agents/supervisor', color: 'text-[#0A624C] border-emerald-300 bg-emerald-50' },
   ];
 
   return (
@@ -240,13 +265,14 @@ export default function DashboardOverviewPage() {
           </form>
 
           {/* Multi-Agent Constellation Nodes */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 relative z-10">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 relative z-10">
             {pipelineNodes.map((node) => {
               const Icon = node.icon;
               return (
-                <div
+                <Link
                   key={node.step}
-                  className="p-3 rounded-2xl bg-[#FAF9F5] border border-[#E4E1D8] flex flex-col gap-2"
+                  to={node.to}
+                  className="p-3 rounded-2xl bg-[#FAF9F5] border border-[#E4E1D8] hover:border-[#0A624C]/40 hover:bg-white transition-all flex flex-col gap-2"
                 >
                   <div className="flex items-center justify-between">
                     <div className={`p-1.5 rounded-lg border ${node.color}`}>
@@ -258,7 +284,7 @@ export default function DashboardOverviewPage() {
                     <p className="text-xs font-bold text-slate-900">{node.name}</p>
                     <p className="text-[10px] text-slate-500 mt-0.5">{node.desc}</p>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
@@ -425,12 +451,30 @@ export default function DashboardOverviewPage() {
                           CHARTS
                         </button>
                         {task.status === 'Completed' && (
-                          <Link
-                            to={`/history/${task.task_id}/report`}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold bg-[#0A624C] hover:bg-[#084C3B] text-white transition-all"
-                          >
-                            DOSSIER <ArrowUpRight className="w-3 h-3" />
-                          </Link>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickExport(task, 'pdf')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-mono font-bold bg-sky-50 hover:bg-sky-100 text-[#1E3A5F] border border-sky-200 transition-colors"
+                              title="Export PDF"
+                            >
+                              <Download className="w-3 h-3" /> PDF
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleQuickExport(task, 'md')}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-mono font-bold bg-emerald-50 hover:bg-emerald-100 text-[#0A624C] border border-emerald-200 transition-colors"
+                              title="Export Markdown"
+                            >
+                              <Download className="w-3 h-3" /> MD
+                            </button>
+                            <Link
+                              to={`/history/${task.task_id}/report`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-mono font-bold bg-[#0A624C] hover:bg-[#084C3B] text-white transition-all"
+                            >
+                              DOSSIER <ArrowUpRight className="w-3 h-3" />
+                            </Link>
+                          </>
                         )}
                       </div>
                     </div>

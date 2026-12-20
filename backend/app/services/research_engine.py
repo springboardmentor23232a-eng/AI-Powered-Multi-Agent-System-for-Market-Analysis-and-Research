@@ -556,6 +556,32 @@ class DefaultResearchEngine(MultiAgentResearchCoordinatorInterface):
                 "news_sentiment": news_result,
                 "risk_assessment": risk_result,
                 "conflicting_findings": risk_result.get("conflicting_findings", []),
+                "epistemic_classification": {
+                    "factual_data": [
+                        f"Company Profile & Exchange: {profile.get('company_name', state['ticker'])} ({state['ticker']}, {state['market']})",
+                        f"Current Market Price: {profile.get('currency', '')} {profile.get('current_price', 'N/A')}",
+                        f"Market Cap: {profile.get('market_cap', 'N/A')}",
+                        f"Sector / Industry: {profile.get('sector', 'N/A')} / {profile.get('industry', 'N/A')}",
+                        f"52-Week Range: {profile.get('fifty_two_week_low', 'N/A')} - {profile.get('fifty_two_week_high', 'N/A')}",
+                        f"Validated Historical OHLCV Bars: {data_quality.get('valid_rows', 0)} ({data_quality.get('quality_status', 'N/A')})",
+                        f"Retrieved News Headlines & Official Announcements: {len(news_result.get('articles') or [])} article(s)",
+                    ],
+                    "calculated_metrics": [
+                        f"Period Return: {perf.get('change_percent', 'N/A')}%",
+                        f"Valuation Ratios: P/E={pe_val if pe_val is not None else 'N/A'}, P/B={(fundamental_result.get('financial_ratios') or {}).get('pb_ratio', {}).get('value', 'N/A')}, ROE={(fundamental_result.get('financial_ratios') or {}).get('roe_pct', {}).get('value', 'N/A')}%",
+                        f"Margins: Gross/Op/Net={(fundamental_result.get('profitability') or {}).get('gross_margin_pct', 'N/A')}% / {(fundamental_result.get('profitability') or {}).get('operating_margin_pct', 'N/A')}% / {(fundamental_result.get('profitability') or {}).get('net_margin_pct', 'N/A')}%",
+                        f"Technical Indicators: SMA20/50/200, EMA12/26/50, RSI-14={(technical_result.get('latest_indicators') or {}).get('rsi_14', 'N/A')}, MACD={(technical_result.get('latest_indicators') or {}).get('macd', 'N/A')}",
+                        f"Risk Metrics: Annual Vol={(risk_result.get('risk_metrics') or {}).get('annualized_volatility_pct', 'N/A')}%, Max DD={(risk_result.get('risk_metrics') or {}).get('max_drawdown_pct', 'N/A')}%, Daily VaR 95%={(risk_result.get('risk_metrics') or {}).get('daily_var_95_pct', 'N/A')}%",
+                    ],
+                    "ai_interpretations": [
+                        "Executive Summary synthesis across all active agents",
+                        f"Technical Posture Classification: {(technical_result.get('trend_summary') or {}).get('overall_signal', 'N/A')}",
+                        f"News Sentiment Interpretation: {news_result.get('overall_sentiment', 'N/A')}",
+                        f"Overall Risk Rating: {risk_result.get('overall_risk_level', 'N/A')}",
+                        f"Cross-Agent Conflict Detection: {len(risk_result.get('conflicting_findings') or [])} conflict flag(s)",
+                        "Bull / Base / Bear Alternative Scenarios",
+                    ],
+                },
                 "sources": sources,
                 "limitations": all_limitations,
                 "multi_agent_pipeline": {
@@ -647,63 +673,111 @@ def render_markdown_report(task: ResearchTask, content: Dict[str, Any]) -> str:
         f"- **Market:** {task.market}",
         f"- **Analysis Period:** {task.analysis_period}",
         f"- **Generated At:** {meta.get('generated_at', '')}",
-        f"- **Current Price:** {metrics.get('currency', '')} {metrics.get('current_price', 'N/A')} ({metrics.get('period_change_pct', 'N/A')}% period change)",
+        f"- **Pipeline:** {meta.get('pipeline_version', 'LangGraph-Supervisor-Full-Suite')}",
+        f"- **Current Price [FACTUAL]:** {metrics.get('currency', '')} {metrics.get('current_price', 'N/A')} ({metrics.get('period_change_pct', 'N/A')}% period change [CALCULATED])",
         "",
-        "## Executive Summary",
+        "> **Information Classification Legend**",
+        "> - `[FACTUAL DATA]`: Directly retrieved from exchange quotes, financial statements, company profiles, or news feeds.",
+        "> - `[CALCULATED METRIC]`: Computed deterministically using documented financial/technical formulas.",
+        "> - `[AI INTERPRETATION]`: Synthesized multi-agent explanation, sentiment label, scenario, or conflict flag.",
+        "",
+        "## Executive Summary `[AI INTERPRETATION]`",
         content.get("executive_summary", ""),
         "",
-        "## Company Overview",
+        "## Company Overview `[FACTUAL DATA]`",
         content.get("company_overview", "N/A"),
         "",
         "## Fundamental Analysis",
-        fund.get("explanation", "Unavailable"),
+        f"**`[AI INTERPRETATION]`** {fund.get('explanation', 'Unavailable')}",
         "",
         "### Key Financial Metrics & Ratios",
-        f"- **Latest Revenue:** {rev.get('latest_revenue', 'N/A')} (YoY: {rev.get('revenue_yoy_growth_pct', 'N/A')}%)",
-        f"- **Latest Net Income:** {rev.get('latest_net_income', 'N/A')} (YoY: {rev.get('earnings_yoy_growth_pct', 'N/A')}%)",
-        f"- **Gross / Operating / Net Margins:** {prof.get('gross_margin_pct', 'N/A')}% / {prof.get('operating_margin_pct', 'N/A')}% / {prof.get('net_margin_pct', 'N/A')}%",
-        f"- **ROA:** {prof.get('roa_pct', 'N/A')}%",
-        f"- **P/E Ratio:** {(ratios.get('pe_ratio') or {}).get('value', 'N/A')}",
-        f"- **P/B Ratio:** {(ratios.get('pb_ratio') or {}).get('value', 'N/A')}",
-        f"- **ROE:** {(ratios.get('roe_pct') or {}).get('value', 'N/A')}%",
-        f"- **Debt-to-Equity:** {stab.get('debt_to_equity', 'N/A')}x | **Current Ratio:** {stab.get('current_ratio', 'N/A')}x | **Free Cash Flow:** {stab.get('free_cash_flow', 'N/A')}",
+        f"- **Latest Revenue `[FACTUAL DATA]`:** {rev.get('latest_revenue', 'N/A')} (YoY `[CALCULATED]`: {rev.get('revenue_yoy_growth_pct', 'N/A')}%)",
+        f"- **Latest Net Income `[FACTUAL DATA]`:** {rev.get('latest_net_income', 'N/A')} (YoY `[CALCULATED]`: {rev.get('earnings_yoy_growth_pct', 'N/A')}%)",
+        f"- **Gross / Operating / Net Margins `[CALCULATED]`:** {prof.get('gross_margin_pct', 'N/A')}% / {prof.get('operating_margin_pct', 'N/A')}% / {prof.get('net_margin_pct', 'N/A')}%",
+        f"- **ROA `[CALCULATED]`:** {prof.get('roa_pct', 'N/A')}%",
+        f"- **P/E Ratio `[CALCULATED]`:** {(ratios.get('pe_ratio') or {}).get('value', 'N/A')}",
+        f"- **P/B Ratio `[CALCULATED]`:** {(ratios.get('pb_ratio') or {}).get('value', 'N/A')}",
+        f"- **ROE `[CALCULATED]`:** {(ratios.get('roe_pct') or {}).get('value', 'N/A')}%",
+        f"- **Debt-to-Equity `[CALCULATED]`:** {stab.get('debt_to_equity', 'N/A')}x | **Current Ratio `[CALCULATED]`:** {stab.get('current_ratio', 'N/A')}x | **Free Cash Flow `[CALCULATED]`:** {stab.get('free_cash_flow', 'N/A')}",
         "",
         "## Technical Analysis",
-        tech.get("explanation", "Unavailable"),
+        f"**`[AI INTERPRETATION]`** {tech.get('explanation', 'Unavailable')}",
         "",
-        f"- **Overall Signal:** {trend.get('overall_signal', 'N/A')}",
-        f"- **SMA (20 / 50 / 200):** {ind.get('sma_20', 'N/A')} / {ind.get('sma_50', 'N/A')} / {ind.get('sma_200', 'N/A')}",
-        f"- **EMA (12 / 26 / 50):** {ind.get('ema_12', 'N/A')} / {ind.get('ema_26', 'N/A')} / {ind.get('ema_50', 'N/A')}",
-        f"- **RSI (14):** {ind.get('rsi_14', 'N/A')}",
-        f"- **MACD / Signal / Histogram:** {ind.get('macd', 'N/A')} / {ind.get('macd_signal', 'N/A')} / {ind.get('macd_histogram', 'N/A')}",
-        f"- **Annualized Volatility:** {vol.get('annualized_volatility_pct', 'N/A')}% ({vol.get('volatility_regime', 'N/A')})",
+        f"- **Overall Signal `[AI INTERPRETATION]`:** {trend.get('overall_signal', 'N/A')}",
+        f"- **SMA (20 / 50 / 200) `[CALCULATED]`:** {ind.get('sma_20', 'N/A')} / {ind.get('sma_50', 'N/A')} / {ind.get('sma_200', 'N/A')}",
+        f"- **EMA (12 / 26 / 50) `[CALCULATED]`:** {ind.get('ema_12', 'N/A')} / {ind.get('ema_26', 'N/A')} / {ind.get('ema_50', 'N/A')}",
+        f"- **RSI (14) `[CALCULATED]`:** {ind.get('rsi_14', 'N/A')}",
+        f"- **MACD / Signal / Histogram `[CALCULATED]`:** {ind.get('macd', 'N/A')} / {ind.get('macd_signal', 'N/A')} / {ind.get('macd_histogram', 'N/A')}",
+        f"- **Annualized Volatility `[CALCULATED]`:** {vol.get('annualized_volatility_pct', 'N/A')}% ({vol.get('volatility_regime', 'N/A')})",
         "",
         "## News & Sentiment Summary",
-        news.get("explanation", "Unavailable"),
+        f"**`[AI INTERPRETATION]`** {news.get('explanation', 'Unavailable')}",
         "",
-        "## Risk Assessment",
-        risk.get("explanation", "Unavailable"),
-        "",
-        "## Conflicting Findings",
     ]
+    articles = news.get("articles") or []
+    if articles:
+        lines.append("### Recent Headlines & Source Links `[FACTUAL DATA]`")
+        for a in articles[:10]:
+            lines.append(
+                f"- **[{a.get('sentiment', 'Neutral')}]** {a.get('title')} — *{a.get('publisher', 'Source')}* "
+                f"({str(a.get('published_at') or 'N/A')[:10]}) — {a.get('source_url') or 'No URL'}"
+            )
+        lines.append("")
+
+    risk_metrics = risk.get("risk_metrics") or {}
+    lines.extend([
+        "## Risk Assessment",
+        f"**`[AI INTERPRETATION]`** Overall Risk: **{risk.get('overall_risk_level') or risk.get('overall_risk_rating', 'N/A')}** — {risk.get('explanation', 'Unavailable')}",
+        "",
+        f"- **Annualized Volatility `[CALCULATED]`:** {risk_metrics.get('annualized_volatility_pct', 'N/A')}%",
+        f"- **Maximum Drawdown `[CALCULATED]`:** {risk_metrics.get('max_drawdown_pct', 'N/A')}%",
+        f"- **Daily VaR (95%) `[CALCULATED]`:** {risk_metrics.get('daily_var_95_pct', 'N/A')}%",
+        f"- **Annualized Sharpe Proxy `[CALCULATED]`:** {risk_metrics.get('annualized_sharpe_proxy', 'N/A')}",
+        "",
+    ])
+    scenarios = risk.get("alternative_scenarios") or []
+    if scenarios:
+        lines.append("### Alternative Scenarios `[AI INTERPRETATION]`")
+        for sc in scenarios:
+            lines.append(f"- **{sc.get('scenario')}:** {sc.get('assumption')} — {sc.get('implication')}")
+        lines.append("")
+
+    lines.append("## Conflicting Findings `[AI INTERPRETATION]`")
     if conflicts:
         for c in conflicts:
-            lines.append(f"- **{c.get('title')}** ({c.get('severity')}): {c.get('description')}")
+            if isinstance(c, dict):
+                lines.append(f"- **{c.get('title')}** ({c.get('severity')}): {c.get('description')}")
+            else:
+                lines.append(f"- {c}")
     else:
         lines.append("- No material conflicts detected across agent outputs.")
 
+    epistemic = content.get("epistemic_classification") or {}
+    if epistemic:
+        lines.extend(["", "## Epistemic Classification Summary"])
+        for heading, key in [
+            ("### Factual Data", "factual_data"),
+            ("### Calculated Metrics", "calculated_metrics"),
+            ("### AI-Generated Interpretations", "ai_interpretations"),
+        ]:
+            items = epistemic.get(key) or []
+            if items:
+                lines.append(heading)
+                for item in items:
+                    lines.append(f"- {item}")
+
     lines.extend([
         "",
-        "## Data Quality & Validation",
+        "## Data Quality & Validation `[FACTUAL DATA]`",
         f"- **Status:** {dq.get('quality_status', 'N/A')}",
         f"- **Valid OHLCV Rows:** {dq.get('valid_rows', 0)} / {dq.get('total_raw_rows', 0)}",
         "",
-        "## Data Sources & Provenance",
+        "## Supporting Source Links & Timestamps `[FACTUAL DATA]`",
     ])
     for s in sources:
-        lines.append(f"- **{s.get('title')}** — {s.get('source_url', 'N/A')} (Retrieved: {s.get('retrieved_at', '')})")
+        lines.append(f"- **{s.get('title')}** — {s.get('source_url', 'N/A')} (Published: {s.get('published_at', 'N/A')} | Retrieved: {s.get('retrieved_at', '')})")
 
-    lines.extend(["", "## Data Limitations & Disclaimers"])
+    lines.extend(["", "## Data Limitations & Uncertainty"])
     for lim in limitations:
         lines.append(f"- {lim}")
 

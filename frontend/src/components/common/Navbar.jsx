@@ -1,15 +1,19 @@
 import React from 'react';
-import { Menu, Zap, Globe, User, Compass, Database, PieChart, Activity, Newspaper, ShieldAlert, GitBranch } from 'lucide-react';
+import { Menu, Zap, Globe, User, Compass, Database, PieChart, Activity, Newspaper, ShieldAlert, GitBranch, FileText, Bookmark, LayoutDashboard } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 const NAV_AGENTS = [
+  { label: 'Home', to: '/dashboard', icon: LayoutDashboard },
+  { label: 'Charts', to: '/explorer', icon: Compass },
   { label: 'Data', to: '/agents/market-data', icon: Database },
   { label: 'Fund', to: '/agents/fundamental', icon: PieChart },
   { label: 'Tech', to: '/agents/technical', icon: Activity },
   { label: 'News', to: '/agents/news', icon: Newspaper },
   { label: 'Risk', to: '/agents/risk', icon: ShieldAlert },
   { label: 'Supervisor', to: '/agents/supervisor', icon: GitBranch },
+  { label: 'Reports', to: '/history', icon: FileText },
+  { label: 'Watchlist', to: '/watchlist', icon: Bookmark },
 ];
 
 const TICKER_TAPE = [
@@ -80,7 +84,7 @@ export default function Navbar({ setMobileOpen, onOpenNewResearchModal }) {
             <span className="text-amber-700 font-semibold">{preferences?.analysis_period || '1 Year'}</span>
           </div>
 
-          <nav className="hidden xl:flex items-center gap-1 bg-white border border-[#E4E1D8] rounded-xl p-1 shadow-sm">
+          <nav className="hidden lg:flex items-center gap-1 bg-white border border-[#E4E1D8] rounded-xl p-1 shadow-sm overflow-x-auto max-w-[680px]">
             {NAV_AGENTS.map((ag) => {
               const Icon = ag.icon;
               return (
@@ -88,7 +92,7 @@ export default function Navbar({ setMobileOpen, onOpenNewResearchModal }) {
                   key={ag.to}
                   to={ag.to}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition-colors ${
+                    `inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-mono font-semibold whitespace-nowrap transition-colors ${
                       isActive
                         ? 'bg-[#0A624C] text-white'
                         : 'text-slate-600 hover:text-[#0A624C] hover:bg-[#FAF9F5]'

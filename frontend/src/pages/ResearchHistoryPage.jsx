@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   FileQuestion,
+  Download,
 } from 'lucide-react';
 import api from '../api/client';
 import StatusBadge from '../components/common/StatusBadge';
@@ -44,6 +45,26 @@ export default function ResearchHistoryPage() {
     }
   }, [sortOrder, statusFilter, searchQuery]);
 
+  const handleExport = async (task, format) => {
+    try {
+      const endpoint = format === 'pdf' ? `/research/${task.task_id}/export/pdf` : `/research/${task.task_id}/export/markdown`;
+      const mime = format === 'pdf' ? 'application/pdf' : 'text/markdown;charset=utf-8';
+      const ext = format === 'pdf' ? 'pdf' : 'md';
+      const res = await api.get(endpoint, { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${task.ticker}_${task.market}_research_report.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(`Export ${format} failed:`, err);
+    }
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchHistory();
@@ -76,7 +97,7 @@ export default function ResearchHistoryPage() {
             Research Dossier Archive
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Inspect persisted multi-agent stock analysis dossiers and Markdown exports
+            Inspect persisted multi-agent stock analysis dossiers with PDF & Markdown exports
           </p>
         </div>
 
@@ -204,13 +225,33 @@ export default function ResearchHistoryPage() {
                     </td>
                     <td className="py-4 px-6 text-right whitespace-nowrap">
                       {task.status === 'Completed' ? (
-                        <Link
-                          to={`/history/${task.task_id}/report`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-mono font-bold text-white bg-[#0A624C] hover:bg-[#084C3B] transition-all"
-                        >
-                          <span>OPEN</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </Link>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleExport(task, 'pdf')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold text-[#1E3A5F] bg-sky-50 hover:bg-sky-100 border border-sky-200 transition-all"
+                            title="Export PDF"
+                          >
+                            <Download className="w-3 h-3" />
+                            PDF
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleExport(task, 'md')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-mono font-bold text-[#0A624C] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-all"
+                            title="Export Markdown"
+                          >
+                            <Download className="w-3 h-3" />
+                            MD
+                          </button>
+                          <Link
+                            to={`/history/${task.task_id}/report`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-bold text-white bg-[#0A624C] hover:bg-[#084C3B] transition-all"
+                          >
+                            <span>OPEN</span>
+                            <ExternalLink className="w-3.5 h-3.5" />
+                          </Link>
+                        </div>
                       ) : task.status === 'Processing' || task.status === 'Pending' ? (
                         <span className="text-xs font-mono text-slate-500 italic">Processing...</span>
                       ) : (

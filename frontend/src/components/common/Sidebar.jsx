@@ -16,6 +16,7 @@ import {
   Newspaper,
   ShieldAlert,
   GitBranch,
+  FileText,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -38,6 +39,7 @@ export default function Sidebar({ mobileOpen, setMobileOpen, onOpenLogoutModal }
     { name: 'News & Sentiment', to: '/agents/news', icon: Newspaper, tag: 'M5' },
     { name: 'Risk Analysis', to: '/agents/risk', icon: ShieldAlert, tag: 'M6' },
     { name: 'LangGraph Supervisor', to: '/agents/supervisor', icon: GitBranch, tag: 'M7' },
+    { name: 'AI Reports (PDF/MD)', to: '/history', icon: FileText, tag: 'M8' },
   ];
 
   const renderNavLink = (item) => {

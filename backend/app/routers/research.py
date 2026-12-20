@@ -25,6 +25,7 @@ from app.services.research_engine import (
     execute_research_task_background,
     render_markdown_report,
 )
+from app.services.report_pdf import render_pdf_report
 from app.services.stock_data_service import StockDataService
 
 router = APIRouter(prefix="/research", tags=["Research"])
@@ -303,5 +304,34 @@ def export_research_report_markdown(
     return Response(
         content=md,
         media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{task_id}/export/pdf")
+def export_research_report_pdf(
+    task_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Download the structured research report as a styled PDF (.pdf) document."""
+    task = _get_authorized_task(task_id, db, current_user)
+    report = db.query(ResearchReport).filter(ResearchReport.task_id == task_id).first()
+    if not report:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No report found to export.",
+        )
+
+    try:
+        content = json.loads(report.report_content)
+    except Exception:
+        content = {}
+
+    pdf_bytes = render_pdf_report(task, content if isinstance(content, dict) else {})
+    filename = f"{task.ticker}_{task.market}_research_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
