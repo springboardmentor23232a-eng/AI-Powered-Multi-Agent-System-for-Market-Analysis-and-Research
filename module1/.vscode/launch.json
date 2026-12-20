@@ -1,0 +1,10 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "API (uvicorn, reload)", "type": "debugpy", "request": "launch", "module": "uvicorn",
+      "args": ["app.main:app", "--reload", "--port", "8000"], "cwd": "${workspaceFolder}/backend", "justMyCode": true },
+    { "name": "Live source check", "type": "debugpy", "request": "launch", "module": "app.tools.check_live", "cwd": "${workspaceFolder}/backend" },
+    { "name": "Evaluation benchmark", "type": "debugpy", "request": "launch", "module": "app.tools.evaluate",
+      "args": ["--benchmark", "--markdown", "../docs/EVALUATION.md"], "cwd": "${workspaceFolder}/backend" }
+  ]
+}

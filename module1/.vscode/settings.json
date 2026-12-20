@@ -1,0 +1,9 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/.venv/bin/python",
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": ["backend/tests"],
+  "python.analysis.extraPaths": ["backend"],
+  "editor.formatOnSave": false,
+  "files.exclude": { "**/__pycache__": true, "**/.pytest_cache": true },
+  "[javascriptreact]": { "editor.tabSize": 2 }
+}
