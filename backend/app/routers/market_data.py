@@ -31,6 +31,7 @@ from ..services.fundamentals import FundamentalsUnavailable, catalog, fundamenta
 from ..services.model_evaluation import model_metrics, technical_model_metrics
 from ..services.corporate_events import official_disclosures
 from ..services.news_sentiment import analyze_news
+from ..services.risk import company_risk
 from ..services.technical import technical_analysis
 from ..services.prices import WINDOWS, price_history, technical_metrics
 from ..services.yahoo_finance import (
@@ -473,3 +474,12 @@ def get_official_disclosures(ticker: str, market: str = "ALL", current_user: Use
         raise HTTPException(status_code=422, detail="Enter a valid ticker and market.")
     symbol = yahoo_finance_service.normalize_ticker(ticker, market)
     return official_disclosures(symbol, market, datetime.now(timezone.utc).date())
+
+
+@router.get("/risk/{ticker}")
+def get_company_risk(ticker: str, market: str = "ALL", current_user: User = Depends(get_current_user)):
+    ticker = ticker.strip().upper()
+    market = market.strip().upper()
+    if not 1 <= len(ticker) <= 30 or market not in MARKETS | {"ALL"}:
+        raise HTTPException(status_code=422, detail="Enter a valid ticker and market.")
+    return company_risk(ticker, market)

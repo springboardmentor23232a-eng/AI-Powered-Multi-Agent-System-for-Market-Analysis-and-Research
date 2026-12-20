@@ -87,6 +87,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(task)
     }),
+  getLatestResearchWorkflow: (signal) => request("/api/research-workflows/latest", { signal }),
+
+  getResearchWorkflow: (taskId, signal) =>
+    request(`/api/research-tasks/${taskId}/workflow`, { signal }),
+
   getReport: (taskId) =>
     request(`/api/research-tasks/${taskId}/report`),
 
@@ -103,6 +108,9 @@ export const api = {
   ),
   getOfficialDisclosures: (ticker, market, signal) => request(
     `/api/market/disclosures/${encodeURIComponent(ticker)}?${new URLSearchParams({ market })}`, { signal }
+  ),
+  getCompanyRisk: (ticker, market, signal) => request(
+    `/api/market/risk/${encodeURIComponent(ticker)}?${new URLSearchParams({ market })}`, { signal }
   ),
   getTechnical: (ticker, market, signal) => request(
     `/api/market/technical/${encodeURIComponent(ticker)}?market=${encodeURIComponent(market || "ALL")}`, { signal }

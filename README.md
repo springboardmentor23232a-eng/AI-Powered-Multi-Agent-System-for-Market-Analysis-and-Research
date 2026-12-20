@@ -98,3 +98,10 @@ Open **News and Sentiment Analysis** and enter a ticker and exchange. The page d
 The training dataset is the [authors' Financial PhraseBank release](https://huggingface.co/datasets/takala/financial_phrasebank), listed as CC BY-NC-SA 3.0.
 
 Module 5 also highlights earnings, acquisitions and regulatory developments reported in news. These headline-based matches are separate from official disclosures. For automated U.S. Form 8-K summaries, set `SEC_EDGAR_USER_AGENT` in the backend environment to your project name and contact email, then restart the backend. Indian exchange disclosures are linked to the NSE/BSE portals. The app does not ingest them automatically.
+
+
+## Modules 6 and 7
+
+Create a research request and open the report in Research History. Risk Analysis displays historical volatility, drawdown, financial and sector flags, disagreements and one-session sensitivity scenarios. The LangGraph supervisor plans the run, starts technical and news analysis in parallel after fundamentals, retries failed retrievals once, and records agent status and coverage. A failed optional agent appears as unavailable while the available findings are retained. The report and exports include the risk and supervisor results.
+
+The sidebar has dedicated **Risk Analysis** and **Research Supervisor** pages. Risk Analysis lets you search for a company and view its current assessment directly. Research Supervisor tracks account-specific research requests. New Module 6 runs use published Yahoo Finance daily prices and annual statements, together with the attributed news already collected by Module 5. Local price files and bundled statements are excluded from the Module 6 calculations. Missing public inputs are identified in the assessment. Older risk reports remain in Research History.

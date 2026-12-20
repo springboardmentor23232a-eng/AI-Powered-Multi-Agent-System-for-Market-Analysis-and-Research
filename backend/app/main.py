@@ -1,6 +1,9 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -24,7 +27,7 @@ async def lifespan(app: FastAPI):
     try:
         Base.metadata.create_all(bind=engine)
     except Exception as exc:
-        logger.warning("Database connection on startup skipped or offline: %s", exc)
+        logger.warning("Database initialization failed (%s). Check the configured database connection.", type(exc).__name__)
     load_pipeline()
     yield
 
@@ -62,3 +65,18 @@ app.include_router(trading_router)
 @app.get("/api/health")
 def health():
     return {"status": "ok", "service": settings.app_name}
+
+
+@app.exception_handler(OperationalError)
+async def database_unavailable(_request: Request, error: OperationalError):
+    logger.warning("Database operation failed (%s).", type(error.orig).__name__)
+    return JSONResponse(status_code=503, content={
+        "detail": "The account database is unavailable. Try again once its connection is restored."
+    })
+
+
+@app.get("/api/ready")
+def readiness():
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
+    return {"status": "ready"}

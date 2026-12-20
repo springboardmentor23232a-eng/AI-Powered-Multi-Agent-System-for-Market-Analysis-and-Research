@@ -1,3 +1,4 @@
+import { ResearchRisk, RiskAnalysisPage } from "./RiskAnalysis";
 import { NewsSentimentPage, NewsSentimentResults } from "./NewsSentiment";
 import { LandingPage } from "./LandingPage";
 import { TechnicalAnalysis, TechnicalAnalysisPage } from "./TechnicalAnalysis";
@@ -51,6 +52,8 @@ function App() {
   const [searchBusy, setSearchBusy] = useState(false);
   const [taskTicker, setTaskTicker] = useState("");
   const [report, setReport] = useState(null);
+  const [researchRunning, setResearchRunning] = useState(false);
+  const [workflowTask, setWorkflowTask] = useState(null);
   const [pendingReport, setPendingReport] = useState(null);
   const [marketTicker, setMarketTicker] = useState("AAPL");
   const [marketExchange, setMarketExchange] = useState("NASDAQ");
@@ -126,6 +129,7 @@ const loadWorkspace = useCallback(async () => {
     const googleMessages = {
       google_not_configured: "Google sign-in is not configured on the backend.",
       google_unavailable: "The backend could not start Google sign-in. Try again shortly.",
+      google_database_unavailable: "Google sign-in could not finish because the account database is unavailable.",
       google_cancelled: "Google sign-in was cancelled.",
       google_session_expired: "This Google sign-in attempt expired. Start again from http://localhost:5173.",
       google_signin_failed: "Google sign-in could not be completed. Try again or use email sign-in.",
@@ -141,7 +145,13 @@ const loadWorkspace = useCallback(async () => {
         setUser(profile);
         await loadWorkspace();
       })
-      .catch(() => setUser(null))
+      .catch((error) => {
+        setUser(null);
+        if (error.status === 503) {
+          setShowAuth(true);
+          setError(error.message);
+        }
+      })
       .finally(() => setCheckingSession(false));
 
     const handleExpired = () => {
@@ -286,8 +296,20 @@ async function handleLogin(event) {
     }
   }
 
-  async function startResearch(stock) {
+  useEffect(() => {
+    if (!researchRunning) return;
+    let active = true;
+    const timer = window.setInterval(() => api.getTasks().then((rows) => {
+      if (active) setTasks(rows);
+    }).catch(() => {}), 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [researchRunning]);
+
+  async function startResearch(stock, section = "history") {
+    if (researchRunning) return;
     clearFeedback();
+    setResearchRunning(true);
+    if (section === "supervisor") setWorkflowTask(null);
     try {
       const created = await api.createTask({
         ticker: stock.ticker,
@@ -298,19 +320,23 @@ async function handleLogin(event) {
       });
       await loadWorkspace();
       setTaskTicker("");
-      setActivePage("history");
+      setActivePage(section);
       setNotice(`Research report for ${created.ticker} was saved.`);
-      await openReport(created);
+      if (section === "supervisor") setWorkflowTask(created);
+      else await openReport(created, section);
     } catch (err) {
+      await loadWorkspace();
       setError(err.message);
+    } finally {
+      setResearchRunning(false);
     }
   }
 
-  async function openReport(task) {
+  async function openReport(task, section = "history") {
     if (pendingReport) return;
     clearFeedback();
     setReport(null);
-    setActivePage("history");
+    setActivePage(section);
     setPendingReport(task.task_id);
     try {
       if (task.status === "Completed") {
@@ -414,6 +440,8 @@ async function handleLogin(event) {
     ["fundamentals", "Fundamental Analysis", "▥"],
     ["technical", "Technical Analysis", "∿"],
     ["news", "News and Sentiment Analysis", "▤"],
+    ["risk", "Risk Analysis", "◇"],
+    ["supervisor", "Research Supervisor", "⇄"],
     ["history", "Research history", "◷"],
     ["sources", "Data sources", "▤"],
     ["paper", "Paper trading", "⇄"],
@@ -427,7 +455,7 @@ async function handleLogin(event) {
         <div className="side-caption">WORKSPACE</div>
         <nav>
           {navItems.map(([key, label, icon]) => (
-            <button key={key} className={`nav-item ${activePage === key ? "selected" : ""}`} onClick={() => { setActivePage(key); clearFeedback(); setReport(null); }}>
+            <button key={key} className={`nav-item ${activePage === key ? "selected" : ""}`} onClick={() => { setActivePage(key); clearFeedback(); setReport(null); setWorkflowTask(null); }}>
               <span>{icon}</span>{label}
               {key === "watchlist" && <small>{watchlist.length}</small>}
             </button>
@@ -451,6 +479,8 @@ async function handleLogin(event) {
             <button onClick={clearFeedback}>×</button>
           </div>
         )}
+
+        {researchRunning && <p className="muted" role="status">Research agents are gathering and checking results…</p>}
 
         {activePage === "overview" && (
           <section className="content">
@@ -524,16 +554,31 @@ async function handleLogin(event) {
         {activePage === "sources" && <RecordedSources />}
         {activePage === "paper" && <PaperTrading />}
 
-        {activePage === "history" && (
+        {activePage === "risk" && <RiskAnalysisPage />}
+
+        {["history", "supervisor"].includes(activePage) && (
           <section className="content">
-            <div className="intro-block"><span className="kicker">YOUR RESEARCH, IN ONE PLACE</span><h2>Research history</h2><p className="muted">Each request is tied to your account, so your activity stays personal.</p></div>
+            <div className="intro-block">
+              <p className="muted">{activePage === "supervisor"
+                  ? "Review the LangGraph plan, agent outcomes, and retrieval attempts for each research request."
+                  : "Review research requests and saved reports for your account."}</p>
+            </div>
             <div className="create-task-panel">
               <div><strong>Start a research request</strong><p className="muted">Choose a stock from your watchlist to add it to your history.</p></div>
               <select value={taskTicker} onChange={(e) => setTaskTicker(e.target.value)}><option value="">Choose a saved stock</option>{watchlist.map((stock) => <option key={stock.saved_stock_id} value={stock.saved_stock_id}>{stock.ticker} — {stock.company_name}</option>)}</select>
-              <button className="btn primary" disabled={!taskTicker} onClick={() => { const stock = watchlist.find((item) => String(item.saved_stock_id) === taskTicker); if (stock) startResearch(stock); }}>Create request</button>
+              <button className="btn primary" disabled={!taskTicker || researchRunning} onClick={() => { const stock = watchlist.find((item) => String(item.saved_stock_id) === taskTicker); if (stock) startResearch(stock, activePage); }}>{activePage === "supervisor" ? (researchRunning ? "Running LangGraph…" : "Run LangGraph supervisor") : "Create request"}</button>
             </div>
-            {tasks.length ? <TaskTable tasks={tasks} onOpen={openReport} pendingReport={pendingReport} /> : <EmptyState title="Nothing here yet" text="Create a research request from one of your saved stocks to begin your history." action="Go to watchlist" onClick={() => setActivePage("watchlist")} />}
-            {report && <SavedResearchReport key={report.report_id} report={report} onClose={() => setReport(null)} />}
+            {activePage === "supervisor" && <LiveResearchWorkflow
+              key={workflowTask?.task_id ?? "latest"} task={workflowTask}
+              followingRun={researchRunning} onClose={() => setWorkflowTask(null)} />}
+            {activePage === "supervisor" ? tasks.length > 0 && <details className="analysis-panel supervisor-archive">
+              <summary>Past research requests</summary>
+              <TaskTable tasks={tasks} onOpen={setWorkflowTask} pendingReport={pendingReport}
+                workflowMode actionLabel="View workflow" />
+            </details> : tasks.length ? <TaskTable tasks={tasks} onOpen={openReport} pendingReport={pendingReport} />
+              : <EmptyState title="Nothing here yet" text="Create a research request from one of your saved stocks to begin your history."
+                action="Go to watchlist" onClick={() => setActivePage("watchlist")} />}
+            {report && <SavedResearchReport key={report.report_id} report={report} section={activePage} onClose={() => setReport(null)} />}
           </section>
         )}
 
@@ -553,13 +598,13 @@ async function handleLogin(event) {
   );
 }
 
-function TaskTable({ tasks, onOpen, pendingReport }) {
+function TaskTable({ tasks, onOpen, pendingReport, actionLabel = "Open report", workflowMode = false }) {
   return (
     <div className="table-wrap">
       <table>
         <thead><tr><th>Company</th><th>Market</th><th>Period</th><th>Research date</th><th>Status</th><th>Report</th></tr></thead>
-        <tbody>{tasks.map((task) => <tr key={task.task_id}><td><strong>{task.company_name}</strong><span className="table-sub">{task.ticker}</span></td><td>{task.market}</td><td>{task.analysis_period}</td><td>{dateLabel(task.created_at)}</td><td><span className={`status status-${task.status.toLowerCase()}`}>{task.status}</span></td><td><button className="text-button" disabled={Boolean(pendingReport)} onClick={() => onOpen(task)}>
-          {pendingReport === task.task_id ? "Loading report…" : task.status === "Completed" ? "Open report →" : "Generate report"}
+        <tbody>{tasks.map((task) => <tr key={task.task_id}><td><strong>{task.company_name}</strong><span className="table-sub">{task.ticker}</span></td><td>{task.market}</td><td>{task.analysis_period}</td><td>{dateLabel(task.created_at)}</td><td><span className={`status status-${task.status.toLowerCase()}`}>{task.status}</span></td><td><button className="text-button" disabled={Boolean(pendingReport) || (!workflowMode && task.status === "Processing")} onClick={() => onOpen(task)}>
+          {workflowMode ? actionLabel : task.status === "Processing" ? "Research running…" : pendingReport === task.task_id ? "Loading report…" : task.status === "Completed" ? `${actionLabel} →` : "Generate report"}
         </button></td></tr>)}</tbody>
       </table>
     </div>
@@ -573,7 +618,7 @@ function EmptyState({ title, text, action, onClick }) {
 export default App;
 
 
-function SavedResearchReport({ report, onClose }) {
+function SavedResearchReport({ report, onClose, section = "history" }) {
   const [error, setError] = useState("");
   let analysis;
   try { analysis = JSON.parse(report.report_content); } catch { /* Legacy report text. */ }
@@ -593,14 +638,17 @@ function SavedResearchReport({ report, onClose }) {
         <button className="btn outline" onClick={() => saveFile(`research-${report.task_id}.json`, JSON.stringify(analysis ?? report, null, 2), "application/json")}>Download JSON</button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {Array.isArray(analysis?.summary) && <section className="dataset-section">
+      {section === "supervisor" && (analysis?.supervisor
+        ? <ResearchWorkflow data={analysis.supervisor} />
+        : <p>This report predates workflow tracking. Create a new request to see the LangGraph run.</p>)}
+      {section === "history" && Array.isArray(analysis?.summary) && <section className="dataset-section">
         <h3>Research brief</h3>
         {analysis.summary.map((item) => <p key={item}>{item}</p>)}
-        <h4>Risk assessment</h4>
-        {analysis.risk?.length ? <ul>{analysis.risk.map((item) => <li key={item}>{item}</li>)}</ul>
-          : <p>No flags triggered by the available metrics.</p>}
+        {!analysis.risk_analysis && <h4>Risk assessment</h4>}
+        {!analysis.risk_analysis && (analysis.risk?.length ? <ul>{analysis.risk.map((item) => <li key={item}>{item}</li>)}</ul>
+          : <p>No flags triggered by the available metrics.</p>)}
       </section>}
-      {analysis?.company && Array.isArray(analysis.history) && analysis.history.length > 0 ? <>
+      {section === "history" && (analysis?.company && Array.isArray(analysis.history) && analysis.history.length > 0 ? <>
         <section className="dataset-section report-module-block" aria-label="Saved Fundamental Analysis">
           <div className="report-module-header">
             <span className="kicker">MODULE 3</span>
@@ -628,10 +676,155 @@ function SavedResearchReport({ report, onClose }) {
           </div>
           <NewsSentimentResults data={analysis.news_sentiment} />
         </section>
+        {analysis.risk_analysis && <ResearchRisk data={analysis.risk_analysis} />}
+        {analysis.supervisor && <ResearchWorkflow data={analysis.supervisor} />}
       </> : (
         <p className="report-body">{report.report_content || "No report content available."}</p>
-      )}
+      ))}
 
     </article>
   </div>;
+}
+
+
+const stageTitles = {
+  "Fundamental Analysis": "Fundamental", "Technical Analysis": "Technical",
+  "News and Sentiment Analysis": "News", "Risk Analysis": "Risk", "Report synthesis": "Report",
+};
+
+function durationLabel(value) {
+  if (!Number.isFinite(value)) return "Unavailable";
+  return value >= 1000 ? `${(value / 1000).toFixed(2)} s` : `${value} ms`;
+}
+
+function WorkflowStatus({ status }) {
+  return <span className={`analysis-state analysis-state-${status}`}>{status}</span>;
+}
+
+function ResearchWorkflow({ data }) {
+  const progress = data.progress ?? [];
+  const agents = progress.filter((step) => step.agent !== "Report synthesis");
+  const available = agents.filter((step) => ["ready", "completed", "empty", "partial"].includes(step.status)).length;
+  const timed = agents.filter((step) => Number.isFinite(step.duration_ms));
+  const max = Math.max(1, ...timed.map((step) => step.duration_ms));
+  const trace = [
+    ...(data.started_at ? [{ agent: "Plan initialized", status: "completed", finished_at: data.started_at }] : []),
+    ...progress.filter((step) => step.finished_at),
+  ].sort((left, right) => left.finished_at.localeCompare(right.finished_at));
+  const stages = [
+    ["Plan"],
+    ["Fundamental Analysis"],
+    ["Technical Analysis", "News and Sentiment Analysis"],
+    ["Risk Analysis"],
+    ["Report synthesis"],
+  ];
+
+  return <div className="analysis-dashboard supervisor-dashboard">
+    <section className="analysis-panel supervisor-execution">
+      <div className="analysis-panel-heading">
+        <h2>LangGraph execution</h2><WorkflowStatus status={data.coverage || "pending"} />
+      </div>
+      {data.request && <p className="muted">{data.request.ticker} · {data.request.market || "All markets"} · {data.request.period}
+        {data.request.year && ` · FY${data.request.year}`}</p>}
+      <ol className="supervisor-pipeline" aria-label="Execution stages">
+        {stages.map((stage) => <li key={stage[0]}>{stage.map((name) => {
+          const current = progress.find((step) => step.agent === name);
+          const status = current?.status || (name === "Plan" && data.request ? "completed" : "pending");
+          return <div key={name}><strong>{stageTitles[name] ?? name}</strong><WorkflowStatus status={status} /></div>;
+        })}</li>)}
+      </ol>
+      <dl className="analysis-metrics">
+        <div><dt>Elapsed time</dt><dd>{durationLabel(data.duration_ms)}</dd></div>
+        <div><dt>Agent outputs returned</dt><dd>{available} / {agents.length}</dd></div>
+        <div><dt>Attempts per retrieval</dt><dd>{data.max_attempts_per_retrieval ?? "Unavailable"}</dd></div>
+        <div><dt>Conflicts flagged</dt><dd>{data.conflicts?.length ?? "Pending"}</dd></div>
+      </dl>
+    </section>
+    <div className="supervisor-agents" aria-label="Agent results">
+      {agents.map((step) => <section className="analysis-panel" key={step.agent}>
+        <div className="analysis-panel-heading"><h3>{step.agent}</h3><WorkflowStatus status={step.status} /></div>
+        <dl><div><dt>Attempts</dt><dd>{step.attempts || "—"}</dd></div>
+          <div><dt>Duration</dt><dd>{durationLabel(step.duration_ms)}</dd></div></dl>
+      </section>)}
+    </div>
+    <div className="analysis-grid">
+      <section className="analysis-panel"><h3>Agent execution time</h3>
+        {timed.length ? <ul className="supervisor-latency">{timed.map((step) => <li key={step.agent}>
+          <strong>{durationLabel(step.duration_ms)}</strong>
+          <div className="supervisor-bar" aria-hidden="true"><span style={{ height: `${100 * step.duration_ms / max}%` }} /></div>
+          <span>{stageTitles[step.agent]}</span>
+        </li>)}</ul> : <p className="muted">No agent timings have been recorded for this run.</p>}
+      </section>
+      <section className="analysis-panel"><h3>Execution plan</h3>
+        <ol className="analysis-evidence">
+          <li>Resolve the selected company and fiscal scope.</li>
+          <li>Retrieve and validate fundamental statements.</li>
+          <li>Run technical and news analysis in parallel.</li>
+          <li>Assess risk and check for conflicting findings.</li>
+          <li>Save the report and available agent results.</li>
+        </ol>
+      </section>
+    </div>
+    <section className="analysis-panel"><h3>Conflicting findings</h3>
+      {data.conflicts?.length ? <ul className="analysis-evidence">{data.conflicts.map((item) => <li key={item}>{item}</li>)}</ul>
+        : <p className="muted">{data.conflicts ? "No disagreements were flagged." : "Conflict checks have not been recorded for this run."}</p>}
+    </section>
+    <section className="analysis-panel"><h3>Execution trace</h3>
+      {trace.length ? <ol className="supervisor-trace">{trace.map((step) => <li key={step.agent}>
+        <strong>{step.agent}</strong><WorkflowStatus status={step.status} />
+        <time dateTime={step.finished_at}>{new Date(step.finished_at).toLocaleTimeString()}</time>
+      </li>)}</ol> : <p className="muted">Waiting for the first completed step.</p>}
+    </section>
+  </div>;
+}
+
+function LiveResearchWorkflow({ task, followingRun, onClose }) {
+  const [state, setState] = useState({ loading: true });
+  const taskId = task?.task_id;
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer;
+    async function load() {
+      try {
+        const data = taskId
+          ? await api.getResearchWorkflow(taskId, controller.signal)
+          : await api.getLatestResearchWorkflow(controller.signal);
+        if (controller.signal.aborted) return;
+        setState({ data });
+        if (followingRun || data?.status === "Processing") timer = window.setTimeout(load, 2000);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setState({ error: error.message });
+        if (followingRun) timer = window.setTimeout(load, 2000);
+      }
+    }
+    load();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [taskId, followingRun]);
+
+  const data = state.data;
+  const selected = data || task;
+  const displayStatus = data?.status ?? (state.error ? "Unavailable" : state.loading ? "Loading" : "Pending");
+  return <section className="supervisor-run" aria-label="Research Supervisor results">
+    <header className="analysis-panel supervisor-run-header">
+      <div>
+        <p className="supervisor-run-label">{taskId ? "Selected research run" : "Latest research run"}</p>
+        <h2>{selected?.company_name || "LangGraph Supervisor"}</h2>
+        {selected?.ticker && <p className="muted">{[selected.ticker, selected.market, selected.period].filter(Boolean).join(" · ")}</p>}
+      </div>
+      <div className="supervisor-run-actions">
+        {selected && <WorkflowStatus status={displayStatus.toLowerCase()} />}
+        {taskId && <button className="text-button" type="button" onClick={onClose}>Show latest run</button>}
+      </div>
+    </header>
+    {state.error && <p role="alert">{state.error}</p>}
+    {state.loading && <p role="status">Loading workflow results…</p>}
+    {data?.workflow?.progress ? <ResearchWorkflow data={data.workflow} />
+      : !state.loading && !state.error && <p className="muted" role="status">
+          {followingRun || data?.status === "Processing" ? "Waiting for the research plan…"
+            : data ? "No workflow record is available for this request."
+              : "Choose a saved stock and run the supervisor to see the results here."}
+        </p>}
+    {data?.status === "Failed" && <p role="status">Research stopped before a report could be saved.</p>}
+  </section>;
 }

@@ -2,6 +2,7 @@ import os
 os.environ.pop("SSLKEYLOGFILE", None)
 
 from pathlib import Path
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
 
+    research_agent_attempts: int = Field(default=2, ge=1, le=4)
     sec_edgar_user_agent: str = ""
 
     google_client_id: str = ""

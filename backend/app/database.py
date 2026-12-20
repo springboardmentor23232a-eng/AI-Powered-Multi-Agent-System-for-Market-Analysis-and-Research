@@ -1,11 +1,17 @@
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
 
 
+database_url = make_url(settings.database_url)
+if database_url.drivername in {"postgresql", "postgresql+psycopg", "postgresql+psycopg2"}:
+    if "connect_timeout" not in database_url.query:
+        database_url = database_url.update_query_dict({"connect_timeout": "5"})
+
 engine = create_engine(
-    settings.database_url,
+    database_url,
     pool_pre_ping=True,
     pool_recycle=300,
 )

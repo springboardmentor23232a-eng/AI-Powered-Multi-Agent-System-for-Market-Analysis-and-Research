@@ -6,6 +6,7 @@ from authlib.integrations.base_client.errors import OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from ..config import settings
@@ -111,6 +112,9 @@ def register(
 
         db.commit()
 
+    except OperationalError:
+        db.rollback()
+        raise
     except Exception:
         db.rollback()
         logger.exception("Customer registration failed")
@@ -288,6 +292,10 @@ async def google_callback(
 
         return response
 
+    except OperationalError as error:
+        db.rollback()
+        logger.warning("Google callback could not reach the account database (%s).", type(error.orig).__name__)
+        return google_error_redirect("google_database_unavailable")
     except OAuthError as error:
         db.rollback()
         if error.error == "access_denied":

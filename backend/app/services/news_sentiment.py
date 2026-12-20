@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 import joblib
 import yfinance as yf
 
-from .corporate_events import headline_events, official_disclosures
+from .corporate_events import headline_conflicts, headline_events, official_disclosures
 from .fundamentals import DATA_DIR
 from .yahoo_finance import yahoo_finance_service
 
@@ -101,7 +101,8 @@ def analyze_news(ticker, market, *, include_official=True):
         return {**result, "status": "unavailable", "reason": "Yahoo Finance could not retrieve news. Try again shortly."}
     now = datetime.now(timezone.utc)
     items = _normalize_news(records, now)
-    result.update(items=items, events=headline_events(items), retrieved_at=now.isoformat())
+    events = headline_events(items)
+    result.update(items=items, events=events, conflicting_reports=headline_conflicts(events), retrieved_at=now.isoformat())
     if not items:
         return {**result, "status": "empty", "reason": "No recent items with a headline, source link and publication date were returned."}
     try:

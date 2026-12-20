@@ -21,7 +21,10 @@ def compile_jsonb(element, compiler, **kwargs):
 
 @pytest.fixture
 def database(monkeypatch):
-    from app.services import news_sentiment, technical
+    from app.services import news_sentiment, risk, technical
+
+    monkeypatch.setattr(risk, "fundamental_report", lambda *args: None)
+    monkeypatch.setattr(risk, "_public_profile", lambda *args: {})
 
     monkeypatch.setattr(news_sentiment, 'fetch_news', lambda symbol: [])
 
@@ -490,6 +493,9 @@ def test_module5_news_and_saved_snapshot(database, monkeypatch):
     }, headers={"X-CSRF-Token": client.cookies["csrf_token"]})
     assert created.status_code == 201, created.text
     task_url = "/api/research-tasks/" + created.json()["task_id"]
+    workflow = client.get(task_url + "/workflow")
+    assert workflow.status_code == 200
+    assert workflow.json()["workflow"]["progress"][-1]["agent"] == "Report synthesis"
     monkeypatch.setattr(news_sentiment, "fetch_news", lambda ticker: [])
     saved = json.loads(client.get(task_url + "/report").json()["report_content"])
     assert saved["news_sentiment"]["items"] == live["items"]
@@ -547,3 +553,145 @@ def test_google_callback_can_open_news(database, monkeypatch):
 
     monkeypatch.setattr(auth.oauth.google, "authorize_access_token", cancelled)
     assert client.get(url, follow_redirects=False).headers["location"].endswith("auth_error=google_cancelled")
+
+
+def test_supervisor_retries_and_reports_conflicting_risk(monkeypatch):
+    from datetime import date
+    from app.services import research
+
+    today = date.today().isoformat()
+    company = {"ticker": "AAPL", "market": "NASDAQ", "company_name": "Apple Inc.", "currency": "USD",
+               "source_url": "https://finance.yahoo.com/quote/AAPL/financials/"}
+    fundamental = {"company": company, "year": date.today().year, "history": [
+        {"year": date.today().year, "net_income": -1, "net_margin": -5}
+    ], "peers": [], "prediction": {"class_id": None}}
+    monkeypatch.setattr(research, "fundamental_report", lambda *args: fundamental)
+    monkeypatch.setattr(research, "fundamental_findings", lambda report: {"findings": [], "limitations": []})
+    monkeypatch.setattr(research, "price_history", lambda *args: {"status": "empty", "bars": []})
+    monkeypatch.setattr(research, "technical_analysis", lambda *args: {
+        "status": "ready", "as_of": today, "currency": "USD",
+        "source": "Yahoo Finance via yfinance", "source_url": "https://finance.yahoo.com/quote/AAPL/history/",
+        "history": [{"close": 100}, {"close": 80}, {"close": 90}],
+        "latest": {"volatility20": 0.30}, "forecast": {
+            "next_session": {"above_sma50": True}, "horizon_days": 7}
+    })
+    calls = []
+    def failing_news(*args):
+        calls.append(args)
+        raise OSError("Provider unavailable")
+
+    monkeypatch.setattr(research, "analyze_news", failing_news)
+    snapshots = []
+    report = research.run_research("AAPL", None, "1 Year", on_progress=snapshots.append)
+    assert snapshots[0]["progress"][0]["status"] == "running"
+    assert snapshots[-1]["progress"][-1]["status"] == "running"
+    assert len(calls) == 2
+    assert report["news_sentiment"]["status"] == "unavailable"
+    assert report["supervisor"]["coverage"] == "partial"
+    assert report["supervisor"]["progress"][2]["attempts"] == 2
+    assert report["supervisor"]["duration_ms"] >= 0
+    assert all(item["duration_ms"] >= 0 for item in report["supervisor"]["progress"])
+    risk = report["risk_analysis"]
+    assert risk["metrics"]["max_drawdown_pct"] == pytest.approx(-20)
+    assert risk["metrics"]["volatility_pct"] == pytest.approx(30)
+    assert risk["conflicts"] and len(risk["scenarios"]) == 3
+    assert risk["input_policy"] == "published_sources" and len(risk["sources"]) == 2
+
+
+def test_news_highlights_disputed_acquisition_and_tentative_headline():
+    from app.services.corporate_events import headline_conflicts, headline_events
+
+    articles = [
+        {"title": "Example acquisition approved", "publisher": "First outlet"},
+        {"title": "Example acquisition blocked", "publisher": "Second outlet"},
+        {"title": "Example acquisition may be delayed", "publisher": "Third outlet"},
+    ]
+    events = headline_events(articles)
+    assert events[-1]["uncertain"] is True
+    assert headline_conflicts(events)[0]["subject"] == "Example acquisition"
+
+
+def test_module6_excludes_local_price_and_statement_inputs(monkeypatch):
+    from app.services import risk
+
+    monkeypatch.setattr(risk, "fundamental_report", lambda *args: None)
+    result = risk.assess_public_risk({
+        "company": {"ticker": "AAPL", "market": "NASDAQ"}, "year": 2022,
+        "history": [{"year": 2022, "net_income": -500}], "peers": [],
+        "technical": {"fallback": True, "history": [{"close": 100}, {"close": 50}]},
+        "prices": {"bars": [{"close": 100}, {"close": 50}]},
+        "prediction": {"class_id": 0}, "news_sentiment": {"status": "empty"},
+    })
+    assert result["metrics"]["max_drawdown_pct"] is None
+    assert result["metrics"]["volatility_pct"] is None
+    assert result["flags"] == [] and result["sources"] == []
+    assert "Yahoo Finance annual statements for FY2022" in result["data_quality"]["missing"]
+    assert "Yahoo Finance historical prices" in result["data_quality"]["missing"]
+
+
+def test_direct_company_risk_does_not_create_report(database, monkeypatch):
+    from app.services import risk
+
+    monkeypatch.setattr(risk, "fundamental_report", lambda *args: None)
+    monkeypatch.setattr(risk, "analyze_news", lambda *args, **kwargs: {"status": "empty"})
+    monkeypatch.setattr(risk, "technical_analysis", lambda *args: {
+        "ticker": "NVDA", "market": "NASDAQ", "company_name": "NVIDIA Corporation",
+        "source": "Yahoo Finance via yfinance",
+        "source_url": "https://finance.yahoo.com/quote/NVDA/history/",
+        "as_of": "2026-12-18", "history": [{"date": "2026-12-17", "close": 100},
+                                           {"date": "2026-12-18", "close": 80, "volatility20": 0.30}],
+        "latest": {"volatility20": 0.30}, "currency": "USD",
+    })
+    client = TestClient(app)
+    endpoint = "/api/market/risk/NVDA?market=NASDAQ"
+    assert client.get(endpoint).status_code == 401
+    login(client, "direct-risk@example.com")
+    response = client.get(endpoint)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["company"]["ticker"] == "NVDA"
+    assert result["assessment"]["metrics"]["max_drawdown_pct"] == pytest.approx(-20)
+    assert result["assessment"]["input_policy"] == "published_sources"
+    assert result["assessment"]["history"][-1]["drawdown_pct"] == pytest.approx(-20)
+    assert result["assessment"]["history"][-1]["volatility_pct"] == pytest.approx(30)
+    assert result["assessment"]["data_quality"]["missing"]
+    assert client.get("/api/research-tasks").json() == []
+
+
+def test_latest_supervisor_workflow_is_account_scoped(database):
+    from datetime import datetime, timedelta, timezone
+    from uuid import uuid4
+    from app.models import ResearchTask, User
+
+    owner = TestClient(app)
+    other = TestClient(app)
+    login(owner, "latest-owner@example.com")
+    login(other, "latest-other@example.com")
+    path = "/api/research-workflows/latest"
+    assert owner.get(path).json() is None
+
+    now = datetime.now(timezone.utc)
+    with Session(database) as session:
+        user = session.scalar(select(User).where(User.email == "latest-owner@example.com"))
+        stranger = session.scalar(select(User).where(User.email == "latest-other@example.com"))
+        for ticker, who, stamp, has_workflow in (
+            ("AAPL", user, now - timedelta(minutes=2), True),
+            ("NVDA", user, now - timedelta(minutes=5), True),
+            ("MSFT", user, now, False),
+            ("GOOG", stranger, now, True),
+        ):
+            task = ResearchTask(user_id=who.user_id, ticker=ticker, company_name=ticker,
+                                market="NASDAQ", analysis_period="1 Year", status="Completed", created_at=stamp)
+            if has_workflow:
+                task.agent_results.append(AgentResult(result_id=uuid4(), agent_name="Supervisor", status="Completed",
+                                                      created_at=now if ticker == "NVDA" else stamp,
+                                                      result={"request": {"ticker": ticker}, "progress": []}))
+            session.add(task)
+        session.commit()
+
+    latest = owner.get(path)
+    assert latest.status_code == 200
+    assert latest.json()["ticker"] == "NVDA"
+    assert latest.json()["workflow"]["request"]["ticker"] == "NVDA"
+    assert other.get(path).json()["ticker"] == "GOOG"
+    assert other.get(f"/api/research-tasks/{latest.json()['task_id']}/workflow").status_code == 404

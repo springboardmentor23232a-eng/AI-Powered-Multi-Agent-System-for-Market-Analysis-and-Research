@@ -9,7 +9,7 @@ const dateLabel = (stamp) => new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium", timeStyle: "short",
 }).format(new Date(stamp));
 
-function CorporateEvents({ official, events }) {
+function CorporateEvents({ official, events, conflicts }) {
   if (!official && !events) return null;
   return <>
     <section className="dataset-section" aria-label="Official company announcements">
@@ -26,11 +26,15 @@ function CorporateEvents({ official, events }) {
     </section>
     <section className="dataset-section" aria-label="Corporate events reported in news">
       <h3>Corporate events reported in news</h3>
+      {Boolean(conflicts?.length) && <ul>{conflicts.map(({ subject, sources }) => <li key={sources.map((item) => item.url).join("|")}>
+        Possible disagreement on approval status for {subject}. {sources.map((item) =>
+          <span key={item.url}> <a href={item.url} target="_blank" rel="noreferrer">{item.publisher}</a></span>)}
+      </li>)}</ul>}
       {events?.length ? <ul className="news-sentiment-list">{events.map((item) => <li key={item.url}>
         <div>
           <strong>{item.categories.join(" · ")}</strong>
           <p><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></p>
-          <p className="muted">{item.publisher ?? "Publisher unavailable"} · <time dateTime={item.published_at}>{dateLabel(item.published_at)}</time> · Publisher report</p>
+          <p className="muted">{item.publisher ?? "Publisher unavailable"} · <time dateTime={item.published_at}>{dateLabel(item.published_at)}</time> · {item.uncertain ? "Tentative publisher report" : "Publisher report"}</p>
         </div>
       </li>)}</ul> : <p>No earnings, acquisition, or regulatory events were identified in the retrieved headlines.</p>}
     </section>
@@ -47,7 +51,7 @@ export function NewsSentimentResults({ data }) {
     </p>
     {data.reason && <p role="status">{data.reason}</p>}
     {data.model && <p className="muted">{data.model} sentiment labels are based on headline text.</p>}
-    <CorporateEvents official={data.official_announcements} events={data.events} />
+    <CorporateEvents official={data.official_announcements} events={data.events} conflicts={data.conflicting_reports} />
     {data.items.length > 0 && <h3>Recent financial news</h3>}
     {data.items.length > 0 && <ul className="news-sentiment-list">
       {data.items.map((item) => <li key={item.url}>

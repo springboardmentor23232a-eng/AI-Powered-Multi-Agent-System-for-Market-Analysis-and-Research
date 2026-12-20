@@ -28,13 +28,36 @@ NEWS_EVENTS = (
 )
 
 
+UNCERTAINTY = re.compile(r"\b(rumou?rs?|unconfirmed|reportedly|may|could|considering|in talks|pending)\b|\?", re.IGNORECASE)
+EVENT_OUTCOME = re.compile(
+    r"^(?P<subject>.+?)\s+(?P<state>approved|blocked|denied|rejected)[.!]?$", re.IGNORECASE
+)
+
+
 def headline_events(items):
     events = []
     for item in items:
         types = [label for label, pattern in NEWS_EVENTS if re.search(pattern, item["title"], re.IGNORECASE)]
         if types:
-            events.append({**item, "categories": types, "verification": "publisher_report"})
+            events.append({**item, "categories": types, "verification": "publisher_report",
+                           "uncertain": bool(UNCERTAINTY.search(item["title"]))})
     return events
+
+
+def headline_conflicts(events):
+    outcomes = {}
+    conflicts = []
+    for item in events:
+        match = EVENT_OUTCOME.match(item["title"])
+        if item["uncertain"] or not match or not item["publisher"]:
+            continue
+        key = " ".join(match["subject"].casefold().split())
+        approved = match["state"].casefold() == "approved"
+        other = outcomes.get((key, not approved))
+        if other and other["publisher"] != item["publisher"]:
+            conflicts.append({"subject": match["subject"], "sources": [other, item]})
+        outcomes[(key, approved)] = item
+    return conflicts
 
 
 def _sec_get(url, user_agent):

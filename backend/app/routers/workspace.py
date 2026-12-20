@@ -178,25 +178,49 @@ def create_research_task(
     period = payload.analysis_period or (preferences.analysis_period if preferences else "1 Year")
     if period not in WINDOWS:
         raise HTTPException(status_code=422, detail="Unsupported analysis period.")
-    try:
-        analysis = run_research(payload.ticker, payload.fiscal_year, period, payload.market, payload.source)
-    except FundamentalsUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    if analysis is None:
-        raise HTTPException(status_code=404, detail="No annual statements are available for this ticker and fiscal year.")
-    company = analysis["company"]
     task = ResearchTask(
         task_id=uuid4(),
         user_id=current_user.user_id,
-        ticker=company["ticker"],
-        company_name=company["company_name"],
-        market=company["market"],
-        analysis_period=f"FY{analysis['year']}",
-        status="Completed",
+        ticker=payload.ticker.strip().upper(),
+        company_name=payload.company_name,
+        market=payload.market or "ALL",
+        analysis_period=f"FY{payload.fiscal_year}" if payload.fiscal_year is not None else period,
+        status="Processing",
     )
-    save_analysis(task, analysis)
+    supervisor = AgentResult(result_id=uuid4(), agent_name="Supervisor", result={}, status="Processing")
+    task.agent_results.append(supervisor)
     db.add(task)
     db.commit()
+
+    def record_progress(progress):
+        supervisor.result = progress
+        db.commit()
+
+    try:
+        analysis = run_research(payload.ticker, payload.fiscal_year, period, payload.market, payload.source,
+                                on_progress=record_progress)
+        if analysis is None:
+            raise HTTPException(status_code=404, detail="No annual statements are available for this ticker and fiscal year.")
+        company = analysis["company"]
+        task.ticker = company["ticker"]
+        task.company_name = company["company_name"]
+        task.market = company["market"]
+        task.analysis_period = f"FY{analysis['year']}"
+        save_analysis(task, analysis)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        task.status = "Failed"
+        supervisor.status = "Failed"
+        progress = supervisor.result or {}
+        supervisor.result = {**progress, "coverage": "interrupted",
+                             "progress": [{**item, "status": "interrupted"} if item["status"] == "running" else item
+                                          for item in progress.get("progress", [])]}
+        task.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        if isinstance(exc, FundamentalsUnavailable):
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise
     db.refresh(task)
     return task
 
@@ -219,8 +243,14 @@ def save_analysis(task, analysis):
         status="Completed" if analysis["technical"]["status"] == "ready" else "Unavailable",
     ))
     task.agent_results.append(AgentResult(
-        result_id=uuid4(), agent_name="Risk Assessment", result={"flags": analysis["risk"]}, status="Completed",
+        result_id=uuid4(), agent_name="Risk Assessment", result=analysis["risk_analysis"], status="Completed",
     ))
+    supervisor = next((row for row in task.agent_results if row.agent_name == "Supervisor"), None)
+    if supervisor is None:
+        supervisor = AgentResult(result_id=uuid4(), agent_name="Supervisor")
+        task.agent_results.append(supervisor)
+    supervisor.result = analysis["supervisor"]
+    supervisor.status = "Completed"
     module5 = analysis["news_sentiment"]
     task.agent_results.append(AgentResult(
         result_id=uuid4(), agent_name="News and Sentiment Analysis", result=module5,
@@ -290,6 +320,37 @@ def owned_research_task(db, user_id, task_id, *, lock=False):
     return task
 
 
+def workflow_payload(task, supervisor):
+    return {
+        "task_id": task.task_id, "status": task.status, "ticker": task.ticker,
+        "company_name": task.company_name, "market": task.market, "period": task.analysis_period,
+        "created_at": task.created_at, "workflow": supervisor.result if supervisor else None,
+    }
+
+
+@router.get("/research-workflows/latest")
+def latest_research_workflow(
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    row = db.execute(
+        select(ResearchTask, AgentResult)
+        .join(AgentResult, AgentResult.task_id == ResearchTask.task_id)
+        .where(ResearchTask.user_id == current_user.user_id, AgentResult.agent_name == "Supervisor")
+        .order_by(AgentResult.created_at.desc(), AgentResult.result_id.desc())
+        .limit(1)
+    ).first()
+    return workflow_payload(*row) if row else None
+
+
+@router.get("/research-tasks/{task_id}/workflow")
+def get_research_workflow(
+    task_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
+):
+    task = owned_research_task(db, current_user.user_id, task_id)
+    supervisor = next((row for row in task.agent_results if row.agent_name == "Supervisor"), None)
+    return workflow_payload(task, supervisor)
+
+
 @router.get("/research-tasks/{task_id}/report", response_model=ResearchReportResponse)
 def get_research_report(
     task_id: UUID,
@@ -323,6 +384,8 @@ def generate_research_report(
             db.commit()
         return task.report
 
+    if task.status == "Processing":
+        raise HTTPException(status_code=409, detail="This research task is still running.")
     period = task.analysis_period if task.analysis_period in WINDOWS else "1 Year"
     fiscal = task.analysis_period.removeprefix("FY")
     year = int(fiscal) if fiscal != task.analysis_period and fiscal.isdecimal() else None

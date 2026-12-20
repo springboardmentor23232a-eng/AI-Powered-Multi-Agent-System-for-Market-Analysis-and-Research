@@ -1,61 +1,126 @@
-from datetime import date
+import logging
+from datetime import date, datetime, timezone
 from typing import TypedDict
+from time import perf_counter
 
 from fpdf import FPDF
 from langgraph.graph import END, START, StateGraph
 
-from .fundamentals import SOURCE, fundamental_findings, fundamental_report
+from ..config import settings
+from .fundamentals import FundamentalsUnavailable, SOURCE, fundamental_findings, fundamental_report
 from .news_sentiment import analyze_news
 from .prices import price_history, technical_metrics
 from .technical import technical_analysis
+from .risk import assess_public_risk
+
+logger = logging.getLogger(__name__)
 
 
-class ResearchState(TypedDict):
+
+class ResearchState(TypedDict, total=False):
     ticker: str
     year: int | None
     period: str
     market: str | None
     source: str | None
     report: dict | None
+    technical_output: dict
+    news_output: dict
+    fundamental_step: dict
+    technical_step: dict
+    news_step: dict
+    risk_step: dict
+    plan: dict
+
+
+def step(name, attempts, status, started):
+    return {"agent": name, "attempts": attempts, "status": status,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "duration_ms": round((perf_counter() - started) * 1000)}
+
+
+def plan_node(state):
+    return {"plan": {
+        "started_at": datetime.now(timezone.utc).isoformat(),
+        "request": {key: state[key] for key in ("ticker", "year", "period", "market", "source")},
+        "steps": ["Fundamental Analysis", "Technical Analysis", "News and Sentiment Analysis",
+                  "Risk Analysis", "Report synthesis"],
+        "max_attempts_per_retrieval": settings.research_agent_attempts,
+    }}
 
 
 def fundamental_node(state):
-    return {"report": fundamental_report(state["ticker"], state["year"], state["market"], state["source"])}
+    started = perf_counter()
+    for attempt in range(1, settings.research_agent_attempts + 1):
+        try:
+            report = fundamental_report(state["ticker"], state["year"], state["market"], state["source"])
+            if report is not None and (
+                not isinstance(report, dict) or not report.get("history")
+                or not report.get("company") or not isinstance(report.get("prediction"), dict)
+            ):
+                raise FundamentalsUnavailable("Annual statement data is incomplete.")
+            return {"report": report, "fundamental_step": step(
+                "Fundamental Analysis", attempt, "completed" if report else "unavailable", started)}
+        except FundamentalsUnavailable:
+            if attempt == settings.research_agent_attempts:
+                raise
+
+
+def retrieve_agent(name, fetch, validate, fallback):
+    started = perf_counter()
+    for attempt in range(1, settings.research_agent_attempts + 1):
+        try:
+            result = fetch()
+            if not isinstance(result, dict) or not validate(result):
+                raise ValueError(f"{name} returned incomplete results.")
+            if result["status"] != "unavailable":
+                return result, step(name, attempt, result["status"], started)
+            fallback = result
+        except Exception:
+            logger.warning("%s attempt %d failed", name, attempt, exc_info=True)
+    return fallback, step(name, settings.research_agent_attempts, "unavailable", started)
 
 
 def technical_node(state):
-    report = state["report"]
-    prices = price_history(report["company"]["ticker"], date(report["year"], 12, 31), state["period"])
-    company = report["company"]
-    technical = technical_analysis(company["ticker"], company["market"])
-    return {"report": {**report, "technical": technical, "prices": {**prices, "period": state["period"],
-                                           "metrics": technical_metrics(prices["bars"])}}}
+    company = state["report"]["company"]
+    result, progress = retrieve_agent(
+        "Technical Analysis", lambda: technical_analysis(company["ticker"], company["market"]),
+        lambda data: data.get("status") == "unavailable" or (
+            data.get("status") == "ready" and bool(data.get("history")) and isinstance(data.get("latest"), dict)),
+        {"status": "unavailable", "reason": "Technical analysis is unavailable after retrying."},
+    )
+    return {"technical_output": result, "technical_step": progress}
 
 
 def news_node(state):
+    company = state["report"]["company"]
+    ticker, market = company["ticker"], state["market"] or company["market"]
+    result, progress = retrieve_agent(
+        "News and Sentiment Analysis", lambda: analyze_news(ticker, market),
+        lambda data: data.get("status") in {"ready", "empty", "partial", "unavailable"}
+        and isinstance(data.get("items"), list),
+        {"status": "unavailable", "reason": "News retrieval is unavailable after retrying.",
+         "ticker": ticker, "source": "Yahoo Finance via yfinance", "items": []},
+    )
+    return {"news_output": result, "news_step": progress}
+
+
+def risk_node(state):
+    started = perf_counter()
     report = state["report"]
-    company = report["company"]
-    news = analyze_news(company["ticker"], state["market"] or company["market"])
-    return {"report": {**report, "news_sentiment": news}}
+    ticker = report["company"]["ticker"]
+    prices = price_history(ticker, date(report["year"], 12, 31), state["period"])
+    report = {**report, "technical": state["technical_output"], "news_sentiment": state["news_output"],
+              "prices": {**prices, "period": state["period"], "metrics": technical_metrics(prices["bars"])}}
+    risk = assess_public_risk(report)
+    return {"report": {**report, "risk_analysis": risk, "risk": risk["flags"]},
+            "risk_step": step("Risk Analysis", 1, "completed", started)}
 
 
 def synthesis_node(state):
+    started = perf_counter()
     report = state["report"]
-    annual = report["history"][0]
-    risks = []
-    if annual.get("net_income") is not None and annual["net_income"] <= 0:
-        risks.append("Zero or negative annual net income.")
-    if annual.get("current_ratio") is not None and annual["current_ratio"] < 1:
-        risks.append("Reported current liabilities exceed current assets.")
-    if annual.get("equity") is not None and annual["equity"] <= 0:
-        risks.append("Reported book equity is zero or negative.")
-    if annual.get("operating_cash_flow") is not None and annual["operating_cash_flow"] < 0:
-        risks.append("Operating cash flow is negative.")
     available = report["prices"]["status"] == "ready"
-    if not available:
-        risks.append("Price-volatility and drawdown analysis require local daily prices.")
-    if report["prediction"]["class_id"] is None:
-        risks.append(report["prediction"]["reason"] or "The profitability forecast is unavailable.")
 
     technical = report.get("technical") or {}
     tech_summary = None
@@ -77,28 +142,65 @@ def synthesis_node(state):
     ]
     if tech_summary:
         summary.append(tech_summary)
-    return {"report": {**report, "fundamental": fundamental_findings(report), "risk": risks, "summary": summary}}
+    progress = [state["fundamental_step"], state["technical_step"], state["news_step"],
+                state["risk_step"], step("Report synthesis", 1, "completed", started)]
+    finished_at = progress[-1]["finished_at"]
+    duration = datetime.fromisoformat(finished_at) - datetime.fromisoformat(state["plan"]["started_at"])
+    supervisor = {**state["plan"], "progress": progress, "finished_at": finished_at,
+                  "duration_ms": round(duration.total_seconds() * 1000), "conflicts": report["risk_analysis"]["conflicts"],
+                  "coverage": "partial" if any(item["status"] in {"partial", "unavailable", "empty"} for item in progress) else "complete"}
+    return {"report": {**report, "fundamental": fundamental_findings(report),
+                       "supervisor": supervisor, "summary": summary}}
 
 
 graph = StateGraph(ResearchState)
+graph.add_node("plan", plan_node)
 graph.add_node("fundamentals", fundamental_node)
 graph.add_node("technical", technical_node)
 graph.add_node("news", news_node)
+graph.add_node("risk", risk_node)
 graph.add_node("synthesis", synthesis_node)
-graph.add_edge(START, "fundamentals")
-graph.add_conditional_edges("fundamentals", lambda state: "technical" if state["report"] else END,
-                            {"technical": "technical", END: END})
-graph.add_edge("technical", "news")
-graph.add_edge("news", "synthesis")
+graph.add_edge(START, "plan")
+graph.add_edge("plan", "fundamentals")
+graph.add_conditional_edges("fundamentals", lambda state: ["technical", "news"] if state["report"] else END,
+                            ["technical", "news", END])
+graph.add_edge(["technical", "news"], "risk")
+graph.add_edge("risk", "synthesis")
 graph.add_edge("synthesis", END)
 workflow = graph.compile()
 
 
-def run_research(ticker, year, period, market=None, source=None):
-    return workflow.invoke({
-        "ticker": ticker, "year": year, "period": period, "market": market,
-        "source": source, "report": None,
-    })["report"]
+def run_research(ticker, year, period, market=None, source=None, *, on_progress=None):
+    initial = {"ticker": ticker, "year": year, "period": period, "market": market,
+               "source": source, "report": None}
+    if on_progress is None:
+        return workflow.invoke(initial)["report"]
+    report = None
+    plan, completed = {}, {}
+    for updates in workflow.stream(initial, stream_mode="updates"):
+        for node, values in updates.items():
+            if node == "plan":
+                plan = values["plan"]
+            elif node == "synthesis":
+                report = values["report"]
+                continue
+            else:
+                for key, value in values.items():
+                    if key.endswith("_step"):
+                        completed[value["agent"]] = value
+            active = (
+                {"Fundamental Analysis"} if "Fundamental Analysis" not in completed else
+                {"Technical Analysis", "News and Sentiment Analysis"} if
+                {"Technical Analysis", "News and Sentiment Analysis"} - completed.keys() else
+                {"Risk Analysis"} if "Risk Analysis" not in completed else {"Report synthesis"}
+            )
+            if (completed.get("Fundamental Analysis") or {}).get("status") == "unavailable":
+                active = set()
+            progress = [completed.get(agent, {"agent": agent, "status": "running" if agent in active else "pending",
+                                              "attempts": 0})
+                        for agent in plan.get("steps", [])]
+            on_progress({**plan, "progress": progress, "coverage": "in progress"})
+    return report
 
 
 def _pdf_safe(text):
@@ -265,4 +367,32 @@ def report_pdf(report, title):
             if item["url"] in event_types:
                 line(f"Headline event: {event_types[item['url']]}")
             line(item["url"])
+    risk = report.get("risk_analysis")
+    if risk:
+        heading("Module 6 - Risk Analysis")
+        metrics = risk["metrics"]
+        for key, label in (("volatility_pct", "Annualized volatility"), ("max_drawdown_pct", "Maximum drawdown")):
+            value = metrics[key]
+            if value is not None:
+                line(f"{label}: {value:.2f}%")
+        line(f"Source: {metrics.get('source') or 'Unavailable'} | Through: {metrics.get('as_of') or 'Unavailable'}")
+        for source in risk.get("sources", []):
+            line(source["label"])
+            line(source["url"])
+        quality = risk.get("data_quality") or {}
+        if quality.get("missing"):
+            line("Missing inputs: " + ", ".join(quality["missing"]))
+        for item in [risk["sector_risk"], *risk["flags"], *risk["conflicts"], *risk["limitations"],
+                     *quality.get("outdated", [])]:
+            line(item)
+        if risk["scenarios"]:
+            line(risk["scenario_basis"])
+            for scenario in risk["scenarios"]:
+                line(f"{scenario['label']}: {scenario['change_pct']:+.2f}% | {scenario['price']:.2f} {risk.get('currency') or ''}")
+    supervisor = report.get("supervisor")
+    if supervisor:
+        heading("Module 7 - Research workflow")
+        line(f"Data coverage: {supervisor['coverage']}")
+        for item in supervisor["progress"]:
+            line(f"{item['agent']} | {item['status']} | {item['attempts']} attempt(s)")
     return bytes(pdf.output())
