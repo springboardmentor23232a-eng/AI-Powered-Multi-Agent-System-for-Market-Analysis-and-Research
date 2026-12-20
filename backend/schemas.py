@@ -67,6 +67,15 @@ class StockOut(BaseModel):
 
 class ResearchStart(BaseModel):
     ticker: str = Field(min_length=1, max_length=30)
+    request: str = Field(default="", max_length=500)
+
+
+class ResearchStepOut(BaseModel):
+    agent: str
+    status: str
+    attempts: int
+    message: str | None = None
+    highlight: str | None = None
 
 
 class ResearchTaskOut(BaseModel):
@@ -77,6 +86,10 @@ class ResearchTaskOut(BaseModel):
     analysis_period: str
     status: str
     created_at: datetime
+    request: str = ""
+    progress: int = 0
+    steps: list[ResearchStepOut] = Field(default_factory=list)
+    report_ready: bool = False
 
     model_config = {"from_attributes": True}
 

@@ -10,6 +10,9 @@ export default function Watchlists() {
   const [newName, setNewName] = useState("");
   const [chartTicker, setChartTicker] = useState(null);
   const [detailsTicker, setDetailsTicker] = useState(null);
+  const [researchTicker, setResearchTicker] = useState(null);
+  const [researchRequest, setResearchRequest] = useState("");
+  const [startingResearch, setStartingResearch] = useState(false);
   const [message, setMessage] = useState({ type: "", text: "" });
 
   const notify = (type, text) => setMessage({ type, text });
@@ -76,11 +79,16 @@ export default function Watchlists() {
   };
 
   const research = async (ticker) => {
+    setStartingResearch(true);
     try {
-      await api.post("/research", { ticker });
+      await api.post("/research", { ticker, request: researchRequest });
+      setResearchTicker(null);
+      setResearchRequest("");
       notify("success", `Research started for ${ticker}. Open the Dashboard to see it in Research History.`);
     } catch (err) {
       notify("error", errorMessage(err));
+    } finally {
+      setStartingResearch(false);
     }
   };
 
@@ -92,6 +100,18 @@ export default function Watchlists() {
 
       <main className="mx-auto max-w-6xl space-y-6 p-8">
         <h2 className="text-2xl font-semibold text-gray-900">My Watchlists</h2>
+        {researchTicker && (
+          <form className="space-y-3 rounded-xl bg-white p-5 shadow" onSubmit={(event) => { event.preventDefault(); research(researchTicker); }}>
+            <label className="block font-semibold" htmlFor="research-request">Research request for {researchTicker}</label>
+            <textarea id="research-request" className="w-full rounded-lg border p-2 text-sm" maxLength={500}
+              value={researchRequest} onChange={(event) => setResearchRequest(event.target.value)}
+              placeholder="For example, compare price trends and earnings. Leave blank for full research." />
+            <div className="flex gap-2">
+              <button type="submit" disabled={startingResearch} className="rounded-lg bg-blue-600 px-3 py-1 text-white">Start research</button>
+              <button type="button" disabled={startingResearch} onClick={() => setResearchTicker(null)} className="rounded-lg border px-3 py-1">Cancel</button>
+            </div>
+          </form>
+        )}
 
         <form onSubmit={createList} className="flex flex-col gap-3 rounded-xl bg-white p-6 shadow sm:flex-row">
           <input
@@ -183,7 +203,7 @@ export default function Watchlists() {
                             <button onClick={() => setChartTicker(s.ticker)} className={`${btn} border-gray-300 hover:bg-gray-50`}>
                               Chart
                             </button>
-                            <button onClick={() => research(s.ticker)} className={`${btn} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
+                            <button onClick={() => { setResearchRequest(""); setResearchTicker(s.ticker); window.scrollTo({ top: 0, behavior: "smooth" }); }} className={`${btn} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`}>
                               Research
                             </button>
                             {watchlists.length > 1 && (

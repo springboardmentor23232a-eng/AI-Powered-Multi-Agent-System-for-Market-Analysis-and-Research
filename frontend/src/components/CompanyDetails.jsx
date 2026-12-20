@@ -1,6 +1,7 @@
 import FundamentalAnalysis from "./FundamentalAnalysis";
 import TechnicalAnalysis from "./TechnicalAnalysis";
 import NewsAnalysis from "./NewsAnalysis";
+import RiskAnalysis from "./RiskAnalysis";
 import { useEffect, useState } from "react";
 import api, { errorMessage } from "../api";
 
@@ -12,6 +13,7 @@ const TABS = [
   { key: "fundamental", label: "Fundamental Analysis" },
   { key: "technical", label: "Technical Analysis" },
   { key: "news", label: "News & Sentiment Analysis" },
+  { key: "risk", label: "Risk Analysis" },
 ];
 
 // Lines shown first in each statement ("Show all" reveals the rest)
@@ -173,6 +175,7 @@ export default function CompanyDetails({ ticker, onClose }) {
   <TechnicalAnalysis key={ticker} ticker={ticker} />
 )}
       {tab === "news" && <NewsAnalysis key={ticker} ticker={ticker} />}
+      {tab === "risk" && <RiskAnalysis key={ticker} ticker={ticker} />}
       {/* ---------- Statement tabs ---------- */}
       {needFin && (
         <div className="mt-5">

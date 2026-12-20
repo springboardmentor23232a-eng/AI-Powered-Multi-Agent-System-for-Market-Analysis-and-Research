@@ -10,6 +10,7 @@ from market_data import get_price_history, get_stock_info, search_stocks_live
 from markets import MARKETS
 from models import ResearchTask, User, UserPreference
 from provenance import SOURCE, elapsed_ms, log_fetch, now_utc
+from supervisor import ResearchRun, TERMINAL, plan_request, process_run, step_highlight, workers
 from schemas import (
     Period,
     PreferencesIn,
@@ -131,6 +132,20 @@ def stock_history(
 
 
 # ---------- Research history ----------
+def research_summary(task, request="", steps=None, report_ready=False):
+    steps = steps or {}
+    return ResearchTaskOut.model_validate({
+        **ResearchTaskOut.model_validate(task).model_dump(),
+        "request": request, "report_ready": report_ready,
+        "progress": round(100 * sum(step["status"] in TERMINAL for step in steps.values()) / len(steps)) if steps else 0,
+        "steps": [
+            {"agent": agent, "status": step["status"], "attempts": step["attempts"],
+             "message": step.get("message"), "highlight": step_highlight(agent, step)}
+            for agent, step in steps.items()
+        ],
+    })
+
+
 @router.post("/research", response_model=ResearchTaskOut, status_code=status.HTTP_201_CREATED)
 def start_research(
     data: ResearchStart,
@@ -153,17 +168,25 @@ def start_research(
         status="Pending",
     )
     db.add(task)
+    db.flush()
+    request = data.request.strip()
+    steps = plan_request(request)
+    db.add(ResearchRun(task_id=task.task_id, request=request, steps=steps))
     db.commit()
     db.refresh(task)
-    return task
+    result = research_summary(task, request, steps)
+    workers.submit(process_run, task.task_id)
+    return result
 
 
 @router.get("/research", response_model=list[ResearchTaskOut])
 def research_history(
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
-    return db.scalars(
-        select(ResearchTask)
+    rows = db.execute(
+        select(ResearchTask, ResearchRun.request, ResearchRun.steps, ResearchRun.report.is_not(None))
+        .outerjoin(ResearchRun)
         .where(ResearchTask.user_id == current_user.user_id)
         .order_by(ResearchTask.created_at.desc())
     ).all()
+    return [research_summary(task, request or "", steps, bool(ready)) for task, request, steps, ready in rows]
