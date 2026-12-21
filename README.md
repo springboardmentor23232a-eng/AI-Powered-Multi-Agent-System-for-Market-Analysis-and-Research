@@ -472,3 +472,48 @@ Update an existing database with `python init_db.py` (adds `news_analyses`).
 `DATA_SOURCE=yfinance` (now the default in `.env.example`) makes all agents use live Yahoo Finance data: daily prices through today, company profiles, annual statements, market indexes for beta, news headlines and a live quote shown on the Technical and Risk pages. Requests are retried and cached briefly (prices 2 minutes, quotes 15 seconds, statements 1 hour) so runs are fast and a flaky response does not fail an analysis. Yahoo can delay some exchanges by up to 15 minutes, and its statements cover about 4 years. Set `DATA_SOURCE=kaggle` to work offline on the bundled S&P 500 dataset (2010-2016).
 
 The rule-based systems are unchanged and still drive every verdict: the fundamental rules and validation, the technical conditions and trend verdict, the news event, certainty and conflict rules, and the risk thresholds below. The trained models only add a second opinion.
+
+## Module 6: risk analysis agent
+
+Runs from the **Risk analysis** page. It is the integration point of the research agents: one run executes the Fundamental, Technical and News agents on the same stock (each analysis is also saved on its own page and linked from the result), then examines the risks and judges how reliable the combined findings are. If an agent fails, the failure is recorded as missing evidence instead of stopping the run.
+
+| Requirement | How it is done |
+|---|---|
+| Historical volatility analysis | 1-year, 3-month, all-history and EWMA volatility, downside volatility, percentile of today's volatility against its own history, rolling-volatility and return-distribution charts, 95% Value at Risk and expected shortfall, beta against the S&P 500 / Nifty 50 / Sensex. |
+| Maximum drawdown calculation | Max drawdown over 1 year and the whole history with peak, trough and recovery dates, current drawdown, drawdown chart. |
+| Financial and sector-related risks | Rules on debt to equity, current ratio, interest coverage, net margin and its trend, revenue and earnings declines, cash conversion; plus a sector knowledge base (11 sectors) of industry risks. |
+| Detection of conflicting findings across agents | Rules compare the Fundamental, Technical and News stances and each agent's rules against its own model, for example *technical trend positive but profitability declining* (the specification's example) is reported as a high-severity disagreement with what to check next. |
+| Identification of missing or outdated information | Checks price age, statement age and completeness, news freshness and volume, missing sector or index data, unavailable agents or models, unmeasured sentiment accuracy. |
+| Analysis of alternative scenarios | 5,000-path simulations over about 3 months: base, optimistic, pessimistic, market stress (-20% times beta), volatility spike, plus a repeat of the worst past fall, with ranges and probability of losing more than 10% and 20%, and a fan chart. |
+| Explanation of uncertainty and limitations | A list built from this run's facts: each model's accuracy against its baseline, training period, annual-statement lag, automatic sentiment, shared-data caveat, and assumptions of the scenarios. |
+
+Two scores: **risk** (0 to 100, rule-based thresholds, categories weighted market 45%, financial 25%, news and sector 15%, model 15%) and **reliability** of the combined research (0 to 100, starting at 100 and losing points for missing or outdated data, agent disagreements, weak model evidence and unavailable agents). Thresholds are published in the Method section, so neither score is a machine-learned number and neither has an accuracy figure.
+
+With `DATA_SOURCE=kaggle` the risk agent will correctly report that the price and statement data are outdated (2016). Use `DATA_SOURCE=yfinance` for current analysis. Re-run `python init_db.py` to add the `risk_analyses` table.
+
+## Module 7: supervisor agent and multi-agent orchestration (LangGraph)
+
+Runs from the **Research assistant** page. You type a request in plain language (for example *Full research report on AAPL* or *RELIANCE news and risk*); the Supervisor manages the whole process as a LangGraph state graph:
+
+```
+understand_request -> plan_steps -> select_task -+-> run_agent -> validate_output -+-> (retry) run_agent
+                                       ^         |                                 |
+                                       +---------+--------- next task -------------+
+                       select_task -> (no tasks left) -> check_conflicts -> write_report -> END
+```
+
+| Requirement | How it is done |
+|---|---|
+| Understand the user's research request | Rule-based parser finds the ticker (`AAPL`, `$TSLA`, `RELIANCE.NS`), the market, the price period (for example "last 6 months") and which analyses are wanted. A request with no ticker is rejected with a clear message. |
+| Plan the required research steps | Builds an ordered plan with reasons and dependencies, for example Risk needs Fundamental, Technical and News, and those need the shared market data. |
+| Assign tasks to specialised agents | Hands each task to the Market data collector, or the Fundamental, Technical, News or Risk agent. |
+| Track task progress and agent outputs | Every task has a status, attempts used, time taken, warnings and a link to its saved analysis; a timestamped trace records every decision. |
+| Validate structured results | Each output is checked for required fields, matching series lengths, value ranges and valid labels (`supervisor/validators.py`). Incomplete output counts as a failure. |
+| Handle failed retrieval and incomplete outputs | A failed step is caught; downstream steps that cannot run are skipped (for example no market data means no technical analysis) while independent ones continue. |
+| Retry failed steps within configured limits | Provider or network failures and incomplete outputs are retried up to `SUPERVISOR_MAX_RETRIES` times (default 2) with doubling waits (`SUPERVISOR_BACKOFF_SECONDS`). Wrong symbols and too little data are not retried. |
+| Identify conflicting findings | Reuses the Risk agent's rules, or runs them directly when Risk was not requested, to compare the agents and report disagreements with what to check. |
+| Trigger final report generation | The report is written only once every planned task is finished or marked unavailable. It is composed solely from validated outputs, shows what is unavailable and why, and can be downloaded as Markdown or as a PDF (`GET /api/supervisor/{id}/report.pdf`, built in `supervisor/pdf.py` and `supervisor/charts.py`). The PDF opens with risk and reliability gauges and each analysis section starts with its charts: revenue, net income and margins; price with moving averages and RSI; news tone and daily sentiment; risk by category, drawdown and the possible price range. The workflow graph and task table are on the last page. A chart is drawn only when its data exists, never estimated. |
+
+As the specification requires, if the News agent fails the supervisor retries and then marks the news analysis unavailable. It never invents news: the report lists the News analysis under "Unavailable analyses" and the Risk agent records the gap as missing evidence.
+
+Install LangGraph with `pip install -r requirements.txt` (it is listed there). If the package is missing, a built-in runner executes the same nodes in the same order and the run records which engine was used. Settings: `SUPERVISOR_MAX_RETRIES`, `SUPERVISOR_BACKOFF_SECONDS`. Re-run `python init_db.py` to add the `supervisor_runs` table.

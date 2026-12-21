@@ -145,3 +145,42 @@ CREATE TABLE news_analyses (
 );
 
 CREATE INDEX ix_news_analyses_user_id ON news_analyses (user_id);
+
+CREATE TABLE risk_analyses (
+	analysis_id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	collection_id INTEGER NOT NULL, 
+	ticker VARCHAR(20) NOT NULL, 
+	company_name VARCHAR(200) NOT NULL, 
+	market VARCHAR(10) NOT NULL, 
+	source VARCHAR(80) NOT NULL, 
+	as_of VARCHAR(10) NOT NULL, 
+	risk_score INTEGER NOT NULL, 
+	reliability_score INTEGER NOT NULL, 
+	verdict VARCHAR(30) NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	result JSON NOT NULL, 
+	PRIMARY KEY (analysis_id), 
+	FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE, 
+	FOREIGN KEY(collection_id) REFERENCES data_collections (collection_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_risk_analyses_user_id ON risk_analyses (user_id);
+
+CREATE TABLE supervisor_runs (
+	run_id SERIAL NOT NULL, 
+	user_id INTEGER NOT NULL, 
+	ticker VARCHAR(20) NOT NULL, 
+	market VARCHAR(10) NOT NULL, 
+	company_name VARCHAR(200) NOT NULL, 
+	request VARCHAR(1000) NOT NULL, 
+	status VARCHAR(20) NOT NULL, 
+	completed_tasks INTEGER NOT NULL, 
+	total_tasks INTEGER NOT NULL, 
+	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	result JSON NOT NULL, 
+	PRIMARY KEY (run_id), 
+	FOREIGN KEY(user_id) REFERENCES users (user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_supervisor_runs_user_id ON supervisor_runs (user_id);

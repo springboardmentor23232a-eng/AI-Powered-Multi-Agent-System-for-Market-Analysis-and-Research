@@ -9,6 +9,10 @@ import TechnicalPage from './pages/TechnicalPage.jsx'
 import TechnicalDetail from './pages/TechnicalDetail.jsx'
 import NewsPage from './pages/NewsPage.jsx'
 import NewsDetail from './pages/NewsDetail.jsx'
+import RiskPage from './pages/RiskPage.jsx'
+import RiskDetail from './pages/RiskDetail.jsx'
+import SupervisorPage from './pages/SupervisorPage.jsx'
+import SupervisorDetail from './pages/SupervisorDetail.jsx'
 import Home from './pages/Home.jsx'
 import MarketDataPage from './pages/MarketDataPage.jsx'
 import Overview from './pages/Overview.jsx'
@@ -37,6 +41,10 @@ export default function App() {
         <Route path="technical/:id" element={<TechnicalDetail />} />
         <Route path="news" element={<NewsPage />} />
         <Route path="news/:id" element={<NewsDetail />} />
+        <Route path="risk" element={<RiskPage />} />
+        <Route path="risk/:id" element={<RiskDetail />} />
+        <Route path="research-run" element={<SupervisorPage />} />
+        <Route path="research-run/:id" element={<SupervisorDetail />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="preferences" element={<PreferencesPage />} />
       </Route>

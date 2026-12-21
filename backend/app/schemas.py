@@ -210,3 +210,44 @@ class NewsOut(BaseModel):
 class NewsDetail(NewsOut):
     result: dict
 
+
+
+class RiskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    analysis_id: int
+    ticker: str
+    company_name: str
+    market: Market
+    source: str
+    as_of: str
+    risk_score: int
+    reliability_score: int
+    verdict: str
+    created_at: datetime
+
+
+class RiskDetail(RiskOut):
+    result: dict
+
+
+class SupervisorIn(BaseModel):
+    request: str = Field(min_length=2, max_length=1000)
+    ticker: str | None = Field(default=None, max_length=20)
+    market: Market | None = None
+
+
+class SupervisorOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    run_id: int
+    ticker: str
+    market: Market
+    company_name: str
+    request: str
+    status: str
+    completed_tasks: int
+    total_tasks: int
+    created_at: datetime
+
+
+class SupervisorDetail(SupervisorOut):
+    result: dict

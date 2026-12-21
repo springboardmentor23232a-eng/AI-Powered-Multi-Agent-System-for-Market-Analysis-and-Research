@@ -140,3 +140,39 @@ class NewsAnalysis(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
     result: Mapped[dict] = mapped_column(JSON)
 
+
+
+class RiskAnalysis(Base):
+    """The output of one run of the risk analysis agent (which also records which agent analyses it combined)."""
+    __tablename__ = "risk_analyses"
+
+    analysis_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    collection_id: Mapped[int] = mapped_column(ForeignKey("data_collections.collection_id", ondelete="CASCADE"), index=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    company_name: Mapped[str] = mapped_column(String(200))
+    market: Mapped[str] = mapped_column(String(10))
+    source: Mapped[str] = mapped_column(String(80))
+    as_of: Mapped[str] = mapped_column(String(10))
+    risk_score: Mapped[int] = mapped_column(Integer)
+    reliability_score: Mapped[int] = mapped_column(Integer)
+    verdict: Mapped[str] = mapped_column(String(30))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
+    result: Mapped[dict] = mapped_column(JSON)
+
+
+class SupervisorRun(Base):
+    """One run of the Supervisor Agent: the request, plan, task progress, retries, conflicts, trace and final report."""
+    __tablename__ = "supervisor_runs"
+
+    run_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
+    ticker: Mapped[str] = mapped_column(String(20))
+    market: Mapped[str] = mapped_column(String(10))
+    company_name: Mapped[str] = mapped_column(String(200))
+    request: Mapped[str] = mapped_column(String(1000))
+    status: Mapped[str] = mapped_column(String(20))          # completed | partial | failed
+    completed_tasks: Mapped[int] = mapped_column(Integer)
+    total_tasks: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
+    result: Mapped[dict] = mapped_column(JSON)

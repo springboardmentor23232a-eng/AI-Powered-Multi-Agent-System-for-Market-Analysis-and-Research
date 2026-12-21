@@ -48,6 +48,21 @@ export const api = {
   analyzeNews: (b) => request('/news/analyze', { method: 'POST', body: b }),
   newsList: () => request('/news'),
   newsItem: (id) => request(`/news/${id}`),
+  analyzeRisk: (b) => request('/risk/analyze', { method: 'POST', body: b }),
+  riskList: () => request('/risk'),
+  riskItem: (id) => request(`/risk/${id}`),
+  runSupervisor: (b) => request('/supervisor/run', { method: 'POST', body: b }),
+  supervisorList: () => request('/supervisor'),
+  supervisorItem: (id) => request(`/supervisor/${id}`),
+  supervisorPdf: async (id) => {
+    const res = await fetch(`/api/supervisor/${id}/report.pdf`, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+    if (!res.ok) {
+      const data = await res.json().catch(() => null)
+      if (res.status === 401) window.dispatchEvent(new Event('auth:expired'))
+      throw new Error(data?.detail || 'The PDF could not be created')
+    }
+    return res.blob()
+  },
 }
 
 export const MARKETS = [
