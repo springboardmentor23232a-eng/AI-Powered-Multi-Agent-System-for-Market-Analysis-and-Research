@@ -1,0 +1,402 @@
+/* =========================================
+   MARKETMIND AI - STOCK WATCHLIST
+   Premium Black & Gold Fintech Theme
+========================================= */
+
+.watchlist-container {
+  width: 100%;
+  padding: 28px;
+  background: #111111;
+  border: 1px solid rgba(216, 180, 90, 0.14);
+  border-radius: 16px;
+  color: #e5e5e5;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.watchlist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.watchlist-header h2 {
+  margin: 0;
+  color: #f0d58a;
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.watchlist-header button {
+  min-height: 40px;
+  padding: 0 16px;
+
+  background: #191919;
+  border: 1px solid rgba(216, 180, 90, 0.4);
+  border-radius: 8px;
+
+  color: #e5c675;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.watchlist-header button:hover:not(:disabled) {
+  background: rgba(216, 180, 90, 0.1);
+  border-color: #d8b45a;
+  transform: translateY(-1px);
+}
+
+.watchlist-header button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   ADD STOCK FORM
+========================================= */
+
+.watchlist-form {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.watchlist-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+
+  padding: 0 15px;
+
+  background: #191919;
+  border: 1px solid #383838;
+  border-radius: 9px;
+
+  color: #e5e5e5;
+  font-family: inherit;
+  font-size: 13px;
+
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.watchlist-form input::placeholder {
+  color: #777777;
+}
+
+.watchlist-form input:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.1);
+}
+
+.watchlist-form button {
+  min-width: 125px;
+  padding: 0 20px;
+
+  background: linear-gradient(135deg, #d8b45a, #f0d58a);
+  border: none;
+  border-radius: 9px;
+
+  color: #111111;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.watchlist-form button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(216, 180, 90, 0.18);
+}
+
+.watchlist-form button:active {
+  transform: translateY(0);
+}
+
+/* =========================================
+   RESEARCH PERIOD SELECTOR
+========================================= */
+
+.watchlist-research-period {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+
+  padding: 17px 18px;
+  margin-bottom: 25px;
+
+  background: #191919;
+  border: 1px solid #303030;
+  border-radius: 10px;
+}
+
+.watchlist-research-period label {
+  color: #bcbcbc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.watchlist-research-period select {
+  min-width: 145px;
+  min-height: 38px;
+
+  padding: 0 12px;
+
+  background: #222222;
+  border: 1px solid #414141;
+  border-radius: 7px;
+
+  color: #e5c675;
+  font-family: inherit;
+  font-size: 13px;
+
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.watchlist-research-period select:focus {
+  border-color: #d8b45a;
+}
+
+.watchlist-research-period select option {
+  background: #191919;
+  color: #e5e5e5;
+}
+
+/* =========================================
+   WATCHLIST GRID
+========================================= */
+
+.watchlist-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 18px;
+}
+
+/* Empty watchlist message */
+
+.watchlist-list > p {
+  grid-column: 1 / -1;
+
+  margin: 0;
+  padding: 45px 20px;
+
+  background: #191919;
+  border: 1px dashed #414141;
+  border-radius: 12px;
+
+  color: #a6a6a6;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* =========================================
+   INDIVIDUAL STOCK CARD
+========================================= */
+
+.watchlist-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+
+  min-width: 0;
+  padding: 21px;
+
+  background: #191919;
+  border: 1px solid #303030;
+  border-radius: 13px;
+
+  transition:
+    border-color 0.25s ease,
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.watchlist-item:hover {
+  border-color: rgba(216, 180, 90, 0.5);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Stock ticker */
+
+.watchlist-item h3 {
+  margin: 0 0 7px;
+
+  color: #f0d58a;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Company name */
+
+.watchlist-item > p:first-of-type {
+  margin: 0 0 18px;
+
+  color: #999999;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Stock price and previous close */
+
+.watchlist-item > p:not(:first-of-type) {
+  margin: 0 0 10px;
+
+  color: #bcbcbc;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Daily percentage movement */
+
+.watchlist-item > div {
+  margin: 3px 0 20px;
+  font-size: 14px;
+}
+
+/* =========================================
+   ACTION BUTTONS
+========================================= */
+
+.start-research-button,
+.watchlist-remove {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 14px;
+
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 650;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+/* Start research */
+
+.start-research-button {
+  margin-top: auto;
+  margin-bottom: 10px;
+
+  background: linear-gradient(135deg, #d8b45a, #f0d58a);
+  border: none;
+
+  color: #111111;
+}
+
+.start-research-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 14px rgba(216, 180, 90, 0.18);
+}
+
+.start-research-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Remove stock */
+
+.watchlist-remove {
+  background: rgba(220, 70, 70, 0.06);
+  border: 1px solid rgba(220, 70, 70, 0.3);
+
+  color: #e47b7b;
+}
+
+.watchlist-remove:hover {
+  background: rgba(220, 70, 70, 0.14);
+  border-color: rgba(220, 70, 70, 0.6);
+}
+
+/* =========================================
+   LOADING STATE
+========================================= */
+
+.watchlist-container > p {
+  color: #d8b45a;
+  font-size: 14px;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+  .watchlist-container {
+    padding: 22px;
+  }
+
+  .watchlist-header h2 {
+    font-size: 21px;
+  }
+
+  .watchlist-list {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}
+
+@media (max-width: 550px) {
+  .watchlist-container {
+    padding: 17px;
+    border-radius: 12px;
+  }
+
+  .watchlist-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .watchlist-header h2 {
+    font-size: 19px;
+  }
+
+  .watchlist-header button {
+    width: 100%;
+  }
+
+  .watchlist-form {
+    flex-direction: column;
+  }
+
+  .watchlist-form input,
+  .watchlist-form button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .watchlist-research-period {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .watchlist-research-period select {
+    width: 100%;
+  }
+
+  .watchlist-list {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .watchlist-item {
+    padding: 18px;
+  }
+}

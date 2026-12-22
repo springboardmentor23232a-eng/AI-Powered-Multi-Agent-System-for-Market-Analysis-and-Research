@@ -1,0 +1,185 @@
+/* =========================================
+   MARKETMIND AI - MARKET CHART
+   Premium Black & Gold Fintech Theme
+========================================= */
+
+.market-chart {
+  width: 100%;
+  padding: 26px;
+
+  background: #111111;
+  border: 1px solid rgba(216, 180, 90, 0.14);
+  border-radius: 16px;
+
+  color: #e5e5e5;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* =========================================
+   CHART HEADER
+========================================= */
+
+.market-chart h2 {
+  margin: 0 0 25px;
+
+  color: #f0d58a;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+/* =========================================
+   RECHARTS CONTAINER
+========================================= */
+
+.market-chart .recharts-responsive-container {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Chart text */
+
+.market-chart .recharts-cartesian-axis-tick-value {
+  fill: #999999;
+  font-size: 11px;
+}
+
+/* Grid lines */
+
+.market-chart .recharts-cartesian-grid-horizontal line,
+.market-chart .recharts-cartesian-grid-vertical line {
+  stroke: #303030;
+  stroke-dasharray: 4 5;
+}
+
+/* Axis lines */
+
+.market-chart .recharts-cartesian-axis-line,
+.market-chart .recharts-cartesian-axis-tick-line {
+  stroke: #454545;
+}
+
+/* Price line */
+
+.market-chart .recharts-line-curve {
+  filter: drop-shadow(0 0 4px rgba(216, 180, 90, 0.18));
+}
+
+/* Active price dot */
+
+.market-chart .recharts-active-dot circle {
+  fill: #f0d58a;
+  stroke: #111111;
+  stroke-width: 2px;
+}
+
+/* =========================================
+   TOOLTIP
+========================================= */
+
+.market-chart .recharts-tooltip-wrapper {
+  outline: none;
+}
+
+.market-chart .recharts-default-tooltip {
+  min-width: 145px;
+  padding: 12px 15px !important;
+
+  background: #202020 !important;
+  border: 1px solid rgba(216, 180, 90, 0.4) !important;
+  border-radius: 9px !important;
+
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+}
+
+.market-chart .recharts-tooltip-label {
+  margin-bottom: 8px !important;
+
+  color: #a6a6a6 !important;
+  font-size: 11px;
+}
+
+.market-chart .recharts-tooltip-item {
+  color: #f0d58a !important;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.market-chart .recharts-tooltip-item-name {
+  color: #c5c5c5 !important;
+}
+
+.market-chart .recharts-tooltip-item-separator {
+  color: #777777 !important;
+}
+
+/* =========================================
+   LOADING / ERROR / EMPTY STATES
+========================================= */
+
+.market-chart > p {
+  margin: 0;
+  padding: 35px 15px;
+
+  background: #191919;
+  border: 1px solid #303030;
+  border-radius: 10px;
+
+  color: #d8b45a;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Error state */
+
+.market-chart > .stock-search-error,
+.stock-search-error {
+  margin: 0;
+  padding: 14px 16px;
+
+  background: rgba(220, 70, 70, 0.08);
+  border: 1px solid rgba(220, 70, 70, 0.25);
+  border-radius: 8px;
+
+  color: #f08080;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+  .market-chart {
+    padding: 21px;
+  }
+
+  .market-chart h2 {
+    font-size: 19px;
+    margin-bottom: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .market-chart {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .market-chart h2 {
+    font-size: 17px;
+    margin-bottom: 18px;
+  }
+
+  .market-chart .recharts-cartesian-axis-tick-value {
+    font-size: 9px;
+  }
+
+  .market-chart > p {
+    font-size: 12px;
+    padding: 25px 12px;
+  }
+}

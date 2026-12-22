@@ -10,6 +10,7 @@ import {
   Legend,
 } from "recharts";
 import API from "../services/api";
+import "./StockComparisonChart.css";
 
 function StockComparisonChart() {
   const [stock1, setStock1] = useState("RELIANCE");

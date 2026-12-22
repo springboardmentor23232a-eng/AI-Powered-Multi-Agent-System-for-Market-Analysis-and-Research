@@ -1543,12 +1543,18 @@ def evaluate_prediction_model(
 # HISTORICAL VOLATILITY CHART DATA
 # =========================================================
 
+
+# =========================================================
+# HISTORICAL VOLATILITY CHART DATA
+# =========================================================
+
 def prepare_historical_volatility_data(df):
     """
-    Prepare historical volatility values for the frontend.
+    Prepare annualized historical volatility values
+    for the frontend.
 
-    Values are converted from decimal returns to percentages
-    exactly once.
+    Original feature calculations remain unchanged.
+    Annualization is applied only to chart output.
     """
 
     volatility_columns = [
@@ -1566,25 +1572,18 @@ def prepare_historical_volatility_data(df):
         errors="coerce"
     )
 
-    volatility_df["volatility_20"] = pd.to_numeric(
-        volatility_df["volatility_20"],
-        errors="coerce"
-    )
-
-    volatility_df["volatility_60"] = pd.to_numeric(
-        volatility_df["volatility_60"],
-        errors="coerce"
-    )
+    for column in ["volatility_20", "volatility_60"]:
+        volatility_df[column] = pd.to_numeric(
+            volatility_df[column],
+            errors="coerce"
+        )
 
     volatility_df = volatility_df.dropna(
         subset=["date"]
     )
 
     volatility_df = volatility_df.dropna(
-        subset=[
-            "volatility_20",
-            "volatility_60"
-        ],
+        subset=["volatility_20", "volatility_60"],
         how="all"
     )
 
@@ -1596,11 +1595,15 @@ def prepare_historical_volatility_data(df):
 
     historical_volatility_data = []
 
+    annualization_factor = np.sqrt(252)
+
     for _, row in volatility_df.iterrows():
 
         volatility_20 = (
             round(
-                float(row["volatility_20"]) * 100,
+                float(row["volatility_20"])
+                * annualization_factor
+                * 100,
                 3
             )
             if pd.notna(row["volatility_20"])
@@ -1609,7 +1612,9 @@ def prepare_historical_volatility_data(df):
 
         volatility_60 = (
             round(
-                float(row["volatility_60"]) * 100,
+                float(row["volatility_60"])
+                * annualization_factor
+                * 100,
                 3
             )
             if pd.notna(row["volatility_60"])
@@ -1623,7 +1628,6 @@ def prepare_historical_volatility_data(df):
         })
 
     return historical_volatility_data
-
 
 # =========================================================
 # HISTORICAL PRICE CHART DATA

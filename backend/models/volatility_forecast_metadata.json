@@ -1,0 +1,46 @@
+{
+    "model_name": "HistGradientBoosting",
+    "model_type": "Regression",
+    "target": "future_volatility_20d",
+    "forecast_horizon_trading_sessions": 20,
+    "target_unit": "decimal_annualized_volatility",
+    "display_unit": "percentage",
+    "feature_columns": [
+        "daily_return",
+        "return_5d",
+        "return_20d",
+        "volatility_20d",
+        "volatility_60d",
+        "rsi_14",
+        "sma_20_ratio",
+        "sma_50_ratio",
+        "volume_ratio_20d",
+        "historical_drawdown_63d"
+    ],
+    "training_records": 90096,
+    "testing_records": 23117,
+    "training_start_date": "2022-03-15",
+    "training_end_date": "2025-11-10",
+    "testing_start_date": "2025-12-09",
+    "testing_end_date": "2026-11-16",
+    "metrics": {
+        "RandomForest": {
+            "MAE_percent": 7.703719050879372,
+            "RMSE_percent": 11.505423539173025,
+            "R2": 0.35641804560886303
+        },
+        "HistGradientBoosting": {
+            "MAE_percent": 7.629251678150357,
+            "RMSE_percent": 11.467872719861957,
+            "R2": 0.3606121705855927
+        },
+        "HistoricalVolatilityBaseline": {
+            "MAE_percent": 8.873594922217478,
+            "RMSE_percent": 12.84888114257399,
+            "R2": 0.19734436214616657
+        }
+    },
+    "beats_historical_baseline": true,
+    "deployment_ready": false,
+    "note": "Experimental model. Further validation is required before production deployment. Predictions are annualized realized-volatility estimates, not guaranteed future outcomes."
+}

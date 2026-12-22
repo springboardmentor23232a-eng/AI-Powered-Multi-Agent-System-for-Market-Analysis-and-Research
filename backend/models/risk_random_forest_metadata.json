@@ -1,0 +1,93 @@
+{
+    "model_name": "MarketMind Risk Random Forest",
+    "algorithm": "RandomForestClassifier",
+    "selected_configuration": {
+        "name": "RF_Custom_Weights",
+        "n_estimators": 100,
+        "max_depth": 12,
+        "min_samples_leaf": 5,
+        "max_features": "sqrt",
+        "class_weight": {
+            "Low": 1.0,
+            "Medium": 1.2,
+            "High": 1.5
+        }
+    },
+    "features": [
+        "daily_return",
+        "return_5d",
+        "return_20d",
+        "volatility_20d",
+        "volatility_60d",
+        "rsi_14",
+        "sma_20_ratio",
+        "sma_50_ratio",
+        "volume_ratio_20d",
+        "historical_drawdown_63d"
+    ],
+    "target": "risk_label",
+    "classes": [
+        "Low",
+        "Medium",
+        "High"
+    ],
+    "class_weight": {
+        "Low": 1.0,
+        "Medium": 1.2,
+        "High": 1.5
+    },
+    "selection_metric": "validation_macro_f1",
+    "validation_results": [
+        {
+            "configuration": "RF_No_Class_Weight",
+            "accuracy": 0.6007194244604317,
+            "balanced_accuracy": 0.42963176776011447,
+            "macro_f1": 0.4239669163572164,
+            "weighted_f1": 0.6145245423040022,
+            "high_precision": 0.13392857142857142,
+            "high_recall": 0.12315270935960591,
+            "high_f1": 0.1283147989734816
+        },
+        {
+            "configuration": "RF_Balanced",
+            "accuracy": 0.5451715550636413,
+            "balanced_accuracy": 0.49379457669677435,
+            "macro_f1": 0.4161107349118028,
+            "weighted_f1": 0.587378868746421,
+            "high_precision": 0.10464285714285715,
+            "high_recall": 0.48111658456486045,
+            "high_f1": 0.17189791727779408
+        },
+        {
+            "configuration": "RF_Balanced_Subsample",
+            "accuracy": 0.5514665190924184,
+            "balanced_accuracy": 0.48292398418753457,
+            "macro_f1": 0.41896308079656747,
+            "weighted_f1": 0.5911618293734155,
+            "high_precision": 0.10388548057259714,
+            "high_recall": 0.41707717569786534,
+            "high_f1": 0.16633922724296005
+        },
+        {
+            "configuration": "RF_Custom_Weights",
+            "accuracy": 0.5818345323741008,
+            "balanced_accuracy": 0.4489978562223434,
+            "macro_f1": 0.430047255102459,
+            "weighted_f1": 0.604015738519239,
+            "high_precision": 0.13352272727272727,
+            "high_recall": 0.15435139573070608,
+            "high_f1": 0.1431835491241432
+        }
+    ],
+    "training_dataset": "/Users/arijitpramanick/Desktop/MarketMind-AI/backend/datasets/risk_splits/risk_train.csv",
+    "validation_dataset": "/Users/arijitpramanick/Desktop/MarketMind-AI/backend/datasets/risk_splits/risk_validation.csv",
+    "testing_dataset_used": false,
+    "random_state": 42,
+    "risk_horizon_trading_sessions": 63,
+    "risk_label_thresholds": {
+        "Low": "future maximum drawdown > -10%",
+        "Medium": "-20% < future maximum drawdown <= -10%",
+        "High": "future maximum drawdown <= -20%"
+    },
+    "probability_note": "Classifier probabilities are model estimates and are not guaranteed probabilities of future losses."
+}

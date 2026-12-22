@@ -1,0 +1,155 @@
+.dd-chart-container {
+  position: relative;
+  width: 100%;
+  padding: 20px;
+  background: #111318;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+.dd-chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-bottom: 18px;
+  color: #c7c9d1;
+  font-size: 13px;
+}
+
+.dd-chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dd-chart-legend i {
+  display: inline-block;
+  width: 22px;
+  height: 3px;
+  border-radius: 4px;
+}
+
+.dd-legend-profit i {
+  background: #d4af37;
+}
+
+.dd-legend-drawdown i {
+  background: #ef5350;
+}
+
+.dd-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dd-chart-svg {
+  display: block;
+  width: 100%;
+  min-width: 600px;
+  height: auto;
+  overflow: visible;
+}
+
+.dd-grid-line {
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+  stroke-dasharray: 4 5;
+}
+
+.dd-axis-label {
+  fill: #858995;
+  font-size: 11px;
+}
+
+.dd-profit-line {
+  fill: none;
+  stroke: #d4af37;
+  stroke-width: 2.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dd-drawdown-line {
+  fill: none;
+  stroke: #ef5350;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.dd-profit-point {
+  fill: #d4af37;
+  stroke: #111318;
+  stroke-width: 2;
+}
+
+.dd-drawdown-point {
+  fill: #ef5350;
+  stroke: #111318;
+  stroke-width: 2;
+}
+
+.dd-crosshair {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
+.dd-chart-tooltip {
+  margin-top: 12px;
+  padding: 13px 16px;
+  background: #1b1e26;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 9px;
+  color: #e5e7eb;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.dd-chart-tooltip strong {
+  display: block;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.dd-tooltip-profit {
+  color: #d4af37;
+}
+
+.dd-tooltip-drawdown {
+  color: #ef7773;
+}
+
+.dd-chart-footer {
+  margin-top: 12px;
+  color: #858995;
+  font-size: 12px;
+  text-align: right;
+}
+
+.dd-chart-empty {
+  padding: 35px 20px;
+  color: #999;
+  background: #111318;
+  border: 1px solid rgba(212, 175, 55, 0.2);
+  border-radius: 12px;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .dd-chart-container {
+    padding: 12px;
+  }
+
+  .dd-chart-legend {
+    gap: 12px;
+    font-size: 11px;
+  }
+
+  .dd-chart-svg {
+    min-width: 650px;
+  }
+}

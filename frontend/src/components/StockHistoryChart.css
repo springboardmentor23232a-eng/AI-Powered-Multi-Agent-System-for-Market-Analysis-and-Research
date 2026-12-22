@@ -1,0 +1,400 @@
+/* =========================================
+   STOCK HISTORY CHART
+   PREMIUM DARK FINTECH THEME
+========================================= */
+
+.history-chart-container {
+  width: 100%;
+  padding: 28px;
+  background: #191919;
+  border: 1px solid #2b2b2b;
+  border-radius: 16px;
+  color: #e5e5e5;
+  box-sizing: border-box;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Main Heading */
+
+.history-chart-container > h2 {
+  margin: 0 0 22px;
+  color: #f0d58a;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* Search Form */
+
+.history-chart-container .history-form {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.history-chart-container .history-form input,
+.history-chart-container .history-form select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  background: #111111;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  color: #e5e5e5;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.history-chart-container .history-form input::placeholder {
+  color: #777777;
+}
+
+.history-chart-container .history-form input:focus,
+.history-chart-container .history-form select:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.12);
+}
+
+.history-chart-container .history-form select {
+  cursor: pointer;
+}
+
+.history-chart-container .history-form select option {
+  background: #191919;
+  color: #e5e5e5;
+}
+
+/* Search Button */
+
+.history-chart-container .history-form button {
+  min-height: 44px;
+  padding: 0 20px;
+  background: linear-gradient(135deg, #f0d58a, #d8b45a);
+  border: none;
+  border-radius: 8px;
+  color: #111111;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.history-chart-container .history-form button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(216, 180, 90, 0.2);
+}
+
+.history-chart-container .history-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Error Message */
+
+.history-chart-container .stock-search-error {
+  margin: 14px 0;
+  padding: 12px 15px;
+  background: rgba(220, 75, 75, 0.09);
+  border: 1px solid rgba(220, 75, 75, 0.3);
+  border-radius: 8px;
+  color: #f08080;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Selected Stock Heading */
+
+.history-chart-container > h3 {
+  margin: 26px 0 18px;
+  color: #f0d58a;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+/* =========================================
+   STOCK STATISTICS
+========================================= */
+
+.stock-statistics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.stock-statistics .stat-card {
+  min-width: 0;
+  padding: 18px 15px;
+  background: #111111;
+  border: 1px solid #303030;
+  border-radius: 11px;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.stock-statistics .stat-card:hover {
+  transform: translateY(-3px);
+  border-color: #806a38;
+}
+
+.stock-statistics .stat-card p {
+  min-height: 32px;
+  margin: 0 0 12px;
+  color: #a6a6a6;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.stock-statistics .stat-card h3 {
+  margin: 0;
+  color: #e5e5e5;
+  font-size: 19px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-statistics .stat-card h3.stock-positive {
+  color: #39c98a;
+}
+
+.stock-statistics .stat-card h3.stock-negative {
+  color: #ef7777;
+}
+
+/* =========================================
+   PERFORMANCE SUMMARY
+========================================= */
+
+.performance-summary {
+  margin-top: 22px;
+  padding: 21px;
+  background: #111111;
+  border: 1px solid #303030;
+  border-left: 3px solid #d8b45a;
+  border-radius: 10px;
+}
+
+.performance-summary h3 {
+  margin: 0 0 14px;
+  color: #f0d58a;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.performance-summary p {
+  margin: 9px 0;
+  color: #b5b5b5;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   MARKET TREND INDICATOR
+========================================= */
+
+.market-trend-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 18px;
+  padding: 17px 20px;
+  background: #111111;
+  border: 1px solid #303030;
+  border-radius: 10px;
+}
+
+.market-trend-indicator h3 {
+  margin: 0;
+  color: #e5e5e5;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.market-trend-indicator span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 95px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.market-trend-indicator .trend-bullish {
+  color: #39c98a;
+  background: rgba(57, 201, 138, 0.1);
+  border-color: rgba(57, 201, 138, 0.25);
+}
+
+.market-trend-indicator .trend-bearish {
+  color: #ef7777;
+  background: rgba(239, 119, 119, 0.1);
+  border-color: rgba(239, 119, 119, 0.25);
+}
+
+.market-trend-indicator .trend-neutral {
+  color: #e6c979;
+  background: rgba(216, 180, 90, 0.1);
+  border-color: rgba(216, 180, 90, 0.25);
+}
+
+/* =========================================
+   HISTORICAL PRICE CHART
+========================================= */
+
+.history-chart {
+  width: 100%;
+  height: 390px;
+  margin-top: 22px;
+  padding: 20px 14px 14px;
+  background: #111111;
+  border: 1px solid #303030;
+  border-radius: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* Recharts Styling */
+
+.history-chart .recharts-cartesian-grid-horizontal line,
+.history-chart .recharts-cartesian-grid-vertical line {
+  stroke: #303030;
+}
+
+.history-chart .recharts-cartesian-axis-line,
+.history-chart .recharts-cartesian-axis-tick-line {
+  stroke: #454545;
+}
+
+.history-chart .recharts-cartesian-axis-tick-value {
+  fill: #a6a6a6;
+  font-size: 11px;
+}
+
+.history-chart .recharts-tooltip-wrapper {
+  outline: none;
+}
+
+.history-chart .recharts-default-tooltip {
+  padding: 11px 14px !important;
+  background: #202020 !important;
+  border: 1px solid #806a38 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.history-chart .recharts-tooltip-label {
+  margin-bottom: 6px !important;
+  color: #f0d58a !important;
+  font-size: 12px !important;
+}
+
+.history-chart .recharts-tooltip-item {
+  color: #e5e5e5 !important;
+  font-size: 12px !important;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+  .stock-statistics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .history-chart-container .history-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-chart-container .history-form button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 700px) {
+  .history-chart-container {
+    padding: 20px;
+  }
+
+  .stock-statistics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .stock-statistics .stat-card {
+    padding: 15px;
+  }
+
+  .stock-statistics .stat-card h3 {
+    font-size: 17px;
+  }
+
+  .history-chart {
+    height: 330px;
+    padding: 15px 7px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .history-chart-container {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .history-chart-container > h2 {
+    font-size: 20px;
+  }
+
+  .history-chart-container .history-form {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .history-chart-container .history-form input,
+  .history-chart-container .history-form select,
+  .history-chart-container .history-form button {
+    width: 100%;
+  }
+
+  .stock-statistics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stock-statistics .stat-card p {
+    font-size: 11px;
+  }
+
+  .stock-statistics .stat-card h3 {
+    font-size: 15px;
+  }
+
+  .performance-summary {
+    padding: 16px;
+  }
+
+  .market-trend-indicator {
+    padding: 14px;
+  }
+
+  .history-chart {
+    height: 290px;
+    padding: 12px 4px;
+  }
+}

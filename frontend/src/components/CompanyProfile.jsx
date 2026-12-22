@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../services/api";
+import "./CompanyProfile.css";
 
 function CompanyProfile() {
   const [symbol, setSymbol] = useState("RELIANCE");

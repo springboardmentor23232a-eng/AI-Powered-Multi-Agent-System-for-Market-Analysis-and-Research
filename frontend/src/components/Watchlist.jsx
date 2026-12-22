@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../services/api";
+import "./Watchlist.css";
 
 function Watchlist() {
   const [stocks, setStocks] = useState([]);
@@ -135,14 +136,24 @@ function Watchlist() {
     try {
       setResearchingTicker(stock.ticker);
 
-      await API.post("/research/tasks", {
+      const response = await API.post("/research/tasks", {
         company_name: stockData.company_name,
         ticker: stock.ticker,
         market: market,
         analysis_period: researchPeriod,
       });
 
+      const researchId = response.data?.research_id ?? response.data?.id;
+
       window.dispatchEvent(new Event("researchHistoryUpdated"));
+
+      if (researchId) {
+        window.dispatchEvent(
+          new CustomEvent("supervisorResearchStarted", {
+            detail: { researchId },
+          }),
+        );
+      }
 
       alert(`Research started for ${stock.ticker}!`);
     } catch (error) {

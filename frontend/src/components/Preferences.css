@@ -1,0 +1,245 @@
+/* =========================================
+   MARKETMIND AI - USER PREFERENCES
+   Premium Black & Gold Fintech Theme
+========================================= */
+
+.preferences-container {
+  width: 100%;
+  padding: 28px;
+  background: #111111;
+  border: 1px solid rgba(216, 180, 90, 0.14);
+  border-radius: 16px;
+  color: #e5e5e5;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.preferences-container h2 {
+  margin: 0 0 10px;
+  color: #f0d58a;
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.preferences-container > p {
+  margin: 0 0 28px;
+  color: #a6a6a6;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   FORM
+========================================= */
+
+.preferences-form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 620px;
+}
+
+.preference-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.preference-field label {
+  color: #dedede;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+/* =========================================
+   SELECT INPUTS
+========================================= */
+
+.preference-field select {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 42px 0 15px;
+
+  background-color: #191919;
+  color: #e5e5e5;
+
+  border: 1px solid #383838;
+  border-radius: 9px;
+
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+
+  cursor: pointer;
+  outline: none;
+
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.preference-field select:hover {
+  border-color: rgba(216, 180, 90, 0.55);
+  background-color: #1e1e1e;
+}
+
+.preference-field select:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.12);
+}
+
+.preference-field select option {
+  background: #191919;
+  color: #e5e5e5;
+  padding: 10px;
+}
+
+/* =========================================
+   SAVE BUTTON
+========================================= */
+
+.save-preferences-button {
+  width: fit-content;
+  min-width: 190px;
+  min-height: 46px;
+
+  padding: 0 24px;
+
+  background: linear-gradient(135deg, #d8b45a, #f0d58a);
+
+  color: #111111;
+
+  border: none;
+  border-radius: 9px;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+
+  cursor: pointer;
+
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.save-preferences-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(216, 180, 90, 0.2);
+}
+
+.save-preferences-button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.save-preferences-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   SUCCESS MESSAGE
+========================================= */
+
+.preferences-success {
+  width: fit-content;
+  margin: 0;
+  padding: 11px 15px;
+
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.22);
+  border-radius: 8px;
+
+  color: #65d995;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   ERROR MESSAGE
+========================================= */
+
+.preferences-error {
+  width: fit-content;
+  margin: 0 0 20px;
+  padding: 11px 15px;
+
+  background: rgba(220, 70, 70, 0.08);
+  border: 1px solid rgba(220, 70, 70, 0.25);
+  border-radius: 8px;
+
+  color: #f08080;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   LOADING STATE
+========================================= */
+
+.preferences-container > p:first-child:last-child {
+  color: #d8b45a;
+  font-size: 14px;
+  padding: 12px 0;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 768px) {
+  .preferences-container {
+    padding: 22px;
+    border-radius: 13px;
+  }
+
+  .preferences-container h2 {
+    font-size: 21px;
+  }
+
+  .preferences-form {
+    max-width: 100%;
+    gap: 21px;
+  }
+
+  .save-preferences-button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .preferences-container {
+    padding: 18px;
+  }
+
+  .preferences-container h2 {
+    font-size: 19px;
+  }
+
+  .preferences-container > p {
+    font-size: 13px;
+    margin-bottom: 22px;
+  }
+
+  .preference-field label {
+    font-size: 12px;
+  }
+
+  .preference-field select {
+    min-height: 45px;
+    font-size: 13px;
+  }
+
+  .save-preferences-button {
+    min-height: 45px;
+    font-size: 13px;
+  }
+}

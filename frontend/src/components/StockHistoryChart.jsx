@@ -9,6 +9,7 @@ import {
   Tooltip,
 } from "recharts";
 import API from "../services/api";
+import "./StockHistoryChart.css";
 
 function StockHistoryChart() {
   const [symbol, setSymbol] = useState("RELIANCE");

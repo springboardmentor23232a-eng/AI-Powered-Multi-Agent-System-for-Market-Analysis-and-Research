@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../services/api";
+import "./FinancialStatements.css";
 
 function FinancialStatements() {
   const [symbol, setSymbol] = useState("RELIANCE");

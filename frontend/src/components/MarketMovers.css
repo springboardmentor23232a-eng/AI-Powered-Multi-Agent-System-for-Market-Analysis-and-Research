@@ -1,168 +1,333 @@
-/* Market Gainers and Losers */
+/* =========================================================
+   MARKETMIND AI — MARKET MOVERS
+   Premium Black & Gold Fintech Theme
+   ========================================================= */
 
 .market-movers {
-  background: #ffffff;
-  padding: 28px;
-  margin-top: 25px;
-  border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+  --movers-bg: #101010;
+  --movers-card: #191919;
+  --movers-card-hover: #202020;
+  --movers-gold: #d8b45a;
+  --movers-gold-light: #f0d58a;
+  --movers-text: #e5e5e5;
+  --movers-muted: #a6a6a6;
+  --movers-border: rgba(216, 180, 90, 0.16);
+
+  width: 100%;
+  padding: 24px;
+  margin-bottom: 24px;
+  color: var(--movers-text);
+  background: var(--movers-bg);
+  border: 1px solid var(--movers-border);
+  border-radius: 15px;
+  box-sizing: border-box;
+  font-family: inherit;
 }
+
+.market-movers * {
+  box-sizing: border-box;
+}
+
+/* -------------------------
+   HEADER
+-------------------------- */
 
 .market-movers-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 15px;
-  margin-bottom: 25px;
+  gap: 16px;
+  margin-bottom: 23px;
+  padding-bottom: 19px;
+  border-bottom: 1px solid var(--movers-border);
 }
 
 .market-movers-header h2 {
-  margin: 0;
-  color: #1e293b;
-  font-size: 20px;
+  margin: 0 0 7px;
+  color: var(--movers-text);
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.3px;
 }
 
 .market-movers-header p {
-  color: #64748b;
-  font-size: 13px;
-  margin-top: 7px;
+  margin: 0;
+  color: var(--movers-muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .market-demo-badge {
-  background: #eff6ff;
-  color: #2563eb;
-  padding: 7px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 8px 13px;
+  color: var(--movers-gold-light);
+  background: rgba(216, 180, 90, 0.1);
+  border: 1px solid rgba(216, 180, 90, 0.28);
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
 }
+
+/* -------------------------
+   GAINERS AND LOSERS GRID
+-------------------------- */
 
 .market-movers-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 17px;
 }
 
+/* -------------------------
+   INDIVIDUAL MOVERS CARDS
+-------------------------- */
+
 .movers-card {
-  padding: 20px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  min-width: 0;
+  padding: 19px;
+  background: var(--movers-card);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 12px;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.movers-card:hover {
+  background: var(--movers-card-hover);
+  border-color: rgba(216, 180, 90, 0.25);
+  transform: translateY(-2px);
 }
 
 .movers-card h3 {
-  margin-top: 0;
-  margin-bottom: 20px;
-  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 17px;
+  padding-bottom: 13px;
+  font-size: 14px;
+  font-weight: 800;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .gainers-title {
-  color: #16a34a;
+  color: #4ade80;
 }
 
 .losers-title {
-  color: #dc2626;
+  color: #f87171;
 }
+
+/* -------------------------
+   INDIVIDUAL STOCK ROW
+-------------------------- */
 
 .mover-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  padding: 15px 0;
-  border-bottom: 1px solid #f1f5f9;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 7px;
+  transition: background 0.2s ease;
 }
 
 .mover-item:last-child {
   border-bottom: none;
 }
 
+.mover-item:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.mover-item > div {
+  flex: 1;
+  min-width: 0;
+}
+
 .mover-item h4 {
-  margin: 0;
-  color: #1e293b;
-  font-size: 14px;
+  margin: 0 0 5px;
+  color: var(--movers-text);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.3px;
 }
 
 .mover-item p {
-  margin: 5px 0 0;
-  color: #64748b;
+  margin: 0;
+  color: var(--movers-muted);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* -------------------------
+   PRICE MOVEMENT VALUES
+-------------------------- */
+
+.gain-value,
+.loss-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 78px;
+  padding: 7px 10px;
+  border-radius: 7px;
   font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .gain-value {
-  color: #16a34a;
-  background: #dcfce7;
-  padding: 7px 10px;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 13px;
+  color: #4ade80;
+  background: rgba(22, 163, 74, 0.12);
+  border: 1px solid rgba(22, 163, 74, 0.2);
 }
 
 .loss-value {
-  color: #dc2626;
-  background: #fee2e2;
-  padding: 7px 10px;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 13px;
+  color: #f87171;
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.2);
 }
 
-@media (max-width: 768px) {
+/* -------------------------
+   LOADING STATE
+-------------------------- */
+
+.market-movers > p:not(.stock-search-error) {
+  padding: 25px 15px;
+  margin: 0;
+  color: var(--movers-muted);
+  background: var(--movers-card);
+  border-radius: 9px;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* -------------------------
+   ERROR STATE
+-------------------------- */
+
+.market-movers .stock-search-error {
+  padding: 13px 15px;
+  margin: 0;
+  color: #fca5a5;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* -------------------------
+   EMPTY STATES
+-------------------------- */
+
+.movers-card > p {
+  padding: 16px 10px;
+  margin: 0;
+  color: var(--movers-muted);
+  background: #141414;
+  border-radius: 7px;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* -------------------------
+   TABLET RESPONSIVENESS
+-------------------------- */
+
+@media (max-width: 900px) {
   .market-movers-grid {
     grid-template-columns: 1fr;
   }
 
-  .market-movers {
-    padding: 18px;
+  .movers-card {
+    padding: 17px;
   }
 }
 
-/* =================================
-   MARKET MOVERS - DARK MODE
-================================= */
+/* -------------------------
+   MOBILE RESPONSIVENESS
+-------------------------- */
 
-.dark-mode .market-movers {
-  background: #1e293b;
-  border-color: #334155;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+@media (max-width: 600px) {
+  .market-movers {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .market-movers-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .market-movers-header h2 {
+    font-size: 17px;
+  }
+
+  .market-movers-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .movers-card {
+    padding: 14px;
+  }
+
+  .mover-item {
+    padding: 13px 8px;
+  }
+
+  .mover-item h4 {
+    font-size: 12px;
+  }
+
+  .gain-value,
+  .loss-value {
+    min-width: 72px;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
 }
 
-.dark-mode .market-movers-header h2 {
-  color: #f1f5f9;
+@media (max-width: 360px) {
+  .market-movers {
+    padding: 12px;
+  }
+
+  .movers-card {
+    padding: 11px;
+  }
+
+  .mover-item {
+    gap: 7px;
+  }
+
+  .mover-item p {
+    font-size: 9px;
+  }
 }
 
-.dark-mode .market-movers-header p {
-  color: #94a3b8;
-}
+/* -------------------------
+   REDUCED MOTION
+-------------------------- */
 
-.dark-mode .market-demo-badge {
-  background: #1e3a8a;
-  color: #bfdbfe;
-}
-
-.dark-mode .movers-card {
-  background: #0f172a;
-  border-color: #334155;
-}
-
-.dark-mode .mover-item {
-  border-bottom-color: #334155;
-}
-
-.dark-mode .mover-item h4 {
-  color: #e2e8f0;
-}
-
-.dark-mode .mover-item p {
-  color: #94a3b8;
-}
-
-.dark-mode .gain-value {
-  background: #14532d;
-  color: #86efac;
-}
-
-.dark-mode .loss-value {
-  background: #7f1d1d;
-  color: #fecaca;
+@media (prefers-reduced-motion: reduce) {
+  .market-movers *,
+  .market-movers *::before,
+  .market-movers *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

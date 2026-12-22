@@ -11,6 +11,7 @@ import {
 } from "recharts";
 
 import API from "../services/api";
+import "./MarketChart.css";
 
 function MarketChart() {
   const [marketData, setMarketData] = useState([]);

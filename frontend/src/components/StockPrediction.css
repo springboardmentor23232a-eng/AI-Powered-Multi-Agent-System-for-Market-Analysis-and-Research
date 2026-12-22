@@ -1,310 +1,332 @@
-/* =====================================================
+/* =========================================================
    MARKETMIND AI — STOCK PREDICTION
-   Premium Dark Fintech UI
-===================================================== */
-
-/* ==========================================
-   GLOBAL COMPONENT STYLES
-========================================== */
+   Premium Black & Gold Fintech Theme
+   ========================================================= */
 
 .prediction-container {
-  display: block;
+  --prediction-bg: #101010;
+  --prediction-card: #191919;
+  --prediction-card-hover: #202020;
+  --prediction-gold: #d8b45a;
+  --prediction-gold-light: #f0d58a;
+  --prediction-text: #e5e5e5;
+  --prediction-muted: #a6a6a6;
+  --prediction-subtle: #777777;
+  --prediction-border: rgba(216, 180, 90, 0.16);
+
   width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  color: #e2e8f0;
+  padding: 26px;
+  margin-bottom: 24px;
+  color: var(--prediction-text);
+  background: var(--prediction-bg);
+  border: 1px solid var(--prediction-border);
+  border-radius: 16px;
   box-sizing: border-box;
   font-family: inherit;
-  flex: 1 1 0%;
 }
 
-.prediction-container *,
-.prediction-container *::before,
-.prediction-container *::after {
+.prediction-container * {
   box-sizing: border-box;
-}
-
-.prediction-results {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
 }
 
 .prediction-container h2,
 .prediction-container h3,
-.prediction-container p {
-  overflow-wrap: anywhere;
+.prediction-container h4 {
+  color: var(--prediction-text);
 }
 
-/* ==========================================
+.prediction-container p {
+  color: var(--prediction-muted);
+  line-height: 1.65;
+}
+
+.prediction-container span {
+  line-height: 1.5;
+}
+
+/* =========================================================
    HEADER
-========================================== */
+   ========================================================= */
 
 .prediction-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 20px;
-  width: 100%;
-  min-width: 0;
-  margin-bottom: 25px;
+  padding-bottom: 23px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--prediction-border);
 }
 
 .prediction-label {
   display: inline-block;
-  color: #38bdf8;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.3px;
-  margin-bottom: 9px;
+  margin-bottom: 10px;
+  color: var(--prediction-gold);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
 }
 
 .prediction-header h2 {
-  margin: 0 0 8px;
-  color: #f8fafc;
-  font-size: 25px;
-  font-weight: 750;
+  margin: 0 0 9px;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
 }
 
 .prediction-header p {
   margin: 0;
-  color: #94a3b8;
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 12px;
 }
 
 .prediction-status {
   flex-shrink: 0;
-  padding: 8px 14px;
-  border: 1px solid rgba(250, 204, 21, 0.25);
-  border-radius: 20px;
-  background: rgba(250, 204, 21, 0.09);
-  color: #facc15;
-  font-size: 11px;
-  font-weight: 700;
+  padding: 8px 13px;
+  color: var(--prediction-gold-light);
+  background: rgba(216, 180, 90, 0.1);
+  border: 1px solid rgba(216, 180, 90, 0.28);
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 750;
 }
 
-/* ==========================================
+/* =========================================================
    STOCK SELECTION FORM
-========================================== */
+   ========================================================= */
 
 .prediction-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end;
-  gap: 16px;
-  width: 100%;
-  min-width: 0;
+  gap: 15px;
   padding: 20px;
-  margin-bottom: 22px;
-  background: #111c2e;
-  border: 1px solid #26364d;
-  border-radius: 13px;
+  margin-bottom: 23px;
+  background: var(--prediction-card);
+  border: 1px solid var(--prediction-border);
+  border-radius: 12px;
 }
 
 .prediction-input-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
+  gap: 8px;
 }
 
 .prediction-input-group label {
-  color: #cbd5e1;
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--prediction-muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .prediction-input-group input,
 .prediction-input-group select {
   width: 100%;
   min-width: 0;
-  min-height: 43px;
-  padding: 11px 13px;
-  border: 1px solid #34445d;
+  height: 43px;
+  padding: 0 13px;
+  color: var(--prediction-text);
+  background: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   outline: none;
-  background: #0b1220;
-  color: #e2e8f0;
-  font-size: 13px;
+  font-family: inherit;
+  font-size: 12px;
   transition:
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
 
-.prediction-input-group select option {
-  background: #111c2e;
-  color: #e2e8f0;
+.prediction-input-group input::placeholder {
+  color: #686868;
 }
 
-.prediction-input-group input::placeholder {
-  color: #64748b;
+.prediction-input-group select option {
+  color: #eeeeee;
+  background: #191919;
 }
 
 .prediction-input-group input:focus,
 .prediction-input-group select:focus {
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+  border-color: var(--prediction-gold);
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.1);
 }
 
 .prediction-button {
-  min-height: 43px;
-  padding: 12px 20px;
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  height: 43px;
+  padding: 0 20px;
+  color: #17130a;
+  background: linear-gradient(135deg, #d8b45a, #f0d58a);
+  border: none;
   border-radius: 8px;
-  background: linear-gradient(135deg, #0284c7, #2563eb);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
   transition:
     transform 0.2s ease,
-    box-shadow 0.2s ease,
-    opacity 0.2s ease;
+    box-shadow 0.2s ease;
 }
 
-.prediction-button:hover {
+.prediction-button:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 7px 20px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 5px 18px rgba(216, 180, 90, 0.19);
 }
 
 .prediction-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
 }
 
-/* ==========================================
-   LOADING AND ERROR
-========================================== */
-
-.prediction-loading,
-.prediction-error {
-  width: 100%;
-  padding: 16px;
-  margin: 16px 0;
-  border-radius: 9px;
-  font-size: 13px;
-  line-height: 1.6;
-}
+/* =========================================================
+   LOADING AND ERROR STATES
+   ========================================================= */
 
 .prediction-loading {
-  background: rgba(37, 99, 235, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.25);
-  color: #bfdbfe;
+  padding: 22px;
+  margin-bottom: 20px;
+  background: rgba(216, 180, 90, 0.06);
+  border: 1px solid rgba(216, 180, 90, 0.2);
+  border-radius: 10px;
+  text-align: center;
 }
 
 .prediction-loading p {
   margin: 5px 0;
+  font-size: 12px;
+}
+
+.prediction-loading p:first-child {
+  color: var(--prediction-gold-light);
+  font-weight: 700;
 }
 
 .prediction-error {
-  background: rgba(220, 38, 38, 0.12);
-  border: 1px solid rgba(248, 113, 113, 0.25);
-  color: #fecaca;
+  padding: 14px 17px;
+  margin-bottom: 20px;
+  color: #fca5a5;
+  background: rgba(220, 38, 38, 0.1);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
-/* ==========================================
+/* =========================================================
+   RESULTS CONTAINER
+   ========================================================= */
+
+.prediction-results {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* =========================================================
    COMPANY INFORMATION
-========================================== */
+   ========================================================= */
 
 .prediction-company {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 15px;
-  width: 100%;
-  min-width: 0;
-  margin: 25px 0 18px;
+  padding: 20px;
+  background: linear-gradient(
+    110deg,
+    rgba(216, 180, 90, 0.1),
+    rgba(216, 180, 90, 0.025)
+  );
+  border: 1px solid rgba(216, 180, 90, 0.22);
+  border-radius: 12px;
 }
 
 .prediction-company h3 {
   margin: 0 0 6px;
-  color: #f8fafc;
-  font-size: 20px;
-  font-weight: 700;
+  color: var(--prediction-gold-light);
+  font-size: 19px;
+  font-weight: 800;
 }
 
 .prediction-company p {
   margin: 0;
-  color: #94a3b8;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .prediction-direction {
   flex-shrink: 0;
-  padding: 8px 15px;
+  padding: 8px 13px;
+  color: var(--prediction-gold-light);
+  background: rgba(216, 180, 90, 0.1);
+  border: 1px solid rgba(216, 180, 90, 0.28);
   border-radius: 20px;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 800;
   text-transform: capitalize;
 }
 
 .prediction-direction.bullish {
-  background: rgba(34, 197, 94, 0.12);
-  border: 1px solid rgba(34, 197, 94, 0.25);
   color: #4ade80;
+  background: rgba(22, 163, 74, 0.12);
+  border-color: rgba(22, 163, 74, 0.25);
 }
 
 .prediction-direction.bearish {
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.25);
   color: #f87171;
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.25);
 }
 
 .prediction-direction.neutral {
-  background: rgba(148, 163, 184, 0.12);
-  border: 1px solid rgba(148, 163, 184, 0.2);
   color: #cbd5e1;
+  background: rgba(100, 116, 139, 0.14);
+  border-color: rgba(100, 116, 139, 0.25);
 }
 
-/* ==========================================
-   MAIN METRICS
-========================================== */
+/* =========================================================
+   MAIN PREDICTION METRICS
+   ========================================================= */
 
 .prediction-metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 15px;
-  width: 100%;
-  min-width: 0;
-  margin-bottom: 22px;
+  gap: 13px;
 }
 
 .prediction-metric-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   min-width: 0;
-  padding: 19px;
-  background: #111c2e;
-  border: 1px solid #26364d;
+  min-height: 120px;
+  padding: 17px;
+  background: var(--prediction-card);
+  border: 1px solid var(--prediction-border);
   border-radius: 11px;
   transition:
     transform 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    border-color 0.2s ease;
 }
 
 .prediction-metric-card:hover {
   transform: translateY(-3px);
-  border-color: #3b526e;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+  border-color: rgba(216, 180, 90, 0.38);
 }
 
-.prediction-metric-card span {
-  display: block;
-  margin-bottom: 10px;
-  color: #94a3b8;
+.prediction-metric-card > span {
+  color: var(--prediction-muted);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 650;
 }
 
 .prediction-metric-card h3 {
-  margin: 0;
-  color: #f8fafc;
-  font-size: 20px;
-  font-weight: 700;
+  margin: 15px 0 0;
+  color: var(--prediction-gold-light);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
@@ -316,563 +338,382 @@
   color: #f87171 !important;
 }
 
-/* ==========================================
-   ESTIMATED PRICE RANGE
-========================================== */
+/* =========================================================
+   CHART SECTIONS
+   ========================================================= */
 
-.prediction-range-card {
-  width: 100%;
-  min-width: 0;
-  padding: 21px;
-  margin-bottom: 22px;
-  background: #111c2e;
-  border: 1px solid #26364d;
-  border-radius: 12px;
-}
-
-.prediction-range-card > h3 {
-  margin: 0 0 19px;
-  color: #f8fafc;
-  font-size: 16px;
-}
-
-.prediction-range-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.prediction-range-grid span {
-  display: block;
-  margin-bottom: 9px;
-  color: #94a3b8;
-  font-size: 12px;
-}
-
-.prediction-range-grid h3 {
-  margin: 0;
-  color: #e2e8f0;
-  font-size: 21px;
-}
-
-.prediction-range-card > p {
-  margin: 18px 0 0;
-  color: #94a3b8;
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-/* ==========================================
-   GENERAL SECTIONS
-========================================== */
-
+.prediction-chart-section,
 .prediction-section {
-  display: block;
-  width: 100%;
   min-width: 0;
-  padding: 21px;
-  margin-bottom: 21px;
-  background: #111c2e;
-  border: 1px solid #26364d;
-  border-radius: 12px;
+  padding: 22px;
+  background: var(--prediction-card);
+  border: 1px solid var(--prediction-border);
+  border-radius: 13px;
 }
 
-.prediction-section > h3 {
-  margin: 0 0 15px;
-  color: #f8fafc;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.prediction-section-description {
-  margin: -5px 0 17px;
-  color: #94a3b8;
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-/* ==========================================
-   MODEL INFORMATION
-========================================== */
-
-.prediction-information-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  min-width: 0;
-}
-
-.prediction-information-grid > div {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.prediction-information-grid span {
-  color: #94a3b8;
-  font-size: 11px;
-}
-
-.prediction-information-grid strong {
-  color: #e2e8f0;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-/* ==========================================
-   RELIABILITY NOTICE
-========================================== */
-
-.prediction-reliability {
-  width: 100%;
-  padding: 19px;
-  margin-bottom: 21px;
-  border-radius: 10px;
-}
-
-.prediction-reliability h3 {
-  margin: 0 0 9px;
-  font-size: 16px;
-}
-
-.prediction-reliability p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.8;
-}
-
-.reliability-warning {
-  background: rgba(234, 88, 12, 0.12);
-  border: 1px solid rgba(249, 115, 22, 0.3);
-  color: #fed7aa;
-}
-
-.reliability-positive {
-  background: rgba(22, 163, 74, 0.12);
-  border: 1px solid rgba(34, 197, 94, 0.3);
-  color: #bbf7d0;
-}
-
-/* ==========================================
-   BASELINE COMPARISON TABLE
-========================================== */
-
-.prediction-table-wrapper {
-  width: 100%;
-  min-width: 0;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  border: 1px solid #26364d;
-  border-radius: 9px;
-}
-
-.prediction-table {
-  width: 100%;
-  min-width: 550px;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.prediction-table th,
-.prediction-table td {
-  padding: 13px 14px;
-  text-align: left;
-  border-bottom: 1px solid #26364d;
-  white-space: nowrap;
-}
-
-.prediction-table th {
-  background: #0b1220;
-  color: #94a3b8;
-  font-weight: 700;
-}
-
-.prediction-table td {
-  color: #cbd5e1;
-}
-
-.prediction-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.prediction-table tbody tr:hover {
-  background: rgba(148, 163, 184, 0.04);
-}
-
-/* ==========================================
-   DISCLAIMER
-========================================== */
-
-.prediction-disclaimer {
-  width: 100%;
-  padding: 20px;
-  background: rgba(234, 88, 12, 0.1);
-  border: 1px solid rgba(249, 115, 22, 0.3);
-  border-radius: 11px;
-  color: #fed7aa;
-}
-
-.prediction-disclaimer h3 {
-  margin: 0 0 10px;
-  font-size: 16px;
-}
-
-.prediction-disclaimer p {
-  margin: 8px 0;
-  font-size: 12px;
-  line-height: 1.8;
-}
-
-/* ==========================================
-   PRICE TREND CHART SECTION
-========================================== */
-
-.prediction-chart-section {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  flex: 1 1 auto;
-  margin: 25px 0 22px;
-  padding: 21px;
-  background: #111c2e;
-  border: 1px solid #26364d;
-  border-radius: 12px;
-}
-
-.price-trend-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 15px;
-  min-width: 0;
-  margin-bottom: 15px;
-}
-
-.price-trend-header h3 {
-  margin: 0 0 9px;
-  color: #f8fafc;
-  font-size: 18px;
-}
-
-.price-trend-badge {
-  flex-shrink: 0;
-  padding: 7px 12px;
-  border: 1px solid rgba(167, 139, 250, 0.3);
-  border-radius: 20px;
-  background: rgba(167, 139, 250, 0.1);
-  color: #c4b5fd;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-/* ==========================================
-   PRICE CHART CONTAINER
-========================================== */
-
-.prediction-chart {
-  display: block;
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  height: 390px;
-  min-width: 0;
-  min-height: 390px;
-  margin-top: 15px;
-  overflow: visible;
-}
-
-.prediction-chart-inner {
-  display: block;
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: inherit;
-}
-
-/* Recharts responsive container */
-
-.prediction-chart .recharts-responsive-container,
-.volatility-chart-container .recharts-responsive-container {
-  display: block !important;
-  position: relative !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  height: 100% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-}
-
-/* Recharts wrapper */
-
-.prediction-chart .recharts-wrapper,
-.volatility-chart-container .recharts-wrapper {
-  display: block !important;
-  position: relative;
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-}
-
-/* Actual chart SVG — do not target legend SVG icons */
-
-.prediction-chart .recharts-wrapper > svg.recharts-surface,
-.volatility-chart-container .recharts-wrapper > svg.recharts-surface {
-  display: block !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  height: 100% !important;
-  min-width: 0 !important;
-}
-
-/* Chart labels and grid */
-
-.prediction-chart .recharts-cartesian-axis-tick-value {
-  fill: #91a0b7;
-}
-
-.prediction-chart .recharts-legend-item-text {
-  color: #cbd5e1 !important;
-}
-
-.prediction-chart .recharts-cartesian-grid-horizontal line {
-  stroke: #263449;
-}
-
-.prediction-chart .recharts-cartesian-axis-line {
-  stroke: #34445d;
-}
-
-/* ==========================================
-   PRICE CHART TOOLTIP
-========================================== */
-
-.prediction-chart-tooltip {
-  min-width: 190px;
-  max-width: 260px;
-  padding: 13px 15px;
-  background: #0b1220;
-  border: 1px solid #34445d;
-  border-radius: 9px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-}
-
-.prediction-chart-tooltip strong {
-  display: block;
-  margin-bottom: 9px;
-  color: #f8fafc;
-  font-size: 13px;
-}
-
-.prediction-chart-tooltip p {
-  margin: 7px 0;
-  color: #cbd5e1;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.price-tooltip-history {
-  color: #22d3ee !important;
-}
-
-.price-tooltip-present {
-  color: #facc15 !important;
-}
-
-.price-tooltip-forecast {
-  color: #c4b5fd !important;
-}
-
-/* ==========================================
-   PRICE CHART LEGEND EXPLANATION
-========================================== */
-
-.price-trend-legend {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  width: 100%;
-  min-width: 0;
-  margin-top: 17px;
-}
-
-.price-trend-legend > div {
-  min-width: 0;
-  padding: 15px;
-  background: #0b1220;
-  border: 1px solid #26364d;
-  border-radius: 9px;
-}
-
-.price-trend-legend strong {
-  display: block;
-  margin: 8px 0 5px;
-  color: #e2e8f0;
-  font-size: 12px;
-}
-
-.price-trend-legend p {
-  margin: 0;
-  color: #94a3b8;
-  font-size: 11px;
-  line-height: 1.7;
-}
-
-.price-legend-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  margin-right: 7px;
-  border-radius: 50%;
-}
-
-.history-dot {
-  background: #22d3ee;
-}
-
-.present-dot {
-  background: #facc15;
-}
-
-.forecast-dot {
-  background: #a78bfa;
-}
-
-/* ==========================================
-   PRICE CHART NOTE
-========================================== */
-
-.prediction-chart-note {
-  margin-top: 16px;
-  padding: 13px 15px;
-  border-left: 3px solid #a78bfa;
-  border-radius: 0 8px 8px 0;
-  background: rgba(139, 92, 246, 0.09);
-  color: #cbd5e1;
-  font-size: 11px;
-  line-height: 1.8;
-}
-
-/* ==========================================
-   PRICE CHART EMPTY STATE
-========================================== */
-
-.prediction-chart-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  min-height: 260px;
-  padding: 25px;
-  background: #0b1220;
-  border: 1px dashed #34445d;
-  border-radius: 9px;
-  color: #94a3b8;
-  text-align: center;
-}
-
-.prediction-chart-empty p {
-  margin: 8px 0;
-  font-size: 13px;
-}
-
-/* ==========================================
-   HISTORICAL VOLATILITY
-========================================== */
-
-.volatility-section {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-}
-
+.price-trend-header,
 .volatility-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 16px;
+  gap: 15px;
   margin-bottom: 18px;
 }
 
-.volatility-header h3 {
-  margin: 0 0 9px;
-  color: #f8fafc;
-  font-size: 17px;
+.price-trend-header h3,
+.volatility-header h3,
+.prediction-section > h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 750;
 }
 
+.prediction-section-description {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.price-trend-badge,
 .volatility-record-count {
   flex-shrink: 0;
-  padding: 7px 12px;
-  border: 1px solid rgba(34, 211, 238, 0.25);
+  padding: 7px 10px;
+  color: var(--prediction-gold-light);
+  background: rgba(216, 180, 90, 0.09);
+  border: 1px solid rgba(216, 180, 90, 0.22);
   border-radius: 20px;
-  background: rgba(34, 211, 238, 0.08);
-  color: #67e8f9;
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 750;
 }
 
-/* ==========================================
-   VOLATILITY CHART CONTAINER
-========================================== */
+/* =========================================================
+   PRICE CHART
+   ========================================================= */
 
-.volatility-chart-container {
-  display: block;
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  height: 350px;
-  min-width: 0;
-  min-height: 350px;
-  margin-top: 15px;
-  overflow: visible;
-}
-
-/* ==========================================
-   VOLATILITY EXPLANATION
-========================================== */
-
-.volatility-explanation {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 15px;
+.prediction-chart {
   width: 100%;
   min-width: 0;
-  margin-top: 20px;
-}
-
-.volatility-explanation > div {
-  min-width: 0;
-  padding: 16px;
-  background: #0b1220;
-  border: 1px solid #26364d;
+  margin-top: 12px;
+  padding: 10px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.055);
   border-radius: 10px;
 }
 
-.volatility-explanation strong {
-  display: block;
-  margin-bottom: 7px;
-  color: #e2e8f0;
+.prediction-chart-inner {
+  max-width: 100%;
+}
+
+.prediction-chart-inner .recharts-cartesian-grid line {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.prediction-chart-inner .recharts-text {
+  fill: #a6a6a6;
+  font-size: 11px;
+}
+
+.prediction-chart-inner .recharts-legend-item-text {
+  color: #cbd5e1 !important;
+  font-size: 11px;
+}
+
+.prediction-chart-inner .recharts-tooltip-wrapper {
+  outline: none;
+}
+
+.prediction-chart-empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 180px;
+  padding: 20px;
+  background: #141414;
+  border: 1px dashed rgba(216, 180, 90, 0.2);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.prediction-chart-empty p {
+  margin: 0;
   font-size: 12px;
 }
 
-.volatility-explanation p {
-  margin: 0;
-  color: #94a3b8;
-  font-size: 11px;
-  line-height: 1.7;
+/* =========================================================
+   CUSTOM PRICE TOOLTIP
+   ========================================================= */
+
+.prediction-chart-tooltip {
+  min-width: 190px;
+  max-width: 270px;
+  padding: 13px 15px;
+  color: #eeeeee;
+  background: #202020;
+  border: 1px solid rgba(216, 180, 90, 0.35);
+  border-radius: 9px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
 }
 
+.prediction-chart-tooltip > strong {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--prediction-gold-light);
+  font-size: 12px;
+}
+
+.prediction-chart-tooltip p {
+  margin: 6px 0;
+  color: #cccccc;
+  font-size: 11px;
+}
+
+.prediction-chart-tooltip .price-tooltip-history {
+  color: #38bdf8;
+}
+
+.prediction-chart-tooltip .price-tooltip-present {
+  color: #fbbf24;
+}
+
+.prediction-chart-tooltip .price-tooltip-forecast {
+  color: #c4b5fd;
+}
+
+/* =========================================================
+   PRICE CHART LEGEND
+   ========================================================= */
+
+.price-trend-legend {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.price-trend-legend > div {
+  min-width: 0;
+  padding: 14px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 9px;
+}
+
+.price-legend-dot,
 .volatility-dot {
   display: inline-block;
   width: 9px;
   height: 9px;
   margin-right: 8px;
   border-radius: 50%;
+  vertical-align: middle;
+}
+
+.history-dot {
+  background: #38bdf8;
+}
+
+.present-dot {
+  background: #fbbf24;
+}
+
+.forecast-dot {
+  background: #a78bfa;
+}
+
+.price-trend-legend strong {
+  color: #dedede;
+  font-size: 10px;
+}
+
+.price-trend-legend p {
+  margin: 9px 0 0;
+  color: var(--prediction-subtle);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+/* =========================================================
+   FORECAST RANGE CARDS
+   ========================================================= */
+
+.prediction-range-card {
+  padding: 20px;
+  margin-top: 18px;
+  background: #151515;
+  border: 1px solid rgba(216, 180, 90, 0.17);
+  border-radius: 11px;
+}
+
+.prediction-range-card > h3 {
+  margin: 0 0 17px;
+  color: var(--prediction-gold-light);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.prediction-range-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.prediction-range-grid > div {
+  min-width: 0;
+  padding: 15px;
+  background: #1d1d1d;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 8px;
+}
+
+.prediction-range-grid span {
+  color: var(--prediction-muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.prediction-range-grid h3 {
+  margin: 10px 0 5px;
+  color: var(--prediction-gold-light);
+  font-size: 20px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.prediction-range-grid p {
+  margin: 0;
+  font-size: 10px;
+}
+
+.prediction-range-card > p {
+  margin: 15px 0 0;
+  color: var(--prediction-subtle);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.prediction-chart-note {
+  margin: 15px 0 0;
+  padding: 13px;
+  color: #b5b5b5 !important;
+  background: rgba(216, 180, 90, 0.045);
+  border-left: 2px solid var(--prediction-gold);
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* =========================================================
+   MODEL INFORMATION
+   ========================================================= */
+
+.prediction-section > h3 {
+  margin-bottom: 17px;
+}
+
+.prediction-information-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.prediction-information-grid > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 8px;
+}
+
+.prediction-information-grid span {
+  color: var(--prediction-subtle);
+  font-size: 10px;
+}
+
+.prediction-information-grid strong {
+  color: var(--prediction-text);
+  font-size: 12px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================================
+   VOLATILITY CHART
+   ========================================================= */
+
+.volatility-section {
+  overflow: hidden;
+}
+
+.volatility-header {
+  margin-bottom: 17px;
+}
+
+.volatility-chart-container {
+  max-width: 100%;
+  padding: 10px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 10px;
+}
+
+.volatility-chart-container .recharts-cartesian-grid line {
+  stroke: rgba(255, 255, 255, 0.08);
+}
+
+.volatility-chart-container .recharts-text {
+  fill: #a6a6a6;
+  font-size: 11px;
+}
+
+.volatility-chart-container .recharts-legend-item-text {
+  color: #cbd5e1 !important;
+  font-size: 11px;
+}
+
+.volatility-chart-container .recharts-tooltip-wrapper {
+  outline: none;
+}
+
+.volatility-empty {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 170px;
+  padding: 20px;
+  background: #141414;
+  border: 1px dashed rgba(216, 180, 90, 0.2);
+  border-radius: 9px;
+  text-align: center;
+}
+
+.volatility-empty p {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* =========================================================
+   VOLATILITY EXPLANATION
+   ========================================================= */
+
+.volatility-explanation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.volatility-explanation > div {
+  min-width: 0;
+  padding: 14px;
+  background: #141414;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  border-radius: 9px;
 }
 
 .volatility-dot-short {
@@ -883,42 +724,151 @@
   background: #a78bfa;
 }
 
-/* ==========================================
-   VOLATILITY NOTE
-========================================== */
+.volatility-explanation strong {
+  color: #dedede;
+  font-size: 11px;
+}
+
+.volatility-explanation p {
+  margin: 9px 0 0;
+  font-size: 10px;
+  line-height: 1.6;
+}
 
 .volatility-note {
-  margin-top: 17px;
-  padding: 13px 15px;
-  border-left: 3px solid #64748b;
-  border-radius: 0 8px 8px 0;
-  background: rgba(148, 163, 184, 0.06);
-  color: #94a3b8;
+  margin: 14px 0 0;
+  padding: 12px;
+  color: var(--prediction-subtle) !important;
+  background: rgba(216, 180, 90, 0.045);
+  border-radius: 7px;
+  font-size: 10px;
+}
+
+/* =========================================================
+   RELIABILITY NOTICE
+   ========================================================= */
+
+.prediction-reliability {
+  padding: 19px;
+  border-radius: 10px;
+}
+
+.prediction-reliability h3 {
+  margin: 0 0 9px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.prediction-reliability p {
+  margin: 0;
   font-size: 11px;
   line-height: 1.7;
 }
 
-/* ==========================================
-   VOLATILITY EMPTY STATE
-========================================== */
-
-.volatility-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 260px;
-  padding: 35px 20px;
-  border: 1px dashed #34445d;
-  border-radius: 10px;
-  color: #94a3b8;
-  text-align: center;
-  font-size: 12px;
+.reliability-positive {
+  background: rgba(22, 163, 74, 0.08);
+  border: 1px solid rgba(22, 163, 74, 0.25);
+  border-left: 3px solid #16a34a;
 }
 
-/* ==========================================
-   TABLET
-========================================== */
+.reliability-positive h3 {
+  color: #4ade80;
+}
+
+.reliability-warning {
+  background: rgba(217, 119, 6, 0.08);
+  border: 1px solid rgba(217, 119, 6, 0.25);
+  border-left: 3px solid #d97706;
+}
+
+.reliability-warning h3 {
+  color: #fbbf24;
+}
+
+/* =========================================================
+   BACKTESTING AND BASELINE TABLES
+   ========================================================= */
+
+.prediction-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid rgba(216, 180, 90, 0.14);
+  border-radius: 9px;
+  scrollbar-width: thin;
+  scrollbar-color: #806a37 #171717;
+}
+
+.prediction-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  background: #141414;
+  text-align: left;
+}
+
+.prediction-table th {
+  padding: 14px 15px;
+  color: var(--prediction-gold-light);
+  background: #202020;
+  border-bottom: 1px solid rgba(216, 180, 90, 0.2);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.prediction-table td {
+  padding: 13px 15px;
+  color: #c9c9c9;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.prediction-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.prediction-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.prediction-table tbody tr:hover {
+  background: rgba(216, 180, 90, 0.045);
+}
+
+.prediction-table td strong {
+  color: var(--prediction-gold-light);
+}
+
+/* =========================================================
+   UNCERTAINTY AND DISCLAIMER
+   ========================================================= */
+
+.prediction-disclaimer {
+  padding: 19px;
+  background: rgba(216, 180, 90, 0.055);
+  border: 1px solid rgba(216, 180, 90, 0.2);
+  border-left: 3px solid var(--prediction-gold);
+  border-radius: 10px;
+}
+
+.prediction-disclaimer h3 {
+  margin: 0 0 10px;
+  color: var(--prediction-gold-light);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.prediction-disclaimer p {
+  margin: 8px 0 0;
+  color: #b7b7b7;
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+/* =========================================================
+   TABLET RESPONSIVENESS
+   ========================================================= */
 
 @media (max-width: 1000px) {
   .prediction-metrics-grid {
@@ -929,16 +879,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .price-trend-legend {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* ==========================================
-   SMALL TABLET
-========================================== */
-
-@media (max-width: 768px) {
   .prediction-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -946,48 +886,34 @@
   .prediction-button {
     grid-column: 1 / -1;
   }
-
-  .price-trend-header,
-  .volatility-header {
-    flex-direction: column;
-  }
-
-  .price-trend-legend {
-    grid-template-columns: 1fr;
-  }
-
-  .volatility-explanation {
-    grid-template-columns: 1fr;
-  }
-
-  .prediction-chart {
-    height: 340px;
-    min-height: 340px;
-  }
-
-  .prediction-chart-inner {
-    min-height: 340px;
-  }
-
-  .volatility-chart-container {
-    height: 310px;
-    min-height: 310px;
-  }
 }
 
-/* ==========================================
-   MOBILE
-========================================== */
+/* =========================================================
+   MOBILE RESPONSIVENESS
+   ========================================================= */
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
+  .prediction-container {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
   .prediction-header {
     flex-direction: column;
-    gap: 12px;
+    gap: 13px;
+  }
+
+  .prediction-header h2 {
+    font-size: 20px;
+  }
+
+  .prediction-status {
+    align-self: flex-start;
   }
 
   .prediction-form {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
+    grid-template-columns: 1fr;
+    padding: 15px;
   }
 
   .prediction-button {
@@ -996,94 +922,123 @@
   }
 
   .prediction-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 9px;
   }
 
   .prediction-metric-card {
-    padding: 14px;
+    min-height: 105px;
+    padding: 13px;
   }
 
   .prediction-metric-card h3 {
-    font-size: 17px;
+    font-size: 18px;
+  }
+
+  .prediction-chart-section,
+  .prediction-section {
+    padding: 15px;
+  }
+
+  .price-trend-header,
+  .volatility-header {
+    flex-direction: column;
+  }
+
+  .price-trend-badge,
+  .volatility-record-count {
+    align-self: flex-start;
+  }
+
+  .price-trend-legend {
+    grid-template-columns: 1fr;
   }
 
   .prediction-information-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
   }
 
   .prediction-range-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 17px;
+    grid-template-columns: 1fr;
+  }
+
+  .volatility-explanation {
+    grid-template-columns: 1fr;
   }
 
   .prediction-company {
     align-items: flex-start;
   }
-
-  .prediction-chart-section,
-  .prediction-section,
-  .prediction-range-card {
-    padding: 16px;
-  }
-
-  .prediction-chart {
-    height: 320px;
-    min-height: 320px;
-  }
-
-  .prediction-chart-inner {
-    min-height: 320px;
-  }
-
-  .volatility-chart-container {
-    height: 290px;
-    min-height: 290px;
-  }
 }
 
-/* ==========================================
-   SMALL MOBILE
-========================================== */
+/* =========================================================
+   SMALL MOBILE DEVICES
+   ========================================================= */
 
 @media (max-width: 420px) {
+  .prediction-container {
+    padding: 12px;
+  }
+
   .prediction-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .prediction-metric-card {
+    padding: 11px;
+  }
+
+  .prediction-metric-card > span {
+    font-size: 10px;
   }
 
   .prediction-metric-card h3 {
-    font-size: 15px;
-  }
-
-  .prediction-header h2 {
-    font-size: 21px;
-  }
-
-  .prediction-company h3 {
-    font-size: 17px;
-  }
-
-  .prediction-chart {
-    height: 290px;
-    min-height: 290px;
-  }
-
-  .prediction-chart-inner {
-    min-height: 290px;
-  }
-
-  .volatility-chart-container {
-    height: 270px;
-    min-height: 270px;
+    font-size: 16px;
   }
 
   .prediction-information-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr;
   }
 
-  .price-trend-badge,
-  .volatility-record-count {
-    font-size: 10px;
+  .prediction-company h3 {
+    font-size: 16px;
+  }
+
+  .prediction-company {
+    flex-direction: column;
+  }
+
+  .prediction-chart {
+    padding: 4px;
+  }
+
+  .prediction-chart-tooltip {
+    min-width: 150px;
+    max-width: 210px;
+  }
+
+  .prediction-table {
+    min-width: 560px;
+  }
+}
+
+/* =========================================================
+   ACCESSIBILITY
+   ========================================================= */
+
+.prediction-container button:focus-visible,
+.prediction-container input:focus-visible,
+.prediction-container select:focus-visible {
+  outline: 2px solid var(--prediction-gold);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prediction-container *,
+  .prediction-container *::before,
+  .prediction-container *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

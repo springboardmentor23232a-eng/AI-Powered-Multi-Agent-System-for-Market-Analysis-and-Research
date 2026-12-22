@@ -1,0 +1,282 @@
+/* =========================================
+   STOCK OHLCV - PREMIUM DARK FINTECH THEME
+========================================= */
+
+.ohlcv-container {
+  width: 100%;
+  padding: 28px;
+  background: #191919;
+  border: 1px solid #2b2b2b;
+  border-radius: 16px;
+  color: #e5e5e5;
+  box-sizing: border-box;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Heading */
+
+.ohlcv-container h2 {
+  margin: 0 0 10px;
+  color: #f0d58a;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.ohlcv-container > p {
+  margin: 0 0 24px;
+  color: #a6a6a6;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Search Form */
+
+.ohlcv-container .history-form {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.ohlcv-container .history-form input,
+.ohlcv-container .history-form select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 13px;
+  background: #111111;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  color: #e5e5e5;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.ohlcv-container .history-form input::placeholder {
+  color: #777777;
+}
+
+.ohlcv-container .history-form input:focus,
+.ohlcv-container .history-form select:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.12);
+}
+
+.ohlcv-container .history-form select {
+  cursor: pointer;
+}
+
+.ohlcv-container .history-form select option {
+  background: #191919;
+  color: #e5e5e5;
+}
+
+/* Search Button */
+
+.ohlcv-container .history-form button {
+  min-height: 44px;
+  padding: 0 20px;
+  background: linear-gradient(135deg, #f0d58a, #d8b45a);
+  border: none;
+  border-radius: 8px;
+  color: #111111;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.ohlcv-container .history-form button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(216, 180, 90, 0.2);
+}
+
+.ohlcv-container .history-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Error Message */
+
+.ohlcv-container .stock-search-error {
+  margin: 16px 0;
+  padding: 12px 15px;
+  background: rgba(220, 75, 75, 0.09);
+  border: 1px solid rgba(220, 75, 75, 0.3);
+  border-radius: 8px;
+  color: #f08080;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Results Section */
+
+.ohlcv-results {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #303030;
+}
+
+.ohlcv-results h3 {
+  margin: 0 0 12px;
+  color: #f0d58a;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.ohlcv-results > p {
+  margin: 12px 0;
+  color: #a6a6a6;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ohlcv-results > p strong {
+  color: #d8b45a;
+  font-weight: 600;
+}
+
+/* OHLCV Table Wrapper */
+
+.ohlcv-table-wrapper {
+  width: 100%;
+  margin: 18px 0;
+  overflow-x: auto;
+  background: #111111;
+  border: 1px solid #303030;
+  border-radius: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #806a38 #191919;
+}
+
+.ohlcv-table-wrapper::-webkit-scrollbar {
+  height: 7px;
+}
+
+.ohlcv-table-wrapper::-webkit-scrollbar-track {
+  background: #191919;
+}
+
+.ohlcv-table-wrapper::-webkit-scrollbar-thumb {
+  background: #806a38;
+  border-radius: 10px;
+}
+
+/* OHLCV Table */
+
+.ohlcv-table {
+  width: 100%;
+  min-width: 720px;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 13px;
+}
+
+.ohlcv-table thead {
+  background: #242424;
+}
+
+.ohlcv-table th {
+  padding: 15px 16px;
+  color: #f0d58a;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-bottom: 1px solid #49402b;
+}
+
+.ohlcv-table th:first-child,
+.ohlcv-table td:first-child {
+  text-align: left;
+}
+
+.ohlcv-table td {
+  padding: 13px 16px;
+  color: #d0d0d0;
+  border-bottom: 1px solid #292929;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ohlcv-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.ohlcv-table tbody tr:hover {
+  background: rgba(216, 180, 90, 0.07);
+}
+
+.ohlcv-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* First Column */
+
+.ohlcv-table td:first-child {
+  color: #f0d58a;
+  font-weight: 600;
+}
+
+/* Responsive Design */
+
+@media (max-width: 1000px) {
+  .ohlcv-container .history-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ohlcv-container .history-form button {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .ohlcv-container {
+    padding: 18px;
+    border-radius: 12px;
+  }
+
+  .ohlcv-container h2 {
+    font-size: 20px;
+  }
+
+  .ohlcv-container > p {
+    font-size: 13px;
+  }
+
+  .ohlcv-container .history-form {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .ohlcv-container .history-form input,
+  .ohlcv-container .history-form select,
+  .ohlcv-container .history-form button {
+    width: 100%;
+  }
+
+  .ohlcv-results h3 {
+    font-size: 16px;
+  }
+
+  .ohlcv-table {
+    min-width: 680px;
+    font-size: 12px;
+  }
+
+  .ohlcv-table th,
+  .ohlcv-table td {
+    padding: 12px;
+  }
+}

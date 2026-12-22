@@ -11,10 +11,7 @@ from typing import Any, Optional
 # --------------------------------------------------
 
 def normalize_ticker(ticker: str, market: str) -> str:
-    """
-    Normalize ticker symbols using MarketMind AI
-    exchange conventions.
-    """
+    """Normalize ticker symbols using MarketMind AI conventions."""
 
     if not isinstance(ticker, str) or not ticker.strip():
         raise ValueError("Ticker symbol cannot be empty.")
@@ -26,12 +23,10 @@ def normalize_ticker(ticker: str, market: str) -> str:
     market = market.strip().upper()
 
     if market in ["NSI", "NSE"]:
-
         if ticker != "^NSEI" and not ticker.endswith(".NS"):
             ticker += ".NS"
 
     elif market == "BSE":
-
         if not ticker.endswith(".BO"):
             ticker += ".BO"
 
@@ -39,9 +34,7 @@ def normalize_ticker(ticker: str, market: str) -> str:
         pass
 
     else:
-        raise ValueError(
-            f"Unsupported stock exchange: {market}."
-        )
+        raise ValueError(f"Unsupported stock exchange: {market}.")
 
     return ticker
 
@@ -50,14 +43,8 @@ def normalize_ticker(ticker: str, market: str) -> str:
 # 2. SAFE NESTED VALUE EXTRACTION
 # --------------------------------------------------
 
-def get_nested_value(
-    data: dict,
-    key: str,
-    nested_key: str
-):
-    """
-    Safely extract a nested dictionary value.
-    """
+def get_nested_value(data: dict, key: str, nested_key: str):
+    """Safely extract a nested dictionary value."""
 
     if not isinstance(data, dict):
         return None
@@ -80,24 +67,19 @@ def normalize_publication_date(
     """
     Normalize publication timestamps into UTC ISO format.
 
-    Supported formats:
-    - ISO 8601 strings with timezone.
+    Supports:
+    - ISO 8601 timestamps with timezone.
     - Unix timestamps in seconds.
     - Unix timestamps in milliseconds.
     - Numeric timestamps represented as strings.
 
-    Timezone-naive ISO timestamps are rejected because
-    their timezone cannot be reliably determined.
+    Timezone-naive timestamps are rejected.
     """
 
     if published_timestamp is None:
         return None
 
     try:
-
-        # ------------------------------------------
-        # Numeric Unix timestamp
-        # ------------------------------------------
 
         if (
             isinstance(published_timestamp, (int, float))
@@ -109,20 +91,13 @@ def normalize_publication_date(
             if not math.isfinite(timestamp):
                 return None
 
-            # Detect milliseconds instead of seconds.
             if abs(timestamp) >= 100_000_000_000:
                 timestamp /= 1000
 
-            parsed_date = datetime.fromtimestamp(
+            return datetime.fromtimestamp(
                 timestamp,
                 tz=timezone.utc
-            )
-
-            return parsed_date.isoformat()
-
-        # ------------------------------------------
-        # String timestamp
-        # ------------------------------------------
+            ).isoformat()
 
         if not isinstance(published_timestamp, str):
             return None
@@ -132,7 +107,6 @@ def normalize_publication_date(
         if not normalized_date:
             return None
 
-        # Numeric timestamp stored as a string.
         try:
 
             numeric_timestamp = float(normalized_date)
@@ -143,36 +117,23 @@ def normalize_publication_date(
             if abs(numeric_timestamp) >= 100_000_000_000:
                 numeric_timestamp /= 1000
 
-            parsed_date = datetime.fromtimestamp(
+            return datetime.fromtimestamp(
                 numeric_timestamp,
                 tz=timezone.utc
-            )
-
-            return parsed_date.isoformat()
+            ).isoformat()
 
         except ValueError:
             pass
 
-        # ------------------------------------------
-        # ISO 8601 timestamp
-        # ------------------------------------------
-
         if normalized_date.endswith("Z"):
-            normalized_date = (
-                normalized_date[:-1] + "+00:00"
-            )
+            normalized_date = normalized_date[:-1] + "+00:00"
 
-        parsed_date = datetime.fromisoformat(
-            normalized_date
-        )
+        parsed_date = datetime.fromisoformat(normalized_date)
 
-        # Do not assume a timezone for naive dates.
         if parsed_date.tzinfo is None:
             return None
 
-        return parsed_date.astimezone(
-            timezone.utc
-        ).isoformat()
+        return parsed_date.astimezone(timezone.utc).isoformat()
 
     except (
         ValueError,
@@ -191,31 +152,18 @@ def extract_publication_date(
     item: dict,
     content: dict
 ) -> Optional[str]:
-    """
-    Extract publication dates from different Yahoo Finance
-    response formats.
-
-    Tries newer content metadata first, followed by
-    legacy Yahoo Finance timestamp fields.
-    """
+    """Extract publication dates from Yahoo Finance responses."""
 
     possible_timestamps = [
-
         content.get("pubDate"),
-
         content.get("providerPublishTime"),
-
         item.get("providerPublishTime"),
-
         item.get("pubDate")
-
     ]
 
     for timestamp in possible_timestamps:
 
-        normalized_date = normalize_publication_date(
-            timestamp
-        )
+        normalized_date = normalize_publication_date(timestamp)
 
         if normalized_date:
             return normalized_date
@@ -232,10 +180,7 @@ def extract_news_record(
     ticker: str,
     news_type: str
 ) -> Optional[dict]:
-    """
-    Extract and standardize one Yahoo Finance
-    news or press-release record.
-    """
+    """Extract and standardize one Yahoo Finance news record."""
 
     if not isinstance(item, dict):
         return None
@@ -245,20 +190,12 @@ def extract_news_record(
     if not isinstance(content, dict):
         return None
 
-    # ----------------------------------------------
-    # Headline
-    # ----------------------------------------------
-
     title = content.get("title")
 
     if not isinstance(title, str) or not title.strip():
         return None
 
     title = title.strip()
-
-    # ----------------------------------------------
-    # Publisher
-    # ----------------------------------------------
 
     publisher = get_nested_value(
         content,
@@ -271,18 +208,10 @@ def extract_news_record(
     else:
         publisher = publisher.strip()
 
-    # ----------------------------------------------
-    # Publication date
-    # ----------------------------------------------
-
     published_datetime = extract_publication_date(
         item,
         content
     )
-
-    # ----------------------------------------------
-    # Article URL
-    # ----------------------------------------------
 
     source_url = get_nested_value(
         content,
@@ -291,7 +220,6 @@ def extract_news_record(
     )
 
     if not isinstance(source_url, str) or not source_url.strip():
-
         source_url = get_nested_value(
             content,
             "clickThroughUrl",
@@ -303,10 +231,6 @@ def extract_news_record(
     else:
         source_url = source_url.strip()
 
-    # ----------------------------------------------
-    # Article summary
-    # ----------------------------------------------
-
     summary = content.get("summary")
 
     if not isinstance(summary, str) or not summary.strip():
@@ -317,33 +241,16 @@ def extract_news_record(
     else:
         summary = summary.strip()
 
-    # ----------------------------------------------
-    # Standardized record
-    # ----------------------------------------------
-
     return {
-
         "ticker": ticker,
-
         "headline": title,
-
         "publisher": publisher,
-
-        # Main normalized publication date.
         "published_datetime_utc": published_datetime,
-
-        # Compatibility field for components that
-        # expect published_date.
         "published_date": published_datetime,
-
         "source_url": source_url,
-
         "summary": summary,
-
         "news_type": news_type,
-
         "news_id": item.get("id")
-
     }
 
 
@@ -354,12 +261,7 @@ def extract_news_record(
 def deduplicate_news_records(
     news_records: list[dict]
 ) -> list[dict]:
-    """
-    Remove duplicate articles.
-
-    Prefer article URL as the primary identifier.
-    Fall back to normalized headline when no URL exists.
-    """
+    """Remove duplicate articles using URL or headline."""
 
     unique_records = {}
 
@@ -375,7 +277,6 @@ def deduplicate_news_records(
 
         if source_url:
             key = ("url", source_url)
-
         else:
             key = ("headline", headline)
 
@@ -392,11 +293,7 @@ def deduplicate_news_records(
 def sort_news_records(
     news_records: list[dict]
 ) -> list[dict]:
-    """
-    Sort articles by publication date, newest first.
-
-    Articles without valid dates appear last.
-    """
+    """Sort articles newest first. Undated articles appear last."""
 
     return sorted(
         news_records,
@@ -417,12 +314,7 @@ def retrieve_news_feed(
     count: int,
     news_type: str
 ) -> dict:
-    """
-    Retrieve one Yahoo Finance feed.
-
-    Returns feed status, collected records and
-    an error message when retrieval fails.
-    """
+    """Retrieve one Yahoo Finance feed independently."""
 
     try:
 
@@ -435,7 +327,6 @@ def retrieve_news_feed(
             items = []
 
         if not isinstance(items, list):
-
             raise ValueError(
                 "The news provider returned an unexpected response."
             )
@@ -454,33 +345,21 @@ def retrieve_news_feed(
                 records.append(record)
 
         return {
-
             "status": "completed",
-
             "records": records,
-
             "records_received": len(items),
-
             "records_extracted": len(records),
-
             "error": None
-
         }
 
     except Exception as error:
 
         return {
-
             "status": "failed",
-
             "records": [],
-
             "records_received": 0,
-
             "records_extracted": 0,
-
             "error": str(error)
-
         }
 
 
@@ -500,23 +379,14 @@ def collect_financial_news(
     of unique articles returned across both feeds.
     """
 
-    # ----------------------------------------------
-    # Validate count
-    # ----------------------------------------------
-
     if (
         not isinstance(count, int)
         or isinstance(count, bool)
         or not 1 <= count <= 100
     ):
-
         raise ValueError(
             "News count must be between 1 and 100."
         )
-
-    # ----------------------------------------------
-    # Normalize ticker
-    # ----------------------------------------------
 
     normalized_ticker = normalize_ticker(
         ticker,
@@ -525,9 +395,7 @@ def collect_financial_news(
 
     stock = yf.Ticker(normalized_ticker)
 
-    # ----------------------------------------------
-    # Retrieve both feeds independently
-    # ----------------------------------------------
+    # Retrieve both feeds independently.
 
     news_result = retrieve_news_feed(
         stock=stock,
@@ -541,39 +409,15 @@ def collect_financial_news(
         news_type="press releases"
     )
 
-    # ----------------------------------------------
-    # Combine records
-    # ----------------------------------------------
-
-    news_records = (
-        news_result["records"]
-        + press_release_result["records"]
-    )
-
-    for record in news_records:
-        record["ticker"] = normalized_ticker
-
-    # ----------------------------------------------
-    # Determine collection status
-    # ----------------------------------------------
-
-    news_succeeded = (
-        news_result["status"] == "completed"
-    )
+    news_succeeded = news_result["status"] == "completed"
 
     press_releases_succeeded = (
         press_release_result["status"] == "completed"
     )
 
-    if news_succeeded and press_releases_succeeded:
+    # Both feeds failed: raise an exception for retry.
 
-        collection_status = "completed"
-
-    elif news_succeeded or press_releases_succeeded:
-
-        collection_status = "partial"
-
-    else:
+    if not news_succeeded and not press_releases_succeeded:
 
         raise ValueError(
             "Unable to retrieve financial news or press releases "
@@ -583,78 +427,87 @@ def collect_financial_news(
             f"{press_release_result['error']}."
         )
 
-    # ----------------------------------------------
-    # Remove duplicates
-    # ----------------------------------------------
+    # Combine records from successful feeds.
+
+    news_records = (
+        news_result["records"]
+        + press_release_result["records"]
+    )
+
+    for record in news_records:
+        record["ticker"] = normalized_ticker
+
+    # Remove duplicates and sort.
 
     unique_records = deduplicate_news_records(
         news_records
     )
 
-    # ----------------------------------------------
-    # Sort newest first
-    # ----------------------------------------------
-
     sorted_records = sort_news_records(
         unique_records
     )
 
-    # ----------------------------------------------
-    # Apply total article limit
-    # ----------------------------------------------
-
     final_records = sorted_records[:count]
 
-    # ----------------------------------------------
-    # Collection metadata
-    # ----------------------------------------------
+    # Determine retrieval status.
+
+    if news_succeeded and press_releases_succeeded:
+
+        if final_records:
+            collection_status = "completed"
+            collection_message = (
+                "Both news feeds were retrieved successfully."
+            )
+        else:
+            collection_status = "no_articles_found"
+            collection_message = (
+                "Both feeds were retrieved successfully, "
+                "but no usable news articles were found."
+            )
+
+    else:
+
+        collection_status = "partial"
+
+        if final_records:
+            collection_message = (
+                "Only one news feed was retrieved successfully. "
+                "Available articles are included in the analysis."
+            )
+        else:
+            collection_message = (
+                "Only one news feed was retrieved successfully, "
+                "but no usable articles were obtained."
+            )
+
+    # Return collection metadata.
 
     return {
-
         "ticker": normalized_ticker,
-
         "requested_count": count,
-
         "total_news": len(final_records),
-
         "collection_status": collection_status,
+        "collection_message": collection_message,
 
         "feed_status": {
-
             "news": {
-
                 "status": news_result["status"],
-
-                "records_received": (
-                    news_result["records_received"]
-                ),
-
-                "records_extracted": (
-                    news_result["records_extracted"]
-                ),
-
+                "records_received": news_result["records_received"],
+                "records_extracted": news_result["records_extracted"],
                 "error": news_result["error"]
-
             },
 
             "press_releases": {
-
                 "status": press_release_result["status"],
-
                 "records_received": (
                     press_release_result["records_received"]
                 ),
-
                 "records_extracted": (
                     press_release_result["records_extracted"]
                 ),
-
                 "error": press_release_result["error"]
-
             }
-
         },
 
         "news": final_records
-
     }

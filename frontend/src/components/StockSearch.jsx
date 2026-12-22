@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../services/api";
+import "./StockSearch.css";
 
 function StockSearch() {
   const [symbol, setSymbol] = useState("");
@@ -138,18 +139,28 @@ function StockSearch() {
     setResearchMessage("");
 
     try {
-      await API.post("/research/tasks", {
+      const response = await API.post("/research/tasks", {
         company_name: stock.company_name,
         ticker: stock.ticker,
         market: selectedMarket,
         analysis_period: researchPeriod,
       });
 
+      const researchId = response.data?.research_id ?? response.data?.id;
+
       setResearchMessage(
         `Research task created successfully for ${stock.ticker}!`,
       );
 
       window.dispatchEvent(new Event("researchHistoryUpdated"));
+
+      if (researchId) {
+        window.dispatchEvent(
+          new CustomEvent("supervisorResearchStarted", {
+            detail: { researchId },
+          }),
+        );
+      }
     } catch (error) {
       console.error("Research creation error:", error.response?.data);
 

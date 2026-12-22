@@ -7,6 +7,7 @@ from routes.market_data import router as market_data_router
 from routes.research import router as research_router
 from routes.preferences import router as preferences_router
 from routes.prediction import router as prediction_router
+from routes.agents import router as agents_router
 
 from database import Base, engine
 import models
@@ -48,6 +49,7 @@ app.include_router(watchlist_router)
 app.include_router(market_data_router)
 app.include_router(research_router)
 app.include_router(preferences_router)
+app.include_router(agents_router)
 
 
 # New experimental prediction route

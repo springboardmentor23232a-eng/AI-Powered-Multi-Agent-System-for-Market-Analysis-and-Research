@@ -1,0 +1,423 @@
+/* =========================================
+   STOCK SEARCH - PREMIUM DARK FINTECH THEME
+========================================= */
+
+.stock-search-container {
+  width: 100%;
+  padding: 28px;
+  background: #191919;
+  border: 1px solid #2b2b2b;
+  border-radius: 16px;
+  color: #e5e5e5;
+  box-sizing: border-box;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
+/* Main Heading */
+
+.stock-search-container > h2 {
+  margin: 0 0 22px;
+  color: #f0d58a;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+/* Search Form */
+
+.stock-search-form {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.stock-search-form input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 15px;
+  background: #111111;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  color: #e5e5e5;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.stock-search-form input::placeholder {
+  color: #777777;
+}
+
+.stock-search-form input:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.12);
+}
+
+.stock-search-form button {
+  min-width: 110px;
+  padding: 0 22px;
+  background: linear-gradient(135deg, #f0d58a, #d8b45a);
+  border: none;
+  border-radius: 8px;
+  color: #111111;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.stock-search-form button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(216, 180, 90, 0.2);
+}
+
+.stock-search-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Error Message */
+
+.stock-search-container > .stock-search-error {
+  margin: 14px 0;
+  padding: 12px 15px;
+  background: rgba(220, 75, 75, 0.09);
+  border: 1px solid rgba(220, 75, 75, 0.3);
+  border-radius: 8px;
+  color: #f08080;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Search Results and Selected Stock */
+
+.stock-search-result {
+  margin-top: 22px;
+  padding: 22px;
+  background: #111111;
+  border: 1px solid #303030;
+  border-radius: 12px;
+}
+
+.stock-search-result h3 {
+  margin: 0 0 18px;
+  color: #f0d58a;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+/* Matching Companies */
+
+.company-search-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  margin-top: 10px;
+  background: #191919;
+  border: 1px solid #303030;
+  border-radius: 9px;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+
+.company-search-item:hover {
+  background: #202020;
+  border-color: #806a38;
+}
+
+.company-search-item h4 {
+  margin: 0 0 6px;
+  color: #e5e5e5;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.company-search-item p {
+  margin: 0;
+  color: #a6a6a6;
+  font-size: 12px;
+}
+
+.company-search-item button {
+  min-width: 85px;
+  padding: 9px 16px;
+  background: transparent;
+  border: 1px solid #d8b45a;
+  border-radius: 7px;
+  color: #f0d58a;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.company-search-item button:hover:not(:disabled) {
+  background: #d8b45a;
+  color: #111111;
+}
+
+.company-search-item button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Loading Message */
+
+.stock-search-container > p:not(.stock-search-error) {
+  color: #a6a6a6;
+  font-size: 13px;
+}
+
+/* Selected Stock Details */
+
+.stock-search-result > p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  color: #bdbdbd;
+  font-size: 13px;
+  border-bottom: 1px solid #292929;
+}
+
+.stock-search-result > p:nth-of-type(1),
+.stock-search-result > p:nth-of-type(2) {
+  color: #a6a6a6;
+}
+
+.stock-search-result > p.stock-positive,
+.stock-search-result > p.stock-negative {
+  display: block;
+  margin: 10px 0 16px;
+  padding: 11px 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.stock-search-result > p.stock-positive {
+  color: #39c98a;
+  background: rgba(57, 201, 138, 0.08);
+  border-color: rgba(57, 201, 138, 0.2);
+}
+
+.stock-search-result > p.stock-negative {
+  color: #ef7777;
+  background: rgba(239, 119, 119, 0.08);
+  border-color: rgba(239, 119, 119, 0.2);
+}
+
+/* Add to Watchlist */
+
+.add-watchlist-button {
+  width: 100%;
+  min-height: 43px;
+  margin-top: 18px;
+  padding: 11px 18px;
+  background: transparent;
+  border: 1px solid #d8b45a;
+  border-radius: 8px;
+  color: #f0d58a;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.add-watchlist-button:hover:not(:disabled) {
+  background: rgba(216, 180, 90, 0.12);
+  box-shadow: 0 4px 14px rgba(216, 180, 90, 0.08);
+}
+
+.add-watchlist-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Research Controls */
+
+.research-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 18px;
+  background: #191919;
+  border: 1px solid #303030;
+  border-radius: 10px;
+}
+
+.research-controls label {
+  color: #d8b45a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.research-controls select {
+  flex: 1;
+  min-width: 120px;
+  height: 40px;
+  padding: 0 12px;
+  background: #111111;
+  border: 1px solid #383838;
+  border-radius: 7px;
+  color: #e5e5e5;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.research-controls select:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.1);
+}
+
+.research-controls select option {
+  background: #191919;
+  color: #e5e5e5;
+}
+
+/* Start Research Button */
+
+.start-research-button {
+  min-height: 40px;
+  padding: 0 18px;
+  background: linear-gradient(135deg, #f0d58a, #d8b45a);
+  border: none;
+  border-radius: 7px;
+  color: #111111;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.start-research-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(216, 180, 90, 0.18);
+}
+
+.start-research-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Research Feedback */
+
+.research-controls .research-message {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  padding: 11px 13px;
+  background: rgba(216, 180, 90, 0.08);
+  border: 1px solid rgba(216, 180, 90, 0.2);
+  border-radius: 7px;
+  color: #e6c979;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Watchlist Feedback */
+
+.stock-search-result .watchlist-success-message {
+  margin: 13px 0 0;
+  padding: 11px 13px;
+  background: rgba(57, 201, 138, 0.08);
+  border: 1px solid rgba(57, 201, 138, 0.2);
+  border-radius: 7px;
+  color: #65d9a5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Responsive Design */
+
+@media (max-width: 768px) {
+  .stock-search-container {
+    padding: 22px;
+  }
+
+  .stock-search-result {
+    padding: 18px;
+  }
+
+  .research-controls {
+    align-items: stretch;
+  }
+
+  .research-controls label {
+    flex-basis: 100%;
+  }
+
+  .research-controls select,
+  .research-controls .start-research-button {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .stock-search-container {
+    padding: 17px;
+    border-radius: 12px;
+  }
+
+  .stock-search-container > h2 {
+    font-size: 20px;
+  }
+
+  .stock-search-form {
+    flex-direction: column;
+  }
+
+  .stock-search-form input,
+  .stock-search-form button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .stock-search-result {
+    padding: 15px;
+  }
+
+  .stock-search-result h3 {
+    font-size: 17px;
+  }
+
+  .company-search-item {
+    align-items: flex-start;
+    padding: 13px;
+  }
+
+  .company-search-item h4 {
+    font-size: 13px;
+  }
+
+  .company-search-item button {
+    min-width: 70px;
+    padding: 8px 12px;
+  }
+
+  .research-controls {
+    padding: 14px;
+  }
+}

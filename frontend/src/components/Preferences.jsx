@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import API from "../services/api";
+import "./Preferences.css";
 
 function Preferences() {
   const [market, setMarket] = useState("NSI");

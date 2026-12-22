@@ -43,3 +43,20 @@ backend/*backup*.csv
 
 # Local backup files
 backend/services/financial_analysis_service_backup.py
+
+# Large ML training and evaluation datasets
+backend/datasets/
+
+# Temporary inspection scripts
+backend/check_*.py
+backend/inspect_*.py
+
+# Local backup files
+*.backup
+*.py.backup
+
+# Python cache
+**/__pycache__/
+
+# Local application cache
+backend/data/cache/

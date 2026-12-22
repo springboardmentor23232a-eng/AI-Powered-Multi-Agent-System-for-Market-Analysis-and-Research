@@ -1,0 +1,412 @@
+/* =========================================
+   MARKETMIND AI - COMPANY PROFILE
+   Premium Black & Gold Fintech Theme
+========================================= */
+
+.company-profile-container {
+  width: 100%;
+  padding: 28px;
+  background: #111111;
+  border: 1px solid rgba(216, 180, 90, 0.14);
+  border-radius: 16px;
+  color: #e5e5e5;
+  box-sizing: border-box;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.company-profile-container > h2 {
+  margin: 0 0 10px;
+  color: #f0d58a;
+  font-size: 23px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+
+.company-profile-container > p {
+  margin: 0 0 25px;
+  color: #a6a6a6;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   SEARCH FORM
+========================================= */
+
+.company-profile-form {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 150px auto;
+  gap: 12px;
+  margin-bottom: 25px;
+}
+
+.company-profile-form input,
+.company-profile-form select {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 14px;
+
+  background: #191919;
+  border: 1px solid #383838;
+  border-radius: 9px;
+
+  color: #e5e5e5;
+  font-family: inherit;
+  font-size: 13px;
+
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.company-profile-form input::placeholder {
+  color: #777777;
+}
+
+.company-profile-form input:focus,
+.company-profile-form select:focus {
+  border-color: #d8b45a;
+  box-shadow: 0 0 0 3px rgba(216, 180, 90, 0.1);
+}
+
+.company-profile-form select {
+  cursor: pointer;
+}
+
+.company-profile-form select option {
+  background: #191919;
+  color: #e5e5e5;
+}
+
+/* Search button */
+
+.company-profile-form button {
+  min-width: 125px;
+  min-height: 46px;
+  padding: 0 20px;
+
+  background: linear-gradient(135deg, #d8b45a, #f0d58a);
+  border: none;
+  border-radius: 9px;
+
+  color: #111111;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.company-profile-form button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 16px rgba(216, 180, 90, 0.2);
+}
+
+.company-profile-form button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.company-profile-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   ERROR MESSAGE
+========================================= */
+
+.company-profile-error {
+  margin: 0 0 22px !important;
+  padding: 12px 15px;
+
+  background: rgba(220, 70, 70, 0.08);
+  border: 1px solid rgba(220, 70, 70, 0.25);
+  border-radius: 8px;
+
+  color: #f08080 !important;
+  font-size: 13px !important;
+  line-height: 1.5;
+}
+
+/* =========================================
+   PROFILE RESULTS
+========================================= */
+
+.company-profile-results {
+  margin-top: 25px;
+  padding: 24px;
+
+  background: #161616;
+  border: 1px solid #303030;
+  border-radius: 13px;
+
+  animation: profileFadeIn 0.3s ease;
+}
+
+@keyframes profileFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Company name */
+
+.company-profile-results > h3 {
+  margin: 0 0 23px;
+  padding-bottom: 17px;
+
+  color: #f0d58a;
+  border-bottom: 1px solid rgba(216, 180, 90, 0.2);
+
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* =========================================
+   COMPANY INFORMATION GRID
+========================================= */
+
+.company-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.company-profile-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+
+  min-width: 0;
+  min-height: 85px;
+  padding: 15px;
+
+  background: #1d1d1d;
+  border: 1px solid #333333;
+  border-radius: 10px;
+
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.company-profile-item:hover {
+  background: #222222;
+  border-color: rgba(216, 180, 90, 0.4);
+}
+
+/* Field labels */
+
+.company-profile-item span {
+  color: #929292;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+/* Field values */
+
+.company-profile-item strong {
+  color: #e5e5e5;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   BUSINESS DESCRIPTION
+========================================= */
+
+.company-profile-description {
+  margin-top: 24px;
+  padding: 21px;
+
+  background: #1b1b1b;
+  border: 1px solid #333333;
+  border-left: 3px solid #d8b45a;
+  border-radius: 9px;
+}
+
+.company-profile-description h4 {
+  margin: 0 0 13px;
+
+  color: #f0d58a;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.company-profile-description p {
+  margin: 0;
+
+  color: #b5b5b5;
+  font-size: 13px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   COMPANY WEBSITE
+========================================= */
+
+.company-profile-website {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  margin-top: 22px;
+  padding: 15px 0;
+
+  border-bottom: 1px solid #303030;
+
+  color: #a6a6a6;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.company-profile-website strong {
+  color: #e5c675;
+  font-weight: 650;
+}
+
+.company-profile-website a {
+  color: #d8b45a;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color 0.2s ease;
+}
+
+.company-profile-website a:hover {
+  color: #f0d58a;
+  text-decoration: underline;
+}
+
+/* =========================================
+   PROFILE METADATA
+========================================= */
+
+.company-profile-meta {
+  margin: 13px 0 0 !important;
+
+  color: #777777 !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1000px) {
+  .company-profile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .company-profile-container {
+    padding: 22px;
+  }
+
+  .company-profile-container > h2 {
+    font-size: 21px;
+  }
+
+  .company-profile-form {
+    grid-template-columns: 1fr 130px;
+  }
+
+  .company-profile-form input {
+    grid-column: 1 / -1;
+  }
+
+  .company-profile-form button {
+    width: 100%;
+  }
+
+  .company-profile-results {
+    padding: 19px;
+  }
+}
+
+@media (max-width: 480px) {
+  .company-profile-container {
+    padding: 17px;
+    border-radius: 12px;
+  }
+
+  .company-profile-container > h2 {
+    font-size: 19px;
+  }
+
+  .company-profile-container > p {
+    font-size: 13px;
+  }
+
+  .company-profile-form {
+    grid-template-columns: 1fr;
+  }
+
+  .company-profile-form input,
+  .company-profile-form select,
+  .company-profile-form button {
+    grid-column: auto;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .company-profile-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .company-profile-item {
+    min-height: 78px;
+    padding: 12px;
+  }
+
+  .company-profile-item span {
+    font-size: 10px;
+  }
+
+  .company-profile-item strong {
+    font-size: 12px;
+  }
+
+  .company-profile-results {
+    padding: 15px;
+  }
+
+  .company-profile-results > h3 {
+    font-size: 18px;
+  }
+
+  .company-profile-description {
+    padding: 16px;
+  }
+
+  .company-profile-description p {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 340px) {
+  .company-profile-grid {
+    grid-template-columns: 1fr;
+  }
+}
