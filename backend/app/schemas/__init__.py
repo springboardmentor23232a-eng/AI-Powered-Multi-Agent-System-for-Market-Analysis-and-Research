@@ -5,9 +5,10 @@ internal fields (for example `password_hash`) in a response.
 """
 
 import re
-from datetime import datetime
+from datetime import UTC, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models.enums import AnalysisPeriod, Market, TaskStatus
 
@@ -16,6 +17,14 @@ TICKER_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9.&\-]{0,19}$")
 
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+# SQLite stores no time zone. Without one, a browser would read the UTC time as local time.
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 class ORMModel(BaseModel):
@@ -110,8 +119,8 @@ class ResearchTaskSummary(ORMModel):
     market: Market
     requested_period: AnalysisPeriod
     status: TaskStatus
-    created_at: datetime
-    completed_at: datetime | None
+    created_at: UtcDatetime
+    completed_at: UtcDatetime | None
 
 
 class ResearchHistoryPage(BaseModel):

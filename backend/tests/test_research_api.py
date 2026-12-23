@@ -28,7 +28,9 @@ def test_full_run_is_saved(client, auth_headers, db_session):
     task_id = response.json()["task_id"]
 
     body = client.get(f"{URL}/{task_id}", headers=auth_headers).json()  # the background job has run by now
-    assert body["status"] == "completed" and body["completed_at"]
+    assert body["status"] == "completed"
+    for moment in (body["created_at"], body["completed_at"]):  # with a time zone on every database
+        assert abs(datetime.now(UTC) - datetime.fromisoformat(moment)) < timedelta(minutes=1)
     assert {a["agent"] for a in body["agents"]} == {"fundamental", "technical", "news", "risk"}
     assert body["pending_agents"] == []
     assert [step["agent"] for step in body["trace"]["plan"]] == ["fundamental", "technical", "news", "risk"]

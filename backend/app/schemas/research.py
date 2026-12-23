@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import AgentStatus, AnalysisPeriod, Market, TaskStatus
-from app.schemas import TICKER_PATTERN
+from app.schemas import TICKER_PATTERN, UtcDatetime
 
 AgentKey = Literal["fundamental", "technical", "news", "risk"]
 ALL_AGENTS: tuple[AgentKey, ...] = ("fundamental", "technical", "news", "risk")
@@ -101,8 +101,8 @@ class ResearchTaskDetail(BaseModel):
     market: Market
     requested_period: AnalysisPeriod
     status: TaskStatus
-    created_at: datetime
-    completed_at: datetime | None
+    created_at: UtcDatetime
+    completed_at: UtcDatetime | None
     agents: list[AgentRun] = Field(description="Agents finished so far")
     pending_agents: list[AgentKey]
     trace: SupervisorTrace | None = Field(description="Plan, runs, checks and log so far")
