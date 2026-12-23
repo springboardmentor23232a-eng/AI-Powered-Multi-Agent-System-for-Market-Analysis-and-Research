@@ -192,6 +192,10 @@ def missing_information(fundamental, technical, news) -> list[RiskFactor]:
     for name, result in (("fundamental_analysis", fundamental), ("technical_analysis", technical),
                          ("news_sentiment", news)):
         if result is None:
+            risks.append(RiskFactor(category="data", severity="medium",
+                                    title=f"{name.replace('_', ' ').capitalize()} missing",
+                                    detail="This analysis did not produce a result for this run, so its risks are not covered.",
+                                    source_agent=name))
             continue
         if result.status != AgentStatus.SUCCESS:
             risks.append(RiskFactor(category="data", severity="medium", title=f"{name.replace('_', ' ').capitalize()} unavailable",

@@ -96,9 +96,13 @@ class RiskAnalysisAgent:
         fundamental: FundamentalAnalysis | None = None,
         technical: TechnicalAnalysis | None = None,
         news: NewsAnalysis | None = None,
+        run_missing: bool = True,
     ) -> RiskAnalysis:
+        """`run_missing=False` is for the Supervisor (Module 7): it has already tried every
+        agent, so a missing result is reported as a gap instead of being tried again here."""
         generated_at = datetime.now(UTC)
-        fundamental, technical, news = self._other_agents(ticker, market, period, fundamental, technical, news)
+        if run_missing:
+            fundamental, technical, news = self._other_agents(ticker, market, period, fundamental, technical, news)
 
         try:
             frame, _quality, price_source = self.market_data.get_history_frame(ticker, market, period)

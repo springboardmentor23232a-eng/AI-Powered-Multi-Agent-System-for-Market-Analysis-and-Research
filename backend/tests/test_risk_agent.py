@@ -85,6 +85,15 @@ def test_agents_passed_in_are_not_run_again(agent, service, provider):
     assert "statements" not in kinds and "news" not in kinds
 
 
+def test_missing_result_is_reported_and_not_run_again(agent, service, provider):
+    fundamental, technical, _news = others(service)
+    provider.calls.clear()
+    result = agent.run("INFY", Market.NSE, fundamental=fundamental, technical=technical, news=None, run_missing=False)
+    assert "news" not in {kind for kind, _symbol in provider.calls}
+    assert any(f.title == "News sentiment missing" for f in result.risk_factors)
+    assert result.status == AgentStatus.SUCCESS
+
+
 def test_volatile_crashing_stock_is_high_risk(agent, provider):
     rng = np.random.default_rng(5)
     closes = 100 * np.exp(np.cumsum(rng.normal(-0.004, 0.045, 300)))  # about 70% volatility, falling
