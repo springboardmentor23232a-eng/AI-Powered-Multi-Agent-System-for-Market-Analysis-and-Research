@@ -107,6 +107,21 @@ POST /research ──> resolve_request ──> research_tasks (pending) ──> 
 The browser polls `GET /research/{id}` every 1.5 seconds until the task is
 `completed`, `partial` (some analyses missing) or `failed`.
 
+## What Module 8 added: the report
+
+```
+risk ──> review_risk ──> report ──> finish
+                           │
+   build_report(results) ──┴─> ResearchReportDocument (labelled claims, tables, numbered sources)
+                                   ├─> web page     GET /research/{id}/report
+                                   ├─> Markdown     GET /research/{id}/report.md   (research_reports)
+                                   └─> PDF          GET /research/{id}/report.pdf
+```
+
+The report agent calculates nothing. It selects, labels and cites what the other agents
+found. The optional language model sees only the finished findings, and its text is
+checked against them before it is used (`agents/report/summary.py`).
+
 ## Request flow example: adding a stock to the watchlist
 
 1. The React `WatchlistCard` calls `api.addToWatchlist(token, "RELIANCE", "NSE")`.

@@ -3,7 +3,7 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.7.0  (Modules 1-7 of 10 complete)
+Current version : 0.8.0  (Modules 1-8 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
                   Module 3 - Fundamental Analysis Agent                 - DONE
@@ -11,6 +11,7 @@ Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 5 - News and Sentiment Analysis Agent          - DONE
                   Module 6 - Risk Analysis Agent                        - DONE
                   Module 7 - Supervisor and Multi-Agent Orchestration   - DONE
+                  Module 8 - Research Report Generation                 - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -188,6 +189,24 @@ stock page):
 Details: docs/sprints/module-07.md
 
 -------------------------------------------------------------------------------
+2h. MODULE 8 - RESEARCH REPORT GENERATION
+-------------------------------------------------------------------------------
+What works now (every finished research run has a report):
+  - One report with an executive summary, company overview, fundamental,
+    technical, news and risk sections, conflicting findings, gaps,
+    limitations and numbered sources.
+  - Every statement is labelled FACT, CALCULATED or INTERPRETATION. Facts and
+    calculations cite their sources; citation coverage is measured.
+  - Download as PDF (with a price chart) or Markdown.
+  - A missing analysis is a section that says so, never a silent gap.
+  - The summary is written by fixed rules. Optional: set LLM_BASE_URL,
+    LLM_MODEL and LLM_API_KEY in backend/.env (any service with a "chat
+    completions" API) to let a language model phrase it. Its text is only
+    used if every number in it is in the findings and it gives no advice;
+    otherwise the rule-based summary stays.
+Details: docs/sprints/module-08.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -228,11 +247,13 @@ stock-research-analyst/
       news/                Module 5: sentiment.py, events.py, agent.py
       risk/                Module 6: metrics.py, crosscheck.py, agent.py
       supervisor/          Module 7: request.py, checks.py, graph.py (LangGraph)
+      report/              Module 8: builder.py, summary.py, markdown.py, pdf.py
+    app/services/llm.py    Module 8: optional language model for the summary
     app/services/filings.py  Module 5: SEC EDGAR official filings
       api/deps.py          "who is the logged-in user?" dependency
       api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 321 automated backend tests (fake_market.py = offline data,
+    tests/                 348 automated backend tests (fake_market.py = offline data,
                            data/ = reference dataset for the ratio checks)
     alembic.ini
     pytest.ini
@@ -248,7 +269,7 @@ stock-research-analyst/
                            analysis/ (Fundamentals, Technical, News and Risk tabs)
       hooks/               useApiData (loading data for a page)
       pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                34 automated frontend tests
+      test/                36 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
@@ -363,6 +384,7 @@ API endpoints (all under /api/v1):
   GET    /research/{id}           status, progress, plan, log  [token needed]
   GET    /research/{id}/agents/{agent}   saved agent output    [token needed]
   DELETE /research/{id}                                        [token needed]
+  GET    /research/{id}/report    also report.md, report.pdf   [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -392,8 +414,8 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  321 passed
-  npm test       ->  Tests  34 passed (34)
+  pytest         ->  348 passed
+  npm test       ->  Tests  36 passed (36)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
@@ -410,11 +432,11 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [x] Module 5  News and Sentiment Analysis Agent
   [x] Module 6  Risk Analysis Agent
   [x] Module 7  Supervisor Agent and Multi-Agent Orchestration
-  [ ] Module 8  AI-Powered Research Report Generation
+  [x] Module 8  AI-Powered Research Report Generation
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md to module-07.md
+Known issues: see docs/sprints/module-01.md to module-08.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
