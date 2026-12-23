@@ -25,6 +25,7 @@ from app.agents.news import NewsSentimentAgent
 from app.agents.risk import crosscheck as cc
 from app.agents.risk import metrics as rm
 from app.agents.technical import TechnicalAnalysisAgent
+from app.agents.technical.agent import WARMUP_DAYS
 from app.models.enums import AgentStatus, AnalysisPeriod, Market
 from app.schemas.agents import (
     BenchmarkInfo,
@@ -43,7 +44,7 @@ from app.schemas.agents import (
 )
 from app.services.filings import FilingsSource
 from app.services.market_data import MarketDataError, MarketDataService, SymbolNotFoundError
-from app.services.market_data.symbols import MARKET_CURRENCY
+from app.services.market_data.symbols import MARKET_CURRENCY, PERIOD_DAYS
 
 AGENT_NAME = "risk_analysis"
 AGENT_VERSION = "1.0"
@@ -105,10 +106,13 @@ class RiskAnalysisAgent:
             fundamental, technical, news = self._other_agents(ticker, market, period, fundamental, technical, news)
 
         try:
-            frame, _quality, price_source = self.market_data.get_history_frame(ticker, market, period)
+            # The same download and the same window as the Technical Agent, so both
+            # agents report the same price and return for the period.
+            frame, _quality, price_source = self.market_data.get_history_frame(ticker, market, period, extra_days=WARMUP_DAYS)
         except SymbolNotFoundError as exc:
             return self._unavailable(ticker, market, period, generated_at, str(exc), fundamental, technical, news)
         close = frame["close"].astype(float)
+        close = close[close.index >= close.index[-1] - pd.Timedelta(days=PERIOD_DAYS[period])]
         if len(close) < MIN_ROWS:
             return self._unavailable(ticker, market, period, generated_at,
                                      f"only {len(close)} trading day(s) of prices are available, at least {MIN_ROWS} are needed",
@@ -136,9 +140,12 @@ class RiskAnalysisAgent:
             index_frame, symbol, name, index_source = self.market_data.get_benchmark_frame(market, period)
             index_close = index_frame["close"].astype(float)
             beta, correlation, days = rm.beta_and_correlation(returns, rm.daily_returns(index_close))
+            # Both returns run from the first to the last day the two series share.
+            shared = close.index.intersection(index_close.index)
+            stock_return, index_return = (
+                float(s.loc[shared[-1]] / s.loc[shared[0]] - 1) if len(shared) > 1 else None for s in (close, index_close))
             benchmark = BenchmarkInfo(symbol=symbol, name=name, beta=beta, correlation=correlation, days_compared=days,
-                                      stock_return=period_return,
-                                      benchmark_return=float(index_close.iloc[-1] / index_close.iloc[0] - 1))
+                                      stock_return=stock_return, benchmark_return=index_return)
             sources.append(index_source)
         except MarketDataError:
             issues.append(DataIssue(code="benchmark_unavailable", severity="warning",

@@ -177,9 +177,9 @@ class TechnicalAnalysisAgent:
                                     signal="positive" if period_return > 0 else "negative" if period_return < 0 else "neutral",
                                     text=f"The price changed by {period_return:+.1%} over {period.value}."))
         if slope is not None:
-            strength = "closely" if r2 >= 0.7 else "loosely" if r2 >= 0.3 else "hardly"
+            strength = "closely" if r2 >= 0.7 else "loosely" if r2 >= 0.3 else "barely"
             findings.append(Finding(category="Trend", kind="calculated", signal="neutral",
-                                    text=f"A straight-line fit rises {slope:+.1%} a year (R² {r2:.2f}): prices followed it {strength}."))
+                                    text=f"A straight-line fit has a slope of {slope:+.1%} a year (R² {r2:.2f}): prices followed it {strength}."))
         if volatility is not None:
             findings.append(Finding(category="Volatility", kind="calculated", signal="neutral",
                                     text=f"Annualised volatility over {period.value} was {volatility:.1%}."))
