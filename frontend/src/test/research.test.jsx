@@ -73,6 +73,41 @@ describe('Research runs', () => {
     expect(state.deleted).toBe('/research/7')
   })
 
+  it('shows the report with labels, citations and gaps', async () => {
+    const { state } = installFakeBackend()
+    state.hasReport = true
+    renderAt('/research/7')
+
+    const report = await screen.findByRole('article', { name: 'Research report' })
+    expect(report).toHaveTextContent('Infosys closed at 1,106.00 INR.')
+    expect(report).toHaveTextContent('5 of 6 sections · 2 sources · 12 of 12 facts and calculations cited')
+    expect(within(report).getByRole('table', { name: 'Indicators' })).toHaveTextContent('RSI 14')
+    expect(within(report).getByText(/Not available in this report. Data source unavailable/)).toBeInTheDocument()
+    expect(within(report).getByRole('img', { name: 'Price and moving averages' })).toBeInTheDocument()
+    expect(within(report).getByRole('link', { name: 'Source 2' })).toHaveAttribute('href', '#source-2')
+    expect(within(report).getByRole('list', { name: 'Sources' })).toHaveTextContent('News · published 2026-12-20')
+    expect(within(report).getByRole('list', { name: 'Gaps in this run' })).toHaveTextContent('Fundamental analysis')
+    expect(screen.queryByRole('list', { name: 'Conflicting findings' })).not.toBeInTheDocument() // not shown twice
+  })
+
+  it('downloads the report with its file name', async () => {
+    const { state } = installFakeBackend()
+    state.hasReport = true
+    const saved = []
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }))
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click() { saved.push(this.download) })
+    const user = userEvent.setup()
+    renderAt('/research/7')
+
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    await user.click(await screen.findByRole('button', { name: 'Download Markdown' }))
+    await waitFor(() => expect(saved).toEqual(['INFY_NSE_2026-12-23_research.pdf', 'INFY_NSE_2026-12-23_research.md']))
+
+    state.downloadFails = true
+    await user.click(await screen.findByRole('button', { name: 'Download PDF' }))
+    expect(await screen.findByText('This task has no report')).toBeInTheDocument()
+  })
+
   it('links the history to each run and reports a missing one', async () => {
     const { state } = installFakeBackend()
     state.research.push({ task_id: 7, ticker: 'INFY', market: 'NSE', requested_period: '6M', status: 'completed', created_at: '2026-12-23T10:00:00Z', completed_at: null })

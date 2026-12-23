@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useApiErrorHandler } from '../auth/useApiErrorHandler'
 import AppHeader from '../components/AppHeader'
+import ReportView from '../components/report/ReportView'
 import ProgressCard from '../components/research/ProgressCard'
 import { TASK_STATUS } from '../components/research/status'
 import { Alert, Button, Card } from '../components/ui'
@@ -83,9 +84,19 @@ export default function ResearchPage() {
               <p className="text-sm text-slate-600">{task.trace.request.notes.join(' ')}</p>
             )}
 
-            <ProgressCard task={task} />
+            {/* While it runs, the progress is what matters; afterwards the report comes first. */}
+            {!task.has_report && <ProgressCard task={task} />}
+            {task.has_report && <ReportView taskId={task.task_id} />}
+            {task.has_report && <ProgressCard task={task} />}
+            {!task.has_report && !isActive(task) && (
+              <p className="text-sm text-slate-600">
+                {task.status === 'failed' ? 'There is no report, because no analysis succeeded. ' : 'This run has no report. '}
+                Use "Run again" to try once more.
+              </p>
+            )}
 
-            {conflicts.length > 0 && !isActive(task) && (
+            {/* The report has its own section for conflicts. */}
+            {conflicts.length > 0 && !isActive(task) && !task.has_report && (
               <Card title="Conflicting findings" description="Where the analyses disagree. This is shown, not hidden.">
                 <ul className="list-disc space-y-1 pl-5 text-sm text-amber-900" aria-label="Conflicting findings">
                   {conflicts.map((text) => <li key={text}>{text}</li>)}

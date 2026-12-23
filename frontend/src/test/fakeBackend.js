@@ -87,6 +87,26 @@ function fundamentalResult(market, ticker) {
   }
 }
 
+const REPORT = {
+  title: 'Infosys Limited (INFY, NSE): research report', company_name: 'Infosys Limited', ticker: 'INFY', market: 'NSE', period: '6M',
+  currency: 'INR', generated_at: '2026-12-23T10:00:05Z',
+  summary: { text: 'Infosys closed at 1,106.00 INR.', method: 'rules', model: null, note: 'Written by fixed rules.' },
+  sections: [
+    { key: 'overview', title: 'Company overview', status: 'complete', claims: [{ text: 'The last closing price was 1,106.00 INR.', kind: 'fact', signal: 'neutral', sources: [1] }], tables: [] },
+    { key: 'fundamental', title: 'Fundamental analysis', status: 'unavailable', claims: [{ text: 'Data source unavailable.', kind: 'fact', signal: 'neutral', sources: [] }], tables: [] },
+    { key: 'technical', title: 'Technical analysis', status: 'complete', claims: [], tables: [{ title: 'Indicators', kind: 'calculated', columns: ['Indicator', 'Value'], rows: [['RSI 14', '45.60']], sources: [1] }] },
+    { key: 'conflicts', title: 'Conflicting findings', status: 'complete', claims: [{ text: 'The analyses disagree.', kind: 'interpretation', signal: 'negative', sources: [1, 2] }], tables: [] },
+  ],
+  chart: { dates: ['2026-12-22', '2026-12-23'], close: [1100, 1106], sma50: [1120, 1119], sma200: [null, null] },
+  gaps: ['Fundamental analysis: Data source unavailable.'], limitations: ['Past prices only.'],
+  sources: [
+    { id: 1, kind: 'market_data', title: 'Yahoo Finance', url: 'https://finance.yahoo.com/quote/INFY.NS', published_at: null, retrieved_at: '2026-12-23T10:00:00Z' },
+    { id: 2, kind: 'news', title: 'Infosys signs deal', url: 'https://news.example.com/1', published_at: '2026-12-20T08:00:00Z', retrieved_at: '2026-12-23T10:00:00Z' },
+  ],
+  quality: { sections_required: 6, sections_complete: 5, statements_to_cite: 12, statements_cited: 12, citation_coverage: 1 },
+  disclaimer: 'Not investment advice.',
+}
+
 export function researchTask(status) {
   const run = (agent, extra = {}) => ({ agent, status: 'success', attempts: 1, seconds: 1.2, summary: `${agent} summary.`, error: null, ...extra })
   const done = {
@@ -223,6 +243,7 @@ export function installFakeBackend() {
     watchlist: [],
     nextId: 1,
     research: [], // finished research tasks shown in the history
+    hasReport: false,
     stages: ['completed'], // what GET /research/{id} answers, one after the other
     requests: [], // stock data requests, so tests can check what was asked for
   }
@@ -279,7 +300,18 @@ export function installFakeBackend() {
       if (path === '/research/404') return json(404, { detail: 'Research task not found' })
       if (method === 'DELETE') { state.deleted = path; return json(204, null) }
       // each request sees the next stage; the last one stays
-      return json(200, researchTask(state.stages.length > 1 ? state.stages.shift() : state.stages[0]))
+      const task = researchTask(state.stages.length > 1 ? state.stages.shift() : state.stages[0])
+      return json(200, { ...task, has_report: state.hasReport && task.completed_at !== null })
+    }
+
+    // ---- Module 8: reports ----
+    if (path === '/research/7/report') return json(200, REPORT)
+    const file = path.match(/^\/research\/7\/report\.(md|pdf)$/)
+    if (file) {
+      if (state.downloadFails) return json(404, { detail: 'This task has no report' })
+      return Promise.resolve(new Response('file content', {
+        status: 200, headers: { 'Content-Disposition': `attachment; filename="INFY_NSE_2026-12-23_research.${file[1]}"` },
+      }))
     }
 
     // ---- Module 2: stocks ----

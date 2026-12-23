@@ -28,7 +28,7 @@ function errorMessageFrom(body, status) {
   return `Request failed (HTTP ${status})`
 }
 
-async function request(path, { method = 'GET', token, json, form } = {}) {
+async function request(path, { method = 'GET', token, json, form, file = false } = {}) {
   const headers = {}
   let body
   if (token) headers.Authorization = `Bearer ${token}`
@@ -47,6 +47,10 @@ async function request(path, { method = 'GET', token, json, form } = {}) {
   }
 
   if (response.status === 204) return null
+  if (file && response.ok) {
+    const filename = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]
+    return { blob: await response.blob(), filename }
+  }
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new ApiError(errorMessageFrom(data, response.status), response.status)
   return data
@@ -100,4 +104,8 @@ export const api = {
   startResearch: (token, body) => request('/research', { method: 'POST', token, json: body }),
   getResearchTask: (token, taskId) => request(`/research/${taskId}`, { token }),
   deleteResearch: (token, taskId) => request(`/research/${taskId}`, { method: 'DELETE', token }),
+
+  // Module 8: research reports (format: 'md' or 'pdf')
+  getReport: (token, taskId) => request(`/research/${taskId}/report`, { token }),
+  downloadReport: (token, taskId, format) => request(`/research/${taskId}/report.${format}`, { token, file: true }),
 }
