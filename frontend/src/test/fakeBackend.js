@@ -87,6 +87,29 @@ function fundamentalResult(market, ticker) {
   }
 }
 
+export function researchTask(status) {
+  const run = (agent, extra = {}) => ({ agent, status: 'success', attempts: 1, seconds: 1.2, summary: `${agent} summary.`, error: null, ...extra })
+  const done = {
+    pending: [],
+    running: [run('technical'), run('fundamental', { status: 'failed', summary: null, error: 'Data source unavailable' })],
+    completed: [run('fundamental', { attempts: 2 }), run('technical'), run('news'), run('risk')],
+    partial: [run('fundamental', { status: 'failed', attempts: 3, summary: null, error: 'Data source unavailable' }), run('technical'), run('news'), run('risk')],
+  }[status]
+  const names = ['fundamental', 'technical', 'news', 'risk']
+  const finished = done.map((r) => r.agent)
+  return {
+    task_id: 7, ticker: 'INFY', market: 'NSE', requested_period: '6M', status, created_at: '2026-12-23T10:00:00Z',
+    completed_at: status === 'completed' || status === 'partial' ? '2026-12-23T10:00:05Z' : null, has_report: false,
+    agents: done, pending_agents: status === 'pending' || status === 'running' ? names.filter((n) => !finished.includes(n)) : [],
+    trace: status === 'pending' ? null : {
+      request: { ticker: 'INFY', market: 'NSE', company_name: 'Infosys Limited', period: '6M', agents: names, notes: ["'Infosys' was matched to Infosys Limited (INFY on NSE)."] },
+      plan: names.map((agent) => ({ agent, purpose: `${agent} purpose`, depends_on: [] })), runs: done, checks: [],
+      conflicts: status === 'running' ? [] : ['The fundamentals look strong, but the price trend is downward.'],
+      events: [{ at: '2026-12-23T10:00:01Z', node: 'review', message: 'fundamental: trying again (2 of 3).', level: 'warning' }], total_seconds: 4.2,
+    },
+  }
+}
+
 function riskResult(market, ticker, period) {
   const metric = (key, label, value, unit = 'percent') => ({ key, label, value, unit, formula: `${key} formula`, explanation: `${label} explained.` })
   return {
@@ -199,6 +222,8 @@ export function installFakeBackend() {
     preferences: { default_market: 'NSE', analysis_period: '1Y', updated_at: '2026-01-01T00:00:00Z' },
     watchlist: [],
     nextId: 1,
+    research: [], // finished research tasks shown in the history
+    stages: ['completed'], // what GET /research/{id} answers, one after the other
     requests: [], // stock data requests, so tests can check what was asked for
   }
   const json = (status, body) =>
@@ -241,7 +266,21 @@ export function installFakeBackend() {
       state.watchlist = state.watchlist.filter((s) => s.saved_stock_id !== id)
       return json(204, null)
     }
-    if (path === '/research/history') return json(200, { items: [], total: 0, limit: 20, offset: 0 })
+    if (path === '/research/history') return json(200, { items: state.research, total: state.research.length, limit: 20, offset: 0 })
+
+    // ---- Module 7: research tasks ----
+    if (path === '/research' && method === 'POST') {
+      const request = JSON.parse(body)
+      state.requests.push({ kind: 'research', ...request })
+      if (request.query === 'nonsense') return json(422, { detail: "No listed company matches 'nonsense'" })
+      return json(202, researchTask('pending'))
+    }
+    if (/^\/research\/\d+$/.test(path)) {
+      if (path === '/research/404') return json(404, { detail: 'Research task not found' })
+      if (method === 'DELETE') { state.deleted = path; return json(204, null) }
+      // each request sees the next stage; the last one stays
+      return json(200, researchTask(state.stages.length > 1 ? state.stages.shift() : state.stages[0]))
+    }
 
     // ---- Module 2: stocks ----
     if (path === '/stocks/search') {

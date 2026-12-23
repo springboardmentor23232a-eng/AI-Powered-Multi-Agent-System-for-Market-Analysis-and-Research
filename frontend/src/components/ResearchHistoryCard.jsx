@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -29,8 +30,7 @@ export default function ResearchHistoryCard() {
       {!history && !error && <p className="text-sm text-slate-500">Loading…</p>}
       {history && history.total === 0 && (
         <p className="text-sm text-slate-500">
-          No research yet. Running stock research becomes available once the analysis agents
-          are added in later modules.
+          No research yet. Start one above, or press "Run full research" on a stock page.
         </p>
       )}
       {history && history.total > 0 && (
@@ -41,7 +41,9 @@ export default function ResearchHistoryCard() {
           <tbody className="divide-y divide-slate-100">
             {history.items.map((task) => (
               <tr key={task.task_id}>
-                <td className="py-2 font-medium">{task.ticker}</td>
+                <td className="py-2 font-medium">
+                  <Link to={`/research/${task.task_id}`} className="text-indigo-700 hover:underline">{task.ticker}</Link>
+                </td>
                 <td>{task.market}</td>
                 <td>{task.requested_period}</td>
                 <td><span className={`rounded px-2 py-0.5 text-xs ${STATUS_STYLES[task.status]}`}>{task.status}</span></td>

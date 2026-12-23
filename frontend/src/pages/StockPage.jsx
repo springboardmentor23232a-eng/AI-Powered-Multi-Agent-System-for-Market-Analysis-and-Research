@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { api } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
@@ -41,6 +41,7 @@ export default function StockPage() {
   const { market, ticker } = useParams()
   const { token } = useAuth()
   const handleError = useApiErrorHandler()
+  const navigate = useNavigate()
   const stockKey = `${market}/${ticker}`
 
   const [chosenPeriod, setChosenPeriod] = useState(null)
@@ -63,6 +64,15 @@ export default function StockPage() {
 
   const stats = useMemo(() => periodStats(history?.bars), [history])
   const currency = history?.currency ?? profile?.currency
+
+  async function startResearch() {
+    try {
+      const task = await api.startResearch(token, { ticker, market, period })
+      navigate(`/research/${task.task_id}`)
+    } catch (err) {
+      setWatchMessage({ stockKey, kind: 'error', text: handleError(err) })
+    }
+  }
 
   async function addToWatchlist() {
     try {
@@ -131,6 +141,7 @@ export default function StockPage() {
               ))}
             </div>
             <Button variant="secondary" onClick={addToWatchlist}>+ Watchlist</Button>
+            <Button onClick={startResearch} disabled={!period}>Run full research</Button>
           </div>
         </div>
         {watchMessage.stockKey === stockKey && <Alert kind={watchMessage.kind}>{watchMessage.text}</Alert>}

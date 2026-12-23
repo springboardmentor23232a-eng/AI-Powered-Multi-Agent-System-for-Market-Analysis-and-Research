@@ -95,4 +95,9 @@ export const api = {
     request(`/agents/news/${market}/${encodeURIComponent(ticker)}`, { token }),
   getRiskAnalysis: (token, market, ticker, period = '1Y') =>
     request(`/agents/risk/${market}/${encodeURIComponent(ticker)}?period=${period}`, { token }),
+
+  // Module 7: full research runs (body: { query } or { ticker, market, period, agents })
+  startResearch: (token, body) => request('/research', { method: 'POST', token, json: body }),
+  getResearchTask: (token, taskId) => request(`/research/${taskId}`, { token }),
+  deleteResearch: (token, taskId) => request(`/research/${taskId}`, { method: 'DELETE', token }),
 }
