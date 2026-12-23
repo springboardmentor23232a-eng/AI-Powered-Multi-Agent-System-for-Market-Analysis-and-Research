@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from ..database import get_db
@@ -6,7 +6,7 @@ from ..deps import get_current_user
 from ..models import User, UserPreference, ResearchTask
 from ..schemas import ResearchCreate, ResearchOut, ResearchDetail
 from ..services.tickers import normalize_ticker
-from ..services.research_runner import run_research_stub
+from ..services.supervised_research import run_supervised_research
 
 router = APIRouter(prefix="/research", tags=["research"])
 
@@ -29,7 +29,7 @@ def start_research(data: ResearchCreate, background: BackgroundTasks,
     db.add(task)
     db.commit()
     db.refresh(task)
-    background.add_task(run_research_stub, task.task_id)
+    background.add_task(run_supervised_research, task.task_id)
     return task
 
 
@@ -48,3 +48,29 @@ def open_report(task_id: int, db: Session = Depends(get_db),
     if not task:
         raise HTTPException(404, "Research task not found.")  # dusre ka task bhi 404
     return task
+
+
+@router.get("/{task_id}/export")
+def export_report(task_id: int, format: str = "md", db: Session = Depends(get_db),
+                  user: User = Depends(get_current_user)):
+    task = db.scalar(select(ResearchTask).options(selectinload(ResearchTask.report))
+                     .where(ResearchTask.task_id == task_id,
+                            ResearchTask.user_id == user.user_id))
+    if not task or not task.report:
+        raise HTTPException(404, "Report not found.")
+    if format == "pdf":
+        from ..services.pdf_export import markdown_to_pdf
+        pdf = markdown_to_pdf(task.report.report_content, f"{task.ticker} research report")
+        return Response(
+            content=pdf,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{task.ticker}_research_{task.task_id}.pdf"'},
+        )
+    if format != "md":
+        raise HTTPException(400, "Use format=md or format=pdf.")
+    name = f"{task.ticker}_research_{task.task_id}.md"
+    return Response(
+        content=task.report.report_content,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )

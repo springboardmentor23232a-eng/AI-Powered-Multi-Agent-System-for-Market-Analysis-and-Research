@@ -1,0 +1,14 @@
+.venv
+venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+*.db
+*.safe*
+*.bak*
+tests
+evaluation_*
+sample_report.*
+check_output.txt
+run_checks.ps1

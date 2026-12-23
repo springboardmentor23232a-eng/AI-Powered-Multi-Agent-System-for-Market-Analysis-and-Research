@@ -189,13 +189,46 @@ def compute_trend(years: list[dict]) -> dict:
     return out
 
 
+def _currency_guard(val: dict, quality: dict, factor: float = 5.0) -> bool:
+    """If our P/E or P/B is wildly different from the provider's, the statements are
+    probably in another currency than the price. Show n/a instead of a wrong number."""
+    prov = val.get("provider") or {}
+    bad = False
+    for key in ("pe", "pb"):
+        ours, theirs = val.get(key), prov.get(key)
+        if ours and theirs and theirs > 0:
+            ratio = ours / theirs
+            if ratio > factor or ratio < 1 / factor:
+                bad = True
+    if not bad:
+        return False
+    val["pe"] = None
+    val["pb"] = None
+    val["eps_derived"] = False
+    val["unit_mismatch"] = True
+    quality.setdefault("issues", []).append({
+        "severity": "warning", "code": "currency_mismatch", "year": None,
+        "message": ("P/E and P/B are not shown: they differ from the provider's figures by "
+                    "more than 5 times. The statements are probably in a different currency "
+                    "than the share price."),
+    })
+    counts = quality.get("counts")
+    if isinstance(counts, dict):
+        counts["warning"] = counts.get("warning", 0) + 1
+    return True
+
+
 def compute_valuation(latest: dict, price: Optional[float], profile: dict) -> dict:
     eps, eq = latest["eps"], latest["equity"]
+    eps_derived = False
+    if eps is None and latest.get("net_income") is not None and latest.get("shares"):
+        eps = _fin(latest["net_income"] / latest["shares"])
+        eps_derived = eps is not None
     pe = _fin(price / eps) if price and eps and eps > 0 else None
     mcap = profile.get("market_cap") or (price * latest["shares"] if price and latest["shares"] else None)
     pb = _fin(mcap / eq) if mcap and eq and eq > 0 else None
     return {"pe": _r(pe, 2), "pb": _r(pb, 2), "roe": _r(latest["roe"]),
-            "market_cap": mcap, "eps_used": eps,
+            "market_cap": mcap, "eps_used": eps, "eps_derived": eps_derived,
             "provider": {"pe": profile.get("trailing_pe"), "pb": profile.get("price_to_book"),
                          "roe": profile.get("return_on_equity")}}
 
@@ -450,6 +483,7 @@ def build_report(ticker, market, statements, profile, price, price_date=None, to
     val = compute_valuation(years[0], price, profile)
     val.update({"price": price, "price_date": price_date})
     quality = check_quality(years, val, profile, price, today)
+    _currency_guard(val, quality)
 
     sections = {
         "revenue_earnings": _sec_revenue(years, trend, cur),
