@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     supervisor_max_attempts: int = Field(default=3, ge=1, le=5)
     supervisor_retry_seconds: float = Field(default=1.0, ge=0, le=30)
 
+    # Report summary (Module 8). Optional: any service with a "chat completions" API.
+    # Without these the summary is written by fixed rules.
+    llm_base_url: str = ""
+    llm_model: str = ""
+    llm_api_key: str = ""
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_must_be_long_enough(cls, value: str) -> str:
