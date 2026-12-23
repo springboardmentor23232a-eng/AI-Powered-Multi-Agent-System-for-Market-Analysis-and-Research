@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     sec_user_agent: str = "StockResearchAnalyst/0.5 (student research project)"
     sec_enabled: bool = True
 
+    # Supervisor (Module 7): how often one agent is tried, and the pause before a retry
+    # (the pause grows with every attempt: 1x, 2x, ...).
+    supervisor_max_attempts: int = Field(default=3, ge=1, le=5)
+    supervisor_retry_seconds: float = Field(default=1.0, ge=0, le=30)
+
     @field_validator("jwt_secret_key")
     @classmethod
     def secret_must_be_long_enough(cls, value: str) -> str:
