@@ -7,6 +7,7 @@ const MARK = {
   unavailable: { sign: '–', style: 'bg-amber-100 text-amber-800', text: 'no data available' },
   failed: { sign: '✕', style: 'bg-red-100 text-red-700', text: 'failed' },
   waiting: { sign: '…', style: 'bg-blue-100 text-blue-700 animate-pulse', text: 'working' },
+  blocked: { sign: '…', style: 'bg-slate-100 text-slate-500', text: 'waiting for the other analyses' },
 }
 
 const LOG_STYLE = { info: 'text-slate-600', warning: 'text-amber-700', error: 'text-red-700' }
@@ -24,7 +25,9 @@ export default function ProgressCard({ task }) {
         {steps.map((step) => {
           const run = runs[step.agent]
           // While the task is active, a failed agent is about to be tried again.
-          const key = !run || (active && run.status === 'failed') ? (active ? 'waiting' : 'failed') : run.status
+          const unfinished = !run || (active && run.status === 'failed')
+          const blocked = !run && step.depends_on.some((agent) => !runs[agent] || runs[agent].status === 'failed')
+          const key = !unfinished ? run.status : !active ? 'failed' : blocked ? 'blocked' : 'waiting'
           const mark = MARK[key]
           return (
             <li key={step.agent} className="flex gap-3 py-3">

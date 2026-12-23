@@ -29,7 +29,8 @@ describe('Research runs', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Running')
     const progress = screen.getByRole('list', { name: 'Agent progress' })
     expect(within(progress).getAllByRole('listitem')).toHaveLength(4)
-    expect(within(progress).getAllByText(/working/)).toHaveLength(3) // the failed agent is about to be retried
+    expect(within(progress).getAllByText(/working/)).toHaveLength(2) // news, and the failed agent about to be retried
+    expect(within(progress).getByText(/waiting for the other analyses/)).toBeInTheDocument() // risk
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Completed'), { timeout: 4000 })

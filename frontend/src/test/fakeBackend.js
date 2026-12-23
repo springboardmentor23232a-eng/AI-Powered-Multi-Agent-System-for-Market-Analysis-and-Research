@@ -103,7 +103,7 @@ export function researchTask(status) {
     agents: done, pending_agents: status === 'pending' || status === 'running' ? names.filter((n) => !finished.includes(n)) : [],
     trace: status === 'pending' ? null : {
       request: { ticker: 'INFY', market: 'NSE', company_name: 'Infosys Limited', period: '6M', agents: names, notes: ["'Infosys' was matched to Infosys Limited (INFY on NSE)."] },
-      plan: names.map((agent) => ({ agent, purpose: `${agent} purpose`, depends_on: [] })), runs: done, checks: [],
+      plan: names.map((agent) => ({ agent, purpose: `${agent} purpose`, depends_on: agent === 'risk' ? names.slice(0, 3) : [] })), runs: done, checks: [],
       conflicts: status === 'running' ? [] : ['The fundamentals look strong, but the price trend is downward.'],
       events: [{ at: '2026-12-23T10:00:01Z', node: 'review', message: 'fundamental: trying again (2 of 3).', level: 'warning' }], total_seconds: 4.2,
     },
