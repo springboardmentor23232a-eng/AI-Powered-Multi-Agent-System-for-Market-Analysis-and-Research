@@ -11,6 +11,7 @@ from app.core.database import get_db, get_session_factory
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
 from app.services.filings import FilingsSource, get_filings_source
+from app.services.llm import LanguageModel, get_language_model
 from app.services.market_data import (
     MarketDataError,
     MarketDataService,
@@ -46,6 +47,7 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 MarketData = Annotated[MarketDataService, Depends(get_market_data_service)]
 Filings = Annotated[FilingsSource | None, Depends(get_filings_source)]
+ReportWriter = Annotated[LanguageModel | None, Depends(get_language_model)]
 
 
 def market_data_errors(exc: MarketDataError) -> HTTPException:

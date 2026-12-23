@@ -22,6 +22,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.database import Base, build_engine, get_db, get_session_factory
 from app.main import app
 from app.services.filings import get_filings_source
+from app.services.llm import get_language_model
 from app.services.market_data import MarketDataService, get_market_data_service
 from tests.fake_market import FakeFilings, FakeMarketProvider
 
@@ -88,6 +89,7 @@ def client(db_session, fake_market, fake_filings):
     app.dependency_overrides[get_session_factory] = lambda: TestingSession  # background work
     app.dependency_overrides[get_market_data_service] = lambda: market_service
     app.dependency_overrides[get_filings_source] = lambda: fake_filings
+    app.dependency_overrides[get_language_model] = lambda: None  # never call a real model in tests
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

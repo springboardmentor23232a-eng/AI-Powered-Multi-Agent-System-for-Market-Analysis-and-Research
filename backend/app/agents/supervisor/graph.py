@@ -5,13 +5,15 @@
          └─> news        ─┘      │
                                  └──> risk ──> review_risk ──(failed, attempts left)──> risk again
                                                    │
-                                                   └──> finish
+                                                   └──> report ──> finish
 
 * The three data agents run in parallel; the Risk Agent needs their results.
 * `review` checks every output and decides where to go next (conditional edges).
 * Retries are bounded by `max_attempts`, so the loop always ends.
 * An agent that keeps failing is recorded as failed and the run continues
   without it. Nothing is made up to fill the gap.
+* `report` (Module 8) combines whatever is available; it is skipped only when
+  no analysis succeeded.
 """
 
 import logging
@@ -25,13 +27,16 @@ from langgraph.graph import END, START, StateGraph
 
 from app.agents.fundamental import FundamentalAnalysisAgent
 from app.agents.news import NewsSentimentAgent
+from app.agents.report import build_report
 from app.agents.risk import RiskAnalysisAgent
 from app.agents.supervisor.checks import check_output, worth_retrying
 from app.agents.technical import TechnicalAnalysisAgent
 from app.models.enums import AgentStatus
+from app.schemas.report import ResearchReportDocument
 from app.schemas.research import AgentCheck, AgentKey, AgentRun, PlanStep, ResolvedRequest, SupervisorTrace, TraceEvent
 from app.services.filings import FilingsSource
-from app.services.market_data import MarketDataService, ProviderUnavailableError
+from app.services.llm import LanguageModel
+from app.services.market_data import MarketDataError, MarketDataService, ProviderUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +63,7 @@ class ResearchState(TypedDict, total=False):
     checks: Annotated[dict[AgentKey, AgentCheck], _merge]
     retry: list[AgentKey]
     conflicts: list[str]
+    report: ResearchReportDocument | None
     events: Annotated[list[TraceEvent], operator.add]
 
 
@@ -67,9 +73,10 @@ def _event(node: str, message: str, level: str = "info") -> TraceEvent:
 
 class Supervisor:
     def __init__(self, market_data: MarketDataService, filings: FilingsSource | None = None,
-                 max_attempts: int = 3, retry_seconds: float = 1.0):
+                 max_attempts: int = 3, retry_seconds: float = 1.0, language_model: LanguageModel | None = None):
         self.market_data = market_data
         self.filings = filings
+        self.language_model = language_model
         self.max_attempts = max_attempts
         self.retry_seconds = retry_seconds
         self.graph = self._build()
@@ -85,13 +92,15 @@ class Supervisor:
         graph.add_node("review", self._review)
         graph.add_node("risk", self._agent_node("risk"))
         graph.add_node("review_risk", self._review_risk)
+        graph.add_node("report", self._report)
         graph.add_node("finish", self._finish)
 
         graph.add_edge(START, "plan")
         graph.add_conditional_edges("plan", self._after_plan, [*DATA_AGENTS, "risk"])
-        graph.add_conditional_edges("review", self._after_review, [*DATA_AGENTS, "risk", "finish"])
+        graph.add_conditional_edges("review", self._after_review, [*DATA_AGENTS, "risk", "report", "finish"])
         graph.add_edge("risk", "review_risk")
-        graph.add_conditional_edges("review_risk", self._after_risk, ["risk", "finish"])
+        graph.add_conditional_edges("review_risk", self._after_risk, ["risk", "report", "finish"])
+        graph.add_edge("report", "finish")
         graph.add_edge("finish", END)
         return graph.compile()
 
@@ -101,7 +110,7 @@ class Supervisor:
         The last state yielded is the final one.
         """
         start = {"request": request, "plan": [], "results": {}, "runs": {}, "checks": {}, "events": [],
-                 "retry": [], "conflicts": []}
+                 "retry": [], "conflicts": [], "report": None}
         yield from self.graph.stream(start, stream_mode="values")
 
     # ---------- nodes ----------
@@ -191,6 +200,22 @@ class Supervisor:
             changes["events"].append(_event("review_risk", f"{len(conflicts)} conflicting finding(s) between the analyses.", "warning"))
         return {**changes, "conflicts": conflicts}
 
+    def _report(self, state: ResearchState) -> dict:
+        request = state["request"]
+        try:
+            profile = self.market_data.get_profile(request.ticker, request.market)
+        except MarketDataError:
+            profile = None  # the overview section says less, the report is still useful
+        try:
+            report = build_report(request, state["results"], state["runs"], profile, self.language_model)
+        except Exception:  # the analyses are saved anyway; only the report is missing
+            logger.exception("Report for %s failed", request.ticker)
+            return {"report": None, "events": [_event("report", "The report could not be written; the analyses are saved.", "error")]}
+        q = report.quality
+        return {"report": report, "events": [_event(
+            "report", f"Report written: {q.sections_complete} of {q.sections_required} sections, "
+                      f"{len(report.sources)} sources, citation coverage {q.citation_coverage:.0%}.")]}
+
     def _finish(self, state: ResearchState) -> dict:
         runs = state["runs"].values()
         good = sum(r.status == AgentStatus.SUCCESS for r in runs)
@@ -203,10 +228,15 @@ class Supervisor:
         return [a for a in DATA_AGENTS if a in state["request"].agents] or ["risk"]
 
     def _after_review(self, state: ResearchState) -> list[str]:
-        return state["retry"] or (["risk"] if "risk" in state["request"].agents else ["finish"])
+        return state["retry"] or (["risk"] if "risk" in state["request"].agents else [self._report_or_finish(state)])
 
     def _after_risk(self, state: ResearchState) -> str:
-        return "risk" if state["retry"] else "finish"
+        return "risk" if state["retry"] else self._report_or_finish(state)
+
+    @staticmethod
+    def _report_or_finish(state: ResearchState) -> str:
+        """A report needs at least one successful analysis."""
+        return "report" if any(r.status == AgentStatus.SUCCESS for r in state["runs"].values()) else "finish"
 
 
 def build_trace(state: ResearchState, total_seconds: float) -> SupervisorTrace:

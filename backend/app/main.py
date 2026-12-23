@@ -26,8 +26,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.7.0",
-        description="Modules 1-7: user workspace, market data, four analysis agents and the Supervisor that runs them.",
+        version="0.8.0",
+        description="Modules 1-7: user workspace, market data, four analysis agents, the Supervisor and research reports.",
     )
     app.add_middleware(
         CORSMiddleware,
@@ -35,6 +35,7 @@ def create_app() -> FastAPI:
         allow_credentials=False,  # we send the JWT in a header, not in cookies
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
+        expose_headers=["Content-Disposition"],  # lets the browser read a download's file name
     )
 
     for router in (auth.router, users.router, watchlist.router, research.router, stocks.router, agents.router):

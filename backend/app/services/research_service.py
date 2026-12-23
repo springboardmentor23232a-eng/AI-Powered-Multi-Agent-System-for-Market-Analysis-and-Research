@@ -7,6 +7,8 @@ browser can show progress and nothing is lost if one agent fails:
     research_tasks    the request and its status
     agent_results     one row per agent, plus a "supervisor" row with plan, checks and log
     source_documents  every source, news story and filing the agents used
+    research_reports  the finished report as Markdown (its structured form is the
+                      "report" row in agent_results, used for the web page and the PDF)
 """
 
 import hashlib
@@ -19,15 +21,18 @@ from pydantic import BaseModel
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.agents.report import render_markdown
 from app.agents.supervisor import ResearchState, Supervisor, build_trace, resolve_request
-from app.models import AgentResult, ResearchTask, SourceDocument, User
+from app.models import AgentResult, ResearchReport, ResearchTask, SourceDocument, User
 from app.models.enums import AgentStatus, TaskStatus
+from app.schemas.report import ResearchReportDocument
 from app.schemas.research import ALL_AGENTS, ResearchRequest, ResearchTaskDetail, ResolvedRequest, SupervisorTrace
 from app.services.market_data import MarketDataService, ProviderUnavailableError, SymbolNotFoundError
 
 logger = logging.getLogger(__name__)
 
 SUPERVISOR = "supervisor"
+REPORT = "report"
 MAX_ACTIVE_TASKS = 3  # per user, so one person cannot flood the data provider
 # A run takes seconds. A task still "running" after this long was cut off by a server restart.
 INTERRUPTED_AFTER = timedelta(minutes=15)
@@ -95,6 +100,8 @@ def run_research(session_factory: sessionmaker, supervisor: Supervisor, task_id:
             for state in supervisor.stream(request):
                 _save_progress(db, task_id, state, time.perf_counter() - started)
             _save_sources(db, task_id, state)
+            if state["report"] is not None:
+                _save_report(db, task_id, state["report"])
             task.status = _final_status(state)
         except Exception:
             logger.exception("Research task %s failed", task_id)
@@ -158,6 +165,12 @@ def _save_sources(db: Session, task_id: int, state: ResearchState) -> None:
                 article.published_at, result.generated_at)
 
 
+def _save_report(db: Session, task_id: int, report: ResearchReportDocument) -> None:
+    save_agent_result(db, task_id, REPORT, AgentStatus.SUCCESS, report)
+    db.add(ResearchReport(task_id=task_id, report_content=render_markdown(report), summary=report.summary.text,
+                          limitations="\n".join([*report.gaps, *report.limitations])))
+
+
 # ---------- reading ----------
 
 
@@ -170,6 +183,15 @@ def get_agent_output(db: Session, task_id: int, name: str) -> AgentResult | None
     return db.scalar(select(AgentResult).where(AgentResult.task_id == task_id, AgentResult.agent_name == name))
 
 
+def get_report(db: Session, task_id: int) -> ResearchReportDocument | None:
+    row = get_agent_output(db, task_id, REPORT)
+    return ResearchReportDocument.model_validate(row.output_json) if row and row.output_json else None
+
+
+def get_report_markdown(db: Session, task_id: int) -> str | None:
+    return db.scalar(select(ResearchReport.report_content).where(ResearchReport.task_id == task_id))
+
+
 def task_detail(db: Session, task: ResearchTask) -> ResearchTaskDetail:
     row = get_agent_output(db, task.task_id, SUPERVISOR)
     trace = SupervisorTrace.model_validate(row.output_json) if row and row.output_json else None
@@ -180,6 +202,7 @@ def task_detail(db: Session, task: ResearchTask) -> ResearchTaskDetail:
         task_id=task.task_id, ticker=task.ticker, market=task.market, requested_period=task.requested_period,
         status=task.status, created_at=task.created_at, completed_at=task.completed_at,
         agents=runs, pending_agents=[a for a in wanted if a not in done] if task.status in ACTIVE else [], trace=trace,
+        has_report=get_report_markdown(db, task.task_id) is not None,
     )
 
 

@@ -4,3 +4,5 @@ pytest==9.2.0
 httpx==0.28.1
 # Independent reference implementation used only in tests (indicator checks)
 ta==0.11.0
+# Reads the generated PDF back in the report tests
+pypdf==7.4.2
