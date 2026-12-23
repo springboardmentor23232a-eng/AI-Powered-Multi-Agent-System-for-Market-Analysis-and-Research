@@ -84,6 +84,29 @@ The Risk Agent is the first agent that reads other agents' outputs. It accepts t
 arguments, which is exactly how the LangGraph Supervisor (Module 7) will call it: run the
 three analysis agents once, pass their results to the Risk Agent, then to the report.
 
+## What Module 7 added: the Supervisor
+
+| Layer | Added |
+|---|---|
+| Frontend | New research card, `/research/:id` page with live progress, clickable history |
+| API | `POST /research`, `GET /research/{id}`, `GET /research/{id}/agents/{agent}`, `DELETE /research/{id}` |
+| Agents | `agents/supervisor/`: `request.py` (understands the request), `checks.py` (validates outputs), `graph.py` (LangGraph workflow) |
+| Services | `research_service.py`: background run, progress and sources saved after every step |
+
+```
+POST /research ──> resolve_request ──> research_tasks (pending) ──> reply 202
+                                              │ background
+                                              ▼
+ plan ──> fundamental ─┐
+      ├─> technical   ─┼─> review ──failed? (max 3 attempts)──> that agent again
+      └─> news        ─┘      │
+                              └──> risk ──> review_risk ──> finish
+                    after every step: agent_results + supervisor log
+```
+
+The browser polls `GET /research/{id}` every 1.5 seconds until the task is
+`completed`, `partial` (some analyses missing) or `failed`.
+
 ## Request flow example: adding a stock to the watchlist
 
 1. The React `WatchlistCard` calls `api.addToWatchlist(token, "RELIANCE", "NSE")`.

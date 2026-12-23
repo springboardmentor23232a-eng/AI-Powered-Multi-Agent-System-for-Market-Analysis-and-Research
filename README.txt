@@ -3,13 +3,14 @@
  AI-powered stock research using specialized agents
 ===============================================================================
 
-Current version : 0.6.0  (Modules 1-6 of 10 complete)
+Current version : 0.7.0  (Modules 1-7 of 10 complete)
 Status          : Module 1 - User Authentication and Research Workspace - DONE
                   Module 2 - Stock Search and Market Data Collection    - DONE
                   Module 3 - Fundamental Analysis Agent                 - DONE
                   Module 4 - Technical Analysis Agent                   - DONE
                   Module 5 - News and Sentiment Analysis Agent          - DONE
                   Module 6 - Risk Analysis Agent                        - DONE
+                  Module 7 - Supervisor and Multi-Agent Orchestration   - DONE
 
 -------------------------------------------------------------------------------
 1. PROJECT OVERVIEW
@@ -53,8 +54,7 @@ What works now:
 Limitations (planned for later modules):
   - (Resolved in Module 2) The watchlist now also checks that the company
     really exists on the chosen market.
-  - Research history stays empty until Module 7 starts creating research
-    tasks.
+  - (Resolved in Module 7) Research history fills up with every research run.
 
 -------------------------------------------------------------------------------
 2b. MODULE 2 - STOCK SEARCH AND MARKET DATA COLLECTION
@@ -169,6 +169,25 @@ What works now (stock page -> Risk tab, or the API below):
 Details: docs/sprints/module-06.md
 
 -------------------------------------------------------------------------------
+2g. MODULE 7 - SUPERVISOR AGENT AND MULTI-AGENT ORCHESTRATION
+-------------------------------------------------------------------------------
+What works now (workspace -> New research, or "Run full research" on a
+stock page):
+  - Ask in your own words ("Analyse Infosys over 6 months") or with an exact
+    ticker. The Supervisor finds the company, market, period and topics and
+    notes how it understood the request.
+  - The workflow is a LangGraph graph: plan, then the fundamental, technical
+    and news agents in parallel, then risk with their results.
+  - Every output is checked (schema, right stock, content, sources).
+  - Failed agents are tried again, at most SUPERVISOR_MAX_ATTEMPTS times
+    (3 by default). After that the run continues without them and says so.
+  - Tasks run in the background and are saved after every step in
+    research_tasks, agent_results and source_documents. The research page
+    shows live progress, conflicts between agents and the Supervisor's log.
+  - Research history opens every past run; runs can be repeated or deleted.
+Details: docs/sprints/module-07.md
+
+-------------------------------------------------------------------------------
 3. OBJECTIVES OF MODULE 1
 -------------------------------------------------------------------------------
   - Secure user accounts with JWT authentication.
@@ -208,11 +227,12 @@ stock-research-analyst/
       technical/           Module 4: indicators.py, conditions.py, agent.py
       news/                Module 5: sentiment.py, events.py, agent.py
       risk/                Module 6: metrics.py, crosscheck.py, agent.py
+      supervisor/          Module 7: request.py, checks.py, graph.py (LangGraph)
     app/services/filings.py  Module 5: SEC EDGAR official filings
       api/deps.py          "who is the logged-in user?" dependency
       api/routes/          auth.py, users.py, watchlist.py, research.py, stocks.py, agents.py
     alembic/               database migrations (versions/0001_initial_schema.py)
-    tests/                 280 automated backend tests (fake_market.py = offline data,
+    tests/                 321 automated backend tests (fake_market.py = offline data,
                            data/ = reference dataset for the ratio checks)
     alembic.ini
     pytest.ini
@@ -228,7 +248,7 @@ stock-research-analyst/
                            analysis/ (Fundamentals, Technical, News and Risk tabs)
       hooks/               useApiData (loading data for a page)
       pages/               AuthPage (login/register), WorkspacePage, StockPage
-      test/                29 automated frontend tests
+      test/                34 automated frontend tests
     public/favicon.svg
     index.html, package.json, package-lock.json, vite.config.js, eslint.config.js
     .env.example
@@ -337,6 +357,12 @@ API endpoints (all under /api/v1):
   GET    /agents/technical/{market}/{ticker}   ?period=1Y      [token needed]
   GET    /agents/news/{market}/{ticker}                        [token needed]
   GET    /agents/risk/{market}/{ticker}        ?period=1Y      [token needed]
+  POST   /research                {"query": "Analyse Infosys over 6 months"}
+                                  or {"ticker": "INFY", "market": "NSE"}
+                                                               [token needed]
+  GET    /research/{id}           status, progress, plan, log  [token needed]
+  GET    /research/{id}/agents/{agent}   saved agent output    [token needed]
+  DELETE /research/{id}                                        [token needed]
 
 Tip: in http://localhost:8000/docs, click "Authorize". Enter your email in the
 "username" box and your password, and you can try every endpoint in the
@@ -366,13 +392,13 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
 -------------------------------------------------------------------------------
 10. EXPECTED OUTPUT
 -------------------------------------------------------------------------------
-  pytest         ->  280 passed
-  npm test       ->  Tests  29 passed (29)
+  pytest         ->  321 passed
+  npm test       ->  Tests  34 passed (34)
   /health        ->  {"status":"ok","database":"ok"}
   Browser        ->  Sign-in page; after registering, a workspace with
                      Watchlist, Preferences and Research history cards.
-                     Research history shows "No research yet" (expected
-                     until Module 7).
+                     Research history shows "No research yet" until you
+                     start your first research run.
 
 -------------------------------------------------------------------------------
 11. CURRENT DEVELOPMENT STATUS
@@ -383,12 +409,12 @@ On GitHub, all of the above runs automatically on every push (Actions tab).
   [x] Module 4  Technical Analysis Agent
   [x] Module 5  News and Sentiment Analysis Agent
   [x] Module 6  Risk Analysis Agent
-  [ ] Module 7  Supervisor Agent and Multi-Agent Orchestration
+  [x] Module 7  Supervisor Agent and Multi-Agent Orchestration
   [ ] Module 8  AI-Powered Research Report Generation
   [ ] Module 9  Dashboard and Research History
   [ ] Module 10 Testing, Integration and Deployment
 
-Known issues: see docs/sprints/module-01.md to module-06.md
+Known issues: see docs/sprints/module-01.md to module-07.md
 
 -------------------------------------------------------------------------------
 12. FUTURE MODULE INTEGRATION
