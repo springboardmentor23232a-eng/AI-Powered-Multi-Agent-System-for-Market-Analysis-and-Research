@@ -11,6 +11,7 @@ import os
 # Must be set before the app is imported, because settings are read at import time.
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-characters")
 os.environ.setdefault("ENVIRONMENT", "test")
+os.environ.setdefault("SUPERVISOR_RETRY_SECONDS", "0")  # retries without waiting
 
 import pytest
 from fastapi.testclient import TestClient
@@ -18,7 +19,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.core.database import Base, build_engine, get_db
+from app.core.database import Base, build_engine, get_db, get_session_factory
 from app.main import app
 from app.services.filings import get_filings_source
 from app.services.market_data import MarketDataService, get_market_data_service
@@ -84,6 +85,7 @@ def client(db_session, fake_market, fake_filings):
 
     market_service = MarketDataService(fake_market, cache_seconds=0)
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[get_session_factory] = lambda: TestingSession  # background work
     app.dependency_overrides[get_market_data_service] = lambda: market_service
     app.dependency_overrides[get_filings_source] = lambda: fake_filings
     with TestClient(app) as test_client:

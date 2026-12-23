@@ -4,10 +4,10 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
-from app.core.database import get_db
+from app.core.database import get_db, get_session_factory
 from app.core.security import InvalidTokenError, decode_access_token
 from app.models import User
 from app.services.filings import FilingsSource, get_filings_source
@@ -21,6 +21,7 @@ from app.services.market_data import (
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{get_settings().api_prefix}/auth/login")
 
 DbSession = Annotated[Session, Depends(get_db)]
+SessionFactory = Annotated[sessionmaker, Depends(get_session_factory)]
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], db: DbSession) -> User:

@@ -26,8 +26,8 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.6.0",
-        description="Modules 1-6: user workspace, market data and the fundamental, technical, news and risk agents.",
+        version="0.7.0",
+        description="Modules 1-7: user workspace, market data, four analysis agents and the Supervisor that runs them.",
     )
     app.add_middleware(
         CORSMiddleware,

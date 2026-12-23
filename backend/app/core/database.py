@@ -35,6 +35,11 @@ engine = build_engine(get_settings().database_url)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
+def get_session_factory() -> sessionmaker:
+    """FastAPI dependency for background work, which outlives the request's own session."""
+    return SessionLocal
+
+
 def get_db() -> Generator[Session, None, None]:
     """FastAPI dependency: open one session per request and always close it."""
     db = SessionLocal()
