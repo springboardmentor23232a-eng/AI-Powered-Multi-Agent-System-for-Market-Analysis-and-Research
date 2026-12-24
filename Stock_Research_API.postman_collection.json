@@ -1,0 +1,272 @@
+{
+  "info": {
+    "name": "Stock Research API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "DELETE watchlist Saved stock id 19",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/watchlist/19",
+        "body": null
+      }
+    },
+    {
+      "name": "Fundamental Agent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/fundamental",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"RELIANCE\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"email\":\"inchu@gmail.com\",\r\n    \"password\":\"Inchu@29\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Ohlcv",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/stocks/ohlcv?ticker=TCS&market=NSE&period=1Y",
+        "body": null
+      }
+    },
+    {
+      "name": "Orders",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/orders",
+        "body": null
+      }
+    },
+    {
+      "name": "Portfolio",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/portfolio",
+        "body": null
+      }
+    },
+    {
+      "name": "POST Research",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/research",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\": \"TCS\",\r\n    \"market\": \"NSE\",\r\n    \"analysis_period\": \"1Y\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Post Watchlist",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/watchlist",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\": \"TCS\",\r\n    \"company_name\": \"Tata Consultancy Services Limited\",\r\n    \"market\": \"NSE\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Preferences",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/preferences",
+        "body": null
+      }
+    },
+    {
+      "name": "PUT preferences",
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/preferences",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"market\": \"NSE\",\r\n    \"analysis_period\": \"1Y\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Report markdown",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/report/markdown",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"report\":{\r\n    \"report_title\": \"AI-Powered Equity Research Report \u2014 Tata Consultancy Services Limited (TCS)\",\r\n    \"ticker\": \"TCS\",\r\n    \"yf_symbol\": \"TCS.NS\",\r\n    \"market\": \"NSE\",\r\n    \"analysis_period\": \"1Y\",\r\n    \"currency\": \"INR\",\r\n    \"company_name\": \"Tata Consultancy Services Limited\",\r\n    \"generated_at\": \"2026-12-24T14:34:11.494831+00:00\",\r\n    \"execution_time_sec\": 10.74,\r\n    \"selected_sections\": [\r\n        \"company_overview\",\r\n        \"risk_assessment\"\r\n    ],\r\n    \"epistemic_legend\": {\r\n        \"factual_data\": \"Directly retrieved from market feeds, financial datasets, or permitted news sources.\",\r\n        \"calculated_metrics\": \"Quantitatively computed formulas (growth rates, ratios, moving averages, RSI, MACD, volatility, VaR, drawdown).\",\r\n        \"ai_interpretations\": \"Synthesized ratings, trend classifications, sentiment tones, conflict analyses, and scenario commentary.\"\r\n    },\r\n    \"sections\": [\r\n        {\r\n            \"key\": \"company_overview\",\r\n            \"title\": \"Company Overview\",\r\n            \"factual_data\": [\r\n                \"Company Name: Tata Consultancy Services Limited\",\r\n                \"Ticker / Exchange Symbol: TCS (TCS.NS) \u00b7 Market: NSE\",\r\n                \"Analysis Window: 1Y \u00b7 Reporting Currency: INR\",\r\n                \"Latest Observed Close Price: 2474.9 INR\",\r\n                \"Trading Days Analyzed: 247\"\r\n            ],\r\n            \"calculated_metrics\": [\r\n                \"Period Return (1Y): -25.43%\",\r\n                \"Period High / Low: 3350.0 / 1976.8 INR\"\r\n            ],\r\n            \"ai_interpretations\": [\r\n                \"This report synthesizes Fundamental (Moderate), Technical (Mixed Signals), Sentiment (Positive), and Risk (High Risk) assessments into a single research brief.\"\r\n            ]\r\n        },\r\n        {\r\n            \"key\": \"risk_assessment\",\r\n            \"title\": \"Risk Assessment\",\r\n            \"factual_data\": [\r\n                \"Observed Peak: 3319.0 INR on 2025-12-24\",\r\n                \"Observed Trough: 1982.6 INR on 2026-07-01\",\r\n                \"Risk Factor (High): Market & Drawdown Volatility Risk \u2014 Annualized volatility is 31.73% with a maximum historical drawdown of -40.27%.\",\r\n                \"Risk Factor (Moderate): Sector Risk (Technology) \u2014 Exposure to global enterprise IT spending cycles, currency exchange fluctuations, and rapid AI/cloud disruption.\"\r\n            ],\r\n            \"calculated_metrics\": [\r\n                \"Daily Volatility: 2.0% \u00b7 Annualized Volatility: 31.73%\",\r\n                \"Downside Volatility (Annualized): 21.02% \u00b7 Daily 95% VaR: -3.07%\",\r\n                \"Predicted Volatility (High / Medium / Low): 39.66% / 31.73% / 23.8%\",\r\n                \"Maximum Drawdown: -40.27% \u00b7 Current Drawdown: -25.43%\"\r\n            ],\r\n            \"ai_interpretations\": [\r\n                \"Overall Risk Rating: High Risk (Moderate Volatility)\",\r\n                \"Risk Analysis for Tata Consultancy Services Limited (TCS.NS) indicates an overall High Risk profile over the 1Y window. Annualized historical volatility is 31.73% (Moderate Volatility) with a maximum drawdown of -40.27% (peak 3319.0 INR on 2025-12-24 to trough 1982.6 INR on 2026-07-01). Identified 2 financial/sector risk factor(s), 1 cross-agent alignment/conflict check(s), and 1 data completeness/recency note(s).\",\r\n                \"Scenario \u2014 Bull / Favorable Case: Volatility compresses toward historical lower band; upside participation if resistance breaks with controlled drawdown (< 20.1%).\",\r\n                \"Scenario \u2014 Base / Neutral Case: Price fluctuations broadly align with annualized volatility of ~31.73% and moderate pullbacks.\",\r\n                \"Scenario \u2014 Bear / Stress Case: Historical stress benchmark suggests drawdowns can reach -40.27% or worse, with daily 95% VaR near -3.07%.\"\r\n            ]\r\n        }\r\n    ],\r\n    \"supporting_sources\": [\r\n        {\r\n            \"source_name\": \"Combined Fundamental, Technical, News Sentiment & OHLCV Risk Engine\",\r\n            \"url\": \"https://finance.yahoo.com/quote/TCS.NS\",\r\n            \"agent\": \"Risk Analysis Agent\",\r\n            \"timestamp\": \"2026-12-24T14:34:11.129858+00:00\"\r\n        }\r\n    ],\r\n    \"data_limitations_and_uncertainty\": [\r\n        \"[Fundamental] All core Yahoo Finance fundamental fields retrieved cleanly.\",\r\n        \"No critical missing or outdated records flagged across retrieved datasets.\",\r\n        \"Historical volatility and maximum drawdown measure past price fluctuations and do not guarantee future downside bounds.\",\r\n        \"Cross-agent discrepancies (e.g., positive technical trend vs. declining profitability) highlight mixed evidence rather than a deterministic buy/sell signal.\",\r\n        \"Missing balance-sheet items on third-party feeds or historical CSV cutoffs can limit ratio precision (such as P/B, ROE, or Debt-to-Equity).\",\r\n        \"News sentiment reflects headline tone from permitted public feeds and may lag real-time corporate filings or intraday developments.\",\r\n        \"[Technical] Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\"\r\n    ],\r\n    \"disclaimer\": \"This report is generated for research and educational purposes only and does not constitute personalized financial or investment advice. Factual records, calculated metrics, and AI-generated interpretations are separated so readers can verify every claim independently.\",\r\n    \"markdown\": \"# AI-Powered Equity Research Report \u2014 Tata Consultancy Services Limited (TCS)\\n\\n**Ticker:** `TCS` (TCS.NS) | **Market:** NSE | **Period:** 1Y | **Generated:** 2026-12-24T14:34:11.494831+00:00\\n\\n> **How to Read This Report:** Every section separates **Factual Data** (retrieved records), **Calculated Metrics** (computed formulas), and **AI-Generated Interpretations** (synthesized ratings & commentary).\\n\\n## Company Overview\\n\\n### [FACTUAL DATA]\\n- Company Name: Tata Consultancy Services Limited\\n- Ticker / Exchange Symbol: TCS (TCS.NS) \u00b7 Market: NSE\\n- Analysis Window: 1Y \u00b7 Reporting Currency: INR\\n- Latest Observed Close Price: 2474.9 INR\\n- Trading Days Analyzed: 247\\n\\n### [CALCULATED METRICS]\\n- Period Return (1Y): -25.43%\\n- Period High / Low: 3350.0 / 1976.8 INR\\n\\n### [AI-GENERATED INTERPRETATION]\\n- This report synthesizes Fundamental (Moderate), Technical (Mixed Signals), Sentiment (Positive), and Risk (High Risk) assessments into a single research brief.\\n\\n## Risk Assessment\\n\\n### [FACTUAL DATA]\\n- Observed Peak: 3319.0 INR on 2025-12-24\\n- Observed Trough: 1982.6 INR on 2026-07-01\\n- Risk Factor (High): Market & Drawdown Volatility Risk \u2014 Annualized volatility is 31.73% with a maximum historical drawdown of -40.27%.\\n- Risk Factor (Moderate): Sector Risk (Technology) \u2014 Exposure to global enterprise IT spending cycles, currency exchange fluctuations, and rapid AI/cloud disruption.\\n\\n### [CALCULATED METRICS]\\n- Daily Volatility: 2.0% \u00b7 Annualized Volatility: 31.73%\\n- Downside Volatility (Annualized): 21.02% \u00b7 Daily 95% VaR: -3.07%\\n- Predicted Volatility (High / Medium / Low): 39.66% / 31.73% / 23.8%\\n- Maximum Drawdown: -40.27% \u00b7 Current Drawdown: -25.43%\\n\\n### [AI-GENERATED INTERPRETATION]\\n- Overall Risk Rating: High Risk (Moderate Volatility)\\n- Risk Analysis for Tata Consultancy Services Limited (TCS.NS) indicates an overall High Risk profile over the 1Y window. Annualized historical volatility is 31.73% (Moderate Volatility) with a maximum drawdown of -40.27% (peak 3319.0 INR on 2025-12-24 to trough 1982.6 INR on 2026-07-01). Identified 2 financial/sector risk factor(s), 1 cross-agent alignment/conflict check(s), and 1 data completeness/recency note(s).\\n- Scenario \u2014 Bull / Favorable Case: Volatility compresses toward historical lower band; upside participation if resistance breaks with controlled drawdown (< 20.1%).\\n- Scenario \u2014 Base / Neutral Case: Price fluctuations broadly align with annualized volatility of ~31.73% and moderate pullbacks.\\n- Scenario \u2014 Bear / Stress Case: Historical stress benchmark suggests drawdowns can reach -40.27% or worse, with daily 95% VaR near -3.07%.\\n\\n## Supporting Source Links & Timestamps\\n\\n| Agent / Category | Source | URL | Timestamp |\\n| --- | --- | --- | --- |\\n| Risk Analysis Agent | Combined Fundamental, Technical, News Sentiment & OHLCV Risk Engine | [https://finance.yahoo.com/quote/TCS.NS](https://finance.yahoo.com/quote/TCS.NS) | 2026-12-24T14:34:11.129858+00:00 |\\n\\n## Data Limitations & Uncertainty\\n\\n- [Fundamental] All core Yahoo Finance fundamental fields retrieved cleanly.\\n- No critical missing or outdated records flagged across retrieved datasets.\\n- Historical volatility and maximum drawdown measure past price fluctuations and do not guarantee future downside bounds.\\n- Cross-agent discrepancies (e.g., positive technical trend vs. declining profitability) highlight mixed evidence rather than a deterministic buy/sell signal.\\n- Missing balance-sheet items on third-party feeds or historical CSV cutoffs can limit ratio precision (such as P/B, ROE, or Debt-to-Equity).\\n- News sentiment reflects headline tone from permitted public feeds and may lag real-time corporate filings or intraday developments.\\n- [Technical] Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\\n\\n> **Disclaimer:** This report is generated for research and educational purposes only and does not constitute personalized financial or investment advice. Factual records, calculated metrics, and AI-generated interpretations are separated so readers can verify every claim independently.\"\r\n}\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Report pdf",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/report/pdf",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"report\":{\r\n   \"report_title\": \"AI-Powered Equity Research Report \u2014 Tata Consultancy Services Limited (TCS)\",\r\n    \"ticker\": \"TCS\",\r\n    \"yf_symbol\": \"TCS.NS\",\r\n    \"market\": \"NSE\",\r\n    \"analysis_period\": \"1Y\",\r\n    \"currency\": \"INR\",\r\n    \"company_name\": \"Tata Consultancy Services Limited\",\r\n    \"generated_at\": \"2026-12-24T14:34:11.494831+00:00\",\r\n    \"execution_time_sec\": 10.74,\r\n    \"selected_sections\": [\r\n        \"company_overview\",\r\n        \"risk_assessment\"\r\n    ],\r\n    \"epistemic_legend\": {\r\n        \"factual_data\": \"Directly retrieved from market feeds, financial datasets, or permitted news sources.\",\r\n        \"calculated_metrics\": \"Quantitatively computed formulas (growth rates, ratios, moving averages, RSI, MACD, volatility, VaR, drawdown).\",\r\n        \"ai_interpretations\": \"Synthesized ratings, trend classifications, sentiment tones, conflict analyses, and scenario commentary.\"\r\n    },\r\n    \"sections\": [\r\n        {\r\n            \"key\": \"company_overview\",\r\n            \"title\": \"Company Overview\",\r\n            \"factual_data\": [\r\n                \"Company Name: Tata Consultancy Services Limited\",\r\n                \"Ticker / Exchange Symbol: TCS (TCS.NS) \u00b7 Market: NSE\",\r\n                \"Analysis Window: 1Y \u00b7 Reporting Currency: INR\",\r\n                \"Latest Observed Close Price: 2474.9 INR\",\r\n                \"Trading Days Analyzed: 247\"\r\n            ],\r\n            \"calculated_metrics\": [\r\n                \"Period Return (1Y): -25.43%\",\r\n                \"Period High / Low: 3350.0 / 1976.8 INR\"\r\n            ],\r\n            \"ai_interpretations\": [\r\n                \"This report synthesizes Fundamental (Moderate), Technical (Mixed Signals), Sentiment (Positive), and Risk (High Risk) assessments into a single research brief.\"\r\n            ]\r\n        },\r\n        {\r\n            \"key\": \"risk_assessment\",\r\n            \"title\": \"Risk Assessment\",\r\n            \"factual_data\": [\r\n                \"Observed Peak: 3319.0 INR on 2025-12-24\",\r\n                \"Observed Trough: 1982.6 INR on 2026-07-01\",\r\n                \"Risk Factor (High): Market & Drawdown Volatility Risk \u2014 Annualized volatility is 31.73% with a maximum historical drawdown of -40.27%.\",\r\n                \"Risk Factor (Moderate): Sector Risk (Technology) \u2014 Exposure to global enterprise IT spending cycles, currency exchange fluctuations, and rapid AI/cloud disruption.\"\r\n            ],\r\n            \"calculated_metrics\": [\r\n                \"Daily Volatility: 2.0% \u00b7 Annualized Volatility: 31.73%\",\r\n                \"Downside Volatility (Annualized): 21.02% \u00b7 Daily 95% VaR: -3.07%\",\r\n                \"Predicted Volatility (High / Medium / Low): 39.66% / 31.73% / 23.8%\",\r\n                \"Maximum Drawdown: -40.27% \u00b7 Current Drawdown: -25.43%\"\r\n            ],\r\n            \"ai_interpretations\": [\r\n                \"Overall Risk Rating: High Risk (Moderate Volatility)\",\r\n                \"Risk Analysis for Tata Consultancy Services Limited (TCS.NS) indicates an overall High Risk profile over the 1Y window. Annualized historical volatility is 31.73% (Moderate Volatility) with a maximum drawdown of -40.27% (peak 3319.0 INR on 2025-12-24 to trough 1982.6 INR on 2026-07-01). Identified 2 financial/sector risk factor(s), 1 cross-agent alignment/conflict check(s), and 1 data completeness/recency note(s).\",\r\n                \"Scenario \u2014 Bull / Favorable Case: Volatility compresses toward historical lower band; upside participation if resistance breaks with controlled drawdown (< 20.1%).\",\r\n                \"Scenario \u2014 Base / Neutral Case: Price fluctuations broadly align with annualized volatility of ~31.73% and moderate pullbacks.\",\r\n                \"Scenario \u2014 Bear / Stress Case: Historical stress benchmark suggests drawdowns can reach -40.27% or worse, with daily 95% VaR near -3.07%.\"\r\n            ]\r\n        }\r\n    ],\r\n    \"supporting_sources\": [\r\n        {\r\n            \"source_name\": \"Combined Fundamental, Technical, News Sentiment & OHLCV Risk Engine\",\r\n            \"url\": \"https://finance.yahoo.com/quote/TCS.NS\",\r\n            \"agent\": \"Risk Analysis Agent\",\r\n            \"timestamp\": \"2026-12-24T14:34:11.129858+00:00\"\r\n        }\r\n    ],\r\n    \"data_limitations_and_uncertainty\": [\r\n        \"[Fundamental] All core Yahoo Finance fundamental fields retrieved cleanly.\",\r\n        \"No critical missing or outdated records flagged across retrieved datasets.\",\r\n        \"Historical volatility and maximum drawdown measure past price fluctuations and do not guarantee future downside bounds.\",\r\n        \"Cross-agent discrepancies (e.g., positive technical trend vs. declining profitability) highlight mixed evidence rather than a deterministic buy/sell signal.\",\r\n        \"Missing balance-sheet items on third-party feeds or historical CSV cutoffs can limit ratio precision (such as P/B, ROE, or Debt-to-Equity).\",\r\n        \"News sentiment reflects headline tone from permitted public feeds and may lag real-time corporate filings or intraday developments.\",\r\n        \"[Technical] Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\"\r\n    ],\r\n    \"disclaimer\": \"This report is generated for research and educational purposes only and does not constitute personalized financial or investment advice. Factual records, calculated metrics, and AI-generated interpretations are separated so readers can verify every claim independently.\",\r\n    \"markdown\": \"# AI-Powered Equity Research Report \u2014 Tata Consultancy Services Limited (TCS)\\n\\n**Ticker:** `TCS` (TCS.NS) | **Market:** NSE | **Period:** 1Y | **Generated:** 2026-12-24T14:34:11.494831+00:00\\n\\n> **How to Read This Report:** Every section separates **Factual Data** (retrieved records), **Calculated Metrics** (computed formulas), and **AI-Generated Interpretations** (synthesized ratings & commentary).\\n\\n## Company Overview\\n\\n### [FACTUAL DATA]\\n- Company Name: Tata Consultancy Services Limited\\n- Ticker / Exchange Symbol: TCS (TCS.NS) \u00b7 Market: NSE\\n- Analysis Window: 1Y \u00b7 Reporting Currency: INR\\n- Latest Observed Close Price: 2474.9 INR\\n- Trading Days Analyzed: 247\\n\\n### [CALCULATED METRICS]\\n- Period Return (1Y): -25.43%\\n- Period High / Low: 3350.0 / 1976.8 INR\\n\\n### [AI-GENERATED INTERPRETATION]\\n- This report synthesizes Fundamental (Moderate), Technical (Mixed Signals), Sentiment (Positive), and Risk (High Risk) assessments into a single research brief.\\n\\n## Risk Assessment\\n\\n### [FACTUAL DATA]\\n- Observed Peak: 3319.0 INR on 2025-12-24\\n- Observed Trough: 1982.6 INR on 2026-07-01\\n- Risk Factor (High): Market & Drawdown Volatility Risk \u2014 Annualized volatility is 31.73% with a maximum historical drawdown of -40.27%.\\n- Risk Factor (Moderate): Sector Risk (Technology) \u2014 Exposure to global enterprise IT spending cycles, currency exchange fluctuations, and rapid AI/cloud disruption.\\n\\n### [CALCULATED METRICS]\\n- Daily Volatility: 2.0% \u00b7 Annualized Volatility: 31.73%\\n- Downside Volatility (Annualized): 21.02% \u00b7 Daily 95% VaR: -3.07%\\n- Predicted Volatility (High / Medium / Low): 39.66% / 31.73% / 23.8%\\n- Maximum Drawdown: -40.27% \u00b7 Current Drawdown: -25.43%\\n\\n### [AI-GENERATED INTERPRETATION]\\n- Overall Risk Rating: High Risk (Moderate Volatility)\\n- Risk Analysis for Tata Consultancy Services Limited (TCS.NS) indicates an overall High Risk profile over the 1Y window. Annualized historical volatility is 31.73% (Moderate Volatility) with a maximum drawdown of -40.27% (peak 3319.0 INR on 2025-12-24 to trough 1982.6 INR on 2026-07-01). Identified 2 financial/sector risk factor(s), 1 cross-agent alignment/conflict check(s), and 1 data completeness/recency note(s).\\n- Scenario \u2014 Bull / Favorable Case: Volatility compresses toward historical lower band; upside participation if resistance breaks with controlled drawdown (< 20.1%).\\n- Scenario \u2014 Base / Neutral Case: Price fluctuations broadly align with annualized volatility of ~31.73% and moderate pullbacks.\\n- Scenario \u2014 Bear / Stress Case: Historical stress benchmark suggests drawdowns can reach -40.27% or worse, with daily 95% VaR near -3.07%.\\n\\n## Supporting Source Links & Timestamps\\n\\n| Agent / Category | Source | URL | Timestamp |\\n| --- | --- | --- | --- |\\n| Risk Analysis Agent | Combined Fundamental, Technical, News Sentiment & OHLCV Risk Engine | [https://finance.yahoo.com/quote/TCS.NS](https://finance.yahoo.com/quote/TCS.NS) | 2026-12-24T14:34:11.129858+00:00 |\\n\\n## Data Limitations & Uncertainty\\n\\n- [Fundamental] All core Yahoo Finance fundamental fields retrieved cleanly.\\n- No critical missing or outdated records flagged across retrieved datasets.\\n- Historical volatility and maximum drawdown measure past price fluctuations and do not guarantee future downside bounds.\\n- Cross-agent discrepancies (e.g., positive technical trend vs. declining profitability) highlight mixed evidence rather than a deterministic buy/sell signal.\\n- Missing balance-sheet items on third-party feeds or historical CSV cutoffs can limit ratio precision (such as P/B, ROE, or Debt-to-Equity).\\n- News sentiment reflects headline tone from permitted public feeds and may lag real-time corporate filings or intraday developments.\\n- [Technical] Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\\n\\n> **Disclaimer:** This report is generated for research and educational purposes only and does not constitute personalized financial or investment advice. Factual records, calculated metrics, and AI-generated interpretations are separated so readers can verify every claim independently.\"\r\n}\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Report",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/report",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"TCS\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\",\r\n    \"selected_sections\":[\"company_overview\",\"risk_assessment\"]\r\n}"
+        }
+      }
+    },
+    {
+      "name": "research taask id 18 markdown",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/research/18/markdown",
+        "body": null
+      }
+    },
+    {
+      "name": "Research task id 18 pdf",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/research/18/pdf",
+        "body": null
+      }
+    },
+    {
+      "name": "Research",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/research",
+        "body": null
+      }
+    },
+    {
+      "name": "Risk Analysis Agent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/risk",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"RELIANCE\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Sentiment Agent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/sentiment",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"RELIANCE\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Sources",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/sources",
+        "body": null
+      }
+    },
+    {
+      "name": "Stocks fundamentals",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/stocks/fundamentals?ticker=TCS&market=NSE",
+        "body": null
+      }
+    },
+    {
+      "name": "Stocks search",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/stocks/search?query=RELIANCE&market=NSE",
+        "body": null
+      }
+    },
+    {
+      "name": "Supervisor Agent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/supervisor",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"RELIANCE\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\",\r\n    \"research_query\":\"\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Supervisor pdf",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/supervisor/pdf",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"RELIANCE\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\",\r\n    \"research_query\":\"Check RSI and risk\",\r\n    \"final_report\":\"Sample supervisor summary.\",\r\n    \"conflicts\":[]\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Technical Agent",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/agents/technical",
+        "body": {
+          "mode": "raw",
+          "raw": "{\r\n    \"ticker\":\"RELIANCE\",\r\n    \"market\":\"NSE\",\r\n    \"analysis_period\":\"1Y\"\r\n}"
+        }
+      }
+    },
+    {
+      "name": "Watchlist",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "http://localhost:8000/api/workspace/watchlist",
+        "body": null
+      }
+    }
+  ]
+}
