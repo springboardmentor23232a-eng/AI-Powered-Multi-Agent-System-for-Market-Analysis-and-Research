@@ -1,0 +1,26 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/agents/supervisor/pdf
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"ticker\":\"RELIANCE\",\r
+
+    \    \"market\":\"NSE\",\r
+
+    \    \"analysis_period\":\"1Y\",\r
+
+    \    \"research_query\":\"Check RSI and risk\",\r
+
+    \    \"final_report\":\"Sample supervisor summary.\",\r
+
+    \    \"conflicts\":[]\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0qwx}}"
+order: 13000

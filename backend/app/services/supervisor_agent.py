@@ -739,6 +739,10 @@ def _build_supervisor_graph():
 supervisor_workflow = _build_supervisor_graph()
 
 
+_SUPERVISOR_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_SUPERVISOR_CACHE_TTL_SEC = 300
+
+
 def run_supervisor_orchestration(
     ticker: str,
     market: str = "NSE",
@@ -747,6 +751,10 @@ def run_supervisor_orchestration(
     watchlist_items: list[tuple[str, str]] | None = None,
     max_retries: int = 2,
 ) -> dict[str, Any]:
+    cache_key = f"{ticker.strip().upper()}|{(market or 'NSE').upper()}|{(analysis_period or '1Y').upper()}|{(research_query or '').strip().lower()}"
+    hit = _SUPERVISOR_CACHE.get(cache_key)
+    if hit and (time.time() - hit[0]) < _SUPERVISOR_CACHE_TTL_SEC:
+        return {**hit[1], "execution_time_sec": 0.01, "cache_hit": True}
     started = time.time()
     result = supervisor_workflow.invoke({
         "ticker": ticker.strip().upper(),
@@ -783,7 +791,7 @@ def run_supervisor_orchestration(
             return "Skipped (Not Requested)"
         return "Available" if out else "Unavailable"
 
-    return {
+    payload = {
         "agent": "Supervisor Agent (LangGraph Multi-Agent Orchestrator)",
         "ticker": result["ticker"],
         "market": result["market"],
@@ -823,4 +831,6 @@ def run_supervisor_orchestration(
         },
         "final_report": result["final_report"],
         "retrieved_at": utc_iso_now(),
-    }    
+    }
+    _SUPERVISOR_CACHE[cache_key] = (time.time(), payload)
+    return payload

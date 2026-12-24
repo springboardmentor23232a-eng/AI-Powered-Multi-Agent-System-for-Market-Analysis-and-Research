@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/research
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"ticker\": \"TCS\",\r
+
+    \    \"market\": \"NSE\",\r
+
+    \    \"analysis_period\": \"1Y\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0wo9}}"
+order: 22000

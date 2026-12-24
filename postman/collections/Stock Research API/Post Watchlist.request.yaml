@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/watchlist
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"ticker\": \"TCS\",\r
+
+    \    \"company_name\": \"Tata Consultancy Services Limited\",\r
+
+    \    \"market\": \"NSE\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0wo9}}"
+order: 19000

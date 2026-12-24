@@ -1,0 +1,9 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/preferences
+method: GET
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0qwx}}"
+order: 2000

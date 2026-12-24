@@ -38,6 +38,11 @@ from app.services.sentiment_agent import run_sentiment_analysis
 from pydantic import BaseModel
 from app.services.risk_agent import run_risk_analysis
 from app.services.supervisor_agent import run_supervisor_orchestration
+from app.services.report_generator import (
+    generate_ai_research_report,
+    render_report_markdown,
+    render_report_pdf_bytes,
+)
 from app.services.research_graph import run_stock_research
 
 router = APIRouter(prefix="/api/workspace", tags=["Research Workspace"])
@@ -705,3 +710,116 @@ def list_source_documents(
         }
         for d in docs
     ]
+
+
+class AiReportRequest(BaseModel):
+    ticker: str
+    market: str = "NSE"
+    analysis_period: str = "1Y"
+    selected_sections: list[str] | None = None
+
+
+class AiReportExportRequest(BaseModel):
+    report: dict
+
+
+@router.post("/agents/report")
+def generate_ai_report_endpoint(
+    payload: AiReportRequest,
+    current_user: User = Depends(get_current_user),
+):
+    try:
+        return generate_ai_research_report(
+            ticker=payload.ticker,
+            market=payload.market or "NSE",
+            analysis_period=payload.analysis_period or "1Y",
+            selected_sections=payload.selected_sections,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.post("/agents/report/pdf")
+def download_ai_report_pdf(
+    payload: AiReportExportRequest,
+    current_user: User = Depends(get_current_user),
+):
+    report = payload.report or {}
+    pdf_bytes = render_report_pdf_bytes(report)
+    ticker = (report.get("ticker") or "STOCK").upper()
+    market = (report.get("market") or "NSE").upper()
+    period = (report.get("analysis_period") or "1Y").upper()
+    filename = f"{ticker}_{market}_{period}_ai_research_report.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/agents/report/markdown")
+def download_ai_report_markdown(
+    payload: AiReportExportRequest,
+    current_user: User = Depends(get_current_user),
+):
+    report = payload.report or {}
+    md_text = report.get("markdown") or render_report_markdown(report)
+    ticker = (report.get("ticker") or "STOCK").upper()
+    market = (report.get("market") or "NSE").upper()
+    period = (report.get("analysis_period") or "1Y").upper()
+    filename = f"{ticker}_{market}_{period}_ai_research_report.md"
+    return Response(
+        content=md_text.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/research/{task_id}/markdown")
+def download_research_markdown(
+    task_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    task = (
+        db.query(ResearchTask)
+        .filter(ResearchTask.task_id == task_id, ResearchTask.user_id == current_user.user_id)
+        .first()
+    )
+    if not task:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Research task not found.")
+
+    rd = json.loads(task.report_json) if task.report_json else {}
+    lines = [
+        f"# {task.company_name or task.ticker} ({task.ticker}) - Stock Research Report",
+        "",
+        f"**Market:** {task.market} | **Analysis Period:** {task.analysis_period} | **Status:** {task.status}",
+        f"**Source:** {rd.get('data_source', 'Yahoo Finance (yfinance)')} | **Retrieved:** {rd.get('retrieved_at', '')}",
+        "",
+        "## Company Profile & Quantitative Summary",
+        "",
+        task.summary_markdown or "No summary available.",
+    ]
+    if rd.get("series") and rd["series"].get("dates"):
+        s = rd["series"]
+        lines.extend([
+            "",
+            "## Recent Historical OHLCV Data (Last 10 Trading Days)",
+            "",
+            "| Date | Open | High | Low | Close | Volume |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ])
+        total = len(s["dates"])
+        for idx in range(max(0, total - 10), total):
+            lines.append(
+                f"| {s['dates'][idx]} | {s['open'][idx]} | {s['high'][idx]} | "
+                f"{s['low'][idx]} | {s['close'][idx]} | {int(s['volume'][idx]):,} |"
+            )
+
+    md_text = "\n".join(lines)
+    filename = f"{task.ticker}_{task.market}_{task.analysis_period}_report.md"
+    return Response(
+        content=md_text.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

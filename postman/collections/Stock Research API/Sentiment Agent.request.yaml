@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/agents/sentiment
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"ticker\":\"RELIANCE\",\r
+
+    \    \"market\":\"NSE\",\r
+
+    \    \"analysis_period\":\"1Y\"\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0qwx}}"
+order: 10000

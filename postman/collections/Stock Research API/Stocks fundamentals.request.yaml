@@ -1,0 +1,12 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/stocks/fundamentals?ticker=TCS&market=NSE
+method: GET
+queryParams:
+  ticker: TCS
+  market: NSE
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0wo9}}"
+order: 18000

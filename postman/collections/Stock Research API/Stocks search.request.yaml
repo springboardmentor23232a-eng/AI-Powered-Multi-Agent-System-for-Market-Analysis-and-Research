@@ -1,0 +1,12 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/stocks/search?query=RELIANCE&market=NSE
+method: GET
+queryParams:
+  query: RELIANCE
+  market: NSE
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0qwx}}"
+order: 3000

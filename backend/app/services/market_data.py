@@ -1,3 +1,4 @@
+import time
 from datetime import datetime, timezone
 from typing import Any
 import httpx
@@ -31,6 +32,10 @@ EXCHANGE_CODES = {
 YF_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 }
+
+_SEARCH_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_QUOTE_SEARCH_CACHE: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+_SEARCH_CACHE_TTL_SEC = 600
 
 
 def utc_iso_now() -> str:
@@ -197,6 +202,12 @@ def _fetch_history_df(yf_symbol: str, yf_period: str) -> tuple[pd.DataFrame, dic
 
 
 def _search_yahoo_quotes(query: str) -> list[dict[str, Any]]:
+    cache_key = query.strip().lower()
+    now = time.monotonic()
+    cached = _QUOTE_SEARCH_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _SEARCH_CACHE_TTL_SEC:
+        return list(cached[1])
+
     quotes: list[dict[str, Any]] = []
     try:
         search = yf.Search(query, max_results=12)
@@ -206,7 +217,7 @@ def _search_yahoo_quotes(query: str) -> list[dict[str, Any]]:
 
     if not quotes:
         try:
-            with httpx.Client(timeout=10.0, headers=YF_HEADERS, follow_redirects=True) as client:
+            with httpx.Client(timeout=4.0, headers=YF_HEADERS, follow_redirects=True) as client:
                 resp = client.get(
                     "https://query1.finance.yahoo.com/v1/finance/search",
                     params={"q": query, "quotesCount": 12, "newsCount": 0},
@@ -215,6 +226,9 @@ def _search_yahoo_quotes(query: str) -> list[dict[str, Any]]:
                     quotes = resp.json().get("quotes", []) or []
         except Exception:
             quotes = []
+
+    if quotes:
+        _QUOTE_SEARCH_CACHE[cache_key] = (now, list(quotes))
     return quotes
 
 
@@ -313,9 +327,15 @@ def _get_profile_and_financials(yf_symbol: str) -> tuple[dict[str, Any], dict[st
 
 
 def search_companies(query: str, market: str) -> dict[str, Any]:
-    retrieved_at = utc_iso_now()
     clean_query = query.strip()
     target_market = market.upper()
+    cache_key = f"{target_market}|{clean_query.lower()}"
+    now = time.monotonic()
+    cached = _SEARCH_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _SEARCH_CACHE_TTL_SEC:
+        return dict(cached[1])
+
+    retrieved_at = utc_iso_now()
     allowed_exchanges = EXCHANGE_CODES.get(target_market, set())
 
     matches: list[dict[str, Any]] = []
@@ -366,7 +386,7 @@ def search_companies(query: str, market: str) -> dict[str, Any]:
             }
         )
 
-    return {
+    payload = {
         "query": clean_query,
         "market": target_market,
         "results": matches,
@@ -374,6 +394,8 @@ def search_companies(query: str, market: str) -> dict[str, Any]:
         "source_url": f"https://finance.yahoo.com/lookup?s={clean_query}",
         "retrieved_at": retrieved_at,
     }
+    _SEARCH_CACHE[cache_key] = (now, dict(payload))
+    return payload
 
 
 def fetch_company_fundamentals(ticker: str, market: str) -> dict[str, Any]:
@@ -477,7 +499,7 @@ def fetch_stock_history(ticker: str, market: str, analysis_period: str) -> dict[
             "latest_sma_20": round(float(df["SMA_20"].iloc[-1]), 2),
             "latest_sma_50": round(float(df["SMA_50"].iloc[-1]), 2),
             "latest_rsi_14": round(float(df["RSI_14"].iloc[-1]), 2),
-"linear_trend_5d_target": round(projected_5d_price, 2),
+            "linear_trend_5d_target": round(projected_5d_price, 2),
             "linear_trend_slope": round(slope_per_day, 4),
             "linear_trend_r2": round(r2_score, 4),
         },
@@ -492,4 +514,4 @@ def fetch_stock_history(ticker: str, market: str, analysis_period: str) -> dict[
             "sma_50": [round(float(v), 2) for v in df["SMA_50"].tolist()],
         },
         "financial_statements": financials,
-    }            
+    }

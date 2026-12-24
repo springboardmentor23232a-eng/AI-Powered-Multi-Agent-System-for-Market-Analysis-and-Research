@@ -1,0 +1,178 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/agents/report/pdf
+method: POST
+body:
+  type: json
+  content: "{\r
+
+    \    \"report\":{\r
+
+    \   \"report_title\": \"AI-Powered Equity Research Report — Tata Consultancy Services Limited (TCS)\",\r
+
+    \    \"ticker\": \"TCS\",\r
+
+    \    \"yf_symbol\": \"TCS.NS\",\r
+
+    \    \"market\": \"NSE\",\r
+
+    \    \"analysis_period\": \"1Y\",\r
+
+    \    \"currency\": \"INR\",\r
+
+    \    \"company_name\": \"Tata Consultancy Services Limited\",\r
+
+    \    \"generated_at\": \"2026-12-24T14:34:11.494831+00:00\",\r
+
+    \    \"execution_time_sec\": 10.74,\r
+
+    \    \"selected_sections\": [\r
+
+    \        \"company_overview\",\r
+
+    \        \"risk_assessment\"\r
+
+    \    ],\r
+
+    \    \"epistemic_legend\": {\r
+
+    \        \"factual_data\": \"Directly retrieved from market feeds, financial datasets, or permitted news sources.\",\r
+
+    \        \"calculated_metrics\": \"Quantitatively computed formulas (growth rates, ratios, moving averages, RSI, MACD, volatility, VaR, drawdown).\",\r
+
+    \        \"ai_interpretations\": \"Synthesized ratings, trend classifications, sentiment tones, conflict analyses, and scenario commentary.\"\r
+
+    \    },\r
+
+    \    \"sections\": [\r
+
+    \        {\r
+
+    \            \"key\": \"company_overview\",\r
+
+    \            \"title\": \"Company Overview\",\r
+
+    \            \"factual_data\": [\r
+
+    \                \"Company Name: Tata Consultancy Services Limited\",\r
+
+    \                \"Ticker / Exchange Symbol: TCS (TCS.NS) · Market: NSE\",\r
+
+    \                \"Analysis Window: 1Y · Reporting Currency: INR\",\r
+
+    \                \"Latest Observed Close Price: 2474.9 INR\",\r
+
+    \                \"Trading Days Analyzed: 247\"\r
+
+    \            ],\r
+
+    \            \"calculated_metrics\": [\r
+
+    \                \"Period Return (1Y): -25.43%\",\r
+
+    \                \"Period High / Low: 3350.0 / 1976.8 INR\"\r
+
+    \            ],\r
+
+    \            \"ai_interpretations\": [\r
+
+    \                \"This report synthesizes Fundamental (Moderate), Technical (Mixed Signals), Sentiment (Positive), and Risk (High Risk) assessments into a single research brief.\"\r
+
+    \            ]\r
+
+    \        },\r
+
+    \        {\r
+
+    \            \"key\": \"risk_assessment\",\r
+
+    \            \"title\": \"Risk Assessment\",\r
+
+    \            \"factual_data\": [\r
+
+    \                \"Observed Peak: 3319.0 INR on 2025-12-24\",\r
+
+    \                \"Observed Trough: 1982.6 INR on 2026-07-01\",\r
+
+    \                \"Risk Factor (High): Market & Drawdown Volatility Risk — Annualized volatility is 31.73% with a maximum historical drawdown of -40.27%.\",\r
+
+    \                \"Risk Factor (Moderate): Sector Risk (Technology) — Exposure to global enterprise IT spending cycles, currency exchange fluctuations, and rapid AI/cloud disruption.\"\r
+
+    \            ],\r
+
+    \            \"calculated_metrics\": [\r
+
+    \                \"Daily Volatility: 2.0% · Annualized Volatility: 31.73%\",\r
+
+    \                \"Downside Volatility (Annualized): 21.02% · Daily 95% VaR: -3.07%\",\r
+
+    \                \"Predicted Volatility (High / Medium / Low): 39.66% / 31.73% / 23.8%\",\r
+
+    \                \"Maximum Drawdown: -40.27% · Current Drawdown: -25.43%\"\r
+
+    \            ],\r
+
+    \            \"ai_interpretations\": [\r
+
+    \                \"Overall Risk Rating: High Risk (Moderate Volatility)\",\r
+
+    \                \"Risk Analysis for Tata Consultancy Services Limited (TCS.NS) indicates an overall High Risk profile over the 1Y window. Annualized historical volatility is 31.73% (Moderate Volatility) with a maximum drawdown of -40.27% (peak 3319.0 INR on 2025-12-24 to trough 1982.6 INR on 2026-07-01). Identified 2 financial/sector risk factor(s), 1 cross-agent alignment/conflict check(s), and 1 data completeness/recency note(s).\",\r
+
+    \                \"Scenario — Bull / Favorable Case: Volatility compresses toward historical lower band; upside participation if resistance breaks with controlled drawdown (< 20.1%).\",\r
+
+    \                \"Scenario — Base / Neutral Case: Price fluctuations broadly align with annualized volatility of ~31.73% and moderate pullbacks.\",\r
+
+    \                \"Scenario — Bear / Stress Case: Historical stress benchmark suggests drawdowns can reach -40.27% or worse, with daily 95% VaR near -3.07%.\"\r
+
+    \            ]\r
+
+    \        }\r
+
+    \    ],\r
+
+    \    \"supporting_sources\": [\r
+
+    \        {\r
+
+    \            \"source_name\": \"Combined Fundamental, Technical, News Sentiment & OHLCV Risk Engine\",\r
+
+    \            \"url\": \"https://finance.yahoo.com/quote/TCS.NS\",\r
+
+    \            \"agent\": \"Risk Analysis Agent\",\r
+
+    \            \"timestamp\": \"2026-12-24T14:34:11.129858+00:00\"\r
+
+    \        }\r
+
+    \    ],\r
+
+    \    \"data_limitations_and_uncertainty\": [\r
+
+    \        \"[Fundamental] All core Yahoo Finance fundamental fields retrieved cleanly.\",\r
+
+    \        \"No critical missing or outdated records flagged across retrieved datasets.\",\r
+
+    \        \"Historical volatility and maximum drawdown measure past price fluctuations and do not guarantee future downside bounds.\",\r
+
+    \        \"Cross-agent discrepancies (e.g., positive technical trend vs. declining profitability) highlight mixed evidence rather than a deterministic buy/sell signal.\",\r
+
+    \        \"Missing balance-sheet items on third-party feeds or historical CSV cutoffs can limit ratio precision (such as P/B, ROE, or Debt-to-Equity).\",\r
+
+    \        \"News sentiment reflects headline tone from permitted public feeds and may lag real-time corporate filings or intraday developments.\",\r
+
+    \        \"[Technical] Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\"\r
+
+    \    ],\r
+
+    \    \"disclaimer\": \"This report is generated for research and educational purposes only and does not constitute personalized financial or investment advice. Factual records, calculated metrics, and AI-generated interpretations are separated so readers can verify every claim independently.\",\r
+
+    \    \"markdown\": \"# AI-Powered Equity Research Report — Tata Consultancy Services Limited (TCS)\\n\\n**Ticker:** `TCS` (TCS.NS) | **Market:** NSE | **Period:** 1Y | **Generated:** 2026-12-24T14:34:11.494831+00:00\\n\\n> **How to Read This Report:** Every section separates **Factual Data** (retrieved records), **Calculated Metrics** (computed formulas), and **AI-Generated Interpretations** (synthesized ratings & commentary).\\n\\n## Company Overview\\n\\n### [FACTUAL DATA]\\n- Company Name: Tata Consultancy Services Limited\\n- Ticker / Exchange Symbol: TCS (TCS.NS) · Market: NSE\\n- Analysis Window: 1Y · Reporting Currency: INR\\n- Latest Observed Close Price: 2474.9 INR\\n- Trading Days Analyzed: 247\\n\\n### [CALCULATED METRICS]\\n- Period Return (1Y): -25.43%\\n- Period High / Low: 3350.0 / 1976.8 INR\\n\\n### [AI-GENERATED INTERPRETATION]\\n- This report synthesizes Fundamental (Moderate), Technical (Mixed Signals), Sentiment (Positive), and Risk (High Risk) assessments into a single research brief.\\n\\n## Risk Assessment\\n\\n### [FACTUAL DATA]\\n- Observed Peak: 3319.0 INR on 2025-12-24\\n- Observed Trough: 1982.6 INR on 2026-07-01\\n- Risk Factor (High): Market & Drawdown Volatility Risk — Annualized volatility is 31.73% with a maximum historical drawdown of -40.27%.\\n- Risk Factor (Moderate): Sector Risk (Technology) — Exposure to global enterprise IT spending cycles, currency exchange fluctuations, and rapid AI/cloud disruption.\\n\\n### [CALCULATED METRICS]\\n- Daily Volatility: 2.0% · Annualized Volatility: 31.73%\\n- Downside Volatility (Annualized): 21.02% · Daily 95% VaR: -3.07%\\n- Predicted Volatility (High / Medium / Low): 39.66% / 31.73% / 23.8%\\n- Maximum Drawdown: -40.27% · Current Drawdown: -25.43%\\n\\n### [AI-GENERATED INTERPRETATION]\\n- Overall Risk Rating: High Risk (Moderate Volatility)\\n- Risk Analysis for Tata Consultancy Services Limited (TCS.NS) indicates an overall High Risk profile over the 1Y window. Annualized historical volatility is 31.73% (Moderate Volatility) with a maximum drawdown of -40.27% (peak 3319.0 INR on 2025-12-24 to trough 1982.6 INR on 2026-07-01). Identified 2 financial/sector risk factor(s), 1 cross-agent alignment/conflict check(s), and 1 data completeness/recency note(s).\\n- Scenario — Bull / Favorable Case: Volatility compresses toward historical lower band; upside participation if resistance breaks with controlled drawdown (< 20.1%).\\n- Scenario — Base / Neutral Case: Price fluctuations broadly align with annualized volatility of ~31.73% and moderate pullbacks.\\n- Scenario — Bear / Stress Case: Historical stress benchmark suggests drawdowns can reach -40.27% or worse, with daily 95% VaR near -3.07%.\\n\\n## Supporting Source Links & Timestamps\\n\\n| Agent / Category | Source | URL | Timestamp |\\n| --- | --- | --- | --- |\\n| Risk Analysis Agent | Combined Fundamental, Technical, News Sentiment & OHLCV Risk Engine | [https://finance.yahoo.com/quote/TCS.NS](https://finance.yahoo.com/quote/TCS.NS) | 2026-12-24T14:34:11.129858+00:00 |\\n\\n## Data Limitations & Uncertainty\\n\\n- [Fundamental] All core Yahoo Finance fundamental fields retrieved cleanly.\\n- No critical missing or outdated records flagged across retrieved datasets.\\n- Historical volatility and maximum drawdown measure past price fluctuations and do not guarantee future downside bounds.\\n- Cross-agent discrepancies (e.g., positive technical trend vs. declining profitability) highlight mixed evidence rather than a deterministic buy/sell signal.\\n- Missing balance-sheet items on third-party feeds or historical CSV cutoffs can limit ratio precision (such as P/B, ROE, or Debt-to-Equity).\\n- News sentiment reflects headline tone from permitted public feeds and may lag real-time corporate filings or intraday developments.\\n- [Technical] Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\\n\\n> **Disclaimer:** This report is generated for research and educational purposes only and does not constitute personalized financial or investment advice. Factual records, calculated metrics, and AI-generated interpretations are separated so readers can verify every claim independently.\"\r
+
+    }\r
+
+    }"
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0qwx}}"
+order: 15000

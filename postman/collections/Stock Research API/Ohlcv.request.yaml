@@ -1,0 +1,13 @@
+$kind: http-request
+description: ""
+url: http://localhost:8000/api/workspace/stocks/ohlcv?ticker=TCS&market=NSE&period=1Y
+method: GET
+queryParams:
+  ticker: TCS
+  market: NSE
+  period: 1Y
+auth:
+  type: bearer
+  credentials:
+    token: "{{json_web_token_0qwx}}"
+order: 4000

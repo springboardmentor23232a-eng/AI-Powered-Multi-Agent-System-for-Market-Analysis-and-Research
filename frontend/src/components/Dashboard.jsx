@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Plot from "react-plotly.js";
 import api from "../api/client";
 
@@ -22,6 +22,14 @@ const TABS = [
   { id: "agents", label: "Research Agents" },
   { id: "trading", label: "Buy / Sell & Portfolio" },
   { id: "reports", label: "Reports & History" },
+];
+const REPORT_FEATURE_OPTIONS = [
+  { key: "company_overview", label: "Company overview" },
+  { key: "fundamental_analysis", label: "Fundamental analysis" },
+  { key: "technical_analysis", label: "Technical analysis" },
+  { key: "news_and_sentiment", label: "News and sentiment summary" },
+  { key: "risk_assessment", label: "Risk assessment" },
+  { key: "conflicting_findings", label: "Conflicting findings" },
 ];
 
 function formatLocalTime(isoStr) {
@@ -50,6 +58,18 @@ export default function Dashboard({ user, onLogout }) {
   const [searchResults, setSearchResults] = useState([]);
   const [searchMeta, setSearchMeta] = useState(null);
   const [searching, setSearching] = useState(false);
+  const searchCacheRef = useRef({});
+  const actionCacheRef = useRef({});
+  const ACTION_CACHE_TTL_MS = 5 * 60 * 1000;
+
+  const getActionCache = (key) => {
+    const entry = actionCacheRef.current[key];
+    if (entry && Date.now() - entry.ts < ACTION_CACHE_TTL_MS) return entry.data;
+    return null;
+  };
+  const setActionCache = (key, data) => {
+    actionCacheRef.current[key] = { ts: Date.now(), data };
+  };
   const [watchlist, setWatchlist] = useState([]);
   const [history, setHistory] = useState([]);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -71,6 +91,9 @@ export default function Dashboard({ user, onLogout }) {
   const [supervisorResult, setSupervisorResult] = useState(null);
   const [loadingSupervisor, setLoadingSupervisor] = useState(false);
   const [supervisorProgressPct, setSupervisorProgressPct] = useState(0);
+  const [aiReport, setAiReport] = useState(null);
+  const [loadingAiReport, setLoadingAiReport] = useState(false);
+  const [selectedReportFeatures, setSelectedReportFeatures] = useState(REPORT_FEATURE_OPTIONS.map((f) => f.key));
   const [showSupervisorPage, setShowSupervisorPage] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -114,9 +137,20 @@ export default function Dashboard({ user, onLogout }) {
     if (trimmed.length < 2) {
       setSearchResults([]);
       setSearchMeta(null);
+      setSearching(false);
       return;
     }
 
+    const cacheKey = `${market}|${trimmed.toLowerCase()}`;
+    const cached = searchCacheRef.current[cacheKey];
+    if (cached) {
+      setSearchResults(cached.results);
+      setSearchMeta(cached.meta);
+      setSearching(false);
+      return;
+    }
+
+    let active = true;
     const timer = setTimeout(async () => {
       setSearching(true);
       setErrorMsg("");
@@ -124,20 +158,28 @@ export default function Dashboard({ user, onLogout }) {
         const res = await api.get("/api/workspace/stocks/search", {
           params: { query: trimmed, market },
         });
-        setSearchResults(res.data.results || []);
-        setSearchMeta({
+        if (!active) return;
+        const results = res.data.results || [];
+        const meta = {
           data_source: res.data.data_source,
           retrieved_at: res.data.retrieved_at,
-        });
+        };
+        searchCacheRef.current[cacheKey] = { results, meta };
+        setSearchResults(results);
+        setSearchMeta(meta);
       } catch {
+        if (!active) return;
         setSearchResults([]);
         setSearchMeta(null);
       } finally {
-        setSearching(false);
+        if (active) setSearching(false);
       }
-    }, 450);
+    }, 150);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [searchQuery, market]);
 
   const savePreferences = async (newMarket, newPeriod) => {
@@ -179,6 +221,17 @@ export default function Dashboard({ user, onLogout }) {
   };
 
   const launchResearch = async (ticker, tickerMarket = market, targetTab = "search") => {
+    const key = `research|${String(ticker).toUpperCase()}|${String(tickerMarket).toUpperCase()}|${period}`;
+    const cached = getActionCache(key);
+    if (cached && cached.status === "Completed") {
+      setSelectedTask(cached);
+      setOrderTicker(cached.ticker);
+      setSearchResults([]);
+      setErrorMsg("");
+      setActiveTab(targetTab);
+      setStatusMsg(`Loaded cached market data & report for ${cached.ticker}.`);
+      return;
+    }
     setRunningResearch(true);
     setErrorMsg("");
     setStatusMsg(`Collecting Yahoo Finance data & generating report for ${ticker} (${tickerMarket}, ${period})...`);
@@ -194,6 +247,7 @@ export default function Dashboard({ user, onLogout }) {
       setOrderTicker(res.data.ticker);
       setSearchResults([]);
       if (res.data.status === "Completed") {
+        setActionCache(key, res.data);
         setStatusMsg(`Market data & report ready for ${res.data.ticker}.`);
         setActiveTab(targetTab);
       } else {
@@ -222,15 +276,25 @@ export default function Dashboard({ user, onLogout }) {
         setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
         return;
       }
+      const techMarket = selectedTask?.market || market;
+      const techKey = `tech|${target}|${techMarket}|${period}`;
+      const cachedTech = getActionCache(techKey);
+      if (cachedTech) {
+        setTechnicalResult(cachedTech);
+        setShowTechnicalPage(true);
+        setErrorMsg("");
+        setStatusMsg(`Technical Analysis loaded immediately for ${cachedTech.yf_symbol} (${cachedTech.overall_trend}).`);
+        return;
+      }
       setLoadingTechnical(true);
-      setTechnicalResult(null);
       setErrorMsg("");
       try {
         const res = await api.post("/api/workspace/agents/technical", {
           ticker: target,
-          market: selectedTask?.market || market,
+          market: techMarket,
           analysis_period: period,
         });
+        setActionCache(techKey, res.data);
         setTechnicalResult(res.data);
         setShowTechnicalPage(true);
         setStatusMsg(`Technical Analysis completed for ${res.data.yf_symbol} (${res.data.overall_trend}).`);
@@ -246,14 +310,24 @@ export default function Dashboard({ user, onLogout }) {
         setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
         return;
       }
+      const sentMarket = selectedTask?.market || market;
+      const sentKey = `sent|${target}|${sentMarket}`;
+      const cachedSent = getActionCache(sentKey);
+      if (cachedSent) {
+        setSentimentResult(cachedSent);
+        setShowSentimentPage(true);
+        setErrorMsg("");
+        setStatusMsg(`News & Sentiment Analysis loaded immediately for ${cachedSent.yf_symbol} (${cachedSent.overall_sentiment}).`);
+        return;
+      }
       setLoadingSentiment(true);
-      setSentimentResult(null);
       setErrorMsg("");
       try {
         const res = await api.post("/api/workspace/agents/sentiment", {
           ticker: target,
-          market: selectedTask?.market || market,
+          market: sentMarket,
         });
+        setActionCache(sentKey, res.data);
         setSentimentResult(res.data);
         setShowSentimentPage(true);
         setStatusMsg(`News & Sentiment Analysis completed for ${res.data.yf_symbol} (${res.data.overall_sentiment}).`);
@@ -269,19 +343,29 @@ export default function Dashboard({ user, onLogout }) {
         setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
         return;
       }
+      const riskMarket = selectedTask?.market || market;
+      const riskKey = `risk|${target}|${riskMarket}|${period}`;
+      const cachedRisk = getActionCache(riskKey);
+      if (cachedRisk) {
+        setRiskResult(cachedRisk);
+        setShowRiskPage(true);
+        setErrorMsg("");
+        setStatusMsg(`Risk Analysis loaded immediately for ${cachedRisk.yf_symbol} (${cachedRisk.overall_risk_rating}).`);
+        return;
+      }
       setLoadingRisk(true);
-      setRiskResult(null);
       setErrorMsg("");
       try {
         const res = await api.post(
           "/api/workspace/agents/risk",
           {
             ticker: target,
-            market: selectedTask?.market || market,
+            market: riskMarket,
             analysis_period: period,
           },
           { timeout: 25000 }
         );
+        setActionCache(riskKey, res.data);
         setRiskResult(res.data);
         setShowRiskPage(true);
         setStatusMsg(`Risk Analysis completed for ${res.data.yf_symbol} (${res.data.overall_risk_rating}).`);
@@ -300,14 +384,25 @@ export default function Dashboard({ user, onLogout }) {
       setErrorMsg("Enter or select a stock ticker first (e.g., AAPL, MSFT, NVDA).");
       return;
     }
+    const fundMarket = selectedTask?.market || market;
+    const fundKey = `fund|${target}|${fundMarket}`;
+    const cachedFund = getActionCache(fundKey);
+    if (cachedFund) {
+      setFundamentalResult(cachedFund);
+      setCustomPeers([]);
+      setShowFundamentalPage(true);
+      setErrorMsg("");
+      setStatusMsg(`Fundamental Analysis loaded immediately for ${cachedFund.ticker} (${cachedFund.data_source}).`);
+      return;
+    }
     setLoadingFundamental(true);
-    setFundamentalResult(null);
     setErrorMsg("");
     try {
       const res = await api.post("/api/workspace/agents/fundamental", {
         ticker: target,
-        market: selectedTask?.market || market,
+        market: fundMarket,
       });
+      setActionCache(fundKey, res.data);
       setFundamentalResult(res.data);
       setCustomPeers([]);
       setShowFundamentalPage(true);
@@ -349,10 +444,145 @@ export default function Dashboard({ user, onLogout }) {
     }
   };
 
+  const toggleReportFeature = (key) => {
+    setSelectedReportFeatures((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const getFilteredAiReport = (rep) => {
+    if (!rep) return null;
+    const active = new Set(selectedReportFeatures);
+    const filteredSections = (rep.sections || []).filter((s) => active.has(s.key));
+    const filteredSources = (rep.supporting_sources || []).filter((src) => {
+      if (src.agent === "Fundamental Analysis Agent") return active.has("fundamental_analysis");
+      if (src.agent === "Technical Analysis Agent") return active.has("technical_analysis");
+      if (src.agent === "News and Sentiment Analysis Agent" || src.agent === "News Article") return active.has("news_and_sentiment");
+      if (src.agent === "Risk Analysis Agent") return active.has("risk_assessment") || active.has("conflicting_findings");
+      return true;
+    });
+    return {
+      ...rep,
+      sections: filteredSections,
+      supporting_sources: filteredSources,
+      markdown: null, // force backend to re-render markdown strictly from checked sections
+    };
+  };
+
+  const generateAiReport = async () => {
+    const target = selectedTask?.ticker || searchQuery.trim().toUpperCase();
+    if (!target) {
+      setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
+      return;
+    }
+    if (selectedReportFeatures.length === 0) {
+      setErrorMsg("Select at least one report feature checkbox before generating the report.");
+      return;
+    }
+    const repMarket = selectedTask?.market || market;
+    const sortedKey = [...selectedReportFeatures].sort().join(",");
+    const repKey = `report|${target}|${repMarket}|${period}|${sortedKey}`;
+    const cachedRep = getActionCache(repKey);
+    if (cachedRep) {
+      setAiReport(cachedRep);
+      setErrorMsg("");
+      setStatusMsg(`AI-Powered Research Report loaded immediately for ${cachedRep.ticker}.`);
+      return;
+    }
+    setLoadingAiReport(true);
+    setErrorMsg("");
+    setStatusMsg(`Generating AI-Powered Research Report for ${target}...`);
+    try {
+      const res = await api.post(
+        "/api/workspace/agents/report",
+        {
+          ticker: target,
+          market: repMarket,
+          analysis_period: period,
+          selected_sections: selectedReportFeatures,
+        },
+        { timeout: 180000 }
+      );
+      setActionCache(repKey, res.data);
+      setAiReport(res.data);
+      setStatusMsg(`AI-Powered Research Report generated for ${res.data.ticker}.`);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.detail || "Could not generate AI research report.");
+    } finally {
+      setLoadingAiReport(false);
+    }
+  };
+
+  const downloadAiReportPdf = async () => {
+    const filtered = getFilteredAiReport(aiReport);
+    if (!filtered) return;
+    if (filtered.sections.length === 0) {
+      setErrorMsg("Check at least one feature to include in the PDF report.");
+      return;
+    }
+    try {
+      const res = await api.post(
+        "/api/workspace/agents/report/pdf",
+        { report: filtered },
+        { responseType: "blob" }
+      );
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${aiReport.ticker}_${aiReport.market}_${aiReport.analysis_period}_ai_research_report.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Could not download AI research report PDF.");
+    }
+  };
+
+  const downloadAiReportMarkdown = async () => {
+    const filtered = getFilteredAiReport(aiReport);
+    if (!filtered) return;
+    if (filtered.sections.length === 0) {
+      setErrorMsg("Check at least one feature to include in the Markdown report.");
+      return;
+    }
+    try {
+      const res = await api.post(
+        "/api/workspace/agents/report/markdown",
+        { report: filtered },
+        { responseType: "blob" }
+      );
+      const blob = new Blob([res.data], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${aiReport.ticker}_${aiReport.market}_${aiReport.analysis_period}_ai_research_report.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMsg("Could not download AI research report Markdown.");
+    }
+  };
+
   const runSupervisorAgent = async () => {
     const target = selectedTask?.ticker || searchQuery.trim().toUpperCase();
     if (!target) {
       setErrorMsg("Enter or select a stock ticker first (e.g., RELIANCE, TCS, AAPL).");
+      return;
+    }
+    const supMarket = selectedTask?.market || market;
+    const supQuery = supervisorQuery.trim();
+    const supKey = `sup|${target}|${supMarket}|${period}|${supQuery.toLowerCase()}`;
+    const cachedSup = getActionCache(supKey);
+    if (cachedSup) {
+      setSupervisorProgressPct(cachedSup.progress_pct ?? 100);
+      setSupervisorResult(cachedSup);
+      setShowSupervisorPage(true);
+      setErrorMsg("");
+      setStatusMsg(`Supervisor Agent report loaded immediately for ${cachedSup.ticker} (100%).`);
       return;
     }
     setLoadingSupervisor(true);
@@ -368,13 +598,14 @@ export default function Dashboard({ user, onLogout }) {
         "/api/workspace/agents/supervisor",
         {
           ticker: target,
-          market: selectedTask?.market || market,
+          market: supMarket,
           analysis_period: period,
-          research_query: supervisorQuery.trim(),
+          research_query: supQuery,
         },
         { timeout: 180000 }
       );
       clearInterval(timer);
+      setActionCache(supKey, res.data);
       setSupervisorProgressPct(res.data.progress_pct ?? 100);
       setSupervisorResult(res.data);
       setShowSupervisorPage(true);
@@ -466,6 +697,22 @@ export default function Dashboard({ user, onLogout }) {
       );
     } catch {
       setErrorMsg("Failed to download PDF report.");
+    }
+  };
+
+  const downloadReportMarkdown = async (task) => {
+    if (!task) return;
+    try {
+      const res = await api.get(`/api/workspace/research/${task.task_id}/markdown`, {
+        responseType: "blob",
+      });
+      downloadBlob(
+        `${task.ticker}_${task.market}_${task.analysis_period}_report.md`,
+        res.data,
+        "text/markdown;charset=utf-8"
+      );
+    } catch {
+      setErrorMsg("Failed to download Markdown report.");
     }
   };
 
@@ -810,7 +1057,8 @@ export default function Dashboard({ user, onLogout }) {
                 </div>
               </div>
             </div>
-{/* Historical Price Trend Analysis */}
+
+            {/* Historical Price Trend Analysis */}
             <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
                 Historical Price Trend Analysis
@@ -1151,7 +1399,7 @@ export default function Dashboard({ user, onLogout }) {
             )}
 
             {/* Identification of Predefined Technical Conditions */}
-<div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
+            <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
                   Identification of Predefined Technical Conditions
@@ -1843,7 +2091,7 @@ export default function Dashboard({ user, onLogout }) {
             </div>
 
             {/* Missing or Outdated Information + Alternative Scenarios */}
-<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
                   Missing or Outdated Information Check
@@ -1916,7 +2164,7 @@ export default function Dashboard({ user, onLogout }) {
             {/* Execution Plan */}
             <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3">
               <div className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
-                1. Plan the Required Research Steps
+                1. Plan the Required Research Steps (Risk Analysis Agent Not Attached)
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 {(supervisorResult.plan || []).map((step, idx) => (
@@ -2102,7 +2350,7 @@ export default function Dashboard({ user, onLogout }) {
         )}
 
         {/* TAB 1: Search & Market Data (Search + Market/Period Selectors + OHLCV + Profile + Financials) */}
-{activeTab === "search" && (
+        {activeTab === "search" && (
           <div className="space-y-6">
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
               <h2 className="text-lg font-semibold text-white mb-3">Company & Ticker Search</h2>
@@ -2724,7 +2972,7 @@ export default function Dashboard({ user, onLogout }) {
         )}
 
         {/* TAB 4: Buy / Sell & Portfolio */}
-{activeTab === "trading" && (
+        {activeTab === "trading" && (
           <div className="space-y-6">
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
               <h2 className="text-lg font-semibold text-white mb-3">Buy / Sell Stocks ({market})</h2>
@@ -2831,6 +3079,185 @@ export default function Dashboard({ user, onLogout }) {
         {/* TAB 5: Reports & History (Generate, Analyze, and Download Report + OHLCV ONLY) */}
         {activeTab === "reports" && (
           <div className="space-y-6">
+            {/* AI-Powered Research Report Generation (Combines All Agents) */}
+            <section className="rounded-2xl bg-slate-900 border border-indigo-700/60 p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">AI-Powered Research Report Generation</h2>
+                  <p className="text-xs text-slate-400">
+                    Combines Fundamental, Technical, News &amp; Sentiment, and Risk Analysis into one structured report separating Factual Data, Calculated Metrics, and AI-Generated Interpretations.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={loadingAiReport}
+                    onClick={generateAiReport}
+                    className="rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 px-4 py-1.5 text-xs font-semibold text-white"
+                  >
+                    {loadingAiReport ? "Generating Report..." : "Generate Full AI Report"}
+                  </button>
+                  {aiReport && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={downloadAiReportPdf}
+                        className="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Download PDF (.pdf)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadAiReportMarkdown}
+                        className="rounded-lg bg-slate-700 hover:bg-slate-600 px-3 py-1.5 text-xs font-semibold text-white"
+                      >
+                        Download Markdown (.md)
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Feature Selection Checkboxes */}
+              <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-indigo-300">
+                    Select Report Features ({selectedReportFeatures.length}/{REPORT_FEATURE_OPTIONS.length})
+                  </span>
+                  <div className="flex gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReportFeatures(REPORT_FEATURE_OPTIONS.map((f) => f.key))}
+                      className="text-indigo-400 hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <span className="text-slate-600">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReportFeatures([])}
+                      className="text-slate-400 hover:underline"
+                    >
+                      Clear All
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                  {REPORT_FEATURE_OPTIONS.map((opt) => (
+                    <label
+                      key={opt.key}
+                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 cursor-pointer transition ${
+                        selectedReportFeatures.includes(opt.key)
+                          ? "bg-indigo-950/40 border-indigo-600/70 text-white"
+                          : "bg-slate-900/60 border-slate-800 text-slate-400"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedReportFeatures.includes(opt.key)}
+                        onChange={() => toggleReportFeature(opt.key)}
+                        className="accent-indigo-500 h-3.5 w-3.5"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {aiReport && (
+                <div className="space-y-4 pt-2 border-t border-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-white">{aiReport.report_title}</span>
+                    <span className="text-slate-400">
+                      Generated: {aiReport.generated_at} · {aiReport.execution_time_sec}s
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    <span className="rounded-full bg-sky-950 border border-sky-700 px-2.5 py-0.5 text-sky-300 font-medium">
+                      Factual Data — Retrieved records
+                    </span>
+                    <span className="rounded-full bg-amber-950 border border-amber-700 px-2.5 py-0.5 text-amber-300 font-medium">
+                      Calculated Metrics — Computed formulas
+                    </span>
+                    <span className="rounded-full bg-violet-950 border border-violet-700 px-2.5 py-0.5 text-violet-300 font-medium">
+                      AI-Generated Interpretation — Synthesized commentary
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    {(aiReport.sections || []).filter((s) => selectedReportFeatures.includes(s.key)).map((sec) => (
+                      <div key={sec.key} className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-3 text-xs">
+                        <div className="font-semibold text-sm text-indigo-300">{sec.title}</div>
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                          <div className="rounded-lg bg-sky-950/20 border border-sky-900/60 p-3 space-y-1">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-300">Factual Data</div>
+                            <ul className="list-disc list-inside space-y-1 text-slate-300">
+                              {(sec.factual_data || []).map((it, i) => <li key={i}>{it}</li>)}
+                            </ul>
+                          </div>
+                          <div className="rounded-lg bg-amber-950/20 border border-amber-900/60 p-3 space-y-1">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Calculated Metrics</div>
+                            <ul className="list-disc list-inside space-y-1 text-slate-300">
+                              {(sec.calculated_metrics || []).map((it, i) => <li key={i}>{it}</li>)}
+                            </ul>
+                          </div>
+                          <div className="rounded-lg bg-violet-950/20 border border-violet-900/60 p-3 space-y-1">
+                            <div className="text-[11px] font-semibold uppercase tracking-wide text-violet-300">AI-Generated Interpretation</div>
+                            <ul className="list-disc list-inside space-y-1 text-slate-300">
+                              {(sec.ai_interpretations || []).map((it, i) => <li key={i}>{it}</li>)}
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Supporting Sources */}
+                  <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-4 space-y-2 text-xs">
+                    <div className="font-semibold text-sm text-indigo-300">Supporting Source Links &amp; Timestamps</div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead className="text-slate-400 border-b border-slate-800">
+                          <tr>
+                            <th className="py-1.5 pr-3">Agent</th>
+                            <th className="py-1.5 pr-3">Source</th>
+                            <th className="py-1.5 pr-3">Link</th>
+                            <th className="py-1.5">Timestamp</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(getFilteredAiReport(aiReport)?.supporting_sources || []).map((s, i) => (
+                            <tr key={i} className="border-b border-slate-900">
+                              <td className="py-1.5 pr-3 text-white font-medium">{s.agent}</td>
+                              <td className="py-1.5 pr-3 text-slate-300">{s.source_name}</td>
+                              <td className="py-1.5 pr-3">
+                                <a href={s.url} target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline break-all">
+                                  Open Source
+                                </a>
+                              </td>
+                              <td className="py-1.5 text-slate-400 whitespace-nowrap">{s.timestamp}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Limitations & Disclaimer */}
+                  <div className="rounded-xl bg-slate-950/70 border border-amber-900/60 p-4 space-y-2 text-xs">
+                    <div className="font-semibold text-sm text-amber-300">Data Limitations &amp; Uncertainty</div>
+                    <ul className="list-disc list-inside space-y-1 text-slate-300">
+                      {(aiReport.data_limitations_and_uncertainty || []).map((lim, i) => <li key={i}>{lim}</li>)}
+                    </ul>
+                    <p className="pt-2 text-[11px] italic text-slate-400 border-t border-slate-800">
+                      {aiReport.disclaimer}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </section>
+
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -2929,12 +3356,20 @@ export default function Dashboard({ user, onLogout }) {
                             Analyze
                           </button>
                           {task.status === "Completed" && (
-                            <button
-                              onClick={() => downloadReportPdf(task)}
-                              className="text-emerald-400 hover:underline"
-                            >
-                              Download PDF
-                            </button>
+                            <>
+                              <button
+                                onClick={() => downloadReportPdf(task)}
+                                className="text-emerald-400 hover:underline"
+                              >
+                                Download PDF
+                              </button>
+                              <button
+                                onClick={() => downloadReportMarkdown(task)}
+                                className="text-sky-400 hover:underline"
+                              >
+                                Download MD
+                              </button>
+                            </>
                           )}
                         </td>
                       </tr>
@@ -2950,4 +3385,4 @@ export default function Dashboard({ user, onLogout }) {
       )}
     </div>
   );
-}                                                    
+}
