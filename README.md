@@ -2,7 +2,7 @@
 
 > **Intern Name:** SANJANAA SRINIVASAN  
 > **Project Purpose:** Infosys Springboard Virtual Internship 7.0 Batch 5 Project  
-> **Module Milestone:** Module 1, Module 2, Module 3, Module 4, Module 5, Module 6 & Module 7 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical, News Sentiment, Risk Analysis & LangGraph Supervisor Orchestration  
+> **Module Milestone:** Module 1, Module 2, Module 3, Module 4, Module 5, Module 6, Module 7, Module 8 & Module 9 – User Authentication, Research Workspace, Market Data Collection, Fundamental, Technical, News Sentiment, Risk Analysis, LangGraph Supervisor, AI-Powered Research Report Generation & Dashboard / Research History  
 > **Tech Stack:** React.js, Tailwind CSS, Vite, FastAPI (Python 3.12), PostgreSQL 18, SQLAlchemy 2.0, Alembic, Docker/Uvicorn, yfinance, Scikit-Learn, Jupyter  
 
 ---
@@ -16,6 +16,8 @@
    - [Module 5 Achievements - News and Sentiment Analysis Agent](#what-is-done-module-5-achievements---news-and-sentiment-analysis-agent)
    - [Module 6 Achievements - Risk Analysis Agent](#what-is-done-module-6-achievements---risk-analysis-agent)
    - [Module 7 Achievements - Supervisor Agent & LangGraph Orchestration](#what-is-done-module-7-achievements---supervisor-agent--langgraph-orchestration)
+   - [Module 8 Achievements - AI-Powered Research Report Generation](#what-is-done-module-8-achievements---ai-powered-research-report-generation)
+   - [Module 9 Checklist - Dashboard and Research History](#what-is-done-module-9-checklist---dashboard-and-research-history)
 5. [Machine Learning Engine (`ml_engine/`) Architecture](#5-machine-learning-engine-ml_engine-architecture)
 6. [System Architecture](#6-system-architecture)
 7. [User Interface Design & Layouts](#7-user-interface-design--layouts)
@@ -32,7 +34,7 @@
 12. [Implementation Guide (How It Was Built)](#12-implementation-guide-how-it-was-built)
 13. [Google & Apple OAuth 2.0 Configuration](#13-google--apple-oauth-20-configuration)
 14. [API Endpoints Reference](#14-api-endpoints-reference)
-15. [Automated Testing Suite (Modules 1, 2, 3, 4, 5, 6 & 7)](#15-automated-testing-suite-modules-1-2-3-4-5-6--7)
+15. [Automated Testing Suite (Modules 1, 2, 3, 4, 5, 6, 7 & 8)](#15-automated-testing-suite-modules-1-2-3-4-5-6-7--8)
 16. [License & Acknowledgments](#16-license--acknowledgments)
 
 ---
@@ -41,7 +43,7 @@
 
 The **AI-Powered Multi Agent System for Market Analysis and Research** is an enterprise-grade financial intelligence platform. Designed as part of the **Infosys Springboard Virtual Internship 7.0 (Batch 5)**, the system is designed to coordinate multiple specialized autonomous AI agents (Fundamental Analysis, Technical Analysis, News Sentiment Analysis, and Risk Assessment) to conduct rigorous stock market research across global exchanges (NSE, BSE, NASDAQ, NYSE).
 
-**Core System Milestones (Modules 1, 2, 3, 4, 5, 6 & 7):**
+**Core System Milestones (Modules 1, 2, 3, 4, 5, 6, 7, 8 & 9):**
 - **Authentication Engine:** Multi-factor authentication with bcrypt 12-round password hashing and OAuth 2.0 (Google & Apple) identity federation.
 - **Session Security:** Cryptographically signed JSON Web Tokens (JWT) transmitted inside tamper-proof, HTTP-only cookies with strict CORS protection.
 - **Relational Data Layer:** PostgreSQL schema with 9 relational tables linked via UUIDs, foreign keys, and cascade deletion rules (including Multi-Watchlist support via `watchlists` & `saved_stocks`).
@@ -52,6 +54,8 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
 - **News and Sentiment Analysis Agent & NLP Engine (Module 5):** Full-screen permitted financial news & corporate announcement analyzer covering all 7 core features (Permitted News Retrieval, Official Announcement Detection, Corporate Event Summaries, Earnings/Acquisitions/Regulatory Tagging, `positive`/`neutral`/`negative` ML Sentiment Classification, Source Links & Dates, and Conflicting Reports & Uncertainty Audit). Powered by a Word+Char TF-IDF **Calibrated Linear SVC (`88.33%` test accuracy)** trained on Kaggle `News and Sentiment Analysis Agent Data.csv`.
 - **Risk Analysis Agent & Multi-Agent Report Visuals (Module 6):** Full-screen quantitative risk & reliability analyzer covering all 7 core features (20D/60D/1Y Historical Volatility, 1Y Maximum Drawdown & Max Profit/Loss, Financial & Sector Risks, Cross-Agent Conflict Detection, Missing/Outdated `> 1 Month` Data Audit, Watchlist High/Mixed/Low Alternative Scenarios with 3 dotted trajectories per company, and `"Subject to market change"` Uncertainty & Limitations). Also embeds visual charts for all 4 agents directly into the Research Report modal, PDF export (`html2canvas`), and Markdown export (Mermaid `xychart-beta` / `pie`).
 - **Supervisor Agent & LangGraph Orchestration (Module 7):** Stateful **LangGraph (`StateGraph`)** coordinator managing the entire multi-agent workflow: parses/normalizes requests, plans 6 orchestrated steps, dispatches Fundamental/Technical/News/Risk agents, tracks per-agent execution timing (`perf_counter()`), retries failed feeds (`max_retries = 2`) and marks persistent failures as **`Unavailable` without fabricating data**, validates structured results into a 6-sheet **Excel (`.xlsx`)** workbook with `Duration (sec)`, detects cross-agent conflicts, and triggers final PDF report generation via a **Live Orchestration Popup**.
+- **AI-Powered Research Report Generation (Module 8):** Combines all agent findings into one structured **8-section report** (Company Overview, Fundamental, Technical, News & Sentiment, Risk Assessment, Conflicting Findings, Supporting Source Links & Timestamps, Data Limitations & Uncertainty) with explicit **`Factual Data` / `Calculated Metric` / `AI Interpretation`** classification (clean colored dots with hover tooltips & clickable filter toolbar), embedded multi-agent charts & tables, UI-only enhancements (Scorecard, Bull/Bear, `"What Changed?"` diff, Jump-to-Section pills, Live Search), and custom **PDF / Markdown export checklist** with Sections **7 & 8 permanently locked** and sequential re-numbering.
+- **Dashboard & Research History (Module 9):** Verified unified workspace integrating stock search, live research task status, price/indicator charts, fundamental/news/risk dashboards, consolidated reports, multi-watchlists, previous research history with `"What Changed?"` diff, and PDF/Markdown/Excel exports.
 
 ---
 
@@ -255,6 +259,29 @@ The **AI-Powered Multi Agent System for Market Analysis and Research** is an ent
   8. **Conflict Aggregation:** Cross-checks surviving agent outputs in `risk_node` to populate Section 6 (`Conflicting Findings`).
   9. **Live Orchestration Popup & Final PDF Trigger:** Opens a live 6-step popup (`MODAL 8`) with a ticking elapsed timer, per-agent durations, and one-click **Download Excel (`.xlsx`)** + **View Report & PDF** actions.
 - **Database & PostgreSQL Integration:** Persists a **5th row (`agent_name="Supervisor Agent"`)** in `agent_results` containing `plan`, `attempts`, `agent_statuses`, `durations_sec`, `total_duration_sec`, `progress_log`, and `validation_report`, plus `GET /api/dashboard/research/{task_id}/excel`.
+
+### What is Done (Module 8 Achievements - AI-Powered Research Report Generation)
+- **8 Structured Report Sections & Transparency Classification (`dashboard_routes.py`, `StructuredReportViewer.jsx` & `Dashboard.jsx`):**
+  1. **Unified 8-Section Synthesis:** Combines Company Overview, Fundamental Analysis, Technical Analysis, News & Sentiment Summary, Risk Assessment, Conflicting Findings, Supporting Source Links & Timestamps, and Data Limitations & Uncertainty.
+  2. **Factual Data vs. Calculated Metrics vs. AI Interpretations:** Every report bullet is tagged explicitly in the backend and displayed in the UI with **clean colored dots & hover tooltips** (`●` sky blue = Factual Data, `●` amber = Calculated Metric, `●` purple = AI Interpretation) plus a clickable **Transparency Filter** toolbar.
+  3. **Embedded Multi-Agent Charts & Tables:** Section 2 (Revenue/Net Income bars + margins + fixed Peer Comparison Table), Section 3 (Past vs. ML Future SVG + 5-tile snapshot grid), Section 4 (Sentiment Mix bar + 4 event tiles + Top 5 Timestamped News Table), and Section 5 (1Y Drawdown vs. Profit SVG + High/Mixed/Low Scenarios SVG).
+  4. **Custom Export Checklist (`MODAL 9`) with Locked Sections:** Clicking **Download PDF** or **Markdown** opens a section checklist where **7. Supporting Source Links and Timestamps** and **8. Data Limitations and Uncertainty** are permanently checked and locked. Includes **Select All / Clear Optional**, `localStorage` persistence, and **sequential re-numbering (`1., 2., 3., ...`)**.
+  5. **Professional PDF & Markdown Exports:** Deep navy header banner, Table of Contents, font-safe callout boxes, chart borders, clickable `doc.link()` annotations on News table links & URLs, clean tag stripping, footer **`For Research Purposes Only`**, and Mermaid `xychart-beta` / `pie` charts in Markdown.
+  6. **UI-Only Reader Enhancements (Excluded from PDF):** 4-card Executive Scorecard, Bull/Bear Case box, **Historical `"What Changed?"` diff** vs. previous report, **Jump-to-Section quick pills**, live **In-Report Search** with highlights & match count, collapsible sections, and **Copy Summary**.
+- **Database & pgAdmin Persistence:** `research_reports` stores all 8 sections with classification tags, `summary`, and `limitations`; `agent_results` persists **5 rows per `task_id`**; `source_documents` tracks source URLs. See `Document/MODULE_8_GUIDE.md` for full Core + Additional tables.
+
+### What is Done (Module 9 Checklist - Dashboard and Research History)
+All 10 features are verified present and active (see `Document/MODULE_9_GUIDE.md` for exact UI & code line locations):
+- [x] **Stock search interface** (`StockSearch.jsx` — dual-search by name/ticker, 0ms autocomplete, INR/USD badges)
+- [x] **Research task status** (`Recent Research` status badges + Live LangGraph Orchestration Popup `MODAL 8`)
+- [x] **Stock price and indicator charts** (`StockAnalyticsHub.jsx`, `TechnicalAnalysisModal.jsx` & Report `sec-3`)
+- [x] **Fundamental analysis dashboard** (`FundamentalAnalysisModal.jsx` — 7 core pillars + peer benchmarking)
+- [x] **News summary and source links** (`NewsSentimentModal.jsx` + Report `sec-4` Top 5 clickable links table)
+- [x] **Risk analysis section** (`RiskAnalysisModal.jsx` + Report Sections 5 & 6)
+- [x] **Consolidated research report** (`StructuredReportViewer.jsx` — unified 8-section viewer with transparency dots & filters)
+- [x] **Saved stocks and watchlists** (`My Watchlists` multi-watchlist tabs, dropdown selector & live prices)
+- [x] **Previous research reports** (`Recent Research` history list with Report/Delete + `"What Changed?"` diff)
+- [x] **PDF or Markdown export** (`handleDownloadPDF`, `handleDownloadMarkdown`, Excel `.xlsx` & `MODAL 9` locked checklist)
 
 ---
 
@@ -874,14 +901,31 @@ The FastAPI backend exposes **28 unique REST API endpoints** structured across 7
 | 17 | `GET` | `/api/dashboard/preferences` | Load user's default market exchange and horizon | Authenticated |
 | 18 | `PUT` | `/api/dashboard/preferences` | Update and persist user preferences in database | Authenticated |
 
-> **Endpoint Summary:** **30 Unique Endpoints** (16 Public, 14 Protected by JWT Cookie Guard) — tested across **10 folders & 40 requests** in `Document/postman_collection.json`.  
+> **Endpoint Summary:** **30 Unique Endpoints** (16 Public, 14 Protected by JWT Cookie Guard) — tested across **11 folders & 43 requests** in `Document/postman_collection.json`.  
 > **Automated API Testing:** All endpoints are verified in Postman and automated Python test suites.
+
+#### Postman Collection Breakdown (`Document/postman_collection.json` — 11 Folders, 43 Requests)
+| # | Postman Folder | Requests | Scope |
+|---|---|---|---|
+| 1 | `1. Root & Health Check` | 1 | Server health verification |
+| 2 | `2. User Authentication` | 3 | Register, Login (JWT cookie), `/me` |
+| 3 | `3. Social OAuth 2.0 Providers` | 4 | Google & Apple OAuth login/callbacks |
+| 4 | `4. Stock Search & Market Feeds` | 7 | Search, OHLCV historical, profile, financials |
+| 5 | `5. Dashboard, Watchlist & Research` | 12 | Multi-watchlist CRUD, research tasks, preferences |
+| 6 | `6. Fundamental Analysis Agent (Module 3)` | 3 | Ratios, statements, peer benchmarking (`INFY.NS`/`AAPL`) |
+| 7 | `7. Technical Analysis Agent (Module 4)` | 3 | SMA/EMA/RSI/MACD, volatility & ML forecast |
+| 8 | `8. News and Sentiment Analysis Agent (Module 5)` | 2 | Permitted news, events, SVC sentiment & conflict audit |
+| 9 | `9. Risk Analysis Agent (Module 6)` | 2 | Volatility, drawdown, >30d audit & 3-line scenarios |
+| 10 | `10. Supervisor Agent & Excel Export (Module 7)` | 3 | Auto-login, LangGraph launch & `.xlsx` download |
+| 11 | `11. AI-Powered Research Report Generation (Module 8)` | 3 | Auto-login, task ensure & 8-section tag/chart assertions |
+
+> **Security & Safety Note:** `backend/.env` is excluded by `.gitignore`. `Document/postman_collection.json` uses collection variables (`{{baseUrl}}`, `{{testEmail}}`, `{{testPassword}}`, `{{taskId}}`) with placeholder test values and contains **no real API keys, OAuth secrets, or production credentials**.
 
 ---
 
-## 15. Automated Testing Suite (Modules 1, 2, 3, 4, 5, 6 & 7)
+## 15. Automated Testing Suite (Modules 1, 2, 3, 4, 5, 6, 7 & 8)
 
-The project includes 7 standalone automated integration verification suites:
+The project includes 7 standalone automated integration verification suites plus Module 8 Postman assertions:
 
 ### 1. Module 1: Core E2E & Authentication Suite (`test_e2e_full.py`):
 ```bash
@@ -961,6 +1005,10 @@ python test_module_6.py
 python test_module_7.py
 ```
 - Verifies full LangGraph `StateGraph` orchestration (`run_supervised_research`), conditional retry limits (`max_retries = 2` -> `Unavailable` without fabricating data), 6-sheet Excel `.xlsx` validation with `Duration (sec)` columns, and 8-section synthesis report generation.
+
+### 8. Module 8: AI-Powered Research Report Generation (Postman Folder 11 + Build Check):
+- Verified via `Document/postman_collection.json` Folder **`11. AI-Powered Research Report Generation (Module 8)`** (`24`, `24a`, `24b`), asserting all 8 `### 1..8.` headings, `[Factual Data]`, `[Calculated Metric]`, `[AI Interpretation]` tags, and `agent_data` payloads.
+- Verified frontend compilation with `npm run build` (`vite build`, 0 errors).
 
 ---
 

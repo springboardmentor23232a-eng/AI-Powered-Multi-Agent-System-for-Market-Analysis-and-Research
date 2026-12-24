@@ -69,6 +69,7 @@ export const Dashboard = () => {
   const [riskTicker, setRiskTicker] = useState('INFY.NS');
   const [selectedTask, setSelectedTask] = useState(null);
   const [activeReport, setActiveReport] = useState(null);
+  const [previousReport, setPreviousReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
   const [launchingResearch, setLaunchingResearch] = useState(false);
 
@@ -81,8 +82,76 @@ export const Dashboard = () => {
   const [orchReport, setOrchReport] = useState(null);
   const [orchError, setOrchError] = useState(null);
 
-  const handleDownloadPDF = async () => {
+  // Module 8: Customizable Report Export Checklist (Sections 7 & 8 are ALWAYS locked checked)
+  const EXPORT_SECTION_ITEMS = [
+    { key: 1, label: '1. Company Overview', tag: 'Factual Data', locked: false },
+    { key: 2, label: '2. Fundamental Analysis', tag: 'Calculated + AI', locked: false },
+    { key: 3, label: '3. Technical Analysis', tag: 'Calculated + AI', locked: false },
+    { key: 4, label: '4. News and Sentiment Summary', tag: 'Factual + AI', locked: false },
+    { key: 5, label: '5. Risk Assessment', tag: 'Calculated + AI', locked: false },
+    { key: 6, label: '6. Conflicting Findings', tag: 'AI Interpretation', locked: false },
+    { key: 'charts', label: 'Embedded Agent Graphs & Charts', tag: 'Visuals', locked: false },
+    { key: 7, label: '7. Supporting Source Links and Timestamps', tag: 'Required', locked: true },
+    { key: 8, label: '8. Data Limitations and Uncertainty', tag: 'Required', locked: true },
+  ];
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState('pdf'); // 'pdf' | 'markdown'
+  const [selectedExportSections, setSelectedExportSections] = useState(() => {
+    const defaults = { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, charts: true, 7: true, 8: true };
+    try {
+      const saved = localStorage.getItem('export_checklist_prefs');
+      if (saved) return { ...defaults, ...JSON.parse(saved), 7: true, 8: true };
+    } catch {}
+    return defaults;
+  });
+
+  const openExportChecklist = (format) => {
+    setExportFormat(format);
+    setSelectedExportSections((prev) => ({ ...prev, 7: true, 8: true }));
+    setIsExportModalOpen(true);
+  };
+
+  const toggleExportSection = (key) => {
+    // Sections 7 and 8 must remain permanently checked even if user clicks them
+    if (key === 7 || key === 8) return;
+    setSelectedExportSections((prev) => {
+      const next = { ...prev, [key]: !prev[key], 7: true, 8: true };
+      try { localStorage.setItem('export_checklist_prefs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const setAllOptionalExportSections = (checked) => {
+    const next = {
+      1: checked,
+      2: checked,
+      3: checked,
+      4: checked,
+      5: checked,
+      6: checked,
+      charts: checked,
+      7: true,
+      8: true,
+    };
+    setSelectedExportSections(next);
+    try { localStorage.setItem('export_checklist_prefs', JSON.stringify(next)); } catch {}
+  };
+
+  const handleConfirmExport = async () => {
+    const safeSelection = { ...selectedExportSections, 7: true, 8: true };
+    setIsExportModalOpen(false);
+    if (exportFormat === 'pdf') {
+      await handleDownloadPDF(safeSelection);
+    } else {
+      handleDownloadMarkdown(safeSelection);
+    }
+  };
+
+  const handleDownloadPDF = async (sectionFilter = null) => {
     if (!activeReport) return;
+    const includeMap = sectionFilter
+      ? { ...sectionFilter, 7: true, 8: true }
+      : { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, charts: true, 7: true, 8: true };
     try {
       const doc = new jsPDF({
         orientation: 'portrait',
@@ -104,13 +173,16 @@ export const Dashboard = () => {
         if (!str) return '';
         return str
           .replace(/\[COMING SOON\]/gi, '')
+          .replace(/\s*\[FACTUAL DATA\]\s*/gi, '')
+          .replace(/\s*\[CALCULATED METRIC(S)?\]\s*/gi, '')
+          .replace(/\s*\[AI INTERPRETATION\]\s*/gi, '')
           // Currency symbol normalization for Helvetica PDF fonts
           .replace(/₹/g, 'Rs. ')
           .replace(/\u20B9/g, 'Rs. ')
           .replace(/INR\s*\([¹₹]\)/gi, 'INR (Rs.)')
           .replace(/\(¹\)/g, '(Rs.)')
           .replace(/¹/g, 'Rs. ')
-          // Keep bracket content clean
+          // Keep remaining bracket content clean
           .replace(/\[([^\]]+)\]/g, '$1')
           // Strip emojis & unicode symbols
           .replace(/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{2300}-\u{23FF}\u{2B50}\u{FE0F}]/gu, '')
@@ -120,6 +192,7 @@ export const Dashboard = () => {
           .replace(/_{1,2}(.*?)_{1,2}/g, '$1')
           .replace(/`{1,3}(.*?)`{1,3}/g, '$1')
           .replace(/Rs\.\s*Rs\./g, 'Rs.')
+          .replace(/\s+:/g, ':')
           .replace(/[ \t]+/g, ' ')
           .trim();
       };
@@ -133,58 +206,119 @@ export const Dashboard = () => {
       };
 
       const renderHeader = () => {
-        doc.setFontSize(8);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(140, 150, 160);
-        doc.text(`AI-Powered Multi-Agent Research Analyst | ${selectedTask?.ticker || 'Stock'} Research Report`, margin, 25);
+        doc.setFontSize(7.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(100, 116, 139);
+        doc.text(`MULTI-AGENT STOCK RESEARCH ANALYST  |  ${selectedTask?.ticker || 'STOCK'}`, margin, 24);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.6);
+        doc.line(margin, 30, pageWidth - margin, 30);
       };
 
-      // Header Banner Box
+      // 1. Institutional Header Banner Box with Emerald Left Accent
       doc.setFillColor(15, 23, 42);
-      doc.roundedRect(margin, y, contentWidth, 70, 3, 3, 'F');
+      doc.roundedRect(margin, y, contentWidth, 78, 4, 4, 'F');
+      doc.setFillColor(16, 185, 129);
+      doc.roundedRect(margin, y, 5, 78, 2, 2, 'F');
 
-      doc.setFontSize(16);
-      doc.setFont('helvetica', 'bold');
-      doc.setTextColor(255, 255, 255);
-      doc.text(`${selectedTask?.ticker || 'EQUITY'} - Research Report`, margin + 14, y + 26);
-
-      doc.setFontSize(9.5);
-      doc.setFont('helvetica', 'normal');
-      doc.setTextColor(56, 189, 248);
-      doc.text(`${cleanText(selectedTask?.company_name)} | Market: ${selectedTask?.market || 'NSE'} | Horizon: ${selectedTask?.requested_period || '6 Months'}`, margin + 14, y + 43);
-
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      const genDate = new Date(activeReport?.created_at || selectedTask?.created_at || Date.now()).toLocaleString();
-      doc.text(`Report Generated: ${genDate} | Data Source: yfinance Market Data Feed`, margin + 14, y + 58);
-
-      y += 84;
-
-      // Executive Summary
-      doc.setFontSize(11);
+      doc.setFontSize(7.5);
       doc.setFont('helvetica', 'bold');
       doc.setTextColor(16, 185, 129);
-      doc.text('EXECUTIVE SYNTHESIS', margin, y);
-      y += 14;
+      doc.text('AI-POWERED MULTI-AGENT EQUITY RESEARCH REPORT', margin + 16, y + 18);
 
-      doc.setFontSize(8.5);
+      doc.setFontSize(16.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(255, 255, 255);
+      doc.text(`${selectedTask?.ticker || 'EQUITY'} — ${cleanText(selectedTask?.company_name)}`, margin + 16, y + 38);
+
+      doc.setFontSize(8.8);
       doc.setFont('helvetica', 'normal');
-      doc.setTextColor(51, 65, 85);
+      doc.setTextColor(56, 189, 248);
+      doc.text(`Exchange: ${selectedTask?.market || 'NSE'}   •   Analysis Horizon: ${selectedTask?.requested_period || '6 Months'}`, margin + 16, y + 53);
 
+      doc.setFontSize(7.8);
+      doc.setTextColor(148, 163, 184);
+      const genDate = new Date(activeReport?.created_at || selectedTask?.created_at || Date.now()).toLocaleString();
+      const supInfo = activeReport?.agent_data?.supervisor;
+      const supBadge = supInfo
+        ? `   •   LangGraph: ${supInfo.total_duration_sec ?? '-'}s (${supInfo.validation_report?.passed_count ?? 4}/${supInfo.validation_report?.total_agents ?? 4} Validated)`
+        : '';
+      doc.text(`Generated: ${genDate}   •   Source: yfinance & Permitted RSS${supBadge}`, margin + 16, y + 67);
+
+      y += 90;
+
+      // 2. Table of Contents (matching sequentially re-numbered checklist selections)
+      const tocRawSections = (activeReport.report_content || '').split(/(?=### \d+\.)/);
+      const tocItems = [];
+      let tocIdx = 0;
+      tocRawSections.forEach((sec) => {
+        const trimmed = sec.trim();
+        if (!trimmed) return;
+        const headerLine = trimmed.split('\n')[0] || '';
+        const secNumMatch = headerLine.match(/###\s+(\d+)\./);
+        const secNumber = secNumMatch ? Number(secNumMatch[1]) : null;
+        if (!secNumber) return;
+        if (secNumber !== 7 && secNumber !== 8 && includeMap[secNumber] === false) return;
+        tocIdx += 1;
+        const titleOnly = cleanText(headerLine.replace(/^###\s+\d+\.\s*/, ''));
+        tocItems.push(`${tocIdx}. ${titleOnly}`);
+      });
+
+      if (tocItems.length > 0) {
+        const tocHeight = 26 + Math.ceil(tocItems.length / 2) * 12;
+        checkPageBreak(tocHeight + 12);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.7);
+        doc.roundedRect(margin, y, contentWidth, tocHeight, 3, 3, 'FD');
+        doc.setFontSize(8.2);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(15, 23, 42);
+        doc.text('TABLE OF CONTENTS', margin + 10, y + 14);
+        doc.setFontSize(7.8);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(71, 85, 105);
+        tocItems.forEach((item, idx) => {
+          const colX = idx % 2 === 0 ? margin + 10 : margin + contentWidth / 2 + 4;
+          const rowY = y + 27 + Math.floor(idx / 2) * 12;
+          doc.text(item, colX, rowY);
+        });
+        y += tocHeight + 12;
+      }
+
+      // 4. Executive Synthesis Callout Box
       const rawSummary = cleanText(
         (activeReport.summary || '')
           .replace(/Currency Notice.*?\./gi, '')
           .replace(/All valuation multiples and metrics for .*? are denominated in .*?\./gi, '')
       );
+      doc.setFontSize(8.3);
+      doc.setFont('helvetica', 'normal');
+      const summaryLines = doc.splitTextToSize(rawSummary, contentWidth - 28);
+      const synBoxH = 26 + summaryLines.length * 11.5;
+      checkPageBreak(synBoxH + 14);
+      doc.setFillColor(240, 253, 244);
+      doc.setDrawColor(167, 243, 208);
+      doc.setLineWidth(0.7);
+      doc.roundedRect(margin, y, contentWidth, synBoxH, 3, 3, 'FD');
+      doc.setFillColor(16, 185, 129);
+      doc.rect(margin, y, 3.5, synBoxH, 'F');
 
-      const summaryLines = doc.splitTextToSize(rawSummary, contentWidth - textPaddingRight);
-      checkPageBreak(summaryLines.length * 12 + 10);
-      doc.text(summaryLines, margin, y);
-      y += summaryLines.length * 12 + 16;
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(6, 95, 70);
+      doc.text('EXECUTIVE SYNTHESIS', margin + 12, y + 14);
 
-      // Detailed Sections (sequential for async chart embedding)
+      doc.setFontSize(8.3);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(30, 41, 59);
+      doc.text(summaryLines, margin + 12, y + 27);
+      y += synBoxH + 16;
+
+      // Detailed Sections (sequential numbering + async chart embedding)
       const content = activeReport.report_content || '';
       const rawSections = content.split(/(?=### \d+\.)/);
+      let displaySecIndex = 0;
 
       for (const sec of rawSections) {
         const trimmed = sec.trim();
@@ -196,17 +330,32 @@ export const Dashboard = () => {
         const secNumMatch = headerLine.match(/###\s+(\d+)\./);
         const secNumber = secNumMatch ? Number(secNumMatch[1]) : null;
 
-        const cleanHeading = cleanText(headerLine.replace(/^###\s+/, ''));
-        if (!cleanHeading) continue;
+        // Filter out unchecked optional sections (Sections 7 & 8 are always included)
+        if (secNumber && secNumber !== 7 && secNumber !== 8 && includeMap[secNumber] === false) {
+          continue;
+        }
+
+        const rawHeadingText = cleanText(headerLine.replace(/^###\s+/, ''));
+        if (!rawHeadingText) continue;
+
+        let cleanHeading = rawHeadingText;
+        if (secNumber) {
+          displaySecIndex += 1;
+          cleanHeading = `${displaySecIndex}. ${rawHeadingText.replace(/^\d+\.\s*/, '')}`;
+        }
 
         checkPageBreak(45);
         doc.setFillColor(241, 245, 249);
-        doc.roundedRect(margin, y, contentWidth, 18, 2, 2, 'F');
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.5);
+        doc.roundedRect(margin, y, contentWidth, 20, 2.5, 2.5, 'FD');
+        doc.setFillColor(15, 23, 42);
+        doc.rect(margin, y, 3.5, 20, 'F');
         doc.setFontSize(9.5);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(15, 23, 42);
-        doc.text(cleanHeading, margin + 8, y + 12.5);
-        y += 33; // Clear 15 pt separation between heading box and first bullet point
+        doc.text(cleanHeading, margin + 10, y + 13.5);
+        y += 32; // Clear separation between heading box and first bullet point
 
         bodyLines.forEach((bLine) => {
           const bTrim = bLine.trim();
@@ -245,8 +394,15 @@ export const Dashboard = () => {
               doc.setTextColor(30, 41, 59);
               doc.text(label, textX, y);
               doc.setFont('helvetica', 'normal');
-              doc.setTextColor(51, 65, 85);
-              doc.text(val, textX + labelWidth, y);
+              const urlMatch = val.match(/(https?:\/\/[^\s\)]+)/);
+              if (urlMatch) {
+                doc.setTextColor(2, 132, 199);
+                doc.text(val, textX + labelWidth, y);
+                doc.link(textX + labelWidth, y - 9, Math.min(availableWidth, doc.getTextWidth(val)), 12, { url: urlMatch[1] });
+              } else {
+                doc.setTextColor(51, 65, 85);
+                doc.text(val, textX + labelWidth, y);
+              }
               y += 12 + 3.5;
             } else {
               // Multi-line bullet: bold label followed by value wrapped with clean hanging indent
@@ -297,11 +453,12 @@ export const Dashboard = () => {
           }
         });
 
-        // Capture and embed matching section chart if rendered in DOM
-        if (secNumber && [2, 3, 4, 5].includes(secNumber)) {
+        // Capture and embed matching section chart if rendered in DOM and Charts option is checked
+        if (includeMap.charts !== false && secNumber && [2, 3, 4, 5].includes(secNumber)) {
           const chartEl = document.querySelector(`[data-report-chart="sec-${secNumber}"]`);
           if (chartEl) {
             try {
+              const chartRect = chartEl.getBoundingClientRect();
               const canvas = await html2canvas(chartEl, {
                 backgroundColor: '#070b11',
                 scale: 2,
@@ -309,10 +466,41 @@ export const Dashboard = () => {
                 logging: false,
               });
               const imgData = canvas.toDataURL('image/png');
-              const imgW = contentWidth;
-              const imgH = Math.min(220, (canvas.height * imgW) / Math.max(1, canvas.width));
-              checkPageBreak(imgH + 14);
-              doc.addImage(imgData, 'PNG', margin, y, imgW, imgH);
+              let imgW = contentWidth;
+              let imgH = (canvas.height * imgW) / Math.max(1, canvas.width);
+              if (imgH > 280) {
+                const ratio = 280 / imgH;
+                imgH = 280;
+                imgW = imgW * ratio;
+              }
+              checkPageBreak(imgH + 16);
+              const imgStartY = y;
+              doc.addImage(imgData, 'PNG', margin, imgStartY, imgW, imgH);
+              doc.setDrawColor(203, 213, 225);
+              doc.setLineWidth(0.8);
+              doc.roundedRect(margin, imgStartY, imgW, imgH, 3, 3, 'S');
+
+              // Overlay clickable PDF link annotations over any <a> tags inside the captured chart/table
+              if (chartRect.width > 0 && chartRect.height > 0) {
+                const linkEls = chartEl.querySelectorAll('a[href]');
+                linkEls.forEach((aEl) => {
+                  const href = aEl.getAttribute('href');
+                  if (!href) return;
+                  const r = aEl.getBoundingClientRect();
+                  const relX = (r.left - chartRect.left) / chartRect.width;
+                  const relY = (r.top - chartRect.top) / chartRect.height;
+                  const relW = r.width / chartRect.width;
+                  const relH = r.height / chartRect.height;
+                  doc.link(
+                    margin + relX * imgW - 4,
+                    imgStartY + relY * imgH - 2,
+                    Math.max(28, relW * imgW + 8),
+                    Math.max(12, relH * imgH + 4),
+                    { url: href }
+                  );
+                });
+              }
+
               y += imgH + 12;
             } catch {
               // Skip chart image if html2canvas fails on an element
@@ -323,35 +511,45 @@ export const Dashboard = () => {
         y += 14; // Clean separation between sections
       }
 
-      // Limitations & Disclaimer Box
+      // Limitations & Disclaimer Callout Box
       if (activeReport.limitations) {
-        checkPageBreak(45);
-        doc.setFillColor(254, 243, 199);
-        doc.setFontSize(9);
+        const limClean = cleanText(activeReport.limitations);
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        const limLines = doc.splitTextToSize(limClean, contentWidth - 28);
+        const limBoxH = 26 + limLines.length * 11;
+        checkPageBreak(limBoxH + 14);
+        doc.setFillColor(255, 251, 235);
+        doc.setDrawColor(252, 211, 77);
+        doc.setLineWidth(0.7);
+        doc.roundedRect(margin, y, contentWidth, limBoxH, 3, 3, 'FD');
+        doc.setFillColor(245, 158, 11);
+        doc.rect(margin, y, 3.5, limBoxH, 'F');
+
+        doc.setFontSize(8.5);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(180, 83, 9);
-        doc.text('DISCLAIMER & LIMITATIONS', margin, y);
-        y += 13;
+        doc.text('DISCLAIMER & LIMITATIONS', margin + 12, y + 14);
 
         doc.setFontSize(8);
         doc.setFont('helvetica', 'normal');
         doc.setTextColor(120, 53, 15);
-        const limClean = cleanText(activeReport.limitations);
-        const limLines = doc.splitTextToSize(limClean, contentWidth - textPaddingRight);
-        checkPageBreak(limLines.length * 11 + 10);
-        doc.text(limLines, margin, y);
-        y += limLines.length * 11 + 14;
+        doc.text(limLines, margin + 12, y + 26);
+        y += limBoxH + 14;
       }
 
-      // Page Numbers and Footer
+      // Page Numbers and Footer Rule
       const totalPages = doc.internal.getNumberOfPages();
       for (let i = 1; i <= totalPages; i++) {
         doc.setPage(i);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.6);
+        doc.line(margin, pageHeight - 28, pageWidth - margin, pageHeight - 28);
         doc.setFontSize(7.5);
         doc.setFont('helvetica', 'normal');
-        doc.setTextColor(148, 163, 184);
+        doc.setTextColor(100, 116, 139);
         doc.text(`Page ${i} of ${totalPages}`, pageWidth - margin - 45, pageHeight - 15);
-        doc.text('Confidential - For Research & Educational Purposes Only', margin, pageHeight - 15);
+        doc.text('AI-Powered Multi-Agent Research Analyst  •  For Research Purposes Only', margin, pageHeight - 15);
       }
 
       doc.save(`${selectedTask?.ticker || 'Stock'}_Research_Report.pdf`);
@@ -381,58 +579,97 @@ export const Dashboard = () => {
     }
   };
 
-  const handleDownloadMarkdown = () => {
+  const handleDownloadMarkdown = (sectionFilter = null) => {
     if (!activeReport) return;
+    const includeMap = sectionFilter
+      ? { ...sectionFilter, 7: true, 8: true }
+      : { 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, charts: true, 7: true, 8: true };
     const reportDate = new Date(activeReport?.created_at || selectedTask?.created_at).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric'
     });
 
-    // Build Mermaid visual charts from agent_data for Markdown viewers
+    // Filter & sequentially re-number markdown sections based on checklist (always keep Sections 7 & 8)
+    let mdDisplayIndex = 0;
+    const filteredContent = (activeReport.report_content || '')
+      .split(/(?=### \d+\.)/)
+      .filter((sec) => {
+        const trimmed = sec.trim();
+        if (!trimmed) return false;
+        const m = trimmed.match(/^###\s+(\d+)\./);
+        if (!m) return true;
+        const n = Number(m[1]);
+        if (n === 7 || n === 8) return true;
+        return includeMap[n] !== false;
+      })
+      .map((sec) => {
+        const trimmed = sec.trim();
+        const m = trimmed.match(/^###\s+\d+\.\s*(.*)/);
+        if (!m) return trimmed;
+        mdDisplayIndex += 1;
+        return trimmed.replace(/^###\s+\d+\.\s*/, `### ${mdDisplayIndex}. `);
+      })
+      .join('\n\n');
+
+    // Build Mermaid visual charts from agent_data for Markdown viewers (if Charts checked)
     const ad = activeReport.agent_data || {};
     let chartsMd = '';
 
-    const fundBars = ad.fundamental?.revenue_earnings?.multi_year_chart;
-    if (fundBars?.length) {
-      const years = fundBars.map((b) => `"${b.year}"`).join(', ');
-      const revs = fundBars.map((b) => Math.round((Number(b.revenue) || 0) / 1e7)).join(', ');
-      const nis = fundBars.map((b) => Math.round((Number(b.net_income) || 0) / 1e7)).join(', ');
-      chartsMd += `\n### Fundamental Chart: Revenue vs Net Income\n\`\`\`mermaid\nxychart-beta\n    title "Revenue & Net Income Trajectory"\n    x-axis [${years}]\n    bar [${revs}]\n    line [${nis}]\n\`\`\`\n`;
+    if (includeMap.charts !== false) {
+      const fundBars = ad.fundamental?.revenue_earnings?.multi_year_chart;
+      if (includeMap[2] !== false && fundBars?.length) {
+        const years = fundBars.map((b) => `"${b.year}"`).join(', ');
+        const revs = fundBars.map((b) => Math.round((Number(b.revenue) || 0) / 1e7)).join(', ');
+        const nis = fundBars.map((b) => Math.round((Number(b.net_income) || 0) / 1e7)).join(', ');
+        chartsMd += `\n### Fundamental Chart: Revenue vs Net Income\n\`\`\`mermaid\nxychart-beta\n    title "Revenue & Net Income Trajectory"\n    x-axis [${years}]\n    bar [${revs}]\n    line [${nis}]\n\`\`\`\n`;
+      }
+
+      const techFc = ad.technical?.ml_forecast;
+      if (includeMap[3] !== false && techFc?.past_series?.length && techFc?.future_series?.length) {
+        const pSlice = techFc.past_series.slice(-6);
+        const fSlice = techFc.future_series.slice(0, 6);
+        const labels = [...pSlice.map((p) => `"${p.date.slice(5)}"`), ...fSlice.map((f) => `"${f.date.slice(5)}"`)].join(', ');
+        const vals = [...pSlice.map((p) => Number(p.close).toFixed(1)), ...fSlice.map((f) => Number(f.predicted_close).toFixed(1))].join(', ');
+        chartsMd += `\n### Technical Chart: Past vs ML Future (${techFc.horizon_label})\n\`\`\`mermaid\nxychart-beta\n    title "Technical Price & ML Forecast"\n    x-axis [${labels}]\n    line [${vals}]\n\`\`\`\n`;
+      }
+
+      const sb = ad.news?.sentiment_breakdown;
+      if (includeMap[4] !== false && sb) {
+        chartsMd += `\n### News Sentiment Distribution\n\`\`\`mermaid\npie title News Sentiment Breakdown\n    "Positive" : ${sb.positive || 0}\n    "Neutral" : ${sb.neutral || 0}\n    "Negative" : ${sb.negative || 0}\n\`\`\`\n`;
+      }
+
+      const ddRisk = ad.risk?.drawdown_and_profit;
+      const riskScen = ad.risk?.alternative_scenarios;
+      if (includeMap[5] !== false && ddRisk && riskScen?.summary) {
+        const sSum = riskScen.summary;
+        chartsMd += `\n### Risk Chart: Alternative Scenarios (${riskScen.horizon_label})\n\`\`\`mermaid\nxychart-beta\n    title "Alternative Scenarios (% Change)"\n    x-axis ["High", "Mixed", "Low", "Max Profit", "Max Drawdown"]\n    bar [${sSum.high?.change_pct ?? 0}, ${sSum.mixed?.change_pct ?? 0}, ${sSum.low?.change_pct ?? 0}, ${ddRisk.max_profit_pct ?? 0}, ${ddRisk.max_drawdown_pct ?? 0}]\n\`\`\`\n`;
+      }
     }
 
-    const techFc = ad.technical?.ml_forecast;
-    if (techFc?.past_series?.length && techFc?.future_series?.length) {
-      const pSlice = techFc.past_series.slice(-6);
-      const fSlice = techFc.future_series.slice(0, 6);
-      const labels = [...pSlice.map((p) => `"${p.date.slice(5)}"`), ...fSlice.map((f) => `"${f.date.slice(5)}"`)].join(', ');
-      const vals = [...pSlice.map((p) => Number(p.close).toFixed(1)), ...fSlice.map((f) => Number(f.predicted_close).toFixed(1))].join(', ');
-      chartsMd += `\n### Technical Chart: Past vs ML Future (${techFc.horizon_label})\n\`\`\`mermaid\nxychart-beta\n    title "Technical Price & ML Forecast"\n    x-axis [${labels}]\n    line [${vals}]\n\`\`\`\n`;
-    }
-
-    const sb = ad.news?.sentiment_breakdown;
-    if (sb) {
-      chartsMd += `\n### News Sentiment Distribution\n\`\`\`mermaid\npie title News Sentiment Breakdown\n    "Positive" : ${sb.positive || 0}\n    "Neutral" : ${sb.neutral || 0}\n    "Negative" : ${sb.negative || 0}\n\`\`\`\n`;
-    }
-
-    const ddRisk = ad.risk?.drawdown_and_profit;
-    const riskScen = ad.risk?.alternative_scenarios;
-    if (ddRisk && riskScen?.summary) {
-      const sSum = riskScen.summary;
-      chartsMd += `\n### Risk Chart: Alternative Scenarios (${riskScen.horizon_label})\n\`\`\`mermaid\nxychart-beta\n    title "Alternative Scenarios (% Change)"\n    x-axis ["High", "Mixed", "Low", "Max Profit", "Max Drawdown"]\n    bar [${sSum.high?.change_pct ?? 0}, ${sSum.mixed?.change_pct ?? 0}, ${sSum.low?.change_pct ?? 0}, ${ddRisk.max_profit_pct ?? 0}, ${ddRisk.max_drawdown_pct ?? 0}]\n\`\`\`\n`;
-    }
+    const mdTocLines = filteredContent
+      .split('\n')
+      .filter((line) => line.startsWith('### '))
+      .map((line) => `- ${line.replace(/^###\s+/, '').trim()}`)
+      .join('\n');
+    const supMd = ad.supervisor
+      ? `LangGraph Supervisor: ${ad.supervisor.total_duration_sec ?? '-'}s (${ad.supervisor.validation_report?.passed_count ?? 4}/${ad.supervisor.validation_report?.total_agents ?? 4} Validated)\n`
+      : '';
 
     const mdText = `# Research Report: ${selectedTask?.ticker} - ${selectedTask?.company_name}
 Report Generated Date: ${reportDate}
 Data Source: yfinance API
 Data Retrieval Timestamp: ${new Date(selectedTask?.created_at).toLocaleString()}
 Market Exchange: ${selectedTask?.market} | Horizon: ${selectedTask?.requested_period}
+${supMd}
+> **Classification Key:** \`[Factual Data]\` = Official/API values | \`[Calculated Metric]\` = Formula-derived | \`[AI Interpretation]\` = Model/NLG analysis
 
+${mdTocLines ? `## Table of Contents\n${mdTocLines}\n` : ''}
 ## Executive Summary
 ${activeReport.summary}
 
 ## Detailed Findings
-${activeReport.report_content}
+${filteredContent}
 ${chartsMd ? `\n## Agent Charts & Visual Data\n${chartsMd}` : ''}
 ## Limitations & Disclaimer
 ${activeReport.limitations}
@@ -656,10 +893,31 @@ ${activeReport.limitations}
   const handleOpenReport = async (task) => {
     try {
       setSelectedTask(task);
+      setPreviousReport(null);
       setLoadingReport(true);
       setIsReportModalOpen(true);
       const reportData = await dashboardService.getResearchReport(task.task_id);
       setActiveReport(reportData);
+
+      // Find the most recent earlier completed report for the same stock (UI-only diff)
+      const prevTask = (recentResearch || [])
+        .filter(
+          (t) =>
+            t.ticker === task.ticker &&
+            t.task_id !== task.task_id &&
+            t.has_report &&
+            new Date(t.created_at) < new Date(task.created_at)
+        )
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+
+      if (prevTask) {
+        try {
+          const prevData = await dashboardService.getResearchReport(prevTask.task_id);
+          setPreviousReport({ ...prevData, created_at: prevTask.created_at });
+        } catch {
+          setPreviousReport(null);
+        }
+      }
     } catch (err) {
       console.error('Failed to load report:', err);
     } finally {
@@ -1366,12 +1624,12 @@ ${activeReport.limitations}
                 </button>
               )}
 
-              {/* Download PDF Button */}
+              {/* Download PDF Button (opens checklist popup) */}
               <button
                 type="button"
-                onClick={handleDownloadPDF}
+                onClick={() => openExportChecklist('pdf')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-900/50 text-xs font-semibold text-red-300 border border-red-500/30 hover:border-red-500/50 transition-colors shadow-sm"
-                title="Download formatted PDF report"
+                title="Select sections and download formatted PDF report"
               >
                 <FileDown className="w-3.5 h-3.5 text-red-400" />
                 <span className="hidden sm:inline">Download PDF</span>
@@ -1388,10 +1646,10 @@ ${activeReport.limitations}
                 <span className="hidden sm:inline">Excel (.xlsx)</span>
               </button>
 
-              {/* Download Markdown Report Button */}
+              {/* Download Markdown Report Button (opens checklist popup) */}
               <button
                 type="button"
-                onClick={handleDownloadMarkdown}
+                onClick={() => openExportChecklist('markdown')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-xs font-semibold text-emerald-300 border border-emerald-500/40 transition-colors shadow-sm"
                 title="Download report as Markdown (.md)"
               >
@@ -1484,7 +1742,11 @@ ${activeReport.limitations}
                         AI-Powered Research Report
                       </span>
                     </div>
-                    <StructuredReportViewer content={activeReport.report_content} agentData={activeReport.agent_data} />
+                    <StructuredReportViewer
+                      content={activeReport.report_content}
+                      agentData={activeReport.agent_data}
+                      previousReport={previousReport}
+                    />
                   </div>
 
                   {/* Limitations and Disclaimer */}
@@ -1692,6 +1954,109 @@ ${activeReport.limitations}
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL 9: Report Export Section Checklist Popup (Module 8) ── */}
+      {isExportModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80">
+          <div className="w-full max-w-lg bg-[#0b0f15] border border-emerald-500/40 rounded-3xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  CUSTOM {exportFormat === 'pdf' ? 'PDF' : 'MARKDOWN'} EXPORT
+                </span>
+                <h3 className="text-lg font-bold text-white mt-1.5">
+                  Choose Report Sections to Include
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Select which findings to export. Supporting sources and data limitations are mandatory and locked.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setAllOptionalExportSections(true)}
+                className="px-2.5 py-1 rounded-lg bg-[#121924] hover:bg-[#1a2332] text-emerald-300 border border-[#232f42] font-semibold"
+              >
+                Select All
+              </button>
+              <button
+                type="button"
+                onClick={() => setAllOptionalExportSections(false)}
+                className="px-2.5 py-1 rounded-lg bg-[#121924] hover:bg-[#1a2332] text-slate-300 border border-[#232f42] font-semibold"
+              >
+                Clear Optional
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+              {EXPORT_SECTION_ITEMS.map((item) => {
+                const isChecked = item.locked ? true : !!selectedExportSections[item.key];
+                return (
+                  <label
+                    key={item.key}
+                    onClick={(e) => {
+                      if (item.locked) {
+                        e.preventDefault();
+                      }
+                    }}
+                    className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-xs transition-colors ${
+                      item.locked
+                        ? 'bg-amber-500/10 border-amber-500/35 cursor-not-allowed'
+                        : isChecked
+                        ? 'bg-emerald-500/10 border-emerald-500/35 cursor-pointer hover:bg-emerald-500/15'
+                        : 'bg-[#080c12] border-[#1c2533] cursor-pointer hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={item.locked}
+                        onChange={() => toggleExportSection(item.key)}
+                        className="w-4 h-4 accent-emerald-500 rounded cursor-pointer disabled:cursor-not-allowed"
+                      />
+                      <span className={`font-medium ${isChecked ? 'text-white' : 'text-slate-400'}`}>
+                        {item.label}
+                      </span>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                      item.locked
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                        : 'bg-[#121924] text-slate-300 border border-[#232f42]'
+                    }`}>
+                      {item.locked ? 'Locked • Required' : item.tag}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#1c2533]">
+              <button
+                type="button"
+                onClick={() => setIsExportModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#121924] hover:bg-[#1a2332] text-slate-300 border border-[#232f42]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExport}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold ${
+                  exportFormat === 'pdf'
+                    ? 'bg-red-500 hover:bg-red-400 text-white'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+                }`}
+              >
+                {exportFormat === 'pdf' ? <FileDown className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                <span>Download {exportFormat === 'pdf' ? 'Selected PDF' : 'Selected Markdown'}</span>
+              </button>
             </div>
           </div>
         </div>

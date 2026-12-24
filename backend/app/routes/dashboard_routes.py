@@ -445,17 +445,17 @@ def generate_synthesis_report(
 
         fundamental_section_text = (
             f"### 2. Fundamental Analysis\n"
-            f"- **Financial Health Rating:** {f_verdict} ({f_conf} Reliability Score)\n"
-            f"- **Revenue & Earnings Momentum:** YoY Revenue Growth: {f_rev_yoy}%. Multi-year operational trajectory.\n"
-            f"- **Profitability Margins:** Net Profit Margin: {f_net_margin}%, Return on Equity (ROE): {f_roe}%.\n"
-            f"- **Debt & Financial Stability:** Debt-to-Equity: {f_debt_eq}, Current Ratio: {f_current_ratio}x ({f_solvency}).\n"
-            f"- **Valuation Multiples:** P/E Ratio: {f_pe}x, P/B Ratio: {f_pb}x.\n"
-            f"- **Benchmark Peer Comparison:** Benchmarked against {f_peer_name} ({f_peer_ticker}) with competitive valuation and margin standing.\n"
+            f"- **Financial Health Rating [AI Interpretation]:** {f_verdict} ({f_conf} Reliability Score)\n"
+            f"- **Revenue & Earnings Momentum [Calculated Metric]:** YoY Revenue Growth: {f_rev_yoy}%. Multi-year operational trajectory.\n"
+            f"- **Profitability Margins [Calculated Metric]:** Net Profit Margin: {f_net_margin}%, Return on Equity (ROE): {f_roe}%.\n"
+            f"- **Debt & Financial Stability [Calculated Metric]:** Debt-to-Equity: {f_debt_eq}, Current Ratio: {f_current_ratio}x ({f_solvency}).\n"
+            f"- **Valuation Multiples [Calculated Metric]:** P/E Ratio: {f_pe}x, P/B Ratio: {f_pb}x.\n"
+            f"- **Benchmark Peer Comparison [AI Interpretation]:** Benchmarked against {f_peer_name} ({f_peer_ticker}) with competitive valuation and margin standing.\n"
         )
         if f_notice:
-            fundamental_section_text += f"- **Data Audit Notice:** {f_notice}\n\n"
+            fundamental_section_text += f"- **Data Audit Notice [AI Interpretation]:** {f_notice}\n\n"
         else:
-            fundamental_section_text += f"- **Data Audit Notice:** Complete financial statements and ratios verified from verified filings.\n\n"
+            fundamental_section_text += f"- **Data Audit Notice [Factual Data]:** Complete financial statements and ratios verified from official filings.\n\n"
     except Exception as e:
         f_error = str(e)
         fundamental_section_text = (
@@ -484,13 +484,13 @@ def generate_synthesis_report(
 
         technical_section_text = (
             f"### 3. Technical Analysis\n"
-            f"- **Technical Trend Verdict:** {t_verdict} ({t_conf} Model Confidence)\n"
-            f"- **Historical Price Trend:** Latest Close: {t_curr}{t_pt.get('current_price', 'N/A')} | 20D Return: {t_pt.get('return_20d_pct', 'N/A')}% | 60D Return: {t_pt.get('return_60d_pct', 'N/A')}% | 52W Range: {t_curr}{t_pt.get('low_52w', 'N/A')} – {t_curr}{t_pt.get('high_52w', 'N/A')}.\n"
-            f"- **Moving Averages (SMA & EMA):** SMA-20: {t_curr}{t_ma.get('sma_20', 'N/A')}, SMA-50: {t_curr}{t_ma.get('sma_50', 'N/A')}, SMA-200: {t_curr}{t_ma.get('sma_200', 'N/A')} | EMA-12: {t_curr}{t_ma.get('ema_12', 'N/A')}, EMA-26: {t_curr}{t_ma.get('ema_26', 'N/A')}, EMA-50: {t_curr}{t_ma.get('ema_50', 'N/A')}.\n"
-            f"- **Momentum Oscillators (RSI & MACD):** RSI (14-Day): {t_osc.get('rsi_14', 'N/A')} ({t_osc.get('rsi_zone', 'Neutral')}) | MACD Line: {t_osc.get('macd_line', 'N/A')}, Signal: {t_osc.get('macd_signal', 'N/A')} ({t_osc.get('macd_crossover', 'N/A')}).\n"
-            f"- **Historical Volatility:** 20-Day Annualized Volatility: {t_vol.get('volatility_20d_pct', 'N/A')}% ({t_vol.get('regime', 'Moderate Volatility')}).\n"
-            f"- **Predefined Technical Conditions:** {t_cond_summary}.\n"
-            f"- **Analytical Summary & Disclaimer:** {t_res.get('summary_explanation', '')} Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
+            f"- **Technical Trend Verdict [AI Interpretation]:** {t_verdict} ({t_conf} Model Confidence)\n"
+            f"- **Historical Price Trend [Factual Data]:** Latest Close: {t_curr}{t_pt.get('current_price', 'N/A')} | 20D Return: {t_pt.get('return_20d_pct', 'N/A')}% | 60D Return: {t_pt.get('return_60d_pct', 'N/A')}% | 52W Range: {t_curr}{t_pt.get('low_52w', 'N/A')} – {t_curr}{t_pt.get('high_52w', 'N/A')}.\n"
+            f"- **Moving Averages (SMA & EMA) [Calculated Metric]:** SMA-20: {t_curr}{t_ma.get('sma_20', 'N/A')}, SMA-50: {t_curr}{t_ma.get('sma_50', 'N/A')}, SMA-200: {t_curr}{t_ma.get('sma_200', 'N/A')} | EMA-12: {t_curr}{t_ma.get('ema_12', 'N/A')}, EMA-26: {t_curr}{t_ma.get('ema_26', 'N/A')}, EMA-50: {t_curr}{t_ma.get('ema_50', 'N/A')}.\n"
+            f"- **Momentum Oscillators (RSI & MACD) [Calculated Metric]:** RSI (14-Day): {t_osc.get('rsi_14', 'N/A')} ({t_osc.get('rsi_zone', 'Neutral')}) | MACD Line: {t_osc.get('macd_line', 'N/A')}, Signal: {t_osc.get('macd_signal', 'N/A')} ({t_osc.get('macd_crossover', 'N/A')}).\n"
+            f"- **Historical Volatility [Calculated Metric]:** 20-Day Annualized Volatility: {t_vol.get('volatility_20d_pct', 'N/A')}% ({t_vol.get('regime', 'Moderate Volatility')}).\n"
+            f"- **Predefined Technical Conditions [AI Interpretation]:** {t_cond_summary}.\n"
+            f"- **Analytical Summary & Disclaimer [AI Interpretation]:** {t_res.get('summary_explanation', '')} Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.\n\n"
         )
     except Exception as e:
         t_error = str(e)
@@ -519,12 +519,12 @@ def generate_synthesis_report(
 
         news_section_text = (
             f"### 4. News and Sentiment Summary\n"
-            f"- **Overall News Sentiment:** {n_overall} (Score: {n_score}/100)\n"
-            f"- **Sentiment Breakdown:** Positive: {n_sb.get('positive', 0)}, Neutral: {n_sb.get('neutral', 0)}, Negative: {n_sb.get('negative', 0)} across {n_res.get('total_articles', 0)} articles ({n_res.get('official_announcements_count', 0)} official announcements).\n"
-            f"- **Corporate Events Identified:** {n_ev_str}.\n"
-            f"- **Event & Investor Impact Summary:** {n_res.get('event_summary', '')}\n"
-            f"- **Conflicting Reports & Uncertainty:** [{n_conflict.get('conflict_level', 'Low')} Conflict] {n_conflict.get('notice', '')}\n"
-            f"- **Recent Sources & Dates:** {n_sources_str}.\n\n"
+            f"- **Overall News Sentiment [AI Interpretation]:** {n_overall} (Score: {n_score}/100)\n"
+            f"- **Sentiment Breakdown [Calculated Metric]:** Positive: {n_sb.get('positive', 0)}, Neutral: {n_sb.get('neutral', 0)}, Negative: {n_sb.get('negative', 0)} across {n_res.get('total_articles', 0)} articles ({n_res.get('official_announcements_count', 0)} official announcements).\n"
+            f"- **Corporate Events Identified [AI Interpretation]:** {n_ev_str}.\n"
+            f"- **Event & Investor Impact Summary [AI Interpretation]:** {n_res.get('event_summary', '')}\n"
+            f"- **Conflicting Reports & Uncertainty [AI Interpretation]:** [{n_conflict.get('conflict_level', 'Low')} Conflict] {n_conflict.get('notice', '')}\n"
+            f"- **Recent Sources & Dates [Factual Data]:** {n_sources_str}.\n\n"
         )
     except Exception as e:
         n_error = str(e)
@@ -558,12 +558,12 @@ def generate_synthesis_report(
 
         risk_section_text = (
             f"### 5. Risk Assessment\n"
-            f"- **Overall Risk Rating:** {r_level}\n"
-            f"- **Historical Volatility:** 20-Day: {r_vol.get('volatility_20d_pct', 'N/A')}%, 60-Day: {r_vol.get('volatility_60d_pct', 'N/A')}%, 1Y: {r_vol.get('volatility_1y_pct', 'N/A')}% ({r_vol.get('regime', 'Moderate')}).\n"
-            f"- **Maximum Drawdown & Profit/Loss (1Y):** Max Drawdown: {r_dd.get('max_drawdown_pct', 'N/A')}% ({r_dd.get('drawdown_peak_date', '')} to {r_dd.get('drawdown_trough_date', '')}) | Max Profit Run-Up: +{r_dd.get('max_profit_pct', 'N/A')}% | Max 1-Day Gain: +{r_dd.get('max_daily_gain_pct', 'N/A')}% | Max 1-Day Loss: {r_dd.get('max_daily_loss_pct', 'N/A')}%.\n"
-            f"- **Financial & Sector Risks:** Financial: {fin_risk_str}. Sector ({r_res.get('sector', sector_str)}): {sec_risk_str}.\n"
-            f"- **Alternative Scenarios ({r_scen.get('horizon_label', '1 Week')} Horizon):** High: {r_curr}{r_scen_sum.get('high', {}).get('end_price', 'N/A')} ({r_scen_sum.get('high', {}).get('change_pct', 0):+.2f}%) | Mixed: {r_curr}{r_scen_sum.get('mixed', {}).get('end_price', 'N/A')} ({r_scen_sum.get('mixed', {}).get('change_pct', 0):+.2f}%) | Low: {r_curr}{r_scen_sum.get('low', {}).get('end_price', 'N/A')} ({r_scen_sum.get('low', {}).get('change_pct', 0):+.2f}%).\n"
-            f"- **Uncertainty & Limitations:** {r_res.get('disclaimer', 'Subject to market change.')}\n\n"
+            f"- **Overall Risk Rating [AI Interpretation]:** {r_level}\n"
+            f"- **Historical Volatility [Calculated Metric]:** 20-Day: {r_vol.get('volatility_20d_pct', 'N/A')}%, 60-Day: {r_vol.get('volatility_60d_pct', 'N/A')}%, 1Y: {r_vol.get('volatility_1y_pct', 'N/A')}% ({r_vol.get('regime', 'Moderate')}).\n"
+            f"- **Maximum Drawdown & Profit/Loss (1Y) [Calculated Metric]:** Max Drawdown: {r_dd.get('max_drawdown_pct', 'N/A')}% ({r_dd.get('drawdown_peak_date', '')} to {r_dd.get('drawdown_trough_date', '')}) | Max Profit Run-Up: +{r_dd.get('max_profit_pct', 'N/A')}% | Max 1-Day Gain: +{r_dd.get('max_daily_gain_pct', 'N/A')}% | Max 1-Day Loss: {r_dd.get('max_daily_loss_pct', 'N/A')}%.\n"
+            f"- **Financial & Sector Risks [AI Interpretation]:** Financial: {fin_risk_str}. Sector ({r_res.get('sector', sector_str)}): {sec_risk_str}.\n"
+            f"- **Alternative Scenarios ({r_scen.get('horizon_label', '1 Week')} Horizon) [Calculated Metric]:** High: {r_curr}{r_scen_sum.get('high', {}).get('end_price', 'N/A')} ({r_scen_sum.get('high', {}).get('change_pct', 0):+.2f}%) | Mixed: {r_curr}{r_scen_sum.get('mixed', {}).get('end_price', 'N/A')} ({r_scen_sum.get('mixed', {}).get('change_pct', 0):+.2f}%) | Low: {r_curr}{r_scen_sum.get('low', {}).get('end_price', 'N/A')} ({r_scen_sum.get('low', {}).get('change_pct', 0):+.2f}%).\n"
+            f"- **Uncertainty & Limitations [AI Interpretation]:** {r_res.get('disclaimer', 'Subject to market change.')}\n\n"
         )
 
         conflict_list = r_conf.get("conflicts", [])
@@ -576,9 +576,9 @@ def generate_synthesis_report(
 
         conflicts_section_text = (
             f"### 6. Conflicting Findings\n"
-            f"- **Cross-Agent Disagreement Severity:** {r_conf.get('severity', 'Low')} (Fundamental: {f_res.get('verdict', 'N/A') if f_res else 'N/A'} | Technical: {t_res.get('trend_verdict', 'N/A') if t_res else 'N/A'} | News: {n_res.get('overall_sentiment', 'N/A') if n_res else 'N/A'}).\n"
-            f"- **Detected Conflicts Across Agents:** {conflict_bullets}\n"
-            f"- **Missing or Outdated Information (> 1 Month Audit):** {fresh_note}\n\n"
+            f"- **Cross-Agent Disagreement Severity [AI Interpretation]:** {r_conf.get('severity', 'Low')} (Fundamental: {f_res.get('verdict', 'N/A') if f_res else 'N/A'} | Technical: {t_res.get('trend_verdict', 'N/A') if t_res else 'N/A'} | News: {n_res.get('overall_sentiment', 'N/A') if n_res else 'N/A'}).\n"
+            f"- **Detected Conflicts Across Agents [AI Interpretation]:** {conflict_bullets}\n"
+            f"- **Missing or Outdated Information (> 1 Month Audit) [Factual Data]:** {fresh_note}\n\n"
         )
     except Exception as e:
         r_error = str(e)
@@ -595,15 +595,15 @@ def generate_synthesis_report(
 
     content_text = (
         f"### 1. Company Overview\n"
-        f"- **Enterprise Name:** {resolved_company} ({formatted_ticker})\n"
-        f"- **Trading Exchange:** {chosen_market} ({'United States' if is_us else 'India'})\n"
-        f"- **Industry Sector:** {sector_str} | {industry_str}\n"
-        f"- **Reporting Currency:** {currency_code} ({currency_sym})\n"
-        f"- **Primary Exchange Identifier:** {formatted_ticker}\n"
-        f"- **Report Generated Date:** {now.strftime('%B %d, %Y (%H:%M:%S UTC)')}\n"
-        f"- **Data Source Provider:** yfinance API\n"
-        f"- **Data Retrieval Timestamp:** {retrieval_timestamp} UTC\n"
-        f"- **Business Profile:** {biz_summary}\n\n"
+        f"- **Enterprise Name [Factual Data]:** {resolved_company} ({formatted_ticker})\n"
+        f"- **Trading Exchange [Factual Data]:** {chosen_market} ({'United States' if is_us else 'India'})\n"
+        f"- **Industry Sector [Factual Data]:** {sector_str} | {industry_str}\n"
+        f"- **Reporting Currency [Factual Data]:** {currency_code} ({currency_sym})\n"
+        f"- **Primary Exchange Identifier [Factual Data]:** {formatted_ticker}\n"
+        f"- **Report Generated Date [Factual Data]:** {now.strftime('%B %d, %Y (%H:%M:%S UTC)')}\n"
+        f"- **Data Source Provider [Factual Data]:** yfinance API\n"
+        f"- **Data Retrieval Timestamp [Factual Data]:** {retrieval_timestamp} UTC\n"
+        f"- **Business Profile [Factual Data]:** {biz_summary}\n\n"
         f"{fundamental_section_text}"
         f"{technical_section_text}"
         f"{news_section_text}"
@@ -611,16 +611,16 @@ def generate_synthesis_report(
         f"{conflicts_section_text}"
 
         f"### 7. Supporting Source Links and Timestamps\n"
-        f"- **Report Generated Date:** {now.strftime('%B %d, %Y (%H:%M:%S UTC)')}\n"
-        f"- **Data Source Provider:** yfinance Market Data Feed & Permitted RSS (https://finance.yahoo.com/quote/{formatted_ticker})\n"
-        f"- **Retrieval Timestamp:** {retrieval_timestamp} UTC\n"
-        f"- **Market Feed Protocol:** Real-time securities quote feed via yfinance API & XML RSS\n"
-        f"- **Exchange Listing Verification:** Verified active securities listing on {chosen_market}\n\n"
+        f"- **Report Generated Date [Factual Data]:** {now.strftime('%B %d, %Y (%H:%M:%S UTC)')}\n"
+        f"- **Data Source Provider [Factual Data]:** yfinance Market Data Feed & Permitted RSS (https://finance.yahoo.com/quote/{formatted_ticker})\n"
+        f"- **Retrieval Timestamp [Factual Data]:** {retrieval_timestamp} UTC\n"
+        f"- **Market Feed Protocol [Factual Data]:** Real-time securities quote feed via yfinance API & XML RSS\n"
+        f"- **Exchange Listing Verification [Factual Data]:** Verified active securities listing on {chosen_market}\n\n"
 
         f"### 8. Data Limitations and Uncertainty\n"
-        f"- **Lookback Horizon:** Historical dataset bounded strictly to {hist_count} trading sessions ({requested_period} window).\n"
-        f"- **Data Delays & Latency:** Public market data feeds may experience exchange latency, revisions, and corporate action adjustments.\n"
-        f"- **Market Uncertainty & Disclaimer:** Subject to market change: all fundamental ratios, technical indicators, news sentiment, and risk scenarios describe historical patterns and do not guarantee future performance."
+        f"- **Lookback Horizon [Factual Data]:** Historical dataset bounded strictly to {hist_count} trading sessions ({requested_period} window).\n"
+        f"- **Data Delays & Latency [AI Interpretation]:** Public market data feeds may experience exchange latency, revisions, and corporate action adjustments.\n"
+        f"- **Market Uncertainty & Disclaimer [AI Interpretation]:** Subject to market change: all fundamental ratios, technical indicators, news sentiment, and risk scenarios describe historical patterns and do not guarantee future performance."
     )
 
     limitations_text = (
