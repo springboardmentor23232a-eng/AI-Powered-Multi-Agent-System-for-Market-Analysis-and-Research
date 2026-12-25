@@ -1,0 +1,197 @@
+"""API tests for Modules 6 and 7 (no network: the Module 3-5 agents and the price download are replaced with stubs that return
+made-up test data). They check login, privacy, validation, background execution, retries, 'unavailable' handling and persistence."""
+import os
+import tempfile
+import time
+
+os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/test_supervisor.db"
+
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from app.database import ResearchTask, SessionLocal, utcnow  # noqa: E402
+from app.main import app  # noqa: E402
+from app.routers import risk, supervisor  # noqa: E402
+from app.supervisor_core import AgentError  # noqa: E402
+
+FUND = {"name": "Acme Corporation", "sector": "Technology", "industry": "Software", "source": "Yahoo Finance", "symbol": "ACME",
+        "source_url": "https://finance.yahoo.com/quote/ACME", "retrieved_at": "2026-11-19T01:00:00Z", "content_hash": "abc",
+        "annual": [{"period_end": "2025-12-31", "net_margin": 20.0, "net_income": 50.0, "revenue_growth": 8.0, "net_income_growth": 4.0, "debt_to_equity": 0.4,
+                    "interest_coverage": 12.0, "current_ratio": 1.8, "operating_cash_flow": 60.0, "free_cash_flow": 40.0},
+                   {"period_end": "2026-12-31", "net_margin": 9.0, "net_income": 30.0, "revenue_growth": 8.0, "net_income_growth": -40.0, "debt_to_equity": 0.4,
+                    "interest_coverage": 12.0, "current_ratio": 1.8, "operating_cash_flow": 60.0, "free_cash_flow": 40.0}],
+        "key_ratios": [{"key": "roe"}], "insights": [], "valuation": [], "issues": [], "completeness_pct": 90}
+TECH = {"verdict": {"label": "Upward trend", "score": 0.6, "bullish": 6, "bearish": 1, "neutral": 2}, "conditions": [{"id": "x"}], "as_of": "2026-11-18",
+        "latest_close": 100.0, "source": "Yahoo Finance", "symbol": "ACME", "source_url": "https://finance.yahoo.com/quote/ACME", "retrieved_at": "2026-11-19T01:00:00Z",
+        "content_hash": "def", "warnings": [], "series": [{"date": "2026-11-18"}]}
+NEWS = {"items": [{"title": "Acme wins contract", "url": "https://example.com/a", "source_type": "media", "published_at_iso": "2026-11-18T08:00:00Z"}],
+        "overall": {"label": "Positive", "score": 70, "limited_data": True}, "stats": {"total": 1, "official": 0, "conflict_level": "Low"},
+        "sources": [{"name": "Google News", "status": "ok"}], "conflicts": {"level": "Low"}, "retrieved_at": "2026-11-19T01:00:00Z", "company": "Acme Corporation"}
+state = {"news_fails": 0, "calls": []}
+
+
+def fake_agent(name, req, user_id):
+    state["calls"].append(name)
+    if name == "news" and state["news_fails"]:
+        raise AgentError("No news source could be reached", True)
+    out = {"fundamental": FUND, "technical": TECH, "news": NEWS}[name]
+    return {k: v for k, v in out.items() if k != "series"}
+
+
+def fake_prices(db, symbol, market, user_id):
+    d = pd.bdate_range(end=pd.Timestamp.utcnow().tz_localize(None).normalize(), periods=520)
+    close = 100 * np.cumprod(1 + np.random.default_rng(7).normal(0.0004, 0.012, 520))
+    return pd.DataFrame({"date": d, "close": close}), {"source": "Yahoo Finance", "retrieved_at": "2026-11-19T01:00:00Z", "from_cache": False}, None
+
+
+def signup(c, email):
+    r = c.post("/api/auth/register", json={"full_name": "Test User", "email": email, "password": "password123"})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def wait_done(c, h, task_id, timeout=20):
+    end = time.time() + timeout
+    while time.time() < end:
+        d = c.get(f"/api/supervisor/tasks/{task_id}", headers=h).json()
+        if not d["running"]:
+            return d
+        time.sleep(0.2)
+    raise AssertionError("task did not finish")
+
+
+def setup(monkeypatch, news_fails=0):
+    state.update(news_fails=news_fails, calls=[])
+    monkeypatch.setattr(supervisor, "_call_agent", fake_agent)
+    monkeypatch.setattr(risk, "load_prices", fake_prices)
+    monkeypatch.setenv("AGENT_RETRY_DELAY", "0")
+    monkeypatch.setenv("AGENT_MAX_RETRIES", "2")
+
+
+def test_full_run_is_stored_private_and_shows_the_conflict(monkeypatch):
+    setup(monkeypatch)
+    with TestClient(app) as c:
+        assert c.post("/api/supervisor/tasks", json={"ticker": "ACME", "market": "NASDAQ"}).status_code == 401
+        h = signup(c, "sup1@example.com")
+        r = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "acme", "market": "NASDAQ", "period": "1y", "news_days": 30})
+        assert r.status_code == 202, r.text
+        tid = r.json()["task_id"]
+        d = wait_done(c, h, tid)
+        assert d["task"]["status"] == "completed" and d["report_trigger"]["complete"]
+        assert [a["status"] for a in d["agents"]] == ["completed"] * 4 and d["orchestrator"]
+        assert d["risk"]["price_risk"]["available"] and d["risk"]["agents"][0]["status"] == "completed"
+        assert any(x["id"] == "tech_up_profit_down" for x in d["risk"]["conflicts"])
+        assert d["agents"][1]["summary"]["verdict"] == "Upward trend" and d["source_count"] >= 3
+        src = c.get(f"/api/supervisor/tasks/{tid}/sources", headers=h).json()
+        assert {s["source_type"] for s in src} == {"market_data", "financial_statements", "news"}
+        out = c.get(f"/api/supervisor/tasks/{tid}/agents/news", headers=h).json()
+        assert out["output"]["items"][0]["url"] == "https://example.com/a"
+        assert len(c.get("/api/supervisor/tasks", headers=h).json()) == 1
+        h2 = signup(c, "sup2@example.com")                                  # another user cannot see it
+        assert c.get(f"/api/supervisor/tasks/{tid}", headers=h2).status_code == 404
+        assert c.get(f"/api/supervisor/tasks/{tid}/sources", headers=h2).status_code == 404
+        assert c.get("/api/supervisor/tasks", headers=h2).json() == []
+
+
+def test_failed_news_agent_is_retried_then_marked_unavailable(monkeypatch):
+    setup(monkeypatch, news_fails=99)
+    with TestClient(app) as c:
+        h = signup(c, "sup3@example.com")
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ"}).json()["task_id"]
+        d = wait_done(c, h, tid)
+        news = [a for a in d["agents"] if a["agent"] == "news"][0]
+        assert news["status"] == "unavailable" and news["attempts"] == 3 and "No news source" in news["reason"]
+        assert state["calls"].count("news") == 3
+        assert d["task"]["status"] == "completed" and d["report_trigger"]["missing_agents"] == ["news"] and not d["report_trigger"]["complete"]
+        assert c.get(f"/api/supervisor/tasks/{tid}/agents/news", headers=h).status_code == 404       # no output was invented
+        assert any(g["agent"] == "news" and g["severity"] == "error" for g in d["risk"]["data_gaps"])
+
+
+def test_validation_and_orphaned_tasks(monkeypatch):
+    setup(monkeypatch)
+    with TestClient(app) as c:
+        h = signup(c, "sup4@example.com")
+        assert c.post("/api/supervisor/tasks", headers=h, json={"ticker": "bad symbol!", "market": "NASDAQ"}).status_code == 400
+        assert c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "LSE"}).status_code == 422
+        assert c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ", "news_days": 1}).status_code == 422
+        uid = c.get("/api/auth/me", headers=h).json()["user_id"]
+        with SessionLocal() as db:                                         # a task left 'processing' by a restarted server
+            t = ResearchTask(user_id=uid, ticker="OLD", market="NASDAQ", requested_period="1y", status="processing", created_at=utcnow())
+            db.add(t)
+            db.commit()
+            old = t.task_id
+        assert c.get(f"/api/supervisor/tasks/{old}", headers=h).json()["task"]["status"] == "failed"
+
+
+def test_risk_endpoint_reports_agents_not_run_instead_of_inventing(monkeypatch):
+    monkeypatch.setattr(risk, "load_prices", fake_prices)
+    with TestClient(app) as c:
+        assert c.get("/api/risk/ACME?market=NASDAQ").status_code == 401
+        h = signup(c, "risk1@example.com")
+        r = c.get("/api/risk/ACME?market=NASDAQ", headers=h)
+        assert r.status_code == 200, r.text
+        j = r.json()
+        assert j["price_risk"]["available"] and j["scenarios"]["available"] and j["reliability"]["level"] == "Low"
+        assert [a["status"] for a in j["agents"]] == ["not_run"] * 3 and "Run the Fundamental Analysis page" in j["agents"][0]["reason"]
+        assert not j["financial_risks"]["available"] and j["conflicts"] == []
+        assert c.get("/api/risk/bad%20symbol?market=NASDAQ", headers=h).status_code == 400
+
+
+def test_report_is_generated_automatically_downloadable_and_private(monkeypatch):
+    setup(monkeypatch)
+    with TestClient(app) as c:
+        h = signup(c, "rep1@example.com")
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ"}).json()["task_id"]
+        d = wait_done(c, h, tid)
+        assert d["report"]["available"] and d["report"]["error"] is None            # built before the task was marked finished
+        rep = c.get(f"/api/reports/tasks/{tid}", headers=h)
+        assert rep.status_code == 200, rep.text
+        r = rep.json()
+        assert r["title"] == "Research report: Acme Corporation (ACME)" and r["completeness"]["pct"] == 100 and len(r["sources"]) >= 3
+        assert [s["id"] for s in r["sections"]][:2] == ["overview", "fundamental"] and "no AI" in r["generator"]
+        md = c.get(f"/api/reports/tasks/{tid}/download?format=md", headers=h)
+        assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown") and "attachment" in md.headers["content-disposition"]
+        assert "## Executive summary" in md.text and "Price trend is up but profitability is declining" in md.text
+        try:
+            import reportlab  # noqa: F401
+            pdf = c.get(f"/api/reports/tasks/{tid}/download?format=pdf", headers=h)
+            assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-" and pdf.headers["content-type"] == "application/pdf"
+        except ImportError:
+            assert c.get(f"/api/reports/tasks/{tid}/download?format=pdf", headers=h).status_code == 501
+        assert c.get(f"/api/reports/tasks/{tid}/download?format=docx", headers=h).status_code == 422
+        assert [x["task_id"] for x in c.get("/api/reports", headers=h).json()] == [tid]
+        old = c.get(f"/api/research/{tid}/report", headers=h)                      # the Module 1 report page shows the same report
+        assert old.status_code == 200 and old.json()["report"].startswith("# Research report") and old.json()["summary"]
+        assert c.post(f"/api/reports/tasks/{tid}", headers=h).status_code == 201     # regenerate
+        h2 = signup(c, "rep2@example.com")
+        assert c.get(f"/api/reports/tasks/{tid}", headers=h2).status_code == 404
+        assert c.get(f"/api/reports/tasks/{tid}/download?format=md", headers=h2).status_code == 404
+        assert c.post(f"/api/reports/tasks/{tid}", headers=h2).status_code == 404
+        assert c.get("/api/reports", headers=h2).json() == []
+        assert c.get(f"/api/reports/tasks/{tid}").status_code == 401
+
+
+def test_report_marks_an_unavailable_agent_instead_of_inventing_it(monkeypatch):
+    setup(monkeypatch, news_fails=99)
+    with TestClient(app) as c:
+        h = signup(c, "rep3@example.com")
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ"}).json()["task_id"]
+        wait_done(c, h, tid)
+        r = c.get(f"/api/reports/tasks/{tid}", headers=h).json()
+        news = [s for s in r["sections"] if s["id"] == "news"][0]
+        assert not news["available"] and r["completeness"]["missing"] == ["news"] and r["completeness"]["pct"] == 75
+        assert "No news source could be reached" in news["blocks"][0]["text"]
+        assert all(s["type"] != "news" for s in r["sources"])
+
+
+def test_report_needs_a_supervisor_task(monkeypatch):
+    setup(monkeypatch)
+    with TestClient(app) as c:
+        h = signup(c, "rep4@example.com")
+        uid = c.get("/api/auth/me", headers=h).json()["user_id"]
+        with SessionLocal() as db:                                                   # a Module 1 data-collection request: no analyses
+            t = ResearchTask(user_id=uid, ticker="PLAIN", market="NASDAQ", requested_period="1y", status="completed", created_at=utcnow())
+            db.add(t)
+            db.commit()
+            plain = t.task_id
+        assert c.post(f"/api/reports/tasks/{plain}", headers=h).status_code == 409
+        assert c.get(f"/api/reports/tasks/{plain}", headers=h).status_code == 404
