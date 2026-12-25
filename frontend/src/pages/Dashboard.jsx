@@ -3,13 +3,13 @@ import { Link } from 'react-router-dom'
 import { Activity, ArrowRight, BarChart3, CheckCircle2, FileText, Gauge, Grid3x3, LineChart, ListChecks, ShieldAlert, Star } from 'lucide-react'
 import { Market, Research } from '../api'
 import { useAuth } from '../auth'
-import { ReportBadge, RiskBadge, RouteChip, SentimentDot } from '../components/Badges'
+import { RiskBadge, RouteChip, SentimentDot } from '../components/Badges'
 import { RecentComparisons } from '../components/History'
 import KpiTile from '../components/KpiTile'
 import { Skeleton, SkeletonRows } from '../components/Skeleton'
 import Sparkline from '../components/Sparkline'
 import WatchlistTable, { DOWN, UP, WatchlistHeatmap, changeClass, signed } from '../components/WatchlistTable'
-import { Alert, Card } from '../components/ui'
+import { Alert, Card, StatusBadge } from '../components/ui'
 import { num, timeAgo } from '../format'
 import { RISK_NAMES, RISK_SCORE, useStockRows } from '../hooks/useStockRows'
 import { useWatchlistActions } from './WatchlistPage'
@@ -126,7 +126,7 @@ function ResearchCard({ t }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {t.risk_level && <RiskBadge level={t.risk_level} size="xs" />}
           {t.sentiment && <SentimentDot label={t.sentiment} showText />}
-          {t.report_status ? <ReportBadge status={t.report_status} size="xs" /> : <span className="text-xs text-beige-500">{t.status}</span>}
+          <StatusBadge status={t.status} />
         </div>
       </div>
       <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-orange-400 group-hover:gap-2">{t.has_report ? 'Open report' : 'Open'} <ArrowRight size={12} /></span>
@@ -173,9 +173,10 @@ export default function Dashboard() {
       <Alert>{error || statsError}</Alert>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiTile icon={FileText} label="Research tasks run" value={stats?.tasks_run} loading={!stats && !statsError} hint="All your research requests" />
-        <KpiTile icon={Star} label="Watchlist size" value={watchlist?.length} loading={watchlist === null} hint="Saved stocks" />
+        <KpiTile to="/research#history" icon={FileText} label="Research tasks run" value={stats?.tasks_run} loading={!stats && !statsError} hint="All your research requests" />
+        <KpiTile to="/watchlist" icon={Star} label="Watchlist size" value={watchlist?.length} loading={watchlist === null} hint="Saved stocks" />
         <KpiTile
+          to="/watchlist"
           icon={ShieldAlert}
           label="Avg watchlist risk"
           text={risk ? risk.name : watchlist?.length === 0 ? '—' : null}
@@ -184,6 +185,7 @@ export default function Dashboard() {
           hint={risk ? `Mean of ${risk.n} risk level${risk.n === 1 ? '' : 's'} (score ${risk.avg.toFixed(1)} of 4)` : watchlist?.length === 0 ? 'Add stocks to see this' : 'Loading risk per stock…'}
         />
         <KpiTile
+          to="/research#history"
           icon={CheckCircle2}
           label="Agent success rate"
           value={stats?.agent_success_rate != null ? stats.agent_success_rate * 100 : null}

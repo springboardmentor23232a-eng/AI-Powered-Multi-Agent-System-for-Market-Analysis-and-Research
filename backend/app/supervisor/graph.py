@@ -37,11 +37,12 @@ from app.supervisor import store, summaries
 from app.supervisor.conflicts import supervisor_conflicts
 from app.supervisor.errors import PERMANENT, TRANSIENT, classify
 from app.supervisor.planner import build_plan
-from app.supervisor.registry import AGENTS, Context, agent_name, base_step, dump, spec_for
+from app.supervisor.registry import AGENTS, REPORT_AGENT, Context, agent_name, base_step, dump, spec_for
 from app.supervisor.request_parser import from_structured
 from app.supervisor.types import ParsedRequest, PlanStep, ResearchPlan, is_market_step
 from app.supervisor.validation import validate, validate_report
-from app.workflow.report import build_report
+from app.agents.report_agent import ReportGenerationAgent, ReportInput
+from app.workflow.xlsx_report import build_xlsx
 
 log = logging.getLogger(__name__)
 NEWS_SOURCE_TYPES = ("news", "press_release", "third_party_release")
@@ -398,25 +399,38 @@ class Supervisor:
                 "companies": [c.model_dump() for c in self.plan.companies]}
 
     def _generate_report(self, state: SupervisorState) -> dict:
+        """Feature 8: the Report Generation Agent (Module 8) builds the report from every step's output; the Supervisor stores it."""
         row = self.rows["report"]
-        self._update(row, input_summary="report_builder: combines the outputs of the steps above", status="running",
-                     started_at=_now(), attempts=row.attempts + 1)
+        self._update(row, input_summary=f"{REPORT_AGENT}: combines the outputs of the steps above, with numbered sources and content labels",
+                     status="running", started_at=_now(), attempts=row.attempts + 1)
         t0 = time.monotonic()
         task, o = self.task, self.outputs_json
         self.db.refresh(task)
-        sources = [{"title": s.title, "source_url": s.source_url, "retrieved_at": s.retrieved_at.isoformat()}
-                   for s in task.source_documents if s.source_type not in NEWS_SOURCE_TYPES]  # news is listed in its own section
-        markdown, summary, limitations = build_report(
-            task.ticker, task.market, task.requested_period, task.company_name, self.market_output, o.get("fundamental"),
-            self.ctx.failures, sources, technical=o.get("technical"), news=o.get("news"), risk=o.get("risk"), process=self._process_info(),
-            supervisor_conflicts=task.request.supervisor_conflicts or [], comparison=o.get("comparison"),
-            company_markets={st: out for st, out in o.items() if is_market_step(st)})
-        v = validate_report(markdown, len(sources) + len(o.get("news", {}).get("items", [])))
-        self.db.add(ResearchReport(task_id=task.task_id, report_content=markdown, summary=summary, limitations=limitations))
+        sources = [{"source_type": s.source_type, "title": s.title, "url": s.source_url, "published_at": s.published_at,
+                    "data_as_of": s.data_as_of, "retrieved_at": s.retrieved_at, "content_hash": s.content_hash} for s in task.source_documents]
+        results = {a.agent_name: a.output_json for a in task.agent_results if a.status == "completed"}
+        failures = {a.agent_name: a.error_message for a in task.agent_results if a.status == "failed" and a.error_message}
+        agent = ReportGenerationAgent(render_xlsx=lambda out: build_xlsx(task, results, failures, report=out.model_dump(mode="json")))
+        out = agent.run(ReportInput(
+            ticker=task.ticker, market=task.market, period=task.requested_period, company_name=task.company_name,
+            market_data=self.market_output, fundamental=o.get("fundamental"), technical=o.get("technical"), news=o.get("news"),
+            risk=o.get("risk"), comparison=o.get("comparison"), company_markets={st: out for st, out in o.items() if is_market_step(st)},
+            failures=dict(self.ctx.failures), sources=sources, process=self._process_info(),
+            supervisor_conflicts=task.request.supervisor_conflicts or [], report_status=task.request.report_status,
+            report_note=task.request.report_note, task_id=task.task_id))
+        v = validate_report(out.markdown, len(out.sources))
+        if out.completeness.uncited_blocks:
+            v = {"status": "invalid", "issues": v["issues"] + [{"check": "citations", "severity": "warning",
+                                                               "detail": f"{len(out.completeness.uncited_blocks)} block(s) without a citation"}]}
+        self.db.add(ResearchReport(task_id=task.task_id, report_content=out.markdown, summary=out.summary,
+                                   limitations="\n".join(f"- {x}" for x in out.limitations)))
+        self._agent_result(REPORT_AGENT, "completed", out.model_dump(mode="json", exclude={"markdown"}))
         self.db.commit()
         status = "completed" if v["status"] == "valid" else "completed_with_gaps"
+        present = len(out.completeness.present)
         self._update(row, status=status, validation=v, finished_at=_now(), duration_ms=int((time.monotonic() - t0) * 1000),
-                     output_summary=f"{task.request.report_status} report built with {markdown.count(chr(10) + '## ')} sections")
+                     output_summary=f"{out.report_status} report: {present} section(s) present, {len(out.sources)} numbered sources, "
+                                    f"{out.completeness.blocks} labelled blocks")
         return {}
 
     def _finalize(self, state: SupervisorState) -> dict:

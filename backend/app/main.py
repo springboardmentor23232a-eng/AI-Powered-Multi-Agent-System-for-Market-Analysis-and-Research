@@ -32,6 +32,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+        expose_headers=["Content-Disposition"],  # the download file names (StockIT_TCS_2026-12-24_report.pdf)
     )
     for r in (auth.router, preferences.router, watchlist.router, market.router, research.router, history.router, sources.router):
         app.include_router(r)

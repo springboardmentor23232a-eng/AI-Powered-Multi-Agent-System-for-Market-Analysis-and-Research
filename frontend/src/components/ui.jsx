@@ -84,11 +84,12 @@ export function Spinner({ className = '' }) {
   )
 }
 
-const statusTone = { Pending: 'muted', Processing: 'accent', Completed: 'up', Failed: 'down' }
+const statusTone = { Pending: 'muted', Processing: 'accent', Completed: 'up', Partial: 'warn', Failed: 'down' }
+const statusTitle = { Partial: 'Completed, but at least one requested analysis was unavailable' }
 
 export function StatusBadge({ status }) {
   return (
-    <Badge tone={statusTone[status] || 'neutral'}>
+    <Badge tone={statusTone[status] || 'neutral'} title={statusTitle[status]}>
       {status === 'Processing' && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-orange-400" />}
       {status}
     </Badge>

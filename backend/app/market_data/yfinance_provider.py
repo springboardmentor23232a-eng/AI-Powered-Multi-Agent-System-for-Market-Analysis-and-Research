@@ -366,7 +366,10 @@ class YFinanceProvider:
             current_price=_clean(info.get("currentPrice") or info.get("regularMarketPrice")),
             market_cap=_clean(info.get("marketCap")),
             shares_outstanding=_clean(info.get("sharesOutstanding")),
-            exchange=info.get("exchange"),
+            exchange=info.get("fullExchangeName") or info.get("exchange"),
+            employees=int(info["fullTimeEmployees"]) if isinstance(info.get("fullTimeEmployees"), (int, float)) else None,
+            high_52w=_clean(info.get("fiftyTwoWeekHigh")),
+            low_52w=_clean(info.get("fiftyTwoWeekLow")),
             source=SourceInfo(
                 provider=self.name,
                 source_type="company_profile",

@@ -25,7 +25,7 @@ STEPS: dict[str, tuple[str, str, list[str]]] = {
     "news": ("news_analysis", "News & sentiment", []),
     "risk": ("risk_analysis", "Risk analysis", ["market_data", "technical", "fundamental", "news"]),
     "comparison": ("comparison_agent", "Comparison", ["market_data"]),
-    "report": ("report_builder", "Report", ["market_data", "technical", "fundamental", "news", "risk"]),
+    "report": ("report_agent", "Report generation agent", ["market_data", "technical", "fundamental", "news", "risk"]),
 }
 WHY = {
     "market_data": "Prices are needed by every other step, so this is always required.",

@@ -277,7 +277,7 @@ function HowItWorks() {
 const STATS = [
   { to: 94.3, decimals: 1, suffix: '%', label: 'Trend model', text: 'Test accuracy on prices it never saw during training.' },
   { to: 96, decimals: 1, suffix: '%', label: 'Financial-stability model', text: 'Test accuracy at flagging weak balance sheets.' },
-  { to: 345, label: 'Automated tests', text: 'Backend checks run on every change.' },
+  { to: 360, label: 'Automated tests', text: 'Backend checks run on every change.' },
   { to: 100, suffix: '%', label: 'Sourced numbers', text: 'Every figure in a report links back to its source.' },
 ]
 

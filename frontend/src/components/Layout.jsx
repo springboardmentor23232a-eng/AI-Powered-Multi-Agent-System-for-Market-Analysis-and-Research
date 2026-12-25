@@ -156,7 +156,7 @@ export default function Layout({ children }) {
           <button onClick={() => setDrawer(true)} className="rounded-lg p-2 text-beige-200 hover:bg-white/[0.06] lg:hidden" aria-label="Open menu"><Menu size={18} /></button>
           <div className="lg:hidden"><Logo small /></div>
           <div className="hidden w-full max-w-md md:block">
-            <StockSearch onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} placeholder="Search any stock…" compact />
+            <StockSearch onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} placeholder="Search any stock…" compact marketSelect watch />
           </div>
           <button
             onClick={() => setPalette(true)}

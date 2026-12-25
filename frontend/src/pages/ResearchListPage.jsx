@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { FileText, History as HistoryIcon, Search } from 'lucide-react'
+import { History as HistoryIcon, Search } from 'lucide-react'
 import { History, Preferences, Research } from '../api'
 import NewResearch from '../components/NewResearch'
 import StockSearch from '../components/StockSearch'
 import { RecentlyViewed } from '../components/History'
-import { SkeletonRows } from '../components/Skeleton'
-import { Alert, Card, StatusBadge } from '../components/ui'
-import { dateTime } from '../format'
+import ResearchHistory from '../components/ResearchHistory'
+import { Alert, Card } from '../components/ui'
 import { RecentStockList } from './WatchlistPage'
 
 export const POPULAR = {
@@ -27,24 +26,20 @@ export default function ResearchListPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const [prefs, setPrefs] = useState(null)
-  const [history, setHistory] = useState(null)
   const [recent, setRecent] = useState(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
-  const loadHistory = useCallback(() => Research.list().then(setHistory).catch((e) => { setError(e.message); setHistory([]) }), [])
   useEffect(() => {
     Preferences.get().then(setPrefs).catch((e) => setError(e.message))
-    loadHistory()
     History.searches(6).then(setRecent).catch(() => setRecent([]))
-  }, [loadHistory])
-
-  // Refresh while a task is still running
+  }, [])
+  // /research#history (dashboard tiles, the command palette) opens the list of previous reports
   useEffect(() => {
-    if (!history?.some((t) => t.status === 'Pending' || t.status === 'Processing')) return
-    const t = setInterval(loadHistory, 3000)
-    return () => clearInterval(t)
-  }, [history, loadHistory])
+    if (window.location.hash !== '#history') return
+    const t = setTimeout(() => document.getElementById('history')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350)
+    return () => clearTimeout(t)
+  }, [])
 
   const researchRecent = async (s) => {
     setBusy(`${s.ticker}:${s.market}`)
@@ -71,7 +66,7 @@ export default function ResearchListPage() {
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
             <p className="mb-3 text-sm text-beige-400">Search {market || 'your market'} by company name or ticker, then view prices or start a research task.</p>
-            {market && <StockSearch market={market} onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} />}
+            {market && <StockSearch market={market} marketSelect watch onSelect={(r) => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`)} />}
             <div className="mt-5"><RecentlyViewed /></div>
           </div>
           <div>
@@ -91,42 +86,13 @@ export default function ResearchListPage() {
         </div>
       </Card>
 
-      <Card title="Research history" icon={HistoryIcon}>
-        {history === null ? <SkeletonRows rows={4} /> : history.length === 0 ? (
+      <Card title="Previous research reports" icon={HistoryIcon} id="history">
+        <ResearchHistory empty={(
           <div>
             <p className="py-4 text-center text-sm text-beige-300">No research yet. Type a request above, or start one on a stock you viewed:</p>
             <RecentStockList recent={recent} actionLabel="Research →" onAction={researchRecent} busyKey={busy} />
           </div>
-        ) : (
-          <div className="-mx-5 -mb-5 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-[11px] uppercase tracking-[0.1em] text-beige-500">
-                <tr>
-                  <th className="px-5 py-2 font-medium">Company</th>
-                  <th className="px-2 py-2 font-medium">Market</th>
-                  <th className="px-2 py-2 font-medium">Period</th>
-                  <th className="px-2 py-2 font-medium">Date</th>
-                  <th className="px-2 py-2 font-medium">Status</th>
-                  <th className="px-5 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {history.map((t) => (
-                  <tr key={t.task_id} className="border-t border-white/[0.05] hover:bg-white/[0.03]">
-                    <td className="px-5 py-2.5"><span className="font-semibold">{t.ticker}</span>{t.company_name && <span className="ml-2 text-beige-400">{t.company_name}</span>}</td>
-                    <td className="px-2">{t.market}</td>
-                    <td className="px-2">{t.requested_period}</td>
-                    <td className="tnum whitespace-nowrap px-2 text-beige-400">{dateTime(t.created_at)}</td>
-                    <td className="px-2"><StatusBadge status={t.status} /></td>
-                    <td className="px-5 text-right">
-                      <Link to={`/research/${t.task_id}`} className="inline-flex items-center gap-1 font-medium text-orange-400 hover:underline"><FileText size={13} />{t.has_report ? 'Open report' : 'Details'}</Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        )} />
       </Card>
     </div>
   )

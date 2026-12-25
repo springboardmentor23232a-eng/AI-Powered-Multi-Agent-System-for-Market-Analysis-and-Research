@@ -93,6 +93,9 @@ class CompanyProfile(BaseModel):
     market_cap: float | None = None
     shares_outstanding: float | None = None
     exchange: str | None = None
+    employees: int | None = None  # full-time employees, as the provider reports them
+    high_52w: float | None = None  # provider's 52-week high / low (intraday)
+    low_52w: float | None = None
     source: SourceInfo
 
 

@@ -6,7 +6,7 @@ A stock research platform where a team of AI agents collects market data, analys
 financials and technical trends, and explains the results. Built with React, FastAPI, PostgreSQL,
 LangGraph and scikit-learn.
 
-**Status: Modules 1-6 complete.**
+**Status: Modules 1-9 complete.**
 
 | Module | What it does | Machine learning |
 |---|---|---|
@@ -19,7 +19,9 @@ LangGraph and scikit-learn.
 | Dashboard | "Welcome to StockIT", agent overview, black / orange / beige theme, simple vs detailed view | - |
 | **7. Supervisor Agent (all 9 features)** | LangGraph, rule-based, no LLM: **understands** a free-text request ("Analyse Infosys vs TCS, focus on risk, last 1 year"; ambiguous companies return choices, never guessed), **plans** the steps with dependencies and **routes** the request to the agents it needs (focus, supporting steps for risk, comparison of up to 4 companies; steps that are not needed are shown as "Not needed for this request" and never run), **assigns** each step to its specialised agent, **tracks** every status and attempt in the database, **validates** every agent result (schema, required fields, finite numbers, dates, source links, same price date), **classifies failures** (temporary / permanent / incomplete), **retries** temporary failures within `MAX_STEP_RETRIES` with back-off, **identifies conflicting findings** (the Risk agent's plus the Supervisor's own checks), and **triggers the report only when the required analyses are finished**, labelled *Complete* or *Partial - unavailable: ...* (a missing section is never filled with invented content). Shown as a timeline of one track per agent (F finished, F* with gaps, N not available, E failed attempt, T retry), a manual **Retry** button, and a "Research process" section in the report and PDF | - |
 | **Excel export** | `GET /api/research/{id}/report.xlsx` (11 sheets: summary, process, prices, technical, fundamentals, news, risk, scenarios, conflicts, data issues, sources; real numbers and dates), and a **Project coverage** page mapping every feature of Modules 1-7 to where it is in the app and the test or notebook that checks it. Notebooks 03, 04 and 05 also save their result tables to `data/processed/*.xlsx` | - |
-| 8-10 | Deployment | coming |
+| **8. Research report generation (Report Generation Agent)** | LangGraph, rule-based, no LLM (`app/agents/report_agent.py`): collect_outputs -> build_overview -> build_sections -> attach_citations -> label_content -> check_completeness -> render -> finalize; the Supervisor gives it the "report" step (timeline: "Report generation agent"). Every report has an **executive summary** (4-6 findings from the requested sections only, with the Complete / Partial status and the routing chip), a **company overview** that is always present (profile: name, exchange, sector, industry, country, website, employees, business description, currency, market cap, last close, period return, 52-week high / low; missing fields say "not provided by source"), **fundamental, technical, news and risk** sections with the same numbers as the UI, **conflicting findings** (Risk agent + Supervisor), the research process, **data limitations and uncertainty** (data issues, missing / outdated data, model accuracies read from the model files, sentiment model limits, the scenario disclaimer, not investment advice) and **numbered sources** [S1], [S2]... (type, title / publisher, link, published or "data as of" date, retrieved time, SHA-256). Every block is labelled **Fact / Calculated / Automated interpretation** and cites its sources; not-requested sections say "Not requested in this research", unavailable ones say why. Downloads: **PDF** (page header with ticker and date, page numbers, nothing dropped), **Markdown** (renders on GitHub) and **Excel** (Sources sheet with the same IDs), named `StockIT_TCS_2026-12-24_report.pdf` | - |
+| **9. Dashboard and research history** | Stock search (name or ticker, market picker, arrow keys, recent searches, clear "not found", top bar and Ctrl+K), task status badges (Pending / Processing / Completed / Partial / Failed) with the live Supervisor timeline, price / volume / SMA / EMA / RSI / MACD charts, fundamental dashboard (ratios by year, growth, peers, stability model, data issues), news summary with events and links, risk section, the consolidated report in the browser (same sections, labels and citations as the downloads), watchlist (add / remove from the stock page, search results and the report page), **previous research reports** (search, filter by status and routing, sort by date, 20 at a time with "load more", open, re-run the same request, delete with confirmation, PDF / Markdown / Excel per row) | - |
+| 10 | Deployment | coming |
 
 
 ## Quick start
@@ -38,7 +40,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 345 tests
+cd backend && pytest                                   # 360 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -91,11 +93,22 @@ backend/app/
   agents/         Fundamental, Technical, News and Risk Analysis Agents (LangGraph), optional LLM wrapper, grounding check
   supervisor/     request parser, planner, agent registry, validation, error classes, conflicts, step store, LangGraph supervisor (Module 7)
   risk/           volatility, drawdown, financial and sector risk, conflicts, data quality, scenarios, assessment (Module 6)
-  workflow/       research task runner and Markdown report
-backend/tests/    345 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
+  agents/report_agent.py  Report Generation Agent (Module 8): sections, labels, numbered citations, completeness, renders
+  workflow/       research task runner, report section builders, PDF and Excel renderers
+backend/tests/    360 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
+```
+
+## Report Generation Agent graph (Module 8)
+
+```
+collect_outputs -> build_overview -> build_sections -> attach_citations -> label_content -> check_completeness -> render -> finalize
+ (plan roles,      (always: profile   (summary, 2-6,    ([S1], [S2]... one   (Fact / Calculated /   (Complete / Partial,    (Markdown,
+  agent outputs,    + price data)      limitations;      numbering for MD,    Automated               uncited blocks,          PDF,
+  stored sources)                      not requested /   PDF, Excel, web)     interpretation)         missing overview         Excel)
+                                       unavailable)                                                   fields)
 ```
 
 ## Supervisor graph (Module 7)

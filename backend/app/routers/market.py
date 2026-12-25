@@ -220,7 +220,10 @@ def risk(
         raise HTTPException(status_code=404 if exc.not_found else 502, detail=str(exc)) from exc
     fund = outputs.get(FUNDAMENTAL_AGENT)
     # The fundamental ratios were computed anyway: the stock page's radar chart reads them from here (None when that agent failed)
-    return {**result.model_dump(mode="json"), "fundamental_metrics": fund.metrics.model_dump(mode="json") if fund else None}
+    return {**result.model_dump(mode="json"), "fundamental_metrics": fund.metrics.model_dump(mode="json") if fund else None,
+            "fundamental_peers": fund.peer_comparison.model_dump(mode="json") if fund and fund.peer_comparison else None,
+            "fundamental_assessment": ({"overall": fund.interpretation.overall_assessment, "confidence": fund.interpretation.confidence,
+                                        "summary": fund.interpretation.summary} if fund else None)}
 
 
 @router.get("/{ticker}/technicals")

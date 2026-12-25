@@ -80,6 +80,8 @@ def test_risk_lookup_also_returns_the_fundamental_ratios_it_used(auth_client):
     r = auth_client.get("/api/market/ACME/risk", params={"market": "NASDAQ"}).json()
     fm = r["fundamental_metrics"]
     assert fm and fm["ticker"] == "ACME" and fm["years"] and "roe" in fm["years"][-1] and "revenue_cagr" in fm["growth"]
+    # the stock page's fundamental dashboard also shows the peer comparison and the agent's overall assessment
+    assert "fundamental_peers" in r and r["fundamental_assessment"]["overall"] in ("strong", "moderate", "mixed", "weak", "insufficient_data")
 
 
 def test_compare_rows_carry_the_max_drawdown_for_the_mini_bars(auth_client):

@@ -484,7 +484,7 @@ def test_research_task_includes_news(auth_client):
     assert "official press release" in md and "third-party release" in md and "unconfirmed" in md and "**Conflict:**" in md and "**Unconfirmed:**" in md
     assert "not investment advice" in md
     assert "## Research process" in md and "The Supervisor Agent (Module 7) is not" not in md and "News and sentiment (Module 5)" not in md
-    assert "https://example.com/news/n1" not in md.split("## Sources")[1]  # news is not repeated under Sources
+    assert "(https://example.com/news/n1)" in md.split("## Sources")[1]  # news items are cited [S#], so they are listed under Sources (Module 8)
 
     pdf = auth_client.get(f"/api/research/{task['task_id']}/report.pdf")
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")

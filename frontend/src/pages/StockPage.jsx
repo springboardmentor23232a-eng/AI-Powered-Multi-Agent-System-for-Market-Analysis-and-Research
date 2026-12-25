@@ -62,6 +62,81 @@ function Chip({ icon: Icon, label, value, title }) {
   )
 }
 
+const YEAR_ROWS = [
+  ['Revenue', 'revenue', big], ['Net income', 'net_income', big], ['Revenue growth', 'revenue_growth', pct], ['Net income growth', 'net_income_growth', pct],
+  ['Gross margin', 'gross_margin', pct], ['Operating margin', 'operating_margin', pct], ['Net margin', 'net_margin', pct], ['ROE', 'roe', pct], ['ROA', 'roa', pct],
+  ['Debt-to-equity', 'debt_to_equity', mult], ['Current ratio', 'current_ratio', mult], ['Interest coverage', 'interest_coverage', mult], ['EPS', 'eps', num],
+  ['Free cash flow', 'free_cash_flow', big],
+]
+const PEER_NAMES = { pe_ratio: 'P/E', pb_ratio: 'P/B', roe: 'ROE', net_margin: 'Net margin', debt_to_equity: 'Debt-to-equity', revenue_growth: 'Revenue growth' }
+
+// Module 9 fundamental dashboard: ratios by year, growth, peers, the stability model and the data notes
+function FundamentalDashboard({ fm, peers, assessment, ticker }) {
+  const years = fm.years.slice(-4)
+  const g = fm.growth || {}
+  const sm = fm.stability_model
+  return (
+    <>
+      <Card title="Ratios by fiscal year" className="lg:col-span-5" actions={assessment && <Badge tone={{ strong: 'up', weak: 'down', mixed: 'warn' }[assessment.overall] || 'neutral'} title={assessment.summary}>Overall: {assessment.overall.replace('_', ' ')} · confidence {assessment.confidence}</Badge>}>
+        {years.length === 0 ? <p className="text-sm text-beige-400">No annual statements were returned.</p> : (
+          <div className="-mx-5 overflow-x-auto">
+            <table className="tnum w-full min-w-[560px] text-sm">
+              <thead className="text-left text-[11px] uppercase tracking-[0.08em] text-beige-500">
+                <tr><th className="px-5 py-2 font-medium">Metric</th>{years.map((y) => <th key={y.period_end} className="px-3 py-2 text-right font-medium">FY {y.period_end}</th>)}</tr>
+              </thead>
+              <tbody>
+                {YEAR_ROWS.map(([lab, key, fmt]) => (
+                  <tr key={key} className="border-t border-white/[0.05]">
+                    <td className="px-5 py-1.5 text-beige-300">{lab}</td>
+                    {years.map((y) => <td key={y.period_end} className={`px-3 py-1.5 text-right ${key.endsWith('growth') && y[key] != null ? (y[key] >= 0 ? 'text-emerald-300' : 'text-rose-300') : 'text-beige-100'}`}>{fmt(y[key])}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="mt-3 text-xs text-beige-400">
+          Growth over {g.years_covered || 0} fiscal year(s): revenue {pct(g.revenue_cagr)} a year ({(g.revenue_trend || 'n/a').replace('_', ' ')}), net income {pct(g.net_income_cagr)} a year ({(g.earnings_trend || 'n/a').replace('_', ' ')}).
+        </p>
+      </Card>
+      <Card title="Peer comparison" className="lg:col-span-3">
+        {peers?.peers?.length ? (
+          <>
+            <p className="mb-2 text-xs text-beige-400">Peers: {peers.peers.map((p) => p.ticker).join(', ')}. {peers.note}</p>
+            <div className="-mx-5 overflow-x-auto">
+              <table className="tnum w-full text-sm">
+                <thead className="text-left text-[11px] uppercase tracking-[0.08em] text-beige-500"><tr><th className="px-5 py-2 font-medium">Metric</th><th className="px-3 py-2 text-right font-medium">{ticker}</th><th className="px-3 py-2 text-right font-medium">Peer median</th><th className="px-5 py-2 font-medium">Position</th></tr></thead>
+                <tbody>
+                  {peers.comparisons.map((c) => {
+                    const f = ['pe_ratio', 'pb_ratio', 'debt_to_equity'].includes(c.metric) ? mult : pct
+                    return (
+                      <tr key={c.metric} className="border-t border-white/[0.05]">
+                        <td className="px-5 py-1.5 text-beige-300">{PEER_NAMES[c.metric] || c.metric}</td>
+                        <td className="px-3 py-1.5 text-right text-beige-100">{f(c.company_value)}</td>
+                        <td className="px-3 py-1.5 text-right text-beige-300">{f(c.peer_median)}</td>
+                        <td className="px-5 py-1.5 text-beige-400">{c.position.replace('_', ' ')}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : <p className="text-sm text-beige-400">No peer data was available for a comparison. Nothing has been estimated in its place.</p>}
+      </Card>
+      <Card title="Stability model and data notes" className="lg:col-span-2">
+        {sm?.available ? (
+          <p className="text-sm text-beige-200"><StabilityBadge stability={sm} /> <span className="mt-2 block text-xs text-beige-400">Distress-risk score {Math.round(sm.risk_probability * 100)}% (flagged at {Math.round(sm.threshold * 100)}%), {sm.model?.algorithm}. Trained on Taiwanese companies 1999-2009: indicative only.</span></p>
+        ) : <p className="text-sm text-beige-400">Stability model not applied{sm?.reason ? `: ${sm.reason}` : ''}.</p>}
+        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.1em] text-beige-500">Data issues</p>
+        {fm.issues?.length ? (
+          <ul className="mt-1 space-y-1 text-xs text-amber-200">{fm.issues.map((i, k) => <li key={k}>• {i.message}</li>)}</ul>
+        ) : <p className="mt-1 text-xs text-beige-400">No data issues found in the statements.</p>}
+      </Card>
+    </>
+  )
+}
+
 function Stat({ label, value, tone }) {
   const color = tone === 'up' ? 'text-emerald-300' : tone === 'down' ? 'text-rose-300' : 'text-beige-50'
   return (
@@ -331,8 +406,9 @@ export default function StockPage() {
                   </dl>
                 )
               })()}
-              <p className="mt-3 text-xs text-beige-500">Figures in {fm.currency || 'the reporting currency'}, from the latest annual statements. {fm.issues?.length ? `${fm.issues.length} data note(s); run research for the full fundamental report.` : 'Run research for the full fundamental report.'}</p>
+              <p className="mt-3 text-xs text-beige-500">Figures in {fm.currency || 'the reporting currency'}, from the latest annual statements.</p>
             </Card>
+            <FundamentalDashboard fm={fm} peers={risk.fundamental_peers} assessment={risk.fundamental_assessment} ticker={T} />
           </div>
         )}
       </TabPanel>

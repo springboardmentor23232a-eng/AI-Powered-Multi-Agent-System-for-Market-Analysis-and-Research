@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, BarChart3, CornerDownLeft, GitCompare, LayoutDashboard, Search, Sparkles, Star } from 'lucide-react'
-import { Market } from '../api'
+import { ArrowRight, BarChart3, Clock, CornerDownLeft, GitCompare, History as HistoryIcon, LayoutDashboard, Search, Sparkles, Star } from 'lucide-react'
+import { History, Market } from '../api'
 
 const PAGES = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard },
   { label: 'Research', to: '/research', icon: Sparkles },
   { label: 'Compare stocks', to: '/compare', icon: GitCompare },
   { label: 'Watchlist', to: '/watchlist', icon: Star },
+  { label: 'Previous research reports', to: '/research#history', icon: HistoryIcon },
 ]
 
 // Ctrl/Cmd+K: search a stock, jump to a page, or send a request ("TCS vs INFY risk") to the Supervisor's Understand step
@@ -17,6 +18,7 @@ export default function CommandPalette({ open, onClose }) {
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [active, setActive] = useState(0)
+  const [recent, setRecent] = useState([])
   const input = useRef(null)
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export default function CommandPalette({ open, onClose }) {
       setQ('')
       setResults([])
       setActive(0)
+      History.searches(5).then(setRecent).catch(() => setRecent([]))
       setTimeout(() => input.current?.focus(), 0)
     }
   }, [open])
@@ -48,6 +51,7 @@ export default function CommandPalette({ open, onClose }) {
   const term = q.trim()
   const items = [
     ...(term ? [{ kind: 'ask', label: `Ask the Supervisor: “${term}”`, icon: Sparkles, run: () => navigate(`/research?q=${encodeURIComponent(term)}`) }] : []),
+    ...(term ? [] : recent.map((r) => ({ kind: 'recent', label: r.company_name || r.ticker, sub: `${r.ticker} · ${r.market} · recent`, icon: Clock, run: () => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`) }))),
     ...results.map((r) => ({ kind: 'stock', label: r.name, sub: `${r.ticker} · ${r.exchange || r.market}`, icon: BarChart3, run: () => navigate(`/stock/${r.market}/${encodeURIComponent(r.ticker)}`) })),
     ...PAGES.filter((p) => !term || p.label.toLowerCase().includes(term.toLowerCase())).map((p) => ({ kind: 'page', label: p.label, icon: p.icon, run: () => navigate(p.to) })),
   ]

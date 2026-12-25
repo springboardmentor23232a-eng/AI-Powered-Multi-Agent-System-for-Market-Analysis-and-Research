@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Research } from '../api'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Research, Watchlist } from '../api'
 import PriceChart from '../components/PriceChart'
 import TechnicalChart from '../components/TechnicalChart'
-import { ArrowLeft, ClipboardList, FileDown, Sheet, Trash2 } from 'lucide-react'
+import { ArrowLeft, BarChart3, BookmarkCheck, BookmarkPlus, ClipboardList, FileCode2, FileDown, FileText, Sheet, Trash2 } from 'lucide-react'
+import ReportView, { ReportSummary, sectionAnchor } from '../components/ReportView'
+import Tabs, { TabPanel } from '../components/Tabs'
 import { Badge, ReportBadge, RiskBadge, RouteChip, StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ViewToggle, useDetailed } from '../components/Experience'
 import ComparisonPanel from '../components/ComparisonPanel'
@@ -53,6 +55,8 @@ function ResearchView({ id }) {
   const [task, setTask] = useState(null)
   const [error, setError] = useState('')
   const [detailed, setDetailed] = useDetailed()
+  const [params, setParams] = useSearchParams()
+  const [saved, setSaved] = useState(null) // this stock's watchlist entry, if any
 
   const load = useCallback(() => Research.get(id).then(setTask).catch((e) => setError(e.message)), [id])
   const [plan, setPlan] = useState(null) // the routing: scope, and each step's role (requested | supporting | not_needed | always)
@@ -78,6 +82,26 @@ function ResearchView({ id }) {
     if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
   }, [task?.task_id, task?.status])
 
+  const taskTicker = task?.ticker
+  const taskMarket = task?.market
+  useEffect(() => {
+    if (!taskTicker) return
+    Watchlist.list().then((l) => setSaved(l.find((w) => w.ticker === taskTicker && w.market === taskMarket) || false)).catch(() => setSaved(false))
+  }, [taskTicker, taskMarket])
+
+  const toggleWatch = async () => {
+    try {
+      if (saved) {
+        await Watchlist.remove(saved.saved_stock_id)
+        setSaved(false)
+      } else {
+        setSaved(await Watchlist.add({ ticker: task.ticker, market: task.market, company_name: task.company_name }))
+      }
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
   const remove = async () => {
     if (!window.confirm('Delete this research task and its report?')) return
     try {
@@ -102,6 +126,9 @@ function ResearchView({ id }) {
   const riskResult = results.risk_analysis
   const risk = riskResult?.output_json
   const running = ['Pending', 'Processing'].includes(task.status)
+  const report = results.report_agent?.output_json // the Report Generation Agent's sections, labels and numbered sources
+  const view = report ? (params.get('view') === 'details' ? 'details' : 'report') : 'details'
+  const setView = (v) => setParams((p) => { const n = new URLSearchParams(p); if (v === 'report') n.delete('view'); else n.set('view', v); return n }, { replace: true })
   const comparisonResult = results.comparison_agent
   const cmp = comparisonResult?.output_json
   const comparing = plan?.mode === 'comparison' || !!cmp
@@ -147,7 +174,13 @@ function ResearchView({ id }) {
   const supportingShown = [['technical', technicalResult], ['fundamental', fundamentalResult], ['news', newsResult]].some(([k, r]) => supporting(k) && r)
 
   const reportStatus = plan?.report_status
-  const toc = [
+  const reportToc = report ? [
+    [sectionAnchor('summary'), 'Summary', true],
+    ['supervisor-timeline', 'Supervisor', true],
+    ...report.sections.map((s) => [sectionAnchor(s.id), s.title.replace(' and uncertainty', '').replace(' analysis', ''), true]),
+    [sectionAnchor('sources'), 'Sources', true],
+  ] : null
+  const toc = view === 'report' && reportToc ? reportToc : [
     ['summary', 'Summary', true],
     ['supervisor-timeline', 'Supervisor', true],
     ['comparison', 'Comparison', !!cmp],
@@ -158,8 +191,8 @@ function ResearchView({ id }) {
     ['risk', 'Risk', !comparing && !!risk],
     ['supporting', 'Supporting', supportingShown],
     ['data-quality', 'Data quality', !!marketData && !comparing],
-    ['limitations', 'Limitations', !!task.report?.limitations?.trim()],
-    ['sources', 'Sources', task.source_documents.length > 0],
+    ['limitations', 'Limitations', !report && !!task.report?.limitations?.trim()],
+    ['sources', 'Sources', !report && task.source_documents.length > 0],
   ].filter(([, , show]) => show)
 
   return (
@@ -172,7 +205,7 @@ function ResearchView({ id }) {
           {title} {!comparing && task.company_name && <span className="font-normal text-beige-400">· {task.company_name}</span>}
         </h1>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-beige-400">
-          <StatusBadge status={task.status} /> <span className="tnum">{task.market} · {task.requested_period} · started {dateTime(task.created_at)}</span>
+          <StatusBadge status={task.status === 'Completed' && plan?.report_status === 'Partial' ? 'Partial' : task.status} /> <span className="tnum">{task.market} · {task.requested_period} · started {dateTime(task.created_at)}</span>
           {plan?.mode && <RouteChip mode={plan.mode} scope={plan.scope} />}
           {reportStatus && <ReportBadge status={reportStatus} />}
         </p>
@@ -185,9 +218,15 @@ function ResearchView({ id }) {
         <div className="ml-auto flex flex-wrap gap-2">
           {task.report && (
             <>
-              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.downloadReport(task.task_id).catch((e) => setError(e.message))}><FileDown size={14} /> PDF</Button>
-              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.downloadExcel(task.task_id).catch((e) => setError(e.message))}><Sheet size={14} /> Excel</Button>
+              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.download(task.task_id, 'pdf').catch((e) => setError(e.message))}><FileDown size={14} /> PDF</Button>
+              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.download(task.task_id, 'md').catch((e) => setError(e.message))}><FileCode2 size={14} /> Markdown</Button>
+              <Button variant="secondary" className="px-3 py-1.5" onClick={() => Research.download(task.task_id, 'xlsx').catch((e) => setError(e.message))}><Sheet size={14} /> Excel</Button>
             </>
+          )}
+          {!comparing && saved !== null && (
+            <Button variant="secondary" className="px-3 py-1.5" onClick={toggleWatch} title={saved ? 'Remove from watchlist' : 'Add to watchlist'}>
+              {saved ? <><BookmarkCheck size={14} /> In watchlist</> : <><BookmarkPlus size={14} /> Watchlist</>}
+            </Button>
           )}
           {!running && <Button variant="danger" className="px-3 py-1.5" onClick={remove}><Trash2 size={14} /> Delete</Button>}
         </div>
@@ -197,7 +236,16 @@ function ResearchView({ id }) {
       <div id="supervisor-timeline" className="scroll-mt-32"><SupervisorTimeline taskId={task.task_id} running={running} detailed={detailed} onChange={load} /></div>
       {task.error_message && <Alert kind={task.status === 'Failed' ? 'error' : 'warning'}>{task.error_message}</Alert>}
 
-      <ExecutiveSummary id="summary" plan={plan} reportStatus={reportStatus} running={running} marketData={marketData} t={t} f={f} news={news} risk={risk} cmp={cmp} roleOf={roleOf} comparing={comparing} />
+      {report ? <ReportSummary report={report} /> : <ExecutiveSummary id="summary" plan={plan} reportStatus={reportStatus} running={running} marketData={marketData} t={t} f={f} news={news} risk={risk} cmp={cmp} roleOf={roleOf} comparing={comparing} />}
+
+      {report && (
+        <Tabs idBase="report-view" value={view} onChange={setView} tabs={[
+          { id: 'report', label: 'Report', icon: FileText },
+          { id: 'details', label: 'Charts and details', icon: BarChart3 },
+        ]} />
+      )}
+      {report && <TabPanel idBase="report-view" id="report" value={view}><ReportView report={report} /></TabPanel>}
+      {view === 'details' && <>
 
       {cmp && (
         <div id="comparison" className="scroll-mt-32">
@@ -251,7 +299,7 @@ function ResearchView({ id }) {
         </Card>
       )}
 
-      {task.report?.limitations?.trim() && (
+      {!report && task.report?.limitations?.trim() && (
         <Card title="Data limitations and uncertainty" id="limitations">
           <ul className="list-disc space-y-1 pl-5 text-sm text-beige-300">
             {task.report.limitations.split('\n').filter(Boolean).map((l, i) => <li key={i}>{l.replace(/^- /, '')}</li>)}
@@ -259,7 +307,7 @@ function ResearchView({ id }) {
         </Card>
       )}
 
-      {task.source_documents.length > 0 && (
+      {!report && task.source_documents.length > 0 && (
         <Card title="Sources" id="sources">
           <ul className="space-y-1.5 text-sm">
             {task.source_documents.filter((s) => !['news', 'press_release'].includes(s.source_type)).map((s) => (
@@ -275,6 +323,7 @@ function ResearchView({ id }) {
         </Card>
       )}
 
+      </>}
       {task.status === 'Completed' && !comparing && (
         <SimilarCompanies ticker={task.ticker} market={task.market} period={task.requested_period} />
       )}

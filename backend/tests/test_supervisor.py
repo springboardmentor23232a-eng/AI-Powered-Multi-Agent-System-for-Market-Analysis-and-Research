@@ -567,7 +567,7 @@ def test_xlsx_export_has_all_sheets_with_real_rows(auth_client):
 
     tid, _ = run_task(auth_client)
     r = auth_client.get(f"/api/research/{tid}/report.xlsx")
-    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"] and "report_" in r.headers["content-disposition"]
+    assert r.status_code == 200 and "spreadsheetml" in r.headers["content-type"] and "StockIT_ACME_" in r.headers["content-disposition"]
     wb = load_workbook(io.BytesIO(r.content))
     assert wb.sheetnames == ["Summary", "Process", "Prices", "Technical", "Fundamentals", "News", "Risk", "Scenarios", "Conflicts", "Data issues", "Sources"]
     for ws in wb.worksheets:

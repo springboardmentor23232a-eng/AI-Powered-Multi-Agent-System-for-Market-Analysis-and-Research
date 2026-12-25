@@ -8,7 +8,7 @@ and validation gaps. Each item says it was found by the Supervisor.
 from typing import Any
 
 LABEL = {"technical": "Technical analysis", "fundamental": "Fundamental analysis", "news": "News analysis", "risk": "Risk analysis",
-         "market_data": "Market data", "report": "Report"}
+         "market_data": "Market data", "report": "Report generation agent"}
 FOUND_BY = "Supervisor"
 
 

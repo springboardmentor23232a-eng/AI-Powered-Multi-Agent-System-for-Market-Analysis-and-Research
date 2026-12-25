@@ -664,12 +664,12 @@ def test_research_task_has_completed_risk_result_and_report_sections(auth_client
     assert detail["status"] == "Completed", detail["error_message"]
     agents = {a["agent_name"]: a for a in detail["agent_results"]}
     assert agents["risk_analysis"]["status"] == "completed" and agents["risk_analysis"]["output_json"]["overall_risk"]["level"]
-    assert [a["agent_name"] for a in detail["agent_results"]][-1] == "risk_analysis"
+    assert [a["agent_name"] for a in detail["agent_results"]][-2:] == ["risk_analysis", "report_agent"]  # the report agent runs last
     assert any(s["source_type"] == "benchmark_history" for s in detail["source_documents"])
 
     md = detail["report"]["report_content"]
     assert "## Conflicting findings" in md and "## Risk assessment" in md
-    assert md.index("## Conflicting findings") < md.index("## Company overview") < md.index("## Risk assessment") < md.index("## Data limitations and uncertainty")
+    assert md.index("## Company overview") < md.index("## Risk assessment") < md.index("## Conflicting findings") < md.index("## Data limitations and uncertainty")
     assert "overall risk level:" in md and "research reliability:" in md and "### Drawdown" in md and "### Volatility" in md
     assert "Scenarios (historical ranges, not forecasts)" in md and "**Calculated" in md and "**Automated interpretation" in md and "**Fact" in md
     limits = md.split("## Data limitations and uncertainty")[1].split("## Sources")[0]

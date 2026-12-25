@@ -89,8 +89,23 @@ def _na(out: dict | None, why: dict[str, str], agent: str) -> str:
     return f"Not available: {why.get(agent, 'this analysis did not run')}"
 
 
-def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) -> bytes:
-    """task: ResearchTask with request, steps, source_documents, report loaded. results: agent name -> output_json (None if failed)."""
+def report_sources(task, report: dict | None) -> list[dict[str, Any]]:
+    """The numbered sources of the report ([S1], [S2]...), so the Excel Sources sheet uses the report's numbering. Without a stored
+    report-agent output (older tasks) the stored source documents are numbered in the same order the report agent uses."""
+    if report and report.get("sources"):
+        return report["sources"]
+    from app.workflow.report_sections import NEWS_TYPES
+    rank = {"company_profile": 0, "price_history": 1, "benchmark_history": 2, "financial_statements": 3}
+    docs = sorted(enumerate(task.source_documents), key=lambda p: (rank.get(p[1].source_type, 5 if p[1].source_type in NEWS_TYPES else 4), p[0]))
+    return [{"id": f"S{k + 1}", "type_label": d.source_type, "source_type": d.source_type, "title": d.title, "publisher": None, "url": d.source_url,
+             "published_at": d.published_at, "data_as_of": d.data_as_of, "retrieved_at": d.retrieved_at, "content_hash": d.content_hash}
+            for k, (_, d) in enumerate(docs)]
+
+
+def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], report: dict | None = None) -> bytes:
+    """task: ResearchTask with request, steps, source_documents, report loaded. results: agent name -> output_json (None if failed).
+    report: the Report Generation Agent's output (its numbered sources and executive summary)."""
+    report = report or results.get("report_agent")
     md, tech, fund = results.get("market_data"), results.get("technical_analysis"), results.get("fundamental_analysis")
     news, risk = results.get("news_analysis"), results.get("risk_analysis")
     req = task.request
@@ -122,6 +137,9 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) 
                  ["Research reliability", risk["reliability"]["level"]]]
     elif needed("risk") and not comparing:
         rows += [["Overall risk level", _na(risk, failures, "risk_analysis")]]
+    for f_ in (report or {}).get("executive_summary", []):
+        rows.append([f"Key finding: {f_['topic']}", f"{f_['text']} ({ {'fact': 'Fact', 'calculated': 'Calculated', 'interpretation': 'Automated interpretation'}[f_['label']] }; "
+                     f"sources {', '.join(f_['citations']) or 'none'})"])
     rows += [["Task started", task.started_at], ["Task completed", task.completed_at],
              ["Disclaimer", "For research and education. Not investment advice."]]
     _sheet(wb, "Summary", ["Item", "Value"], rows)
@@ -306,8 +324,9 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str]) 
     _sheet(wb, "Data issues", ["Source", "Severity", "Check", "Detail", "Effect", "Date"], irows, "No data issues were recorded.")
 
     # ---- Sources
-    _sheet(wb, "Sources", ["Type", "Title", "URL", "Published", "Data as of", "Retrieved", "Content hash"],
-           [[s.source_type, s.title, s.source_url, s.published_at, s.data_as_of, s.retrieved_at, s.content_hash] for s in task.source_documents], "No sources were stored.")
+    _sheet(wb, "Sources", ["ID", "Type", "Title", "Publisher", "URL", "Published", "Data as of", "Retrieved", "Content hash"],
+           [[s["id"], s.get("type_label") or s.get("source_type"), s["title"], s.get("publisher"), s.get("url"), s.get("published_at"),
+             s.get("data_as_of"), s.get("retrieved_at"), s.get("content_hash")] for s in report_sources(task, report)], "No sources were stored.")
     drop = [n for n, st in (("Technical", "technical"), ("Fundamentals", "fundamental"), ("News", "news"), ("Risk", "risk"), ("Scenarios", "risk")) if not needed(st)]
     if comparing:
         drop += [n for n in ("Technical", "Fundamentals", "News", "Risk", "Scenarios", "Conflicts") if n not in drop]

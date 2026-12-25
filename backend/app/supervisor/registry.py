@@ -17,6 +17,8 @@ from app.agents.fundamental_agent import AGENT_NAME as FUNDAMENTAL_AGENT
 from app.agents.fundamental_agent import FundamentalAgentOutput, FundamentalAnalysisAgent
 from app.agents.news_agent import AGENT_NAME as NEWS_AGENT
 from app.agents.news_agent import NewsAgentOutput, NewsAnalysisAgent
+from app.agents.report_agent import AGENT_NAME as REPORT_AGENT_NAME
+from app.agents.report_agent import TIMELINE_LABEL as REPORT_LABEL
 from app.agents.risk_agent import AGENT_NAME as RISK_AGENT
 from app.agents.risk_agent import RiskAgentOutput, RiskAnalysisAgent
 from app.agents.technical_agent import AGENT_NAME as TECHNICAL_AGENT
@@ -28,7 +30,8 @@ from app.market_data.validation import summarize_prices, validate_price_history
 from app.supervisor import summaries
 
 MARKET_DATA_AGENT = "market_data"
-REPORT_AGENT = "report_builder"
+REPORT_AGENT = REPORT_AGENT_NAME  # the "report" step is assigned to the Report Generation Agent (app/agents/report_agent.py)
+REPORT_STEP = {"step": "report", "agent": REPORT_AGENT_NAME, "label": REPORT_LABEL}
 SIMULATED = "simulated (demo mode)"
 SIMULATED_FAILURE = "simulated timeout (demo mode)"  # message of the error the demo switch raises
 SIMULATE_MODES = ("fail_once", "fail_always", "incomplete")
@@ -95,11 +98,24 @@ def _run_market_data(ctx: Context, inp: dict[str, Any]) -> dict[str, Any]:
     cleaned, report = validate_price_history(history)
     if not cleaned.bars:
         raise ProviderError("No valid price rows after validation")
+    profile, profile_error = None, None
+    try:  # the company profile feeds the report's company overview; without it the overview says what is missing
+        profile = ctx.provider.get_profile(inp["ticker"], ctx.market).model_dump(mode="json")
+    except Exception as exc:  # noqa: BLE001 - a missing profile never fails the price step
+        profile_error = str(exc) or type(exc).__name__
     return {
         "ticker": cleaned.ticker, "market": ctx.market.value, "period": ctx.period.value, "currency": cleaned.currency,
         "summary": summarize_prices(cleaned), "validation": report.model_dump(),
         "bars": [b.model_dump() for b in cleaned.bars], "source": cleaned.source.model_dump(mode="json"),
+        "profile": profile, "profile_error": profile_error,
     }
+
+
+def _market_sources(out: dict[str, Any]) -> list[SourceInfo]:
+    srcs = [SourceInfo.model_validate(out["source"])]
+    if out.get("profile"):
+        srcs.append(SourceInfo.model_validate(out["profile"]["source"]))
+    return srcs
 
 
 def _run_technical(ctx, inp):
@@ -146,7 +162,7 @@ def _describe_basic(inp: dict[str, Any]) -> str:
 AGENTS: dict[str, AgentSpec] = {
     "market_data": AgentSpec(
         "market_data", MARKET_DATA_AGENT, _basic, _run_market_data, None, summaries.market_data,
-        lambda out: [SourceInfo.model_validate(out["source"])], _describe_basic),
+        _market_sources, _describe_basic),
     "technical": AgentSpec(
         "technical", TECHNICAL_AGENT, _basic, _run_technical, TechnicalAgentOutput, summaries.technical,
         lambda out: out.sources, _describe_basic),

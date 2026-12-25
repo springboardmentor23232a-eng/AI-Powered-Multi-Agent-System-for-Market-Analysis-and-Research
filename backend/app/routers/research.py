@@ -9,19 +9,27 @@ from app.database import get_db
 from app.deps import get_current_user, get_provider
 from app.market_data.base import MarketDataProvider
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
-from app.models import ResearchTask, TaskStatus, TaskStep, User
+from app.models import AgentResult, ResearchTask, TaskStatus, TaskStep, User
 from app.routers.preferences import get_or_create_preferences
 from app.config import get_settings
 from app.schemas import ParseBody, ResearchCreate, ResearchTaskDetail, ResearchTaskOut
 from app.supervisor import store
 from app.supervisor.planner import build_plan
 from app.supervisor.request_parser import ProviderSearchError, from_structured, parse_request
+from app.supervisor.types import ParsedRequest
 from app.workflow.pdf_report import build_pdf
 from app.workflow.xlsx_report import build_xlsx
 from app.supervisor.registry import AGENTS, SIMULATE_MODES, SIMULATE_STEPS
 from app.workflow.research_runner import rerun_research_step, run_research_task
 
 router = APIRouter(prefix="/api/research", tags=["research"])
+
+
+def report_filename(task: ResearchTask, ext: str) -> str:
+    """StockIT_TCS_2026-12-24_report.pdf: ticker and the day the report was generated (UTC)."""
+    when = (task.report.created_at if task.report and task.report.created_at else task.created_at)
+    safe = "".join(ch if ch.isalnum() or ch in "-." else "_" for ch in task.ticker)
+    return f"StockIT_{safe}_{when:%Y-%m-%d}_report.{ext}"
 
 
 def _to_out(task: ResearchTask, model=ResearchTaskOut):
@@ -108,8 +116,12 @@ def start_research(
                                  market_defaulted=body.market is None, period_defaulted=body.period is None)
         parsed.request_text = body.request_text
     parsed.simulate = _clean_simulate(body.simulate)
-    plan = build_plan(parsed, provider)
+    return _queue_task(parsed, ticker, market, period, peers, user, db, provider, background)
 
+
+def _queue_task(parsed: ParsedRequest, ticker: str, market: Market, period: AnalysisPeriod, peers: list[str] | None, user: User,
+                db: Session, provider: MarketDataProvider, background: BackgroundTasks) -> ResearchTaskOut:
+    plan = build_plan(parsed, provider)
     task = ResearchTask(
         user_id=user.user_id,
         ticker=ticker,
@@ -170,7 +182,8 @@ def research_stats(limit: int = Query(default=5, ge=1, le=12), user: User = Depe
         risk, news = res.get("risk_analysis"), res.get("news_analysis")
         recent.append({
             "task_id": t.task_id, "ticker": t.ticker, "company_name": t.company_name, "market": t.market, "period": t.requested_period,
-            "created_at": t.created_at.isoformat() if t.created_at else None, "status": t.status, "has_report": t.report is not None,
+            "created_at": t.created_at.isoformat() if t.created_at else None, "has_report": t.report is not None,
+            "status": "Partial" if t.status == TaskStatus.COMPLETED and t.request and t.request.report_status == "Partial" else t.status,
             "scope": view.get("scope") or "Full analysis", "mode": view.get("mode") or "full",
             "companies": [c["ticker"] for c in view.get("companies", [])],
             "report_status": t.request.report_status if t.request else None,
@@ -182,6 +195,83 @@ def research_stats(limit: int = Query(default=5, ge=1, le=12), user: User = Depe
             "agent_success_rate": (good / ran) if ran else None,
             "success_rate_basis": "finished agent steps (completed or completed with gaps) / agent steps that ran; not-needed and skipped steps are left out",
             "recent": recent}
+
+
+HISTORY_STATUSES = ("Pending", "Processing", "Completed", "Partial", "Failed")
+ROUTES = ("full", "focus", "comparison")
+
+
+def history_row(t: ResearchTask, risk_level: str | None = None) -> dict:
+    """One research-history row: what was asked, how it was routed, how it ended."""
+    req = t.request
+    plan = (req.plan if req else None) or {}
+    status = t.status
+    if status == TaskStatus.COMPLETED and req and req.report_status == "Partial":
+        status = "Partial"
+    return {"task_id": t.task_id, "ticker": t.ticker, "company_name": t.company_name, "market": t.market, "period": t.requested_period,
+            "request_text": req.request_text if req else None, "scope": plan.get("scope") or "Full analysis", "mode": plan.get("mode") or "full",
+            "companies": [c["ticker"] for c in plan.get("companies", [])], "status": status, "task_status": t.status,
+            "report_status": req.report_status if req else None, "report_note": req.report_note if req else None,
+            "error_message": t.error_message, "risk_level": risk_level, "has_report": t.report is not None,
+            "created_at": t.created_at.isoformat() if t.created_at else None, "completed_at": t.completed_at.isoformat() if t.completed_at else None}
+
+
+@router.get("/history")
+def research_history_page(
+    q: str | None = Query(default=None, max_length=100, description="ticker, company name or request text"),
+    status_: str | None = Query(default=None, alias="status", description="Pending | Processing | Completed | Partial | Failed"),
+    route: str | None = Query(default=None, description="full | focus | comparison"),
+    sort: str = Query(default="newest", pattern="^(newest|oldest)$"),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Previous research reports, searchable and filterable, newest first, 20 at a time. Only the user's own tasks."""
+    if status_ and status_ not in HISTORY_STATUSES:
+        raise HTTPException(status_code=422, detail=f"status must be one of {', '.join(HISTORY_STATUSES)}")
+    if route and route not in ROUTES:
+        raise HTTPException(status_code=422, detail=f"route must be one of {', '.join(ROUTES)}")
+    order = (ResearchTask.created_at.desc(), ResearchTask.task_id.desc()) if sort == "newest" else (ResearchTask.created_at.asc(), ResearchTask.task_id.asc())
+    tasks = db.scalars(select(ResearchTask).where(ResearchTask.user_id == user.user_id)
+                       .options(selectinload(ResearchTask.request), selectinload(ResearchTask.report)).order_by(*order)).all()
+    rows = [history_row(t) for t in tasks]
+    if q and q.strip():
+        needle = q.strip().lower()
+        rows = [r for r in rows if needle in " ".join(str(x or "") for x in (r["ticker"], r["company_name"], r["request_text"], " ".join(r["companies"]))).lower()]
+    if status_:
+        rows = [r for r in rows if r["status"] == status_]
+    if route:
+        rows = [r for r in rows if r["mode"] == route]
+    page = rows[offset: offset + limit]
+    ids = [r["task_id"] for r in page]
+    if ids:  # the risk level of each row on this page, read from its stored risk analysis
+        for tid, out in db.execute(select(AgentResult.task_id, AgentResult.output_json).where(
+                AgentResult.task_id.in_(ids), AgentResult.agent_name == "risk_analysis", AgentResult.status == "completed")).all():
+            level = ((out or {}).get("overall_risk") or {}).get("level")
+            next(r for r in page if r["task_id"] == tid)["risk_level"] = level
+    counts = {s_: 0 for s_ in HISTORY_STATUSES}
+    for r in [history_row(t) for t in tasks]:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    return {"items": page, "total": len(rows), "offset": offset, "limit": limit, "has_more": offset + limit < len(rows),
+            "status_counts": counts, "all_total": len(tasks)}
+
+
+@router.post("/{task_id}/rerun", response_model=ResearchTaskOut, status_code=status.HTTP_202_ACCEPTED)
+def rerun_research(task_id: int, background: BackgroundTasks, user: User = Depends(get_current_user), db: Session = Depends(get_db),
+                   provider: MarketDataProvider = Depends(get_provider)) -> ResearchTaskOut:
+    """Run the same request again as a new task (fresh data); the old task and its report are kept."""
+    stmt = select(ResearchTask).where(ResearchTask.task_id == task_id, ResearchTask.user_id == user.user_id)
+    old = db.scalar(stmt.options(selectinload(ResearchTask.request)))
+    if old is None:
+        raise HTTPException(status_code=404, detail="Research task not found")
+    if old.request is not None:
+        parsed = ParsedRequest.model_validate(old.request.parsed)
+    else:  # tasks from before the Supervisor: rebuild the request from the task's own fields
+        prefs = get_or_create_preferences(db, user)
+        parsed = from_structured(old.ticker, Market(old.market), AnalysisPeriod(old.requested_period), old.peers, None, prefs.experience_level)
+    parsed.simulate = _clean_simulate(parsed.simulate)
+    return _queue_task(parsed, old.ticker, Market(old.market), AnalysisPeriod(old.requested_period), old.peers, user, db, provider, background)
 
 
 @router.get("/{task_id}", response_model=ResearchTaskDetail)
@@ -230,7 +320,7 @@ def download_report(task_id: int, user: User = Depends(get_current_user), db: Se
     task = _get_owned_task(db, user, task_id)
     if task.report is None:
         raise HTTPException(status_code=404, detail="Report not ready")
-    filename = f"{task.ticker}_{task.market}_{task.requested_period}_report_{task.task_id}.md"
+    filename = report_filename(task, "md")
     return PlainTextResponse(
         task.report.report_content,
         media_type="text/markdown",
@@ -243,7 +333,7 @@ def download_report_pdf(task_id: int, user: User = Depends(get_current_user), db
     task = _get_owned_task(db, user, task_id)
     if task.report is None:
         raise HTTPException(status_code=404, detail="Report not ready")
-    filename = f"{task.ticker}_{task.market}_{task.requested_period}_report_{task.task_id}.pdf"
+    filename = report_filename(task, "pdf")
     return Response(
         build_pdf(task.report.report_content, task.report.summary),
         media_type="application/pdf",
@@ -262,7 +352,7 @@ def download_report_xlsx(task_id: int, user: User = Depends(get_current_user), d
         raise HTTPException(status_code=404, detail="Report not ready")
     results = {a.agent_name: a.output_json for a in task.agent_results if a.status == "completed"}
     failures = {a.agent_name: a.error_message for a in task.agent_results if a.status == "failed" and a.error_message}
-    filename = f"{task.ticker}_{task.market}_{task.requested_period}_report_{task.task_id}.xlsx"
+    filename = report_filename(task, "xlsx")
     return Response(
         build_xlsx(task, results, failures),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

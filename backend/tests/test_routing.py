@@ -141,12 +141,12 @@ def test_not_needed_steps_do_not_run_and_the_report_has_only_requested_sections(
     called = {c[0] for c in provider.calls}
     assert "financials" not in called and "news" not in called and "benchmark" not in called  # nothing fetched for the skipped agents
     names = {a["agent_name"] for a in auth_client.get(f"/api/research/{t['task_id']}").json()["agent_results"]}
-    assert names == {"market_data", "technical_analysis"}
+    assert names == {"market_data", "technical_analysis", "report_agent"}
     md = report_of(auth_client, t["task_id"])
-    assert "## Technical analysis" in md and "- **Scope:** Focus: technical" in md
-    for gone in ("## Fundamental analysis", "## News and sentiment", "## Risk assessment", "## Conflicting findings", "## Company overview", "## Supporting analyses"):
-        assert gone not in md
-    assert "Not requested: fundamental, news, risk." in md
+    assert "## Technical analysis" in md and "- **Scope:** Focus: technical" in md and "## Company overview" in md  # the overview is always there
+    for title in ("Fundamental analysis", "News and sentiment", "Risk assessment", "Conflicting findings"):  # one line each, nothing else
+        assert md.split(f"## {title}")[1].split("\n## ")[0].strip().startswith("Not requested in this research."), title
+    assert "## Supporting analyses" not in md
     assert "Not needed for this request" in md  # the process table still lists the steps and why they did not run
 
 
@@ -155,7 +155,9 @@ def test_news_focus_does_not_fetch_prices_for_analysis_or_financials(auth_client
     s = by_step(steps_of(auth_client, t["task_id"]))
     assert s["news"]["status"] in ("completed", "completed_with_gaps") and all(s[k]["status"] == "not_needed" for k in ("technical", "fundamental", "risk"))
     md = report_of(auth_client, t["task_id"])
-    assert "## News and sentiment" in md and "## Technical analysis" not in md and "## Risk assessment" not in md
+    assert "## News and sentiment" in md
+    for title in ("Technical analysis", "Risk assessment"):
+        assert md.split(f"## {title}")[1].split("\n## ")[0].strip() == "Not requested in this research.", title
 
 
 def test_risk_focus_runs_supporting_steps_and_collapses_their_sections(auth_client):
@@ -166,11 +168,10 @@ def test_risk_focus_runs_supporting_steps_and_collapses_their_sections(auth_clie
     assert s["risk"]["role"] == "requested" and all(s[k]["role"] == "supporting" and s[k]["status"] in ("completed", "completed_with_gaps") for k in ("technical", "fundamental", "news"))
     md = report_of(auth_client, t["task_id"])
     assert "## Risk assessment" in md and "## Conflicting findings" in md
-    assert "## Supporting analyses (used by risk)" in md
-    for full in ("## Technical analysis", "## Fundamental analysis", "## News and sentiment"):
-        assert full not in md  # supporting sections are headline lines only
-    sup = md.split("## Supporting analyses (used by risk)")[1].split("\n## ")[0]
-    assert "**Technical analysis:**" in sup and "**Fundamental analysis:**" in sup and "**News and sentiment:**" in sup
+    for title in ("Technical analysis", "Fundamental analysis", "News and sentiment"):  # supporting sections: the headline result only
+        sup = md.split(f"## {title}")[1].split("\n## ")[0]
+        assert "**Note:** Supporting: this ran because the risk analysis reads it." in sup and sup.count("**Automated interpretation:**") == 1, title
+        assert "###" not in sup
     assert "Not requested" not in md
 
 
@@ -218,7 +219,7 @@ def test_comparison_runs_market_data_per_company_then_compares(auth_client):
     assert all(s[k]["status"] == "completed" for k in ("market_data", "market_data:PEER1", "comparison", "report"))
     assert all(s[k]["status"] == "not_needed" and s[k]["attempts"] == 0 for k in ANALYSES)
     results = {a["agent_name"]: a for a in auth_client.get(f"/api/research/{t['task_id']}").json()["agent_results"]}
-    assert set(results) == {"market_data", "market_data:PEER1", "comparison_agent"}
+    assert set(results) == {"market_data", "market_data:PEER1", "comparison_agent", "report_agent"}
     cmp = results["comparison_agent"]["output_json"]
     assert [c["ticker"] for c in cmp["companies"]] == ["ACME", "PEER1"] and all(c["status"] == "ok" for c in cmp["companies"])
     rows = {r["key"]: r for r in cmp["rows"]}
@@ -233,8 +234,8 @@ def test_comparison_runs_market_data_per_company_then_compares(auth_client):
     md = report_of(auth_client, t["task_id"])
     assert md.startswith("# ACME vs PEER1 - Comparison Report") and "- **Scope:** Comparison: ACME vs PEER1" in md
     assert "## Comparison" in md and "| Measure | ACME | PEER1 | Basis |" in md and "Price change over the period" in md
-    for gone in ("## Technical analysis", "## Fundamental analysis", "## News and sentiment", "## Risk assessment"):
-        assert gone not in md
+    for title in ("Technical analysis", "Fundamental analysis", "News and sentiment", "Risk assessment"):
+        assert md.split(f"## {title}")[1].split("\n## ")[0].strip().startswith("Not requested in this research."), title
     assert auth_client.get(f"/api/research/{t['task_id']}/report.pdf").content.startswith(b"%PDF")
     wb = load_workbook(io.BytesIO(auth_client.get(f"/api/research/{t['task_id']}/report.xlsx").content))
     assert wb.sheetnames == ["Summary", "Process", "Comparison", "Prices", "Data issues", "Sources"]
@@ -319,7 +320,8 @@ def test_comparison_with_a_risk_focus_runs_the_risk_agent_per_company(auth_clien
         assert all(v is not None for v in rows[key]["values"].values()), key
     assert [g["key"] for g in cmp["groups"]][:2] == ["risk_agent", "risk_measures"]
     md = report_of(auth_client, t["task_id"])
-    assert md.index("### Risk assessment (risk agent)") < md.index("### Price") and "Overall risk level" in md and "VaR" in md
+    cmp_md = md.split("## Comparison")[1]
+    assert cmp_md.index("### Risk assessment (risk agent)") < cmp_md.index("### Price") and "Overall risk level" in md and "VaR" in md
 
 
 def test_parse_endpoint_shows_the_routing(auth_client):

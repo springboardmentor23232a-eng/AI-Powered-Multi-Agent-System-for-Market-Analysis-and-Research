@@ -111,24 +111,26 @@ export const Research = {
   stats: (limit = 5) => api(`/api/research/stats?limit=${limit}`),
   get: (id) => api(`/api/research/${id}`),
   remove: (id) => api(`/api/research/${id}`, { method: 'DELETE' }),
-  downloadExcel: async (id) => {
-    const res = await api(`/api/research/${id}/report.xlsx`, { raw: true })
+  history: (params = {}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+    return api(`/api/research/history${q.toString() ? `?${q}` : ''}`)
+  },
+  rerun: (id) => api(`/api/research/${id}/rerun`, { method: 'POST' }),
+  // ext: pdf | md | xlsx. The server names the file StockIT_<TICKER>_<YYYY-MM-DD>_report.<ext>
+  download: async (id, ext = 'pdf') => {
+    const res = await api(`/api/research/${id}/report.${ext}`, { raw: true })
     const blob = await res.blob()
-    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `report_${id}.xlsx`
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `StockIT_report_${id}.${ext}`
     const url = URL.createObjectURL(blob)
     const a = Object.assign(document.createElement('a'), { href: url, download: name })
+    document.body.appendChild(a)
     a.click()
-    URL.revokeObjectURL(url)
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   },
-  downloadReport: async (id) => {
-    const res = await api(`/api/research/${id}/report.pdf`, { raw: true })
-    const blob = await res.blob()
-    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '')?.[1] || `report_${id}.pdf`
-    const url = URL.createObjectURL(blob)
-    const a = Object.assign(document.createElement('a'), { href: url, download: name })
-    a.click()
-    URL.revokeObjectURL(url)
-  },
+  downloadExcel: (id) => Research.download(id, 'xlsx'),
+  downloadReport: (id) => Research.download(id, 'pdf'),
+  downloadMarkdown: (id) => Research.download(id, 'md'),
 }
 
 export const Sources = {
