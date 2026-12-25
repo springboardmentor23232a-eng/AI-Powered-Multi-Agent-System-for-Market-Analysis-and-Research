@@ -1,181 +1,127 @@
-# AI-Powered Multi-Agent System for Market Analysis and Research (EquityLens)
+# EquityLens: AI-Powered Multi-Agent System for Market Analysis and Research
 
-A full-stack stock market analysis app. Users register and log in, search NSE/BSE and NASDAQ/NYSE stocks, view live quotes, price history charts, company profiles, fundamentals and financial statements, and manage a personal watchlist and preferences. Two analysis agents, Fundamental and Technical, turn this data into a written assessment with tables and charts.
+A full-stack stock research app. A user searches a listed company (NSE/BSE or NASDAQ/NYSE), and a **supervisor** runs four specialist agents (Fundamental, Technical, News and Sentiment, Risk). It joins their results into one report with source links, timestamps and limitations. The report can be downloaded as PDF or Markdown.
 
-> **Status:** Milestone 1 (data layer, authentication, dashboard) complete. Milestone 2: Fundamental Analysis Agent and Technical Analysis Agent added.
+> **Status:** Milestones 1 to 3 complete (data layer, four agents, supervisor, report). Milestone 4 in progress (dashboard polish and evaluation done, deployment pending).
 
 ## Features
 
-- User registration and login (JWT in an httpOnly cookie)
-- Stock search with NSE / BSE and NASDAQ / NYSE market support
-- Quote, price history, profile, financials and statements (annual / quarterly)
+- Registration and login (JWT in an httpOnly cookie), preferences, watchlist, research history
+- Stock search, quotes, OHLCV history, profile and financial statements, with data validation
+- **Fundamental agent**: revenue, profitability, debt, P/E, P/B, ROE, history and peer comparison, data-quality checks
+- **Technical agent**: trend, SMA, EMA, RSI, MACD, volatility, predefined conditions, charts
+- **News and Sentiment agent**: news with links and dates, events, sentiment, uncertain items
+- **Risk agent**: volatility, maximum drawdown, financial and sector risks, scenarios, conflicts, reliability score
+- **Supervisor (LangGraph)**: plans the steps, runs agents in two stages, validates outputs (required keys + Pydantic), retries failures (max 2), marks an agent `unavailable` instead of inventing data, detects conflicting findings
+- **Report**: company overview, all four analyses, conflicts, sources, limitations. Every line is labelled `[Fact]`, `[Calculated]` or `[AI interpretation]`
+- **Export**: PDF and Markdown download
 - Interactive charts (Plotly)
-- Watchlist, preferences and profile panel
-- Data integrity checks on provider data (missing columns, short history)
-- Short in-memory cache to avoid hitting the data provider repeatedly
-- **Fundamental Analysis Agent**: revenue, profitability and debt analysis, P/E, P/B and ROE, historical and peer comparison, missing-data detection
-- **Technical Analysis Agent**: price trend, SMA, EMA, RSI, MACD, historical volatility, price and indicator charts, predefined technical conditions
 
-Both agents are rule-based (no LLM). The same data always gives the same result, and each agent returns structured JSON.
+## Architecture
+
+```
+React (Vite)  --->  FastAPI  --->  Supervisor (LangGraph)
+                                     |-- Stage 1: Fundamental | Technical | News   (parallel)
+                                     |-- Stage 2: Risk (uses stage 1 results)
+                                     |-- Validate -> Retry (max 2) -> Unavailable
+                                     |-- Detect conflicts
+                                     '-- Report builder -> DB -> PDF / Markdown
+Database: SQLite (local) or PostgreSQL (Docker)
+```
 
 ## Tech Stack
 
-| Layer    | Tools |
-|----------|-------|
-| Frontend | React 18, Vite, React Router, Plotly |
-| Backend  | FastAPI, SQLAlchemy-style models, pandas, numpy, yfinance (Yahoo Finance) |
-| Database | SQLite (`app.db`, created locally) |
-| Testing  | pytest (47 tests) |
+| Layer | Tools |
+|-------|-------|
+| Frontend | React 18, Vite, React Router, Plotly, plain CSS |
+| Backend | FastAPI, SQLAlchemy, Pydantic, pandas, numpy, yfinance |
+| Orchestration | LangGraph |
+| Export | reportlab (PDF) |
+| Database | SQLite (local), PostgreSQL (docker-compose) |
+| Testing | pytest, FastAPI TestClient |
 
 ## Project Structure
 
 ```
 .
-├── backend/
-│   ├── app/
-│   │   ├── agents/         # fundamental.py, technical.py
-│   │   ├── routers/        # API routes (auth, market, ...)
-│   │   └── services/       # market data, ticker helpers
-│   ├── tests/
-│   ├── pytest.ini
-│   └── requirements.txt
-├── database/               # README.md and schema.sql (table definitions)
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── components/     # incl. FundamentalCard.jsx, TechnicalCard.jsx
-│   │   ├── pages/          # Login, Register, Dashboard
-│   │   └── peers.js        # suggested peers for the peer comparison
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
-└── LICENSE
+|-- backend/
+|   |-- app/
+|   |   |-- agents/      fundamental, technical, news, risk, supervisor, output_schemas
+|   |   |-- routers/     auth, market, stocks, watchlist, preferences, research
+|   |   '-- services/    market_data, tickers, report_builder, pdf_export, supervised_research
+|   |-- tests/
+|   |-- evaluate.py      evaluation script
+|   '-- Dockerfile
+|-- frontend/            React app
+|-- database/            schema and helper scripts
+|-- scripts/             one-time patch scripts
+'-- docker-compose.yml
 ```
 
-## Local URLs
+## Setup
 
-| Service  | URL |
-|----------|-----|
-| Frontend (Dashboard) | http://localhost:5173/dashboard#dashboard |
-| Backend API | http://127.0.0.1:8000 |
+**Backend**
 
-## Getting Started
-
-### 1. Backend
-
-```bash
+```
 cd backend
-python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # macOS / Linux
-pip install -r requirements.txt
-```
-
-Create a `.env` file inside `backend/` (never commit it) with your secrets, for example:
-
-```
-SECRET_KEY=your-secret-key
-```
-
-Run the server:
-
-```bash
+python -m venv ..\.venv
+..\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+copy .env.example .env
 uvicorn app.main:app --reload
 ```
 
-Backend runs at **http://127.0.0.1:8000** (interactive API docs at http://127.0.0.1:8000/docs).
+Set `SECRET_KEY` in `.env` before running.
 
-### 2. Frontend
+**Frontend**
 
-```bash
+```
 cd frontend
 npm install
 npm run dev
 ```
 
-Frontend runs at **http://localhost:5173**, and the dashboard is at **http://localhost:5173/dashboard#dashboard**. To point at a different backend, set `VITE_API_URL` in `frontend/.env`.
+Open http://localhost:5173
 
-### 3. Tests
+**Docker (PostgreSQL)**
 
-```bash
-cd backend
-pytest
+```
+docker compose up --build
 ```
 
-All 47 tests pass.
+## Tests and evaluation
 
-## API Overview (market)
+```
+cd backend
+python -m pytest -q
+python evaluate.py
+```
 
-All routes need a logged-in user.
+`evaluate.py` also accepts `--quick` and `--check-links`.
 
-| Method | Endpoint                         | Description |
-|--------|----------------------------------|-------------|
-| GET    | `/market/{ticker}/history`       | OHLCV history (`period`: 1mo, 3mo, 6mo, 1y, 5y) |
-| GET    | `/market/{ticker}/quote`         | Latest quote with 52-week range |
-| GET    | `/market/{ticker}/profile`       | Company profile |
-| GET    | `/market/{ticker}/financials`    | Key financial metrics |
-| GET    | `/market/{ticker}/statements`    | Statements (`frequency`: annual / quarterly) |
-| GET    | `/market/{ticker}/fundamental`   | Fundamental analysis report (optional peer tickers) |
-| GET    | `/market/{ticker}/technical`     | Technical analysis report (`period`: 6mo, 1y, 5y) |
+Evaluation on 5 tickers (TCS, INFY, RELIANCE, AAPL, MSFT):
 
-Query param `market` accepts `NSE` (default), `BSE`, `NASDAQ` or `NYSE`.
+| Metric | Result |
+|--------|--------|
+| Task completion | 5/5 |
+| Agent completion | 20/20 |
+| Calculation accuracy | 50/50 checks match independent pandas formulas |
+| Citation coverage | 97/97 news items have a link and a date |
+| Link reachability | 32/39 (some sites block bots) |
+| Response time | about 3 s with cached data |
+| Cost per report | 0 (no paid API) |
 
-## Fundamental Analysis Agent
+## Limitations
 
-The agent analyses a company's financial performance and condition from its annual statements (Yahoo Finance via yfinance).
+- The `[AI interpretation]` text is **rule-based**. No LLM is used yet.
+- Styling uses plain CSS, not Tailwind.
+- PostgreSQL is configured in `docker-compose.yml`; the main testing was done on SQLite.
+- Data comes from Yahoo Finance. Some foreign-listed companies report statements in a different currency than the price. A guard hides P/E and P/B when they differ a lot from the provider's values.
+- NSE/BSE filings are not connected.
+- The technical agent supports 6mo, 1y and 5y only.
+- Citation checks confirm that a link and date exist, not that the link supports the claim.
+- Not investment advice.
 
-- **Revenue and earnings:** growth, 3-year CAGR, net income trend
-- **Profitability:** gross, operating and net margin, ROE, ROA
-- **Debt and stability:** debt-to-equity, net debt, current ratio, interest coverage, free cash flow
-- **Valuation:** P/E, P/B and ROE, shown next to the provider's own figures for comparison
-- **Historical comparison:** last 4 fiscal years
-- **Peer comparison:** up to 4 peers, with peer median and above/below position
-- **Data quality:** missing or inconsistent data detection with a data-confidence rating
+## Future work
 
-Code: `backend/app/agents/fundamental.py`, tests in `backend/tests/test_fundamental.py`, UI in `frontend/src/components/FundamentalCard.jsx`.
-
-*This is an analysis aid, not investment advice.*
-
-## Technical Analysis Agent
-
-The agent analyses historical daily prices. Indicators are calculated on up to five years of closing prices (Yahoo Finance via yfinance), so the long averages are valid even for the 6-month view. All formulas are written in Python (pandas and numpy), without a ready-made indicator library.
-
-- **Price trend:** return over 1, 3, 6 and 12 months, distance from the 52-week high and low, largest fall in the period
-- **Moving averages:** SMA 20, 50 and 200, and EMA 12 and 26
-- **RSI (14):** Wilder's smoothing, with overbought (70) and oversold (30) zones
-- **MACD (12, 26, 9):** MACD line, signal line and histogram
-- **Historical volatility:** annualised, over 20 and 60 days, compared with the past year
-- **Charts (Plotly):** price with switchable moving averages, RSI, MACD and volatility
-- **Predefined conditions:** 12 rules, such as golden cross, death cross, RSI overbought or oversold, MACD crossover, price near the 52-week high or low, and high or low volatility
-- **Assessment:** six indicators (price vs SMA 50, price vs SMA 200, SMA 50 vs SMA 200, EMA 12 vs EMA 26, MACD vs signal line, RSI) are combined into an upward trend, a downward trend or mixed signals. The text adds a note when the one-year price change disagrees with the result.
-
-Validation: EMA is checked against pandas, RSI against a published StockCharts example, and MACD with unit tests.
-
-Code: `backend/app/agents/technical.py`, tests in `backend/tests/test_technical.py`, UI in `frontend/src/components/TechnicalCard.jsx`.
-
-*Technical indicators describe historical market conditions and should not be treated as guaranteed predictions.*
-
-## Database
-
-EquityLens uses a SQLite database (`backend/app.db`, created automatically, not committed to Git). Its tables are:
-
-| Table | Purpose |
-|---|---|
-| `users` | Registered accounts (passwords are stored as hashes) |
-| `user_preferences` | Default market and analysis period per user |
-| `saved_stocks` | Watchlist per user |
-| `research_tasks` | One row per research run: stock, market, period, status and times |
-| `agent_results` | Output of an agent for a task |
-| `research_reports` | Report of a task with summary and limitations |
-| `source_documents` | Data sources of a task, with link, retrieval time and content hash |
-
-The table definitions are in `backend/app/models.py`, and the exported structure is in `database/schema.sql`. See `database/README.md` for details.
-
-## Notes
-
-- `.env`, `venv/`, `node_modules/`, `dist/` and `*.db` are git-ignored.
-- Market data comes from Yahoo Finance via `yfinance`; availability can vary.
-
-## License
-
-See the [LICENSE](LICENSE) file.
+LLM-written summaries, Excel export, cloud deployment with HTTPS, GitHub Actions CI.
