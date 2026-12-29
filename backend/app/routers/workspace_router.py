@@ -546,40 +546,152 @@ def download_supervisor_report_pdf(
     current_user: User = Depends(get_current_user),
 ):
     import importlib
+    from datetime import datetime
     FPDF = importlib.import_module("fpdf").FPDF
 
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
-    pdf.add_page()
+    class ReportPDF(FPDF):
+        def footer(self):
+            self.set_y(-13)
+            self.set_draw_color(203, 213, 225)
+            self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
+            self.set_font("Helvetica", "", 8)
+            self.set_text_color(100, 116, 139)
+            self.set_x(self.l_margin)
+            self.cell(0, 7, _safe_ascii(f"{payload.ticker} ({payload.market}) - Supervisor Research Report  |  Page {self.page_no()}"), align="R")
 
+    pdf = ReportPDF()
+    pdf.set_margins(14, 14, 14)
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+    content_w = pdf.w - pdf.l_margin - pdf.r_margin
+
+    # --- Top Executive Banner ---
+    pdf.set_fill_color(15, 23, 42)  # slate-900
+    pdf.rect(0, 0, pdf.w, 34, "F")
+    pdf.set_fill_color(79, 70, 229)  # indigo-600 accent stripe
+    pdf.rect(0, 34, pdf.w, 2.5, "F")
+
+    pdf.set_xy(pdf.l_margin, 8)
     pdf.set_font("Helvetica", "B", 16)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(content_w, 8, _safe_ascii(f"{payload.ticker} ({payload.market}) - Supervisor Research Report"), ln=True)
+
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(0, 8, _wrap_long_tokens(_safe_ascii(f"{payload.ticker} ({payload.market}) - Supervisor Research Report")))
-    pdf.set_font("Helvetica", "", 10)
-    pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(0, 6, _wrap_long_tokens(_safe_ascii(f"Period: {payload.analysis_period} | Research Request: {payload.research_query or 'Comprehensive multi-agent equity research'}")))
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_text_color(203, 213, 225)
+    pdf.cell(content_w, 6, _safe_ascii(f"Period: {payload.analysis_period}   |   Multi-Agent Equity Research Synthesis"), ln=True)
+
+    # --- Metadata Summary Row ---
+    pdf.set_y(42)
+    meta_items = [
+        ("Ticker", payload.ticker),
+        ("Market", payload.market),
+        ("Period", payload.analysis_period),
+        ("Conflicts", str(len(payload.conflicts or []))),
+        ("Generated", datetime.now().strftime("%Y-%m-%d")),
+    ]
+    cell_w = content_w / len(meta_items)
+    for label, val in meta_items:
+        x = pdf.get_x()
+        y = pdf.get_y()
+        pdf.set_fill_color(241, 245, 249)
+        pdf.set_draw_color(203, 213, 225)
+        pdf.rect(x, y, cell_w - 2, 13, "FD")
+        pdf.set_xy(x + 2, y + 1.5)
+        pdf.set_font("Helvetica", "B", 7)
+        pdf.set_text_color(100, 116, 139)
+        pdf.cell(cell_w - 6, 4, _safe_ascii(label.upper()), ln=False)
+        pdf.set_xy(x + 2, y + 6)
+        pdf.set_font("Helvetica", "B", 9.5)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(cell_w - 6, 5, _safe_ascii(val), ln=False)
+        pdf.set_xy(x + cell_w, y)
+    pdf.set_y(60)
+
+    def section_header(title: str):
+        if pdf.get_y() > 255:
+            pdf.add_page()
+        y = pdf.get_y()
+        pdf.set_fill_color(224, 231, 255)  # indigo-100
+        pdf.rect(pdf.l_margin, y, content_w, 8, "F")
+        pdf.set_fill_color(79, 70, 229)  # indigo-600 left bar
+        pdf.rect(pdf.l_margin, y, 2.2, 8, "F")
+        pdf.set_xy(pdf.l_margin + 5, y + 1)
+        pdf.set_font("Helvetica", "B", 10.5)
+        pdf.set_text_color(30, 27, 75)
+        pdf.cell(content_w - 6, 6, _safe_ascii(title), ln=True)
+        pdf.ln(2.5)
+
+    # --- Research Request Box ---
+    section_header("Research Request")
+    pdf.set_font("Helvetica", "", 9.5)
+    pdf.set_text_color(30, 41, 59)
+    pdf.set_x(pdf.l_margin + 1)
+    req_text = payload.research_query or f"Comprehensive multi-agent equity research for {payload.ticker} ({payload.market}, {payload.analysis_period})"
+    pdf.multi_cell(content_w - 2, 5.2, _wrap_long_tokens(_safe_ascii(req_text)))
     pdf.ln(4)
 
+    # --- Conflicting Findings ---
     if payload.conflicts:
-        pdf.set_font("Helvetica", "B", 12)
-        pdf.set_x(pdf.l_margin)
-        pdf.cell(0, 8, "Conflicting Findings (Risk Analysis Agent)", ln=True)
-        pdf.set_font("Helvetica", "", 10)
+        section_header("Conflicting Findings (Risk Analysis Agent)")
         for c in payload.conflicts:
-            line = f"- {c.get('agents', 'Conflict')} [{c.get('severity', 'Info')}]: {c.get('detail', '')}"
-            pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(0, 5.5, _wrap_long_tokens(_safe_ascii(line)))
-        pdf.ln(3)
+            agents = _safe_ascii(str(c.get("agents", "Conflict")))
+            severity = _safe_ascii(str(c.get("severity", "Info")))
+            detail = _safe_ascii(str(c.get("detail", "")))
+            if pdf.get_y() > 260:
+                pdf.add_page()
+            y_start = pdf.get_y()
+            pdf.set_font("Helvetica", "B", 9)
+            if severity.lower() in ("high", "critical"):
+                pdf.set_text_color(159, 18, 57)
+            elif severity.lower() == "moderate":
+                pdf.set_text_color(146, 64, 14)
+            else:
+                pdf.set_text_color(30, 64, 175)
+            pdf.set_x(pdf.l_margin + 3)
+            pdf.cell(content_w - 4, 5, _safe_ascii(f"[{severity}]  {agents}"), ln=True)
+            pdf.set_font("Helvetica", "", 9)
+            pdf.set_text_color(51, 65, 85)
+            pdf.set_x(pdf.l_margin + 3)
+            pdf.multi_cell(content_w - 6, 4.8, _wrap_long_tokens(detail))
+            pdf.set_draw_color(226, 232, 240)
+            pdf.line(pdf.l_margin + 3, pdf.get_y() + 1, pdf.w - pdf.r_margin - 2, pdf.get_y() + 1)
+            pdf.ln(3)
+        pdf.ln(2)
 
-    pdf.set_font("Helvetica", "B", 12)
-    pdf.set_x(pdf.l_margin)
-    pdf.cell(0, 8, "Final Orchestrated Research Report", ln=True)
-    pdf.set_font("Helvetica", "", 10)
-    for para in (payload.final_report or "No report content.").splitlines():
-        if para.strip():
-            pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(0, 5.5, _wrap_long_tokens(_safe_ascii(para.strip())))
-            pdf.ln(1.5)
+    # --- Final Orchestrated Report (Structured Sections) ---
+    section_header("Final Orchestrated Research Report")
+    raw_lines = [p.strip() for p in (payload.final_report or "No report content.").splitlines() if p.strip()]
+    for idx, para in enumerate(raw_lines):
+        if pdf.get_y() > 258:
+            pdf.add_page()
+        colon_pos = para.find(":")
+        is_title = idx == 0 and colon_pos == -1
+        is_labeled = 0 < colon_pos < 55 and not para.startswith("http")
+        if is_title:
+            pdf.set_font("Helvetica", "B", 10.5)
+            pdf.set_text_color(15, 23, 42)
+            pdf.set_x(pdf.l_margin + 1)
+            pdf.multi_cell(content_w - 2, 5.8, _wrap_long_tokens(_safe_ascii(para)))
+            pdf.ln(2)
+        elif is_labeled:
+            sec_title = para[:colon_pos].strip()
+            sec_body = para[colon_pos + 1:].strip()
+            pdf.set_font("Helvetica", "B", 9.5)
+            pdf.set_text_color(55, 48, 163)
+            pdf.set_x(pdf.l_margin + 1)
+            pdf.cell(content_w - 2, 5.2, _safe_ascii(sec_title), ln=True)
+            pdf.set_font("Helvetica", "", 9.2)
+            pdf.set_text_color(30, 41, 59)
+            pdf.set_x(pdf.l_margin + 1)
+            pdf.multi_cell(content_w - 2, 5.0, _wrap_long_tokens(_safe_ascii(sec_body)))
+            pdf.ln(2.5)
+        else:
+            pdf.set_font("Helvetica", "", 9.2)
+            pdf.set_text_color(30, 41, 59)
+            pdf.set_x(pdf.l_margin + 1)
+            pdf.multi_cell(content_w - 2, 5.0, _wrap_long_tokens(_safe_ascii(para)))
+            pdf.ln(2)
 
     try:
         raw_out = pdf.output()
@@ -596,7 +708,6 @@ def download_supervisor_report_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
-
 
 
 def _safe_ascii(text: str) -> str:
@@ -629,45 +740,170 @@ def download_research_pdf(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Research task not found.")
 
     rd = json.loads(task.report_json) if task.report_json else {}
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
-    pdf.add_page()
-    pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 10, _safe_ascii(f"{task.company_name or task.ticker} ({task.ticker}) - Stock Research Report"), ln=True)
+    company_title = f"{task.company_name or task.ticker} ({task.ticker})"
+    retrieved_short = str(rd.get("retrieved_at") or "")[:10] or "Today"
+    source_name = str(rd.get("data_source") or "Yahoo Finance (yfinance)")
 
-    pdf.set_font("Helvetica", "", 10)
-    pdf.cell(0, 6, _safe_ascii(f"Market: {task.market} | Analysis Period: {task.analysis_period} | Status: {task.status}"), ln=True)
-    pdf.cell(0, 6, _safe_ascii(f"Source: {rd.get('data_source', 'Yahoo Finance (yfinance)')} | Retrieved: {rd.get('retrieved_at', '')}"), ln=True)
+    class StockReportPDF(FPDF):
+        def footer(self):
+            self.set_y(-13)
+            self.set_draw_color(203, 213, 225)
+            self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
+            self.set_font("Helvetica", "", 8)
+            self.set_text_color(100, 116, 139)
+            self.set_x(self.l_margin)
+            self.cell(0, 7, _safe_ascii(f"{company_title} - Stock Research Report  |  Page {self.page_no()}"), align="R")
+
+    pdf = StockReportPDF()
+    pdf.set_margins(14, 14, 14)
+    pdf.set_auto_page_break(auto=True, margin=18)
+    pdf.add_page()
+    content_w = pdf.w - pdf.l_margin - pdf.r_margin
+
+    # --- Executive Top Banner ---
+    pdf.set_fill_color(15, 23, 42)
+    pdf.rect(0, 0, pdf.w, 34, "F")
+    pdf.set_fill_color(79, 70, 229)
+    pdf.rect(0, 34, pdf.w, 2.5, "F")
+
+    pdf.set_xy(pdf.l_margin, 8)
+    pdf.set_font("Helvetica", "B", 15.5)
+    pdf.set_text_color(255, 255, 255)
+    pdf.cell(content_w, 8, _safe_ascii(f"{company_title} - Stock Research Report"), ln=True)
+
+    pdf.set_x(pdf.l_margin)
+    pdf.set_font("Helvetica", "", 9.2)
+    pdf.set_text_color(203, 213, 225)
+    pdf.cell(content_w, 6, _safe_ascii(f"Source: {source_name}   |   Historical Market Data & Quantitative Brief"), ln=True)
+
+    # --- Metadata Summary Row ---
+    pdf.set_y(42)
+    meta_items = [
+        ("Ticker", str(task.ticker)),
+        ("Market", str(task.market)),
+        ("Period", str(task.analysis_period)),
+        ("Status", str(task.status)),
+        ("Retrieved", retrieved_short),
+    ]
+    cell_w = content_w / len(meta_items)
+    for label, val in meta_items:
+        x = pdf.get_x()
+        y = pdf.get_y()
+        pdf.set_fill_color(241, 245, 249)
+        pdf.set_draw_color(203, 213, 225)
+        pdf.rect(x, y, cell_w - 2, 13, "FD")
+        pdf.set_xy(x + 2, y + 1.5)
+        pdf.set_font("Helvetica", "B", 7)
+        pdf.set_text_color(100, 116, 139)
+        pdf.cell(cell_w - 6, 4, _safe_ascii(label.upper()), ln=False)
+        pdf.set_xy(x + 2, y + 6)
+        pdf.set_font("Helvetica", "B", 9.5)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(cell_w - 6, 5, _safe_ascii(val), ln=False)
+        pdf.set_xy(x + cell_w, y)
+    pdf.set_y(60)
+
+    def section_bar(title: str):
+        if pdf.get_y() > 250:
+            pdf.add_page()
+        y = pdf.get_y()
+        pdf.set_fill_color(224, 231, 255)
+        pdf.rect(pdf.l_margin, y, content_w, 8, "F")
+        pdf.set_fill_color(79, 70, 229)
+        pdf.rect(pdf.l_margin, y, 2.2, 8, "F")
+        pdf.set_xy(pdf.l_margin + 5, y + 1)
+        pdf.set_font("Helvetica", "B", 10.5)
+        pdf.set_text_color(30, 27, 75)
+        pdf.cell(content_w - 6, 6, _safe_ascii(title), ln=True)
+        pdf.ln(2.5)
+
+    # --- Company Profile & Quantitative Summary (Strip Raw Markdown) ---
+    section_bar("Company Profile & Quantitative Summary")
+    summary_text = task.summary_markdown or "No summary available."
+    kv_row_idx = 0
+    for raw_line in summary_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            pdf.ln(1.2)
+            continue
+        clean = line.replace("**", "").strip()
+        # Markdown subheading (## or ###)
+        if clean.startswith("#"):
+            heading = clean.lstrip("#").strip()
+            kv_row_idx = 0
+            pdf.ln(1.5)
+            pdf.set_font("Helvetica", "B", 10)
+            pdf.set_text_color(55, 48, 163)
+            pdf.set_x(pdf.l_margin + 1)
+            pdf.cell(content_w - 2, 6, _safe_ascii(heading), ln=True)
+            pdf.set_draw_color(226, 232, 240)
+            pdf.line(pdf.l_margin + 1, pdf.get_y(), pdf.w - pdf.r_margin - 1, pdf.get_y())
+            pdf.ln(1.5)
+            continue
+        # Bullet key-value row ("- Key: Value")
+        if clean.startswith("-") and ":" in clean:
+            body = clean.lstrip("-").strip()
+            k, v = body.split(":", 1)
+            fill = (kv_row_idx % 2 == 0)
+            pdf.set_fill_color(248, 250, 252) if fill else pdf.set_fill_color(255, 255, 255)
+            pdf.set_draw_color(226, 232, 240)
+            pdf.set_x(pdf.l_margin + 1)
+            pdf.set_font("Helvetica", "B", 9.2)
+            pdf.set_text_color(30, 41, 59)
+            pdf.cell(72, 6.2, _safe_ascii(k.strip()), border="B", fill=True)
+            pdf.set_font("Helvetica", "", 9.2)
+            pdf.set_text_color(15, 23, 42)
+            pdf.cell(content_w - 74, 6.2, _safe_ascii(v.strip()), border="B", fill=True, ln=True)
+            kv_row_idx += 1
+            continue
+        # Plain text line (e.g., Sector | Industry)
+        pdf.set_font("Helvetica", "", 9.5)
+        pdf.set_text_color(30, 41, 59)
+        pdf.set_x(pdf.l_margin + 1)
+        pdf.multi_cell(content_w - 2, 5.2, _wrap_long_tokens(_safe_ascii(clean)))
     pdf.ln(4)
 
-    pdf.set_font("Helvetica", "B", 12)
-    pdf.cell(0, 8, "Company Profile & Quantitative Summary", ln=True)
-    pdf.set_font("Helvetica", "", 10)
-    pdf.multi_cell(0, 6, _safe_ascii(task.summary_markdown or "No summary available."))
-    pdf.ln(3)
-
+    # --- Styled Recent Historical OHLCV Table ---
     if rd.get("series") and rd["series"].get("dates"):
         s = rd["series"]
-        pdf.set_font("Helvetica", "B", 12)
-        pdf.cell(0, 8, "Recent Historical OHLCV Data (Last 10 Trading Days)", ln=True)
-        pdf.set_font("Helvetica", "B", 9)
-        pdf.cell(28, 6, "Date", 1)
-        pdf.cell(25, 6, "Open", 1)
-        pdf.cell(25, 6, "High", 1)
-        pdf.cell(25, 6, "Low", 1)
-        pdf.cell(25, 6, "Close", 1)
-        pdf.cell(35, 6, "Volume", 1, ln=True)
-        pdf.set_font("Helvetica", "", 9)
-        total = len(s["dates"])
-        for idx in range(max(0, total - 10), total):
-            pdf.cell(28, 6, str(s["dates"][idx]), 1)
-            pdf.cell(25, 6, str(s["open"][idx]), 1)
-            pdf.cell(25, 6, str(s["high"][idx]), 1)
-            pdf.cell(25, 6, str(s["low"][idx]), 1)
-            pdf.cell(25, 6, str(s["close"][idx]), 1)
-            pdf.cell(35, 6, f"{int(s['volume'][idx]):,}", 1, ln=True)
+        section_bar("Recent Historical OHLCV Data (Last 10 Trading Days)")
+        col_widths = [32, 28, 28, 28, 28, content_w - 144]
+        headers = [("Date", "L"), ("Open", "R"), ("High", "R"), ("Low", "R"), ("Close", "R"), ("Volume", "R")]
 
-    pdf_bytes = bytes(pdf.output())
+        pdf.set_fill_color(15, 23, 42)
+        pdf.set_text_color(255, 255, 255)
+        pdf.set_font("Helvetica", "B", 8.8)
+        pdf.set_x(pdf.l_margin)
+        for (h_label, align), cw in zip(headers, col_widths):
+            pdf.cell(cw, 7, h_label, border=0, fill=True, align=align)
+        pdf.ln(7)
+
+        pdf.set_font("Helvetica", "", 8.8)
+        pdf.set_draw_color(226, 232, 240)
+        total = len(s["dates"])
+        for r_idx, idx in enumerate(range(max(0, total - 10), total)):
+            if pdf.get_y() > 266:
+                pdf.add_page()
+            pdf.set_fill_color(248, 250, 252) if (r_idx % 2 == 0) else pdf.set_fill_color(255, 255, 255)
+            pdf.set_text_color(15, 23, 42)
+            row_vals = [
+                (str(s["dates"][idx]), "L"),
+                (str(s["open"][idx]), "R"),
+                (str(s["high"][idx]), "R"),
+                (str(s["low"][idx]), "R"),
+                (str(s["close"][idx]), "R"),
+                (f"{int(s['volume'][idx]):,}", "R"),
+            ]
+            pdf.set_x(pdf.l_margin)
+            for (val, align), cw in zip(row_vals, col_widths):
+                pdf.cell(cw, 6.2, _safe_ascii(val), border="B", fill=True, align=align)
+            pdf.ln(6.2)
+
+    try:
+        raw_out = pdf.output()
+    except TypeError:
+        raw_out = pdf.output(dest="S")
+    pdf_bytes = raw_out.encode("latin-1", "replace") if isinstance(raw_out, str) else bytes(raw_out)
     filename = f"{task.ticker}_{task.market}_{task.analysis_period}_report.pdf"
     return Response(
         content=pdf_bytes,

@@ -1,0 +1,31 @@
+# Render Blueprint: FastAPI Backend + Managed PostgreSQL
+# Pair with Vercel for the React/Vite frontend (frontend/vercel.json).
+services:
+  - type: web
+    name: stock-research-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: ENABLE_HTTPS_REDIRECT
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stock-research-db
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+databases:
+  - name: stock-research-db
+    plan: free
+    databaseName: stock_research
+    user: stock_research_user

@@ -462,86 +462,169 @@ def render_report_markdown(report: dict[str, Any]) -> str:
 
 
 def render_report_pdf_bytes(report: dict[str, Any]) -> bytes:
-    """Generate a clean PDF using fpdf/fpdf2-compatible calls."""
+    """Generate a polished executive report PDF using fpdf/fpdf2-compatible calls."""
     import importlib
 
     FPDF = importlib.import_module("fpdf").FPDF
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
+    title_text = _safe_ascii(report.get("report_title", "AI-Powered Equity Research Report"))
+    ticker = _safe_ascii(str(report.get("ticker") or "N/A"))
+    market = _safe_ascii(str(report.get("market") or "N/A"))
+    period = _safe_ascii(str(report.get("analysis_period") or "1Y"))
+    generated_raw = str(report.get("generated_at") or "")
+    generated_short = generated_raw[:10] if len(generated_raw) >= 10 else generated_raw or "Today"
+    currency = _safe_ascii(str(report.get("currency") or ("INR" if market in ("NSE", "BSE") else "USD")))
+
+    class AIReportPDF(FPDF):
+        def footer(self):
+            self.set_y(-13)
+            self.set_draw_color(203, 213, 225)
+            self.line(self.l_margin, self.get_y(), self.w - self.r_margin, self.get_y())
+            self.set_font("Helvetica", "", 8)
+            self.set_text_color(100, 116, 139)
+            self.set_x(self.l_margin)
+            self.cell(0, 7, _safe_ascii(f"{ticker} ({market}) - AI Research Report  |  Page {self.page_no()}"), align="R")
+
+    pdf = AIReportPDF()
+    pdf.set_margins(14, 14, 14)
+    pdf.set_auto_page_break(auto=True, margin=18)
     pdf.add_page()
+    content_w = pdf.w - pdf.l_margin - pdf.r_margin
 
-    # Title
-    pdf.set_font("Helvetica", "B", 15)
+    # --- Top Executive Banner ---
+    pdf.set_fill_color(15, 23, 42)  # slate-900
+    pdf.rect(0, 0, pdf.w, 36, "F")
+    pdf.set_fill_color(79, 70, 229)  # indigo-600 accent stripe
+    pdf.rect(0, 36, pdf.w, 2.5, "F")
+
+    pdf.set_xy(pdf.l_margin, 8)
+    pdf.set_font("Helvetica", "B", 14.5)
+    pdf.set_text_color(255, 255, 255)
+    pdf.multi_cell(content_w, 7, _wrap_long_tokens(title_text))
+
     pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(0, 7.5, _wrap_long_tokens(_safe_ascii(report.get("report_title", "AI Research Report"))))
-
     pdf.set_font("Helvetica", "", 9)
-    pdf.set_x(pdf.l_margin)
-    meta = (
-        f"Ticker: {report.get('ticker')} ({report.get('yf_symbol')}) | "
-        f"Market: {report.get('market')} | Period: {report.get('analysis_period')} | "
-        f"Generated: {report.get('generated_at')}"
-    )
-    pdf.multi_cell(0, 5, _wrap_long_tokens(_safe_ascii(meta)))
-    pdf.ln(2)
+    pdf.set_text_color(203, 213, 225)
+    pdf.cell(content_w, 5.5, _safe_ascii(f"{report.get('yf_symbol') or ticker}   |   Multi-Agent Equity Research Report"), ln=True)
 
-    pdf.set_font("Helvetica", "I", 8.5)
-    pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(
-        0,
-        4.5,
-        _safe_ascii(
-            "Legend: [FACTUAL DATA] = retrieved records | [CALCULATED METRICS] = computed formulas | "
-            "[AI INTERPRETATION] = synthesized ratings and commentary."
-        ),
+    # --- Metadata Strip ---
+    pdf.set_y(44)
+    meta_items = [
+        ("Ticker", ticker),
+        ("Market", market),
+        ("Period", period),
+        ("Currency", currency),
+        ("Generated", generated_short),
+    ]
+    cell_w = content_w / len(meta_items)
+    for label, val in meta_items:
+        x = pdf.get_x()
+        y = pdf.get_y()
+        pdf.set_fill_color(241, 245, 249)
+        pdf.set_draw_color(203, 213, 225)
+        pdf.rect(x, y, cell_w - 2, 13, "FD")
+        pdf.set_xy(x + 2, y + 1.5)
+        pdf.set_font("Helvetica", "B", 7)
+        pdf.set_text_color(100, 116, 139)
+        pdf.cell(cell_w - 6, 4, _safe_ascii(label.upper()), ln=False)
+        pdf.set_xy(x + 2, y + 6)
+        pdf.set_font("Helvetica", "B", 9.5)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(cell_w - 6, 5, _safe_ascii(val), ln=False)
+        pdf.set_xy(x + cell_w, y)
+    pdf.set_y(61)
+
+    # --- Legend Pill Box ---
+    pdf.set_fill_color(248, 250, 252)
+    pdf.set_draw_color(226, 232, 240)
+    pdf.rect(pdf.l_margin, pdf.get_y(), content_w, 8.5, "FD")
+    pdf.set_xy(pdf.l_margin + 3, pdf.get_y() + 1.8)
+    pdf.set_font("Helvetica", "", 7.8)
+    pdf.set_text_color(71, 85, 105)
+    pdf.cell(
+        content_w - 6,
+        5,
+        _safe_ascii("[FACTUAL DATA] Retrieved records   |   [CALCULATED METRICS] Computed formulas   |   [AI-GENERATED INTERPRETATION] Synthesized commentary"),
+        ln=True,
     )
-    pdf.ln(3)
+    pdf.ln(5)
+
+    def section_bar(title: str):
+        if pdf.get_y() > 250:
+            pdf.add_page()
+        y = pdf.get_y()
+        pdf.set_fill_color(224, 231, 255)  # indigo-100
+        pdf.rect(pdf.l_margin, y, content_w, 8, "F")
+        pdf.set_fill_color(79, 70, 229)  # indigo-600
+        pdf.rect(pdf.l_margin, y, 2.2, 8, "F")
+        pdf.set_xy(pdf.l_margin + 5, y + 1)
+        pdf.set_font("Helvetica", "B", 10.5)
+        pdf.set_text_color(30, 27, 75)
+        pdf.cell(content_w - 6, 6, _safe_ascii(title), ln=True)
+        pdf.ln(2.5)
+
+    tag_colors = {
+        "[FACTUAL DATA]": (30, 64, 175),
+        "[CALCULATED METRICS]": (6, 95, 70),
+        "[AI-GENERATED INTERPRETATION]": (67, 56, 202),
+    }
 
     for sec in report.get("sections") or []:
-        pdf.set_font("Helvetica", "B", 12)
-        pdf.set_x(pdf.l_margin)
-        pdf.cell(0, 7, _safe_ascii(sec["title"]), ln=True)
-
+        section_bar(sec.get("title", "Section"))
         for label, key in (
             ("[FACTUAL DATA]", "factual_data"),
             ("[CALCULATED METRICS]", "calculated_metrics"),
             ("[AI-GENERATED INTERPRETATION]", "ai_interpretations"),
         ):
-            pdf.set_font("Helvetica", "B", 9.5)
-            pdf.set_x(pdf.l_margin)
-            pdf.cell(0, 5.5, label, ln=True)
+            items = sec.get(key) or []
+            if not items:
+                continue
+            if pdf.get_y() > 262:
+                pdf.add_page()
+            r, g, b = tag_colors[label]
+            pdf.set_font("Helvetica", "B", 8.5)
+            pdf.set_text_color(r, g, b)
+            pdf.set_x(pdf.l_margin + 2)
+            pdf.cell(content_w - 4, 5, label, ln=True)
             pdf.set_font("Helvetica", "", 9)
-            for item in sec.get(key) or []:
-                pdf.set_x(pdf.l_margin)
-                pdf.multi_cell(0, 4.8, _wrap_long_tokens(_safe_ascii(f"- {item}")))
-            pdf.ln(1)
+            pdf.set_text_color(30, 41, 59)
+            for item in items:
+                if pdf.get_y() > 266:
+                    pdf.add_page()
+                pdf.set_x(pdf.l_margin + 3)
+                pdf.multi_cell(content_w - 5, 4.7, _wrap_long_tokens(_safe_ascii(f"- {item}")))
+            pdf.ln(1.8)
         pdf.ln(2)
 
-    # Sources
-    pdf.set_font("Helvetica", "B", 12)
-    pdf.set_x(pdf.l_margin)
-    pdf.cell(0, 7, "Supporting Source Links & Timestamps", ln=True)
-    pdf.set_font("Helvetica", "", 8.5)
-    for s in report.get("supporting_sources") or []:
-        line = f"- [{s.get('agent', '')}] {s.get('source_name', '')} | {s.get('url', '')} | {s.get('timestamp', '')}"
-        pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(0, 4.5, _wrap_long_tokens(_safe_ascii(line)))
-    pdf.ln(2)
+    # --- Supporting Sources ---
+    sources = report.get("supporting_sources") or []
+    if sources:
+        section_bar("Supporting Source Links & Timestamps")
+        for s in sources:
+            if pdf.get_y() > 264:
+                pdf.add_page()
+            pdf.set_font("Helvetica", "B", 8.5)
+            pdf.set_text_color(15, 23, 42)
+            pdf.set_x(pdf.l_margin + 2)
+            pdf.cell(content_w - 4, 4.6, _safe_ascii(f"[{s.get('agent', '')}]  {s.get('source_name', '')}"), ln=True)
+            pdf.set_font("Helvetica", "", 7.8)
+            pdf.set_text_color(71, 85, 105)
+            pdf.set_x(pdf.l_margin + 4)
+            pdf.multi_cell(content_w - 6, 4.2, _wrap_long_tokens(_safe_ascii(f"{s.get('url', '')}   |   {s.get('timestamp', '')}")))
+            pdf.ln(1.2)
+        pdf.ln(2)
 
-    # Limitations
-    pdf.set_font("Helvetica", "B", 12)
-    pdf.set_x(pdf.l_margin)
-    pdf.cell(0, 7, "Data Limitations & Uncertainty", ln=True)
-    pdf.set_font("Helvetica", "", 9)
-    for lim in report.get("data_limitations_and_uncertainty") or []:
-        pdf.set_x(pdf.l_margin)
-        pdf.multi_cell(0, 4.8, _wrap_long_tokens(_safe_ascii(f"- {lim}")))
-    pdf.ln(2)
-
-    # Disclaimer
-    pdf.set_font("Helvetica", "I", 8.5)
-    pdf.set_x(pdf.l_margin)
-    pdf.multi_cell(0, 4.5, _wrap_long_tokens(_safe_ascii(f"Disclaimer: {report.get('disclaimer', '')}")))
+    # --- Data Limitations ---
+    lims = report.get("data_limitations_and_uncertainty") or []
+    if lims:
+        section_bar("Data Limitations & Uncertainty")
+        pdf.set_font("Helvetica", "", 9)
+        pdf.set_text_color(51, 65, 85)
+        for lim in lims:
+            if pdf.get_y() > 265:
+                pdf.add_page()
+            pdf.set_x(pdf.l_margin + 3)
+            pdf.multi_cell(content_w - 5, 4.8, _wrap_long_tokens(_safe_ascii(f"- {lim}")))
+        pdf.ln(2)
 
     try:
         raw_out = pdf.output()

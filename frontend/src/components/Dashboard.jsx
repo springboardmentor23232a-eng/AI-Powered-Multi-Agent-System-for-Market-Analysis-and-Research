@@ -20,7 +20,6 @@ const TABS = [
   { id: "search", label: "Search & Market Data" },
   { id: "watchlist", label: "Watchlist" },
   { id: "agents", label: "Research Agents" },
-  { id: "trading", label: "Buy / Sell & Portfolio" },
   { id: "reports", label: "Reports & History" },
 ];
 const REPORT_FEATURE_OPTIONS = [
@@ -50,7 +49,109 @@ function downloadBlob(filename, content, mimeType) {
   URL.revokeObjectURL(url);
 }
 
+const TICKER_DOMAINS = {
+  TCS: "tcs.com",
+  INFY: "infosys.com",
+  RELIANCE: "ril.com",
+  HDFCBANK: "hdfcbank.com",
+  WIPRO: "wipro.com",
+  HCLTECH: "hcltech.com",
+  ICICIBANK: "icicibank.com",
+  SBIN: "sbi.co.in",
+  TATAMOTORS: "tatamotors.com",
+  ITC: "itcportal.com",
+  BHARTIARTL: "airtel.in",
+  AAPL: "apple.com",
+  MSFT: "microsoft.com",
+  NVDA: "nvidia.com",
+  TSLA: "tesla.com",
+  GOOGL: "google.com",
+  GOOG: "google.com",
+  AMZN: "amazon.com",
+  META: "meta.com",
+  JPM: "jpmorganchase.com",
+  V: "visa.com",
+  KO: "coca-colacompany.com",
+  DIS: "thewaltdisneycompany.com",
+  WMT: "walmart.com",
+};
+
+function getDomainFromWebsite(website, ticker) {
+  if (website) {
+    try {
+      const normalized = website.startsWith("http") ? website : `https://${website}`;
+      return new URL(normalized).hostname.replace(/^www\./, "");
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  const base = String(ticker || "").split(".")[0].toUpperCase();
+  return TICKER_DOMAINS[base] || "";
+}
+
+function CompanyLogo({ ticker, name, website, size = "md" }) {
+  const [srcIdx, setSrcIdx] = useState(0);
+  const rawTicker = String(ticker || "").trim().toUpperCase();
+  const baseTicker = rawTicker.split(".")[0];
+  const domain = getDomainFromWebsite(website, ticker);
+  const sizeClass = size === "lg" ? "w-9 h-9 text-sm" : size === "sm" ? "w-5 h-5 text-[10px]" : "w-7 h-7 text-xs";
+  const initials = String(baseTicker || name || "?").replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
+
+  // Reset image fallback chain whenever the ticker changes
+  useEffect(() => {
+    setSrcIdx(0);
+  }, [rawTicker, domain]);
+
+  const candidates = [];
+  if (rawTicker) {
+    candidates.push(`https://assets.parqet.com/logos/symbol/${encodeURIComponent(rawTicker)}?format=png`);
+  }
+  if (baseTicker && baseTicker !== rawTicker) {
+    candidates.push(`https://financialmodelingprep.com/image-stock/${encodeURIComponent(baseTicker)}.png`);
+  } else if (baseTicker) {
+    candidates.push(`https://financialmodelingprep.com/image-stock/${encodeURIComponent(baseTicker)}.png`);
+  }
+  if (domain) {
+    candidates.push(`https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`);
+  }
+
+  if (srcIdx >= candidates.length) {
+    return (
+      <span
+        className={`${sizeClass} inline-flex shrink-0 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white shadow-sm`}
+        style={{ background: "linear-gradient(135deg, #4f46e5, #2563eb)", color: "#ffffff" }}
+        aria-hidden="true"
+      >
+        {initials}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={candidates[srcIdx]}
+      alt={`${name || ticker} logo`}
+      onError={() => setSrcIdx((i) => i + 1)}
+      className={`${sizeClass} inline-block shrink-0 rounded-lg bg-white p-0.5 object-contain border border-slate-300 shadow-sm`}
+    />
+  );
+}
+
 export default function Dashboard({ user, onLogout }) {
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem("app_theme") || "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("app_theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
   const [activeTab, setActiveTab] = useState("search");
   const [market, setMarket] = useState("NSE");
   const [period, setPeriod] = useState("1Y");
@@ -60,15 +161,33 @@ export default function Dashboard({ user, onLogout }) {
   const [searching, setSearching] = useState(false);
   const searchCacheRef = useRef({});
   const actionCacheRef = useRef({});
-  const ACTION_CACHE_TTL_MS = 5 * 60 * 1000;
+  const ACTION_CACHE_TTL_MS = 15 * 60 * 1000;
 
   const getActionCache = (key) => {
-    const entry = actionCacheRef.current[key];
-    if (entry && Date.now() - entry.ts < ACTION_CACHE_TTL_MS) return entry.data;
+    const mem = actionCacheRef.current[key];
+    if (mem && Date.now() - mem.ts < ACTION_CACHE_TTL_MS) return mem.data;
+    try {
+      const raw = sessionStorage.getItem(`srp_cache:${key}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && Date.now() - parsed.ts < ACTION_CACHE_TTL_MS) {
+        actionCacheRef.current[key] = parsed;
+        return parsed.data;
+      }
+      sessionStorage.removeItem(`srp_cache:${key}`);
+    } catch {
+      // ignore storage errors
+    }
     return null;
   };
   const setActionCache = (key, data) => {
-    actionCacheRef.current[key] = { ts: Date.now(), data };
+    const entry = { ts: Date.now(), data };
+    actionCacheRef.current[key] = entry;
+    try {
+      sessionStorage.setItem(`srp_cache:${key}`, JSON.stringify(entry));
+    } catch {
+      // ignore quota errors
+    }
   };
   const [watchlist, setWatchlist] = useState([]);
   const [history, setHistory] = useState([]);
@@ -98,30 +217,20 @@ export default function Dashboard({ user, onLogout }) {
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [runningResearch, setRunningResearch] = useState(false);
-  const [portfolio, setPortfolio] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [orderTicker, setOrderTicker] = useState("");
-  const [orderQty, setOrderQty] = useState(1);
-  const [placingOrder, setPlacingOrder] = useState(false);
 
   const loadWorkspace = async () => {
     try {
-      const [prefRes, watchRes, histRes, portRes, ordRes] = await Promise.all([
+      const [prefRes, watchRes, histRes] = await Promise.all([
         api.get("/api/workspace/preferences"),
         api.get("/api/workspace/watchlist"),
         api.get("/api/workspace/research"),
-        api.get("/api/workspace/portfolio"),
-        api.get("/api/workspace/orders"),
       ]);
       setMarket(prefRes.data.market);
       setPeriod(prefRes.data.analysis_period);
       setWatchlist(watchRes.data);
       setHistory(histRes.data);
-      setPortfolio(portRes.data);
-      setOrders(ordRes.data);
       if (histRes.data.length > 0 && !selectedTask) {
         setSelectedTask(histRes.data[0]);
-        setOrderTicker(histRes.data[0].ticker);
       }
     } catch {
       setErrorMsg("Failed to load workspace data.");
@@ -225,7 +334,6 @@ export default function Dashboard({ user, onLogout }) {
     const cached = getActionCache(key);
     if (cached && cached.status === "Completed") {
       setSelectedTask(cached);
-      setOrderTicker(cached.ticker);
       setSearchResults([]);
       setErrorMsg("");
       setActiveTab(targetTab);
@@ -244,7 +352,6 @@ export default function Dashboard({ user, onLogout }) {
       setHistory((prev) => [res.data, ...prev]);
       setSelectedTask(res.data);
       setFundamentalResult(null);
-      setOrderTicker(res.data.ticker);
       setSearchResults([]);
       if (res.data.status === "Completed") {
         setActionCache(key, res.data);
@@ -650,35 +757,6 @@ export default function Dashboard({ user, onLogout }) {
     }
   };
 
-  const placeOrder = async (side, ticker, tickerMarket = market) => {
-    const qty = Number(orderQty);
-    const cleanTicker = (ticker || orderTicker || "").trim().toUpperCase();
-    if (!cleanTicker || !qty || qty <= 0) {
-      setErrorMsg("Enter a valid ticker and quantity.");
-      return;
-    }
-    setPlacingOrder(true);
-    setErrorMsg("");
-    try {
-      const res = await api.post("/api/workspace/orders", {
-        ticker: cleanTicker,
-        market: tickerMarket,
-        side,
-        quantity: qty,
-      });
-      setOrders((prev) => [res.data, ...prev]);
-      const portRes = await api.get("/api/workspace/portfolio");
-      setPortfolio(portRes.data);
-      setStatusMsg(
-        `${side} order executed: ${res.data.quantity} ${res.data.ticker} @ ${res.data.price_per_share} ${res.data.currency} (Total: ${res.data.total_amount} ${res.data.currency}).`
-      );
-    } catch (err) {
-      setErrorMsg(err.response?.data?.detail || "Order execution failed.");
-    } finally {
-      setPlacingOrder(false);
-    }
-  };
-
   const [showFundamentalPage, setShowFundamentalPage] = useState(false);
   const [customPeerTicker, setCustomPeerTicker] = useState("");
   const [customPeers, setCustomPeers] = useState([]);
@@ -735,19 +813,181 @@ export default function Dashboard({ user, onLogout }) {
     : [];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div data-theme={theme} className="dashboard-root min-h-screen bg-slate-950 text-slate-100 transition-colors duration-200">
+      <style>{`
+        .dashboard-root[data-theme="light"] {
+          background-color: #f1f5f9 !important;
+          color: #0f172a !important;
+        }
+        .dashboard-root[data-theme="light"] header,
+        .dashboard-root[data-theme="light"] nav {
+          background-color: #ffffff !important;
+          border-color: #e2e8f0 !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="bg-slate-950"],
+        .dashboard-root[data-theme="light"] [class*="bg-slate-950/"] {
+          background-color: #f8fafc !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="bg-slate-900"],
+        .dashboard-root[data-theme="light"] [class*="bg-slate-900/"] {
+          background-color: #ffffff !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="bg-slate-800"],
+        .dashboard-root[data-theme="light"] [class*="bg-slate-800/"] {
+          background-color: #e2e8f0 !important;
+          color: #0f172a !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="bg-slate-700"],
+        .dashboard-root[data-theme="light"] [class~="bg-slate-600"] {
+          background-color: #cbd5e1 !important;
+          color: #0f172a !important;
+        }
+        .dashboard-root[data-theme="light"] button[class*="bg-slate-800"],
+        .dashboard-root[data-theme="light"] button[class*="bg-slate-900"] {
+          background-color: #f1f5f9 !important;
+          color: #0f172a !important;
+          border-color: #94a3b8 !important;
+        }
+        .dashboard-root[data-theme="light"] button[class*="bg-slate-800"] *,
+        .dashboard-root[data-theme="light"] button[class*="bg-slate-900"] * {
+          color: #0f172a !important;
+        }
+        .dashboard-root[data-theme="light"] button[class*="bg-slate-800"]:hover,
+        .dashboard-root[data-theme="light"] button[class*="bg-slate-900"]:hover {
+          background-color: #e2e8f0 !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="border-slate-700"],
+        .dashboard-root[data-theme="light"] [class*="border-slate-800"],
+        .dashboard-root[data-theme="light"] [class*="border-slate-900"] {
+          border-color: #cbd5e1 !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="divide-slate-"] > * {
+          border-color: #e2e8f0 !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="text-white"],
+        .dashboard-root[data-theme="light"] [class~="text-slate-100"],
+        .dashboard-root[data-theme="light"] [class~="text-slate-200"] {
+          color: #0f172a !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="text-slate-300"] {
+          color: #1e293b !important;
+        }
+        .dashboard-root[data-theme="light"] [class~="text-slate-400"],
+        .dashboard-root[data-theme="light"] [class~="text-slate-500"],
+        .dashboard-root[data-theme="light"] [class~="text-slate-600"] {
+          color: #334155 !important;
+        }
+        .dashboard-root[data-theme="light"] input,
+        .dashboard-root[data-theme="light"] select,
+        .dashboard-root[data-theme="light"] textarea {
+          background-color: #ffffff !important;
+          color: #0f172a !important;
+          border-color: #64748b !important;
+        }
+        .dashboard-root[data-theme="light"] input::placeholder,
+        .dashboard-root[data-theme="light"] textarea::placeholder {
+          color: #64748b !important;
+        }
+        .dashboard-root[data-theme="light"] button[class~="bg-indigo-600"],
+        .dashboard-root[data-theme="light"] button[class~="bg-emerald-600"],
+        .dashboard-root[data-theme="light"] button[class~="bg-rose-600"],
+        .dashboard-root[data-theme="light"] button[class~="bg-amber-600"],
+        .dashboard-root[data-theme="light"] button[class~="bg-blue-600"],
+        .dashboard-root[data-theme="light"] button[class~="bg-indigo-500"],
+        .dashboard-root[data-theme="light"] button[class~="bg-indigo-600"] *,
+        .dashboard-root[data-theme="light"] button[class~="bg-emerald-600"] *,
+        .dashboard-root[data-theme="light"] button[class~="bg-rose-600"] *,
+        .dashboard-root[data-theme="light"] button[class~="bg-amber-600"] *,
+        .dashboard-root[data-theme="light"] button[class~="bg-blue-600"] * {
+          color: #ffffff !important;
+        }
+        .dashboard-root[data-theme="light"] button[class*="hover:bg-indigo-600"]:hover {
+          background-color: #4f46e5 !important;
+          color: #ffffff !important;
+          border-color: #4338ca !important;
+        }
+        .dashboard-root[data-theme="light"] button[class*="hover:bg-indigo-600"]:hover * {
+          color: #ffffff !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="bg-emerald-950"],
+        .dashboard-root[data-theme="light"] [class*="bg-emerald-900"] {
+          background-color: #d1fae5 !important;
+          border-color: #6ee7b7 !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="text-emerald-200"],
+        .dashboard-root[data-theme="light"] [class*="text-emerald-300"],
+        .dashboard-root[data-theme="light"] [class*="text-emerald-400"] {
+          color: #065f46 !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="bg-rose-950"],
+        .dashboard-root[data-theme="light"] [class*="bg-rose-900"] {
+          background-color: #ffe4e6 !important;
+          border-color: #fda4af !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="text-rose-200"],
+        .dashboard-root[data-theme="light"] [class*="text-rose-300"],
+        .dashboard-root[data-theme="light"] [class*="text-rose-400"] {
+          color: #9f1239 !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="bg-amber-950"],
+        .dashboard-root[data-theme="light"] [class*="bg-amber-900"] {
+          background-color: #fef3c7 !important;
+          border-color: #fcd34d !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="text-amber-200"],
+        .dashboard-root[data-theme="light"] [class*="text-amber-300"],
+        .dashboard-root[data-theme="light"] [class*="text-amber-400"] {
+          color: #92400e !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="bg-indigo-950"],
+        .dashboard-root[data-theme="light"] [class*="bg-indigo-900"] {
+          background-color: #e0e7ff !important;
+          border-color: #a5b4fc !important;
+        }
+        .dashboard-root[data-theme="light"] [class*="text-indigo-200"],
+        .dashboard-root[data-theme="light"] [class*="text-indigo-300"],
+        .dashboard-root[data-theme="light"] [class*="text-indigo-400"] {
+          color: #1e1b4b !important;
+        }
+        .dashboard-root[data-theme="light"] .js-plotly-plot text,
+        .dashboard-root[data-theme="light"] .js-plotly-plot .annotation-text {
+          fill: #0f172a !important;
+        }
+        .dashboard-root[data-theme="light"] .js-plotly-plot .gridlayer path {
+          stroke: #cbd5e1 !important;
+        }
+        .dashboard-root[data-theme="light"] .js-plotly-plot .zerolinelayer path {
+          stroke: #94a3b8 !important;
+        }
+        .dashboard-root[data-theme="light"] .js-plotly-plot .legend .bg {
+          fill: rgba(255, 255, 255, 0.9) !important;
+          stroke: #cbd5e1 !important;
+        }
+      `}</style>
       <header className="border-b border-slate-800 bg-slate-900/70 backdrop-blur px-6 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white">Multi-Agent Stock Research & Trading Platform</h1>
+          <h1 className="text-xl font-bold text-white">Multi-Agent Stock Research Platform</h1>
           <p className="text-xs text-slate-400">Welcome back, {user.full_name} ({user.email})</p>
         </div>
 
-        <button
-          onClick={onLogout}
-          className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 text-sm text-slate-200"
-        >
-          Sign Out
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 text-sm text-slate-200 flex items-center gap-1.5"
+          >
+            <span>{theme === "dark" ? "☀️" : "🌙"}</span>
+            <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+          </button>
+          <button
+            onClick={onLogout}
+            className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 text-sm text-slate-200"
+          >
+            Sign Out
+          </button>
+        </div>
       </header>
 
       {/* Dedicated Full-Page Fundamental Analysis View */}
@@ -767,7 +1007,15 @@ export default function Dashboard({ user, onLogout }) {
           <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
               <div>
-                <h2 className="text-2xl font-bold text-white">{fundamentalResult.company_name}</h2>
+                <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                  <CompanyLogo
+                    ticker={fundamentalResult.yf_symbol || fundamentalResult.ticker}
+                    name={fundamentalResult.company_name}
+                    website={selectedTask?.raw_data?.company_profile?.website}
+                    size="lg"
+                  />
+                  <span>{fundamentalResult.company_name}</span>
+                </h2>
                 <p className="text-xs text-slate-400">
                   Ticker: {fundamentalResult.yf_symbol} · Overall Financial Condition:{" "}
                   <span className="text-emerald-400 font-semibold">{fundamentalResult.condition_rating}</span>
@@ -1034,7 +1282,15 @@ export default function Dashboard({ user, onLogout }) {
           <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-bold text-white">{technicalResult.company_name}</h2>
+                <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                  <CompanyLogo
+                    ticker={technicalResult.yf_symbol || technicalResult.ticker}
+                    name={technicalResult.company_name}
+                    website={selectedTask?.raw_data?.company_profile?.website}
+                    size="lg"
+                  />
+                  <span>{technicalResult.company_name}</span>
+                </h2>
                 <p className="text-sm text-slate-400">
                   Ticker: {technicalResult.yf_symbol} · Overall Technical Signal:{" "}
                   <span
@@ -1492,7 +1748,15 @@ export default function Dashboard({ user, onLogout }) {
           <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-bold text-white">{sentimentResult.company_name}</h2>
+                <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                  <CompanyLogo
+                    ticker={sentimentResult.yf_symbol || sentimentResult.ticker}
+                    name={sentimentResult.company_name}
+                    website={selectedTask?.raw_data?.company_profile?.website}
+                    size="lg"
+                  />
+                  <span>{sentimentResult.company_name}</span>
+                </h2>
                 <p className="text-sm text-slate-400">
                   Ticker: {sentimentResult.yf_symbol} · Overall News Sentiment:{" "}
                   <span
@@ -1811,7 +2075,15 @@ export default function Dashboard({ user, onLogout }) {
           <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-bold text-white">{riskResult.company_name}</h2>
+                <h2 className="text-2xl font-bold text-white flex items-center gap-3">
+                  <CompanyLogo
+                    ticker={riskResult.yf_symbol || riskResult.ticker}
+                    name={riskResult.company_name}
+                    website={selectedTask?.raw_data?.company_profile?.website}
+                    size="lg"
+                  />
+                  <span>{riskResult.company_name}</span>
+                </h2>
                 <p className="text-sm text-slate-400">
                   Ticker: {riskResult.yf_symbol} · Overall Risk Profile:{" "}
                   <span
@@ -2309,9 +2581,41 @@ export default function Dashboard({ user, onLogout }) {
                   Download Report (PDF)
                 </button>
               </div>
-              <pre className="whitespace-pre-wrap text-xs leading-relaxed text-slate-200 font-sans">
-                {supervisorResult.final_report}
-              </pre>
+              <div className="space-y-3 text-xs leading-relaxed">
+                {String(supervisorResult.final_report || "")
+                  .split(/\n\s*\n/)
+                  .map((block) => block.trim())
+                  .filter(Boolean)
+                  .map((block, idx) => {
+                    const colonIdx = block.indexOf(":");
+                    const isHeading = idx === 0 && !block.includes(":");
+                    const isSection = colonIdx > 0 && colonIdx < 65 && !block.startsWith("http");
+                    if (isHeading) {
+                      return (
+                        <div key={idx} className="border-b border-slate-800 pb-2">
+                          <h3 className="text-sm font-bold text-white">{block}</h3>
+                        </div>
+                      );
+                    }
+                    if (isSection) {
+                      const title = block.slice(0, colonIdx).trim();
+                      const body = block.slice(colonIdx + 1).trim();
+                      return (
+                        <div key={idx} className="rounded-lg bg-slate-900 border border-slate-800 p-3 space-y-1">
+                          <div className="font-semibold text-indigo-300 uppercase tracking-wide text-[11px]">
+                            {title}
+                          </div>
+                          <p className="text-slate-200 leading-relaxed">{body}</p>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div key={idx} className="rounded-lg bg-slate-900/60 border border-slate-800 p-3 text-slate-200">
+                        {block}
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
           </section>
         </main>
@@ -2456,10 +2760,20 @@ export default function Dashboard({ user, onLogout }) {
             {/* Market Data & OHLCV inside Search & Market Data */}
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-white">
-                  {selectedTask
-                    ? `${selectedTask.company_name || selectedTask.ticker} (${selectedTask.market} · ${selectedTask.analysis_period})`
-                    : "Market Data & OHLCV"}
+                <h2 className="text-lg font-semibold text-white flex items-center gap-2.5">
+                  {selectedTask && (
+                    <CompanyLogo
+                      ticker={selectedTask.ticker}
+                      name={selectedTask.company_name}
+                      website={selectedTask.raw_data?.company_profile?.website}
+                      size="md"
+                    />
+                  )}
+                  <span>
+                    {selectedTask
+                      ? `${selectedTask.company_name || selectedTask.ticker} (${selectedTask.market} · ${selectedTask.analysis_period})`
+                      : "Market Data & OHLCV"}
+                  </span>
                 </h2>
                 {selectedTask?.status === "Completed" && (
                   <div className="flex flex-wrap gap-2">
@@ -2547,8 +2861,8 @@ export default function Dashboard({ user, onLogout }) {
                           autosize: true,
                           height: 340,
                           margin: { t: 24, r: 20, b: 40, l: 50 },
-                          paper_bgcolor: "#020617",
-                          plot_bgcolor: "#020617",
+                          paper_bgcolor: theme === "light" ? "#f8fafc" : "#020617",
+                          plot_bgcolor: theme === "light" ? "#f8fafc" : "#020617",
                           font: { color: "#cbd5e1" },
                           legend: { orientation: "h", y: 1.12 },
                         }}
@@ -2577,8 +2891,8 @@ export default function Dashboard({ user, onLogout }) {
                             autosize: true,
                             height: 320,
                             margin: { t: 24, r: 20, b: 40, l: 50 },
-                            paper_bgcolor: "#020617",
-                            plot_bgcolor: "#020617",
+                            paper_bgcolor: theme === "light" ? "#f8fafc" : "#020617",
+                            plot_bgcolor: theme === "light" ? "#f8fafc" : "#020617",
                             font: { color: "#cbd5e1" },
                             xaxis: { rangeslider: { visible: false } },
                           }}
@@ -2728,7 +3042,10 @@ export default function Dashboard({ user, onLogout }) {
                     <div>
                       <div className="font-medium text-white">{item.ticker}</div>
                       <div className="text-xs text-slate-400">
-                        {item.company_name} · {item.market}
+                        <span className="inline-flex items-center gap-2">
+                          <CompanyLogo ticker={item.ticker} name={item.company_name} size="sm" />
+                          <span>{item.company_name} · {item.market}</span>
+                        </span>
                       </div>
                     </div>
                     <div className="flex gap-2">
@@ -2971,112 +3288,6 @@ export default function Dashboard({ user, onLogout }) {
           </section>
         )}
 
-        {/* TAB 4: Buy / Sell & Portfolio */}
-        {activeTab === "trading" && (
-          <div className="space-y-6">
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5">
-              <h2 className="text-lg font-semibold text-white mb-3">Buy / Sell Stocks ({market})</h2>
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  type="text"
-                  value={orderTicker}
-                  onChange={(e) => setOrderTicker(e.target.value.toUpperCase())}
-                  placeholder="Ticker (e.g., AAPL, TCS)"
-                  className="w-40 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white"
-                />
-                <input
-                  type="number"
-                  min="1"
-                  value={orderQty}
-                  onChange={(e) => setOrderQty(e.target.value)}
-                  className="w-24 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white"
-                />
-                <button
-                  type="button"
-                  disabled={placingOrder}
-                  onClick={() => placeOrder("BUY", orderTicker, market)}
-                  className="rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 px-4 py-2 text-sm font-semibold text-white"
-                >
-                  {placingOrder ? "Executing..." : "Buy Stock"}
-                </button>
-                <button
-                  type="button"
-                  disabled={placingOrder}
-                  onClick={() => placeOrder("SELL", orderTicker, market)}
-                  className="rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-50 px-4 py-2 text-sm font-semibold text-white"
-                >
-                  Sell Stock
-                </button>
-              </div>
-            </section>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 overflow-x-auto">
-                <h2 className="text-lg font-semibold text-white mb-3">My Portfolio Holdings</h2>
-                {portfolio.length === 0 ? (
-                  <p className="text-sm text-slate-400">No shares owned yet. Place a Buy order above.</p>
-                ) : (
-                  <table className="w-full text-left text-sm">
-                    <thead className="text-xs uppercase text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="py-2 pr-3">Ticker</th>
-                        <th className="py-2 pr-3">Market</th>
-                        <th className="py-2 pr-3 text-right">Qty</th>
-                        <th className="py-2 text-right">Avg Price</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {portfolio.map((h) => (
-                        <tr key={h.holding_id}>
-                          <td className="py-2 pr-3 font-medium text-white">{h.company_name || h.ticker} ({h.ticker})</td>
-                          <td className="py-2 pr-3">{h.market}</td>
-                          <td className="py-2 pr-3 text-right text-emerald-300 font-semibold">{h.quantity}</td>
-                          <td className="py-2 text-right text-slate-300">{h.average_price} {h.currency}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </section>
-
-              <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 overflow-x-auto">
-                <h2 className="text-lg font-semibold text-white mb-3">Buy / Sell Order History</h2>
-                {orders.length === 0 ? (
-                  <p className="text-sm text-slate-400">No orders placed yet.</p>
-                ) : (
-                  <table className="w-full text-left text-sm">
-                    <thead className="text-xs uppercase text-slate-400 border-b border-slate-800">
-                      <tr>
-                        <th className="py-2 pr-3">Side</th>
-                        <th className="py-2 pr-3">Ticker</th>
-                        <th className="py-2 pr-3 text-right">Qty</th>
-                        <th className="py-2 pr-3 text-right">Total</th>
-                        <th className="py-2">Date</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/70">
-                      {orders.map((o) => (
-                        <tr key={o.order_id}>
-                          <td className="py-2 pr-3">
-                            <span className={`px-2 py-0.5 rounded text-xs font-semibold ${o.side === "BUY" ? "bg-emerald-950 text-emerald-300" : "bg-rose-950 text-rose-300"}`}>
-                              {o.side}
-                            </span>
-                          </td>
-                          <td className="py-2 pr-3 font-medium text-white">{o.ticker} ({o.market})</td>
-                          <td className="py-2 pr-3 text-right">{o.quantity}</td>
-                          <td className="py-2 pr-3 text-right text-slate-300">{o.total_amount} {o.currency}</td>
-                          <td className="py-2 text-slate-400 text-xs">{formatLocalTime(o.created_at)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </section>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: Reports & History (Generate, Analyze, and Download Report + OHLCV ONLY) */}
         {activeTab === "reports" && (
           <div className="space-y-6">
             {/* AI-Powered Research Report Generation (Combines All Agents) */}
@@ -3258,54 +3469,6 @@ export default function Dashboard({ user, onLogout }) {
               )}
             </section>
 
-            <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-white">Generate, Analyze & Download Report</h2>
-                  <p className="text-xs text-slate-400">
-                    {selectedTask
-                      ? `${selectedTask.company_name || selectedTask.ticker} (${selectedTask.market} · ${selectedTask.analysis_period})`
-                      : "Generate a report from any ticker or select one from Research History below."}
-                  </p>
-                </div>
-
-                {selectedTask && selectedTask.status === "Completed" && (
-                  <button
-                    onClick={() => downloadReportPdf(selectedTask)}
-                    className="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-1.5 text-xs font-medium text-white"
-                  >
-                    Download Report (.pdf)
-                  </button>
-                )}
-              </div>
-
-              <form onSubmit={(e) => {
-                e.preventDefault();
-                if (searchQuery.trim()) launchResearch(searchQuery.trim().toUpperCase(), market, "reports");
-              }} className="flex flex-wrap gap-3">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={`Enter ticker to generate new report on ${market} (e.g., AAPL, TCS)`}
-                  className="flex-1 min-w-[220px] rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-white"
-                />
-                <button
-                  type="submit"
-                  disabled={!searchQuery.trim() || runningResearch}
-                  className="rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 px-4 py-2 text-sm font-medium text-white"
-                >
-                  {runningResearch ? "Generating..." : "Generate New Report"}
-                </button>
-              </form>
-
-              {selectedTask && selectedTask.status === "Completed" && (
-                <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-slate-200 bg-slate-950/70 border border-slate-800 rounded-xl p-4">
-                  {selectedTask.summary_markdown}
-                </pre>
-              )}
-            </section>
-
             <section className="rounded-2xl bg-slate-900 border border-slate-800 p-5 overflow-x-auto">
               <h2 className="text-lg font-semibold text-white mb-3">Research History</h2>
               {history.length === 0 ? (
@@ -3326,7 +3489,15 @@ export default function Dashboard({ user, onLogout }) {
                     {history.map((task) => (
                       <tr key={task.task_id}>
                         <td className="py-2.5 pr-4 font-medium text-white">
-                          {task.company_name || task.ticker} ({task.ticker})
+                          <span className="inline-flex items-center gap-2">
+                            <CompanyLogo
+                              ticker={task.ticker}
+                              name={task.company_name}
+                              website={task.raw_data?.company_profile?.website}
+                              size="sm"
+                            />
+                            <span>{task.company_name || task.ticker} ({task.ticker})</span>
+                          </span>
                         </td>
                         <td className="py-2.5 pr-4">{task.market}</td>
                         <td className="py-2.5 pr-4">{task.analysis_period}</td>
@@ -3349,7 +3520,6 @@ export default function Dashboard({ user, onLogout }) {
                             onClick={() => {
                               setSelectedTask(task);
                               setFundamentalResult(null);
-                              setOrderTicker(task.ticker);
                             }}
                             className="text-indigo-400 hover:underline"
                           >

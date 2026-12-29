@@ -270,6 +270,107 @@ def _serialize_statement(df: pd.DataFrame, max_cols: int = 4, max_rows: int = 12
     return rows
 
 
+
+_TS_INCOME_TYPES = [
+    ("annualTotalRevenue", "Total Revenue"),
+    ("annualCostOfRevenue", "Cost Of Revenue"),
+    ("annualGrossProfit", "Gross Profit"),
+    ("annualOperatingExpense", "Total Operating Expenses"),
+    ("annualOperatingIncome", "Operating Income"),
+    ("annualEBIT", "EBIT"),
+    ("annualEBITDA", "EBITDA"),
+    ("annualTaxProvision", "Income Tax Expense"),
+    ("annualNetIncome", "Net Income"),
+]
+_TS_BALANCE_TYPES = [
+    ("annualTotalAssets", "Total Assets"),
+    ("annualCurrentAssets", "Current Assets"),
+    ("annualCurrentLiabilities", "Current Liabilities"),
+    ("annualTotalDebt", "Total Debt"),
+    ("annualStockholdersEquity", "Stockholders Equity"),
+    ("annualTotalEquityGrossMinorityInterest", "Total Equity Gross Minority Interest"),
+    ("annualCashAndCashEquivalents", "Cash And Cash Equivalents"),
+]
+_TS_CASHFLOW_TYPES = [
+    ("annualOperatingCashFlow", "Operating Cash Flow"),
+    ("annualCapitalExpenditure", "Capital Expenditure"),
+    ("annualFreeCashFlow", "Free Cash Flow"),
+]
+
+
+def _fetch_fundamentals_timeseries(yf_symbol: str, field_defs: list[tuple[str, str]]) -> list[dict[str, Any]]:
+    """Fetch annual statement rows from Yahoo Finance fundamentals-timeseries API."""
+    now_ts = int(time.time())
+    start_ts = now_ts - 6 * 365 * 86400
+    types_param = ",".join(t for t, _ in field_defs)
+    label_map = dict(field_defs)
+    url = (
+        f"https://query1.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/{yf_symbol}"
+        f"?symbol={yf_symbol}&type={types_param}&period1={start_ts}&period2={now_ts}"
+    )
+    try:
+        with httpx.Client(timeout=8.0, headers=YF_HEADERS, follow_redirects=True) as client:
+            resp = client.get(url)
+            if resp.status_code != 200:
+                return []
+            results = ((resp.json() or {}).get("timeseries") or {}).get("result") or []
+    except Exception:
+        return []
+
+    rows: list[dict[str, Any]] = []
+    seen_labels: set[str] = set()
+    for item in results:
+        meta_types = (item.get("meta") or {}).get("type") or []
+        if not meta_types:
+            continue
+        t_key = meta_types[0]
+        label = label_map.get(t_key)
+        series = item.get(t_key) or []
+        if not label or not series or label in seen_labels:
+            continue
+        vals: dict[str, float] = {}
+        for pt in sorted(series, key=lambda x: x.get("asOfDate", ""), reverse=True)[:4]:
+            dt = pt.get("asOfDate")
+            raw_v = _extract_raw(pt.get("reportedValue"))
+            if dt and raw_v is not None:
+                try:
+                    vals[dt] = float(raw_v)
+                except (TypeError, ValueError):
+                    continue
+        if vals:
+            seen_labels.add(label)
+            rows.append({"metric": label, "values": vals})
+    return rows
+
+
+def _statement_mostly_zero(rows: list[dict[str, Any]]) -> bool:
+    if not rows:
+        return True
+    non_zero = 0
+    for r in rows:
+        vals = (r.get("values") or {}).values()
+        if any(v not in (None, 0, 0.0) for v in vals):
+            non_zero += 1
+    return non_zero <= 2
+
+
+def _fill_derived_income_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    by_metric = {r["metric"].lower(): r["values"] for r in rows}
+    rev = by_metric.get("total revenue") or {}
+    cost = by_metric.get("cost of revenue") or {}
+    gp = by_metric.get("gross profit") or {}
+    if rev and cost and (not gp or all(v in (None, 0, 0.0) for v in gp.values())):
+        computed_gp = {dt: round(rev[dt] - cost[dt], 2) for dt in rev if dt in cost}
+        if computed_gp:
+            if gp:
+                for r in rows:
+                    if r["metric"].lower() == "gross profit":
+                        r["values"] = computed_gp
+            else:
+                rows.append({"metric": "Gross Profit", "values": computed_gp})
+    return rows
+
+
 def _get_profile_and_financials(yf_symbol: str) -> tuple[dict[str, Any], dict[str, Any]]:
     stock = yf.Ticker(yf_symbol)
     info = {}
@@ -318,6 +419,22 @@ def _get_profile_and_financials(yf_symbol: str) -> tuple[dict[str, Any], dict[st
                 balance = _parse_direct_statements(qs, "balanceSheetHistory", "balanceSheetStatements")
             if not cashflow:
                 cashflow = _parse_direct_statements(qs, "cashflowStatementHistory", "cashflowStatements")
+
+    # Replace empty or legacy-zero Yahoo statement snapshots using fundamentals-timeseries API
+    if _statement_mostly_zero(income):
+        ts_inc = _fetch_fundamentals_timeseries(yf_symbol, _TS_INCOME_TYPES)
+        if not _statement_mostly_zero(ts_inc):
+            income = ts_inc
+    if _statement_mostly_zero(balance):
+        ts_bal = _fetch_fundamentals_timeseries(yf_symbol, _TS_BALANCE_TYPES)
+        if not _statement_mostly_zero(ts_bal):
+            balance = ts_bal
+    if _statement_mostly_zero(cashflow):
+        ts_cf = _fetch_fundamentals_timeseries(yf_symbol, _TS_CASHFLOW_TYPES)
+        if not _statement_mostly_zero(ts_cf):
+            cashflow = ts_cf
+
+    income = _fill_derived_income_rows(income)
 
     return info, {
         "income_statement": income,
