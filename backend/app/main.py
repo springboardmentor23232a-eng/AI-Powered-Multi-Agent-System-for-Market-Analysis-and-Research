@@ -35,10 +35,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS configuration (supports comma-separated CORS_ORIGINS env var for production HTTPS domains)
-extra_origins = [
-    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
-]
+# CORS configuration (uses pydantic-parsed settings.CORS_ORIGINS plus FRONTEND_URL)
+raw_env_origins = settings.CORS_ORIGINS if isinstance(settings.CORS_ORIGINS, list) else []
 allowed_origins = list(dict.fromkeys([
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -46,8 +44,9 @@ allowed_origins = list(dict.fromkeys([
     "http://127.0.0.1:5174",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://quantagent-stock-research.vercel.app",
     settings.FRONTEND_URL,
-    *extra_origins,
+    *[o.strip().rstrip("/") for o in raw_env_origins if o and o.strip()],
 ]))
 
 app.add_middleware(
