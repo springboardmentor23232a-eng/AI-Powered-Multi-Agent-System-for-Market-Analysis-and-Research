@@ -12,8 +12,9 @@ sqlalchemy>=2.0.0
 psycopg[binary]>=3.2.0
 alembic>=1.13.0
 
-# Environment and Configuration Management (Pydantic v2 Settings)
+# Environment and Configuration Management (Pydantic v2 Settings & EmailStr validation)
 pydantic-settings>=2.4.0
+email-validator>=2.0.0
 
 # Financial Market Data Provider & Quantitative Analytics
 yfinance>=0.2.40
