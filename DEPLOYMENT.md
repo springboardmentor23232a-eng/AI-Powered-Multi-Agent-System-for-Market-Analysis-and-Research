@@ -19,16 +19,11 @@ uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000}
 ```
 
 ### Database Migrations (Non-Destructive)
-Before or during backend deploy:
-- For an existing database:
-  ```bash
-  alembic -c backend/alembic.ini upgrade head
-  ```
-- Note on a brand-new empty PostgreSQL database: historical initial migration `e95fa867d4d8` is a schema-baseline no-op and `e77f0f47aeb6` originally created `ticker` with length `10` (later widened to `30` in PostgreSQL to support NSE tickers like `TATAMOTORS.NS`). On a brand-new empty database, initialize tables from the SQLAlchemy models first and stamp Alembic head without losing future additive migrations:
-  ```bash
-  PYTHONPATH=backend python -c "from app.database import Base, engine; import app.models; Base.metadata.create_all(bind=engine)"
-  alembic -c backend/alembic.ini stamp head
-  ```
+Before or during backend deploy (works cleanly on both brand-new empty PostgreSQL databases and existing databases):
+```bash
+alembic -c backend/alembic.ini upgrade head
+```
+*(When running inside `backend/` root directory on Render/Railway, use `alembic upgrade head`.)*
 
 ### Required Backend Environment Variables
 Set these strictly server-side (never expose in `VITE_*` variables):
