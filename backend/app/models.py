@@ -42,6 +42,8 @@ class SavedStock(Base):
 
 
 class ResearchTask(Base):
+    """One research request (spec table research_tasks; the column analysis_period holds the requested period).
+    The supervisor runs it in the background and updates status, progress and result here."""
     __tablename__ = "research_tasks"
 
     task_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -50,10 +52,59 @@ class ResearchTask(Base):
     ticker: Mapped[str] = mapped_column(String(20))
     market: Mapped[str] = mapped_column(String(10))
     analysis_period: Mapped[str] = mapped_column(String(3))
-    status: Mapped[str] = mapped_column(String(12), default="Pending")  # Pending, Processing, Completed, Failed
-    report: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="Pending")  # Pending, Processing, Completed, Partial, Failed
+    report: Mapped[str | None] = mapped_column(Text, nullable=True)     # the Markdown report
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    request: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_tasks: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    total_tasks: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    result: Mapped[dict | None] = mapped_column(JSON, nullable=True)    # plan, task states, retries, trace, conflicts
+
+    @property
+    def requested_period(self) -> str:
+        return self.analysis_period
+
+
+class AgentResult(Base):
+    """The output of one agent for one research task (spec table agent_results)."""
+    __tablename__ = "agent_results"
+
+    result_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("research_tasks.task_id", ondelete="CASCADE"), index=True)
+    agent_name: Mapped[str] = mapped_column(String(30))
+    status: Mapped[str] = mapped_column(String(30))
+    attempts: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    output_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
+
+
+class SourceDocument(Base):
+    """A source a task relied on: a news story, filing, price history or statement set (spec table source_documents)."""
+    __tablename__ = "source_documents"
+
+    source_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("research_tasks.task_id", ondelete="CASCADE"), index=True)
+    source_type: Mapped[str] = mapped_column(String(30))
+    title: Mapped[str] = mapped_column(String(500))
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retrieved_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    content_hash: Mapped[str] = mapped_column(String(64))
+
+
+class ResearchReport(Base):
+    """The final structured report of a task (spec table research_reports)."""
+    __tablename__ = "research_reports"
+
+    report_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("research_tasks.task_id", ondelete="CASCADE"), index=True)
+    report_content: Mapped[dict] = mapped_column(JSON)
+    summary: Mapped[str] = mapped_column(Text)
+    limitations: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
 
 
 class DataCollection(Base):
@@ -160,19 +211,3 @@ class RiskAnalysis(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
     result: Mapped[dict] = mapped_column(JSON)
 
-
-class SupervisorRun(Base):
-    """One run of the Supervisor Agent: the request, plan, task progress, retries, conflicts, trace and final report."""
-    __tablename__ = "supervisor_runs"
-
-    run_id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
-    ticker: Mapped[str] = mapped_column(String(20))
-    market: Mapped[str] = mapped_column(String(10))
-    company_name: Mapped[str] = mapped_column(String(200))
-    request: Mapped[str] = mapped_column(String(1000))
-    status: Mapped[str] = mapped_column(String(20))          # completed | partial | failed
-    completed_tasks: Mapped[int] = mapped_column(Integer)
-    total_tasks: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=lambda: dt.datetime.now(dt.timezone.utc))
-    result: Mapped[dict] = mapped_column(JSON)

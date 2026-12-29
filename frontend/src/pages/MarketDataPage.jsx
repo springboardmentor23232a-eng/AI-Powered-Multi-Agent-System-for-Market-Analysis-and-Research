@@ -47,8 +47,6 @@ export default function MarketDataPage() {
         <p className="mb-8 max-w-prose border-l-4 border-cobalt bg-cobalt/5 px-4 py-3 font-serif text-lg text-ink">
           {source.kind === 'kaggle'
             ? 'Data is collected from the Kaggle New York Stock Exchange dataset: S&P 500 companies, daily prices from 2010 to 2016 and annual statements from SEC filings.'
-            : source.kind === 'sample'
-            ? 'Data is currently collected from the bundled sample dataset. It is synthetic and meant for testing, so the prices are not real quotes.'
             : 'Data is collected live from Yahoo Finance through yfinance.'}
         </p>
       )}

@@ -1,0 +1,1679 @@
+{
+ "RELIANCE.NS": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 6712926580926,
+    "Cost Of Revenue": 5540468145796,
+    "Gross Profit": 1172458435129,
+    "Operating Expense": 578570393265,
+    "Operating Income": 593888041864,
+    "Interest Expense": 80555118971,
+    "Pretax Income": 513332922893,
+    "Tax Provision": 123199901494,
+    "Net Income": 390133021398,
+    "Basic EPS": 57.71
+   },
+   "2023-03-31": {
+    "Total Revenue": 7268859228935,
+    "Cost Of Revenue": 6007035635946,
+    "Gross Profit": 1261823592990,
+    "Operating Expense": 622594859582,
+    "Operating Income": 639228733408,
+    "Interest Expense": 87226310747,
+    "Pretax Income": 552002422661,
+    "Tax Provision": 132480581439,
+    "Net Income": 419521841222,
+    "Basic EPS": 62.06
+   },
+   "2024-03-31": {
+    "Total Revenue": 8111851078624,
+    "Cost Of Revenue": 6696390517430,
+    "Gross Profit": 1415460561194,
+    "Operating Expense": 701634322995,
+    "Operating Income": 713826238199,
+    "Interest Expense": 97342212943,
+    "Pretax Income": 616484025256,
+    "Tax Provision": 147956166061,
+    "Net Income": 468527859194,
+    "Basic EPS": 69.31
+   },
+   "2025-03-31": {
+    "Total Revenue": 9157470947338,
+    "Cost Of Revenue": 7550681551219,
+    "Gross Profit": 1606789396119,
+    "Operating Expense": 799406986762,
+    "Operating Income": 807382409357,
+    "Interest Expense": 109889651368,
+    "Pretax Income": 697492757989,
+    "Tax Provision": 167398261917,
+    "Net Income": 530094496071,
+    "Basic EPS": 78.42
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 8932412052778,
+    "Total Liabilities": 5180798990612,
+    "Stockholders Equity": 3751613062167,
+    "Cash And Cash Equivalents": 803917084750,
+    "Total Debt": 1999700377271
+   },
+   "2023-03-31": {
+    "Total Assets": 9960145338852,
+    "Total Liabilities": 5776884296534,
+    "Stockholders Equity": 4183261042318,
+    "Cash And Cash Equivalents": 896413080497,
+    "Total Debt": 2113182729013
+   },
+   "2024-03-31": {
+    "Total Assets": 10483461575506,
+    "Total Liabilities": 6080407713793,
+    "Stockholders Equity": 4403053861713,
+    "Cash And Cash Equivalents": 943511541796,
+    "Total Debt": 1988282177118
+   },
+   "2025-03-31": {
+    "Total Assets": 12327082431216,
+    "Total Liabilities": 7149707810105,
+    "Stockholders Equity": 5177374621111,
+    "Cash And Cash Equivalents": 1109437418809,
+    "Total Debt": 2614368847735
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 462117278852,
+    "Investing Cash Flow": -461513702439,
+    "Financing Cash Flow": -301788207,
+    "Capital Expenditure": -369210961951,
+    "Free Cash Flow": 92906316902
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 504492822072,
+    "Investing Cash Flow": -499734071989,
+    "Financing Cash Flow": -2379375042,
+    "Capital Expenditure": -399787257591,
+    "Free Cash Flow": 104705564481
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 549912541787,
+    "Investing Cash Flow": -557689761655,
+    "Financing Cash Flow": 3888609934,
+    "Capital Expenditure": -446151809324,
+    "Free Cash Flow": 103760732463
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 624985853763,
+    "Investing Cash Flow": -629576127629,
+    "Financing Cash Flow": 2295136933,
+    "Capital Expenditure": -503660902104,
+    "Free Cash Flow": 121324951659
+   }
+  }
+ },
+ "RELIANCE.BO": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 6712926580926,
+    "Cost Of Revenue": 5540468145796,
+    "Gross Profit": 1172458435129,
+    "Operating Expense": 578570393265,
+    "Operating Income": 593888041864,
+    "Interest Expense": 80555118971,
+    "Pretax Income": 513332922893,
+    "Tax Provision": 123199901494,
+    "Net Income": 390133021398,
+    "Basic EPS": 57.71
+   },
+   "2023-03-31": {
+    "Total Revenue": 7268859228935,
+    "Cost Of Revenue": 6007035635946,
+    "Gross Profit": 1261823592990,
+    "Operating Expense": 622594859582,
+    "Operating Income": 639228733408,
+    "Interest Expense": 87226310747,
+    "Pretax Income": 552002422661,
+    "Tax Provision": 132480581439,
+    "Net Income": 419521841222,
+    "Basic EPS": 62.06
+   },
+   "2024-03-31": {
+    "Total Revenue": 8111851078624,
+    "Cost Of Revenue": 6696390517430,
+    "Gross Profit": 1415460561194,
+    "Operating Expense": 701634322995,
+    "Operating Income": 713826238199,
+    "Interest Expense": 97342212943,
+    "Pretax Income": 616484025256,
+    "Tax Provision": 147956166061,
+    "Net Income": 468527859194,
+    "Basic EPS": 69.31
+   },
+   "2025-03-31": {
+    "Total Revenue": 9157470947338,
+    "Cost Of Revenue": 7550681551219,
+    "Gross Profit": 1606789396119,
+    "Operating Expense": 799406986762,
+    "Operating Income": 807382409357,
+    "Interest Expense": 109889651368,
+    "Pretax Income": 697492757989,
+    "Tax Provision": 167398261917,
+    "Net Income": 530094496071,
+    "Basic EPS": 78.42
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 8932412052778,
+    "Total Liabilities": 5180798990612,
+    "Stockholders Equity": 3751613062167,
+    "Cash And Cash Equivalents": 803917084750,
+    "Total Debt": 1999700377271
+   },
+   "2023-03-31": {
+    "Total Assets": 9960145338852,
+    "Total Liabilities": 5776884296534,
+    "Stockholders Equity": 4183261042318,
+    "Cash And Cash Equivalents": 896413080497,
+    "Total Debt": 2113182729013
+   },
+   "2024-03-31": {
+    "Total Assets": 10483461575506,
+    "Total Liabilities": 6080407713793,
+    "Stockholders Equity": 4403053861713,
+    "Cash And Cash Equivalents": 943511541796,
+    "Total Debt": 1988282177118
+   },
+   "2025-03-31": {
+    "Total Assets": 12327082431216,
+    "Total Liabilities": 7149707810105,
+    "Stockholders Equity": 5177374621111,
+    "Cash And Cash Equivalents": 1109437418809,
+    "Total Debt": 2614368847735
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 462117278852,
+    "Investing Cash Flow": -461513702439,
+    "Financing Cash Flow": -301788207,
+    "Capital Expenditure": -369210961951,
+    "Free Cash Flow": 92906316902
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 504492822072,
+    "Investing Cash Flow": -499734071989,
+    "Financing Cash Flow": -2379375042,
+    "Capital Expenditure": -399787257591,
+    "Free Cash Flow": 104705564481
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 549912541787,
+    "Investing Cash Flow": -557689761655,
+    "Financing Cash Flow": 3888609934,
+    "Capital Expenditure": -446151809324,
+    "Free Cash Flow": 103760732463
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 624985853763,
+    "Investing Cash Flow": -629576127629,
+    "Financing Cash Flow": 2295136933,
+    "Capital Expenditure": -503660902104,
+    "Free Cash Flow": 121324951659
+   }
+  }
+ },
+ "TCS.NS": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1867470009426,
+    "Cost Of Revenue": 1069004359834,
+    "Gross Profit": 798465649592,
+    "Operating Expense": 309294299193,
+    "Operating Income": 489171350399,
+    "Interest Expense": 22409640113,
+    "Pretax Income": 466761710286,
+    "Tax Provision": 112022810469,
+    "Net Income": 354738899817,
+    "Basic EPS": 98.54
+   },
+   "2023-03-31": {
+    "Total Revenue": 2031804176714,
+    "Cost Of Revenue": 1162177655517,
+    "Gross Profit": 869626521197,
+    "Operating Expense": 350278302693,
+    "Operating Income": 519348218504,
+    "Interest Expense": 24381650121,
+    "Pretax Income": 494966568384,
+    "Tax Provision": 118791976412,
+    "Net Income": 376174591972,
+    "Basic EPS": 104.49
+   },
+   "2024-03-31": {
+    "Total Revenue": 2185556232643,
+    "Cost Of Revenue": 1250144205264,
+    "Gross Profit": 935412027379,
+    "Operating Expense": 365126753106,
+    "Operating Income": 570285274273,
+    "Interest Expense": 26226674792,
+    "Pretax Income": 544058599481,
+    "Tax Provision": 130574063875,
+    "Net Income": 413484535606,
+    "Basic EPS": 114.86
+   },
+   "2025-03-31": {
+    "Total Revenue": 2455429214344,
+    "Cost Of Revenue": 1385543631629,
+    "Gross Profit": 1069885582716,
+    "Operating Expense": 405039656745,
+    "Operating Income": 664845925971,
+    "Interest Expense": 29465150572,
+    "Pretax Income": 635380775399,
+    "Tax Provision": 152491386096,
+    "Net Income": 482889389303,
+    "Basic EPS": 134.14
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 2484021981694,
+    "Total Liabilities": 1440732749382,
+    "Stockholders Equity": 1043289232311,
+    "Cash And Cash Equivalents": 223561978352,
+    "Total Debt": 594496634994
+   },
+   "2023-03-31": {
+    "Total Assets": 2715643074017,
+    "Total Liabilities": 1575072982930,
+    "Stockholders Equity": 1140570091087,
+    "Cash And Cash Equivalents": 244407876662,
+    "Total Debt": 614514214313
+   },
+   "2024-03-31": {
+    "Total Assets": 2915521518707,
+    "Total Liabilities": 1691002480850,
+    "Stockholders Equity": 1224519037857,
+    "Cash And Cash Equivalents": 262396936684,
+    "Total Debt": 652138912104
+   },
+   "2025-03-31": {
+    "Total Assets": 3186111828818,
+    "Total Liabilities": 1847944860714,
+    "Stockholders Equity": 1338166968103,
+    "Cash And Cash Equivalents": 286750064594,
+    "Total Debt": 621956197646
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 425656642360,
+    "Investing Cash Flow": -128388563148,
+    "Financing Cash Flow": -148634039606,
+    "Capital Expenditure": -102710850518,
+    "Free Cash Flow": 322945791841
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 469296579038,
+    "Investing Cash Flow": -139686537149,
+    "Financing Cash Flow": -164805020944,
+    "Capital Expenditure": -111749229719,
+    "Free Cash Flow": 357547349319
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 489531739063,
+    "Investing Cash Flow": -150256990994,
+    "Financing Cash Flow": -169637374034,
+    "Capital Expenditure": -120205592795,
+    "Free Cash Flow": 369326146267
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 542472843475,
+    "Investing Cash Flow": -168810758486,
+    "Financing Cash Flow": -186831042494,
+    "Capital Expenditure": -135048606789,
+    "Free Cash Flow": 407424236686
+   }
+  }
+ },
+ "TCS.BO": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1867470009426,
+    "Cost Of Revenue": 1069004359834,
+    "Gross Profit": 798465649592,
+    "Operating Expense": 309294299193,
+    "Operating Income": 489171350399,
+    "Interest Expense": 22409640113,
+    "Pretax Income": 466761710286,
+    "Tax Provision": 112022810469,
+    "Net Income": 354738899817,
+    "Basic EPS": 98.54
+   },
+   "2023-03-31": {
+    "Total Revenue": 2031804176714,
+    "Cost Of Revenue": 1162177655517,
+    "Gross Profit": 869626521197,
+    "Operating Expense": 350278302693,
+    "Operating Income": 519348218504,
+    "Interest Expense": 24381650121,
+    "Pretax Income": 494966568384,
+    "Tax Provision": 118791976412,
+    "Net Income": 376174591972,
+    "Basic EPS": 104.49
+   },
+   "2024-03-31": {
+    "Total Revenue": 2185556232643,
+    "Cost Of Revenue": 1250144205264,
+    "Gross Profit": 935412027379,
+    "Operating Expense": 365126753106,
+    "Operating Income": 570285274273,
+    "Interest Expense": 26226674792,
+    "Pretax Income": 544058599481,
+    "Tax Provision": 130574063875,
+    "Net Income": 413484535606,
+    "Basic EPS": 114.86
+   },
+   "2025-03-31": {
+    "Total Revenue": 2455429214344,
+    "Cost Of Revenue": 1385543631629,
+    "Gross Profit": 1069885582716,
+    "Operating Expense": 405039656745,
+    "Operating Income": 664845925971,
+    "Interest Expense": 29465150572,
+    "Pretax Income": 635380775399,
+    "Tax Provision": 152491386096,
+    "Net Income": 482889389303,
+    "Basic EPS": 134.14
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 2484021981694,
+    "Total Liabilities": 1440732749382,
+    "Stockholders Equity": 1043289232311,
+    "Cash And Cash Equivalents": 223561978352,
+    "Total Debt": 594496634994
+   },
+   "2023-03-31": {
+    "Total Assets": 2715643074017,
+    "Total Liabilities": 1575072982930,
+    "Stockholders Equity": 1140570091087,
+    "Cash And Cash Equivalents": 244407876662,
+    "Total Debt": 614514214313
+   },
+   "2024-03-31": {
+    "Total Assets": 2915521518707,
+    "Total Liabilities": 1691002480850,
+    "Stockholders Equity": 1224519037857,
+    "Cash And Cash Equivalents": 262396936684,
+    "Total Debt": 652138912104
+   },
+   "2025-03-31": {
+    "Total Assets": 3186111828818,
+    "Total Liabilities": 1847944860714,
+    "Stockholders Equity": 1338166968103,
+    "Cash And Cash Equivalents": 286750064594,
+    "Total Debt": 621956197646
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 425656642360,
+    "Investing Cash Flow": -128388563148,
+    "Financing Cash Flow": -148634039606,
+    "Capital Expenditure": -102710850518,
+    "Free Cash Flow": 322945791841
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 469296579038,
+    "Investing Cash Flow": -139686537149,
+    "Financing Cash Flow": -164805020944,
+    "Capital Expenditure": -111749229719,
+    "Free Cash Flow": 357547349319
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 489531739063,
+    "Investing Cash Flow": -150256990994,
+    "Financing Cash Flow": -169637374034,
+    "Capital Expenditure": -120205592795,
+    "Free Cash Flow": 369326146267
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 542472843475,
+    "Investing Cash Flow": -168810758486,
+    "Financing Cash Flow": -186831042494,
+    "Capital Expenditure": -135048606789,
+    "Free Cash Flow": 407424236686
+   }
+  }
+ },
+ "INFY.NS": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1184053644338,
+    "Cost Of Revenue": 711803284172,
+    "Gross Profit": 472250360165,
+    "Operating Expense": 186847322851,
+    "Operating Income": 285403037315,
+    "Interest Expense": 14208643732,
+    "Pretax Income": 271194393583,
+    "Tax Provision": 65086654460,
+    "Net Income": 206107739123,
+    "Basic EPS": 50.27
+   },
+   "2023-03-31": {
+    "Total Revenue": 1295868059596,
+    "Cost Of Revenue": 779437136363,
+    "Gross Profit": 516430923233,
+    "Operating Expense": 198678633111,
+    "Operating Income": 317752290121,
+    "Interest Expense": 15550416715,
+    "Pretax Income": 302201873406,
+    "Tax Provision": 72528449618,
+    "Net Income": 229673423789,
+    "Basic EPS": 56.02
+   },
+   "2024-03-31": {
+    "Total Revenue": 1353405664625,
+    "Cost Of Revenue": 810695188574,
+    "Gross Profit": 542710476051,
+    "Operating Expense": 203895306928,
+    "Operating Income": 338815169123,
+    "Interest Expense": 16240867975,
+    "Pretax Income": 322574301148,
+    "Tax Provision": 77417832275,
+    "Net Income": 245156468872,
+    "Basic EPS": 59.79
+   },
+   "2025-03-31": {
+    "Total Revenue": 1501862264476,
+    "Cost Of Revenue": 907485568293,
+    "Gross Profit": 594376696183,
+    "Operating Expense": 232323579098,
+    "Operating Income": 362053117085,
+    "Interest Expense": 18022347174,
+    "Pretax Income": 344030769912,
+    "Tax Provision": 82567384779,
+    "Net Income": 261463385133,
+    "Basic EPS": 63.77
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 1588605113471,
+    "Total Liabilities": 921390965813,
+    "Stockholders Equity": 667214147658,
+    "Cash And Cash Equivalents": 142974460212,
+    "Total Debt": 434737316127
+   },
+   "2023-03-31": {
+    "Total Assets": 1768998903841,
+    "Total Liabilities": 1026019364228,
+    "Stockholders Equity": 742979539613,
+    "Cash And Cash Equivalents": 159209901346
+   },
+   "2024-03-31": {
+    "Total Assets": 1849912546718,
+    "Total Liabilities": 1072949277097,
+    "Stockholders Equity": 776963269622,
+    "Cash And Cash Equivalents": 166492129205,
+    "Total Debt": 436538451389
+   },
+   "2025-03-31": {
+    "Total Assets": 2056901606384,
+    "Total Liabilities": 1193002931703,
+    "Stockholders Equity": 863898674681,
+    "Cash And Cash Equivalents": 185121144575,
+    "Total Debt": 556083079884
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 251938326693,
+    "Investing Cash Flow": -81403688048,
+    "Financing Cash Flow": -85267319323,
+    "Capital Expenditure": -65122950439,
+    "Free Cash Flow": 186815376255
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 264588004681,
+    "Investing Cash Flow": -89090929097,
+    "Financing Cash Flow": -87748537792,
+    "Capital Expenditure": -71272743278,
+    "Free Cash Flow": 193315261403
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 299193377645,
+    "Investing Cash Flow": -93046639443,
+    "Financing Cash Flow": -103073369101,
+    "Capital Expenditure": -74437311554,
+    "Free Cash Flow": 224756066090
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 307481064579,
+    "Investing Cash Flow": -103253030683,
+    "Financing Cash Flow": -102114016948,
+    "Capital Expenditure": -82602424546,
+    "Free Cash Flow": 224878640033
+   }
+  }
+ },
+ "INFY.BO": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1184053644338,
+    "Cost Of Revenue": 711803284172,
+    "Gross Profit": 472250360165,
+    "Operating Expense": 186847322851,
+    "Operating Income": 285403037315,
+    "Interest Expense": 14208643732,
+    "Pretax Income": 271194393583,
+    "Tax Provision": 65086654460,
+    "Net Income": 206107739123,
+    "Basic EPS": 50.27
+   },
+   "2023-03-31": {
+    "Total Revenue": 1295868059596,
+    "Cost Of Revenue": 779437136363,
+    "Gross Profit": 516430923233,
+    "Operating Expense": 198678633111,
+    "Operating Income": 317752290121,
+    "Interest Expense": 15550416715,
+    "Pretax Income": 302201873406,
+    "Tax Provision": 72528449618,
+    "Net Income": 229673423789,
+    "Basic EPS": 56.02
+   },
+   "2024-03-31": {
+    "Total Revenue": 1353405664625,
+    "Cost Of Revenue": 810695188574,
+    "Gross Profit": 542710476051,
+    "Operating Expense": 203895306928,
+    "Operating Income": 338815169123,
+    "Interest Expense": 16240867975,
+    "Pretax Income": 322574301148,
+    "Tax Provision": 77417832275,
+    "Net Income": 245156468872,
+    "Basic EPS": 59.79
+   },
+   "2025-03-31": {
+    "Total Revenue": 1501862264476,
+    "Cost Of Revenue": 907485568293,
+    "Gross Profit": 594376696183,
+    "Operating Expense": 232323579098,
+    "Operating Income": 362053117085,
+    "Interest Expense": 18022347174,
+    "Pretax Income": 344030769912,
+    "Tax Provision": 82567384779,
+    "Net Income": 261463385133,
+    "Basic EPS": 63.77
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 1588605113471,
+    "Total Liabilities": 921390965813,
+    "Stockholders Equity": 667214147658,
+    "Cash And Cash Equivalents": 142974460212,
+    "Total Debt": 434737316127
+   },
+   "2023-03-31": {
+    "Total Assets": 1768998903841,
+    "Total Liabilities": 1026019364228,
+    "Stockholders Equity": 742979539613,
+    "Cash And Cash Equivalents": 159209901346
+   },
+   "2024-03-31": {
+    "Total Assets": 1849912546718,
+    "Total Liabilities": 1072949277097,
+    "Stockholders Equity": 776963269622,
+    "Cash And Cash Equivalents": 166492129205,
+    "Total Debt": 436538451389
+   },
+   "2025-03-31": {
+    "Total Assets": 2056901606384,
+    "Total Liabilities": 1193002931703,
+    "Stockholders Equity": 863898674681,
+    "Cash And Cash Equivalents": 185121144575,
+    "Total Debt": 556083079884
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 251938326693,
+    "Investing Cash Flow": -81403688048,
+    "Financing Cash Flow": -85267319323,
+    "Capital Expenditure": -65122950439,
+    "Free Cash Flow": 186815376255
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 264588004681,
+    "Investing Cash Flow": -89090929097,
+    "Financing Cash Flow": -87748537792,
+    "Capital Expenditure": -71272743278,
+    "Free Cash Flow": 193315261403
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 299193377645,
+    "Investing Cash Flow": -93046639443,
+    "Financing Cash Flow": -103073369101,
+    "Capital Expenditure": -74437311554,
+    "Free Cash Flow": 224756066090
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 307481064579,
+    "Investing Cash Flow": -103253030683,
+    "Financing Cash Flow": -102114016948,
+    "Capital Expenditure": -82602424546,
+    "Free Cash Flow": 224878640033
+   }
+  }
+ },
+ "HDFCBANK.NS": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1405459077301,
+    "Cost Of Revenue": 768249107504,
+    "Gross Profit": 637209969797,
+    "Operating Expense": 403492999943,
+    "Operating Income": 233716969854,
+    "Interest Expense": 16865508928,
+    "Pretax Income": 216851460927,
+    "Tax Provision": 52044350622,
+    "Net Income": 164807110304,
+    "Basic EPS": 21.69
+   },
+   "2023-03-31": {
+    "Total Revenue": 1558382881089,
+    "Cost Of Revenue": 872573223968,
+    "Gross Profit": 685809657121,
+    "Operating Expense": 438054837834,
+    "Operating Income": 247754819287,
+    "Interest Expense": 18700594573,
+    "Pretax Income": 229054224714,
+    "Tax Provision": 54973013931,
+    "Net Income": 174081210782,
+    "Basic EPS": 22.91
+   },
+   "2024-03-31": {
+    "Total Revenue": 1753882851540,
+    "Cost Of Revenue": 983616568274,
+    "Gross Profit": 910576911389,
+    "Operating Expense": 492098383572,
+    "Operating Income": 278167899694,
+    "Interest Expense": 21046594218,
+    "Pretax Income": 257121305475,
+    "Tax Provision": 61709113314,
+    "Net Income": 195412192161,
+    "Basic EPS": 25.71
+   },
+   "2025-03-31": {
+    "Total Revenue": 2008559308484,
+    "Cost Of Revenue": 1122771506894,
+    "Gross Profit": 885787801590,
+    "Operating Expense": 561994435488,
+    "Operating Income": 323793366102,
+    "Interest Expense": 24102711702,
+    "Pretax Income": 299690654400,
+    "Tax Provision": 71925757056,
+    "Net Income": 227764897344,
+    "Basic EPS": 29.97
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 11234711576372,
+    "Total Liabilities": 10111240418734,
+    "Stockholders Equity": 1123471157637,
+    "Cash And Cash Equivalents": 1011124041873,
+    "Total Debt": 1040498596492
+   },
+   "2023-03-31": {
+    "Total Assets": 12580966268478,
+    "Total Liabilities": 11322869641630,
+    "Stockholders Equity": 1258096626848,
+    "Cash And Cash Equivalents": 1132286964163,
+    "Total Debt": 1006192053641
+   },
+   "2024-03-31": {
+    "Total Assets": 14263429135753,
+    "Total Liabilities": 12837086222178,
+    "Stockholders Equity": 1426342913575,
+    "Cash And Cash Equivalents": 1283708622218,
+    "Total Debt": 1271362381021
+   },
+   "2025-03-31": {
+    "Total Assets": 16274187576769,
+    "Total Liabilities": 14646768819092,
+    "Stockholders Equity": 1627418757677,
+    "Cash And Cash Equivalents": 1464676881909,
+    "Total Debt": 1489669889711
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 190871734688,
+    "Investing Cash Flow": -96625311564,
+    "Financing Cash Flow": -47123211562,
+    "Capital Expenditure": -77300249252,
+    "Free Cash Flow": 113571485436
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 201344148158,
+    "Investing Cash Flow": -107138823075,
+    "Financing Cash Flow": -47102662541,
+    "Capital Expenditure": -85711058460,
+    "Free Cash Flow": 115633089698
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 219984820033,
+    "Investing Cash Flow": -120579446043,
+    "Financing Cash Flow": -49702686995,
+    "Capital Expenditure": -96463556835,
+    "Free Cash Flow": 123521263198
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 272762719610,
+    "Investing Cash Flow": -138088452458,
+    "Financing Cash Flow": -67337133576,
+    "Capital Expenditure": -110470761967,
+    "Free Cash Flow": 162291957643
+   }
+  }
+ },
+ "HDFCBANK.BO": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1405459077301,
+    "Cost Of Revenue": 768249107504,
+    "Gross Profit": 637209969797,
+    "Operating Expense": 403492999943,
+    "Operating Income": 233716969854,
+    "Interest Expense": 16865508928,
+    "Pretax Income": 216851460927,
+    "Tax Provision": 52044350622,
+    "Net Income": 164807110304,
+    "Basic EPS": 21.69
+   },
+   "2023-03-31": {
+    "Total Revenue": 1558382881089,
+    "Cost Of Revenue": 872573223968,
+    "Gross Profit": 685809657121,
+    "Operating Expense": 438054837834,
+    "Operating Income": 247754819287,
+    "Interest Expense": 18700594573,
+    "Pretax Income": 229054224714,
+    "Tax Provision": 54973013931,
+    "Net Income": 174081210782,
+    "Basic EPS": 22.91
+   },
+   "2024-03-31": {
+    "Total Revenue": 1753882851540,
+    "Cost Of Revenue": 983616568274,
+    "Gross Profit": 910576911389,
+    "Operating Expense": 492098383572,
+    "Operating Income": 278167899694,
+    "Interest Expense": 21046594218,
+    "Pretax Income": 257121305475,
+    "Tax Provision": 61709113314,
+    "Net Income": 195412192161,
+    "Basic EPS": 25.71
+   },
+   "2025-03-31": {
+    "Total Revenue": 2008559308484,
+    "Cost Of Revenue": 1122771506894,
+    "Gross Profit": 885787801590,
+    "Operating Expense": 561994435488,
+    "Operating Income": 323793366102,
+    "Interest Expense": 24102711702,
+    "Pretax Income": 299690654400,
+    "Tax Provision": 71925757056,
+    "Net Income": 227764897344,
+    "Basic EPS": 29.97
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 11234711576372,
+    "Total Liabilities": 10111240418734,
+    "Stockholders Equity": 1123471157637,
+    "Cash And Cash Equivalents": 1011124041873,
+    "Total Debt": 1040498596492
+   },
+   "2023-03-31": {
+    "Total Assets": 12580966268478,
+    "Total Liabilities": 11322869641630,
+    "Stockholders Equity": 1258096626848,
+    "Cash And Cash Equivalents": 1132286964163,
+    "Total Debt": 1006192053641
+   },
+   "2024-03-31": {
+    "Total Assets": 14263429135753,
+    "Total Liabilities": 12837086222178,
+    "Stockholders Equity": 1426342913575,
+    "Cash And Cash Equivalents": 1283708622218,
+    "Total Debt": 1271362381021
+   },
+   "2025-03-31": {
+    "Total Assets": 16274187576769,
+    "Total Liabilities": 14646768819092,
+    "Stockholders Equity": 1627418757677,
+    "Cash And Cash Equivalents": 1464676881909,
+    "Total Debt": 1489669889711
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 190871734688,
+    "Investing Cash Flow": -96625311564,
+    "Financing Cash Flow": -47123211562,
+    "Capital Expenditure": -77300249252,
+    "Free Cash Flow": 113571485436
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 201344148158,
+    "Investing Cash Flow": -107138823075,
+    "Financing Cash Flow": -47102662541,
+    "Capital Expenditure": -85711058460,
+    "Free Cash Flow": 115633089698
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 219984820033,
+    "Investing Cash Flow": -120579446043,
+    "Financing Cash Flow": -49702686995,
+    "Capital Expenditure": -96463556835,
+    "Free Cash Flow": 123521263198
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 272762719610,
+    "Investing Cash Flow": -138088452458,
+    "Financing Cash Flow": -67337133576,
+    "Capital Expenditure": -110470761967,
+    "Free Cash Flow": 162291957643
+   }
+  }
+ },
+ "ICICIBANK.NS": {
+  "income_statement": {
+   "2022-03-31": {
+    "Total Revenue": 1333987497606,
+    "Cost Of Revenue": 728384485763,
+    "Gross Profit": 605603011843,
+    "Operating Expense": 253531819410,
+    "Operating Income": 352071192432,
+    "Interest Expense": 16007849971,
+    "Pretax Income": 336063342461,
+    "Tax Provision": 80655202191,
+    "Net Income": 255408140270,
+    "Basic EPS": 36.49
+   },
+   "2023-03-31": {
+    "Total Revenue": 1443352164043,
+    "Cost Of Revenue": 793206345712,
+    "Gross Profit": 650145818331,
+    "Operating Expense": 267585313663,
+    "Operating Income": 382560504668,
+    "Interest Expense": 17320225969,
+    "Pretax Income": 365240278699,
+    "Tax Provision": 87657666888,
+    "Net Income": 277582611812,
+    "Basic EPS": 39.65
+   },
+   "2024-03-31": {
+    "Total Revenue": 1513717583711,
+    "Cost Of Revenue": 823353885735,
+    "Gross Profit": 690363697976,
+    "Operating Expense": 274776953765,
+    "Operating Income": 415586744212,
+    "Interest Expense": 18164611005,
+    "Pretax Income": 397422133207,
+    "Tax Provision": 95381311970,
+    "Net Income": 302040821238,
+    "Basic EPS": 43.15
+   },
+   "2025-03-31": {
+    "Total Revenue": 1594724956582,
+    "Cost Of Revenue": 865688093548,
+    "Gross Profit": 729036863033,
+    "Operating Expense": 306777430583,
+    "Operating Income": 422259432450,
+    "Interest Expense": 19136699479,
+    "Pretax Income": 403122732971,
+    "Tax Provision": 96749455913,
+    "Net Income": 306373277058,
+    "Basic EPS": 43.77
+   }
+  },
+  "balance_sheet": {
+   "2022-03-31": {
+    "Total Assets": 10526120206687,
+    "Total Liabilities": 9473508186018,
+    "Stockholders Equity": 1052612020669,
+    "Cash And Cash Equivalents": 947350818602,
+    "Total Debt": 1126137581523
+   },
+   "2023-03-31": {
+    "Total Assets": 11666417406489,
+    "Total Liabilities": 10499775665840,
+    "Stockholders Equity": 1166641740649,
+    "Cash And Cash Equivalents": 1049977566584,
+    "Total Debt": 1136101022444
+   },
+   "2024-03-31": {
+    "Total Assets": 12253580275830,
+    "Total Liabilities": 11028222248247,
+    "Stockholders Equity": 1225358027583,
+    "Cash And Cash Equivalents": 1102822224825,
+    "Total Debt": 1336954822197
+   },
+   "2025-03-31": {
+    "Total Assets": 12510857554153,
+    "Total Liabilities": 11259771798737,
+    "Stockholders Equity": 1251085755415,
+    "Cash And Cash Equivalents": 1125977179874,
+    "Total Debt": 1371362002237
+   }
+  },
+  "cash_flow": {
+   "2022-03-31": {
+    "Operating Cash Flow": 311473119695,
+    "Investing Cash Flow": -91711640460,
+    "Financing Cash Flow": -109880739617,
+    "Capital Expenditure": -73369312368,
+    "Free Cash Flow": 238103807327
+   },
+   "2023-03-31": {
+    "Operating Cash Flow": 321105737713,
+    "Investing Cash Flow": -99230461278,
+    "Financing Cash Flow": -110937638218,
+    "Capital Expenditure": -79384369022,
+    "Free Cash Flow": 241721368691
+   },
+   "2024-03-31": {
+    "Operating Cash Flow": 369103374240,
+    "Investing Cash Flow": -104068083880,
+    "Financing Cash Flow": -132517645180,
+    "Capital Expenditure": -83254467104,
+    "Free Cash Flow": 285848907136
+   },
+   "2025-03-31": {
+    "Operating Cash Flow": 357443001138,
+    "Investing Cash Flow": -109637340765,
+    "Financing Cash Flow": -123902830187,
+    "Capital Expenditure": -87709872612,
+    "Free Cash Flow": 269733128526
+   }
+  }
+ },
+ "AAPL": {
+  "income_statement": {
+   "2022-12-31": {
+    "Total Revenue": 306271375004,
+    "Cost Of Revenue": 162696035169,
+    "Gross Profit": 143575339836,
+    "Operating Expense": 53911841247,
+    "Operating Income": 89663498589,
+    "Interest Expense": 3675256500,
+    "Pretax Income": 85988242089,
+    "Tax Provision": 20637178101,
+    "Net Income": 65351063987,
+    "Basic EPS": 4.22
+   },
+   "2023-12-31": {
+    "Total Revenue": 334579972019,
+    "Cost Of Revenue": 176044416069,
+    "Gross Profit": 158535555950,
+    "Operating Expense": 57531253548,
+    "Operating Income": 101004302402,
+    "Interest Expense": 4014959664,
+    "Pretax Income": 96989342738,
+    "Tax Provision": 23277442257,
+    "Net Income": 73711900481,
+    "Basic EPS": 4.76
+   },
+   "2024-12-31": {
+    "Total Revenue": 350683300560,
+    "Cost Of Revenue": 187232645056,
+    "Gross Profit": 163450655504,
+    "Operating Expense": 60825293645,
+    "Operating Income": 102625361859,
+    "Interest Expense": 4208199607,
+    "Pretax Income": 98417162252,
+    "Tax Provision": 23620118941,
+    "Net Income": 74797043312,
+    "Basic EPS": 4.83
+   },
+   "2025-12-31": {
+    "Total Revenue": 386466093689,
+    "Cost Of Revenue": 205159565161,
+    "Gross Profit": 181306528528,
+    "Operating Expense": 66994738402,
+    "Operating Income": 114311790126,
+    "Interest Expense": 4637593124,
+    "Pretax Income": 109674197002,
+    "Tax Provision": 26321807280,
+    "Net Income": 83352389721,
+    "Basic EPS": 5.38
+   }
+  },
+  "balance_sheet": {
+   "2022-12-31": {
+    "Total Assets": 424714456685,
+    "Total Liabilities": 246334384877,
+    "Stockholders Equity": 178380071808,
+    "Cash And Cash Equivalents": 38224301102,
+    "Total Debt": 131558986188
+   },
+   "2023-12-31": {
+    "Total Assets": 445076696812,
+    "Total Liabilities": 258144484151,
+    "Stockholders Equity": 186932212661,
+    "Cash And Cash Equivalents": 40056902713,
+    "Total Debt": 152938885683
+   },
+   "2024-12-31": {
+    "Total Assets": 477732431160,
+    "Total Liabilities": 277084810073,
+    "Stockholders Equity": 200647621087,
+    "Cash And Cash Equivalents": 42995918804,
+    "Total Debt": 151671827538
+   },
+   "2025-12-31": {
+    "Total Assets": 541395998020,
+    "Total Liabilities": 314009678852,
+    "Stockholders Equity": 227386319169,
+    "Cash And Cash Equivalents": 48725639822,
+    "Total Debt": 159609814661
+   }
+  },
+  "cash_flow": {
+   "2022-12-31": {
+    "Operating Cash Flow": 75921716380,
+    "Investing Cash Flow": -21056157032,
+    "Financing Cash Flow": -27432779674,
+    "Capital Expenditure": -16844925625,
+    "Free Cash Flow": 59076790755
+   },
+   "2023-12-31": {
+    "Operating Cash Flow": 83254247062,
+    "Investing Cash Flow": -23002373076,
+    "Financing Cash Flow": -30125936993,
+    "Capital Expenditure": -18401898461,
+    "Free Cash Flow": 64852348601
+   },
+   "2024-12-31": {
+    "Operating Cash Flow": 87489126285,
+    "Investing Cash Flow": -24109476914,
+    "Financing Cash Flow": -31689824686,
+    "Capital Expenditure": -19287581531,
+    "Free Cash Flow": 68201544754
+   },
+   "2025-12-31": {
+    "Operating Cash Flow": 96766896081,
+    "Investing Cash Flow": -26569543941,
+    "Financing Cash Flow": -35098676070,
+    "Capital Expenditure": -21255635153,
+    "Free Cash Flow": 75511260928
+   }
+  }
+ },
+ "MSFT": {
+  "income_statement": {
+   "2022-12-31": {
+    "Total Revenue": 185001678896,
+    "Cost Of Revenue": 120473185812,
+    "Gross Profit": 64528493085,
+    "Operating Expense": 33887395736,
+    "Operating Income": 30641097349,
+    "Interest Expense": 2220020147,
+    "Pretax Income": 28421077202,
+    "Tax Provision": 6821058528,
+    "Net Income": 21600018673,
+    "Basic EPS": 2.92
+   },
+   "2023-12-31": {
+    "Total Revenue": 198185186268,
+    "Cost Of Revenue": 127165718641,
+    "Gross Profit": 71019467627,
+    "Operating Expense": 34540745458,
+    "Operating Income": 36478722169,
+    "Interest Expense": 2378222235,
+    "Pretax Income": 34100499934,
+    "Tax Provision": 8184119984,
+    "Net Income": 25916379950,
+    "Basic EPS": 3.5
+   },
+   "2024-12-31": {
+    "Total Revenue": 211888724528,
+    "Cost Of Revenue": 134574339355,
+    "Gross Profit": 77314385174,
+    "Operating Expense": 38112854736,
+    "Operating Income": 39201530438,
+    "Interest Expense": 2542664694,
+    "Pretax Income": 36658865743,
+    "Tax Provision": 8798127778,
+    "Net Income": 27860737965,
+    "Basic EPS": 3.76
+   },
+   "2025-12-31": {
+    "Total Revenue": 229915943184,
+    "Cost Of Revenue": 145839727407,
+    "Gross Profit": 84076215777,
+    "Operating Expense": 41166474177,
+    "Operating Income": 42909741601,
+    "Interest Expense": 2758991318,
+    "Pretax Income": 40150750282,
+    "Tax Provision": 9636180068,
+    "Net Income": 30514570215,
+    "Basic EPS": 4.12
+   }
+  },
+  "balance_sheet": {
+   "2022-12-31": {
+    "Total Assets": 245849393851,
+    "Total Liabilities": 142592648434,
+    "Stockholders Equity": 103256745417,
+    "Cash And Cash Equivalents": 22126445447,
+    "Total Debt": 42752248553
+   },
+   "2023-12-31": {
+    "Total Assets": 273861656981,
+    "Total Liabilities": 158839761049,
+    "Stockholders Equity": 115021895932,
+    "Cash And Cash Equivalents": 24647549128,
+    "Total Debt": 50822772834
+   },
+   "2024-12-31": {
+    "Total Assets": 288024016046,
+    "Total Liabilities": 167053929306,
+    "Stockholders Equity": 120970086739,
+    "Cash And Cash Equivalents": 25922161444,
+    "Total Debt": 56084282643
+   },
+   "2025-12-31": {
+    "Total Assets": 314989037133,
+    "Total Liabilities": 182693641537,
+    "Stockholders Equity": 132295395596,
+    "Cash And Cash Equivalents": 28349013342,
+    "Total Debt": 56379944732
+   }
+  },
+  "cash_flow": {
+   "2022-12-31": {
+    "Operating Cash Flow": 25916318338,
+    "Investing Cash Flow": -12718865424,
+    "Financing Cash Flow": -6598726457,
+    "Capital Expenditure": -10175092339,
+    "Free Cash Flow": 15741225999
+   },
+   "2023-12-31": {
+    "Operating Cash Flow": 32202621955,
+    "Investing Cash Flow": -13625231556,
+    "Financing Cash Flow": -9288695200,
+    "Capital Expenditure": -10900185245,
+    "Free Cash Flow": 21302436711
+   },
+   "2024-12-31": {
+    "Operating Cash Flow": 33822587214,
+    "Investing Cash Flow": -14567349811,
+    "Financing Cash Flow": -9627618701,
+    "Capital Expenditure": -11653879849,
+    "Free Cash Flow": 22168707365
+   },
+   "2025-12-31": {
+    "Operating Cash Flow": 35972001843,
+    "Investing Cash Flow": -15806721094,
+    "Financing Cash Flow": -10082640375,
+    "Capital Expenditure": -12645376875,
+    "Free Cash Flow": 23326624968
+   }
+  }
+ },
+ "GOOGL": {
+  "income_statement": {
+   "2022-12-31": {
+    "Total Revenue": 248250671637,
+    "Cost Of Revenue": 107102877956,
+    "Gross Profit": 141147793682,
+    "Operating Expense": 60444834054,
+    "Operating Income": 80702959628,
+    "Interest Expense": 2979008060,
+    "Pretax Income": 77723951568,
+    "Tax Provision": 18653748376,
+    "Net Income": 59070203192,
+    "Basic EPS": 4.8
+   },
+   "2023-12-31": {
+    "Total Revenue": 267594458640,
+    "Cost Of Revenue": 116257683935,
+    "Gross Profit": 151336774705,
+    "Operating Expense": 63686394314,
+    "Operating Income": 87650380391,
+    "Interest Expense": 3211133504,
+    "Pretax Income": 84439246887,
+    "Tax Provision": 20265419253,
+    "Net Income": 64173827634,
+    "Basic EPS": 5.22
+   },
+   "2024-12-31": {
+    "Total Revenue": 283439577945,
+    "Cost Of Revenue": 123244417789,
+    "Gross Profit": 160195160156,
+    "Operating Expense": 69336873803,
+    "Operating Income": 90858286353,
+    "Interest Expense": 3401274935,
+    "Pretax Income": 87457011418,
+    "Tax Provision": 20989682740,
+    "Net Income": 66467328677,
+    "Basic EPS": 5.4
+   },
+   "2025-12-31": {
+    "Total Revenue": 303598197211,
+    "Cost Of Revenue": 135601630507,
+    "Gross Profit": 167996566703,
+    "Operating Expense": 74767712586,
+    "Operating Income": 93228854117,
+    "Interest Expense": 3643178367,
+    "Pretax Income": 89585675751,
+    "Tax Provision": 21500562180,
+    "Net Income": 68085113570,
+    "Basic EPS": 5.54
+   }
+  },
+  "balance_sheet": {
+   "2022-12-31": {
+    "Total Assets": 337313359542,
+    "Total Liabilities": 195641748534,
+    "Stockholders Equity": 141671611008,
+    "Cash And Cash Equivalents": 30358202359,
+    "Total Debt": 108524786273
+   },
+   "2023-12-31": {
+    "Total Assets": 359290779056,
+    "Total Liabilities": 208388651852,
+    "Stockholders Equity": 150902127203,
+    "Cash And Cash Equivalents": 32336170115,
+    "Total Debt": 109993170751
+   },
+   "2024-12-31": {
+    "Total Assets": 374034754970,
+    "Total Liabilities": 216940157883,
+    "Stockholders Equity": 157094597087,
+    "Cash And Cash Equivalents": 33663127947,
+    "Total Debt": 124611641126
+   },
+   "2025-12-31": {
+    "Total Assets": 418968216451,
+    "Total Liabilities": 243001565542,
+    "Stockholders Equity": 175966650909,
+    "Cash And Cash Equivalents": 37707139481,
+    "Total Debt": 117217344683
+   }
+  },
+  "cash_flow": {
+   "2022-12-31": {
+    "Operating Cash Flow": 71206326185,
+    "Investing Cash Flow": -17067233675,
+    "Financing Cash Flow": -27069546255,
+    "Capital Expenditure": -13653786940,
+    "Free Cash Flow": 57552539245
+   },
+   "2023-12-31": {
+    "Operating Cash Flow": 76055053334,
+    "Investing Cash Flow": -18397119032,
+    "Financing Cash Flow": -28828967151,
+    "Capital Expenditure": -14717695225,
+    "Free Cash Flow": 61337358108
+   },
+   "2024-12-31": {
+    "Operating Cash Flow": 78875460858,
+    "Investing Cash Flow": -19486470984,
+    "Financing Cash Flow": -29694494937,
+    "Capital Expenditure": -15589176787,
+    "Free Cash Flow": 63286284071
+   },
+   "2025-12-31": {
+    "Operating Cash Flow": 82061665980,
+    "Investing Cash Flow": -20872376058,
+    "Financing Cash Flow": -30594644961,
+    "Capital Expenditure": -16697900847,
+    "Free Cash Flow": 65363765133
+   }
+  }
+ },
+ "JPM": {
+  "income_statement": {
+   "2022-12-31": {
+    "Total Revenue": 120921956174,
+    "Cost Of Revenue": 64053508057,
+    "Gross Profit": 56868448117,
+    "Operating Expense": 26223675759,
+    "Operating Income": 30644772358,
+    "Interest Expense": 1451063474,
+    "Pretax Income": 29193708884,
+    "Tax Provision": 7006490132,
+    "Net Income": 22187218752,
+    "Basic EPS": 7.92
+   },
+   "2023-12-31": {
+    "Total Revenue": 132428292002,
+    "Cost Of Revenue": 69560083367,
+    "Gross Profit": 62868208635,
+    "Operating Expense": 27955610939,
+    "Operating Income": 34912597697,
+    "Interest Expense": 1589139504,
+    "Pretax Income": 33323458193,
+    "Tax Provision": 7997629966,
+    "Net Income": 25325828226,
+    "Basic EPS": 9.04
+   },
+   "2024-12-31": {
+    "Total Revenue": 149027509025,
+    "Cost Of Revenue": 78627304126,
+    "Gross Profit": 70400204898,
+    "Operating Expense": 31890179322,
+    "Operating Income": 38510025577,
+    "Interest Expense": 1788330108,
+    "Pretax Income": 36721695469,
+    "Tax Provision": 8813206912,
+    "Net Income": 27908488556,
+    "Basic EPS": 9.97
+   },
+   "2025-12-31": {
+    "Total Revenue": 159399578639,
+    "Cost Of Revenue": 84794310518,
+    "Gross Profit": 74605268121,
+    "Operating Expense": 33749777254,
+    "Operating Income": 40855490867,
+    "Interest Expense": 1912794944,
+    "Pretax Income": 38942695924,
+    "Tax Provision": 9346247022,
+    "Net Income": 29596448902,
+    "Basic EPS": 10.57
+   }
+  },
+  "balance_sheet": {
+   "2022-12-31": {
+    "Total Assets": 955459683010,
+    "Total Liabilities": 859913714709,
+    "Stockholders Equity": 95545968301,
+    "Cash And Cash Equivalents": 85991371471,
+    "Total Debt": 127526811970
+   },
+   "2023-12-31": {
+    "Total Assets": 1042645522916,
+    "Total Liabilities": 938380970624,
+    "Stockholders Equity": 104264552292,
+    "Cash And Cash Equivalents": 93838097062,
+    "Total Debt": 132415246457
+   },
+   "2024-12-31": {
+    "Total Assets": 1215338258752,
+    "Total Liabilities": 1093804432877,
+    "Stockholders Equity": 121533825875,
+    "Cash And Cash Equivalents": 109380443288,
+    "Total Debt": 167310804391
+   },
+   "2025-12-31": {
+    "Total Assets": 1284831057569,
+    "Total Liabilities": 1156347951812,
+    "Stockholders Equity": 128483105757,
+    "Cash And Cash Equivalents": 115634795181,
+    "Total Debt": 166398140440
+   }
+  },
+  "cash_flow": {
+   "2022-12-31": {
+    "Operating Cash Flow": 26394409908,
+    "Investing Cash Flow": -8313384487,
+    "Financing Cash Flow": -9040512710,
+    "Capital Expenditure": -6650707590,
+    "Free Cash Flow": 19743702318
+   },
+   "2023-12-31": {
+    "Operating Cash Flow": 29494679431,
+    "Investing Cash Flow": -9104445075,
+    "Financing Cash Flow": -10195117178,
+    "Capital Expenditure": -7283556060,
+    "Free Cash Flow": 22211123371
+   },
+   "2024-12-31": {
+    "Operating Cash Flow": 31883143360,
+    "Investing Cash Flow": -10245641245,
+    "Financing Cash Flow": -10818751057,
+    "Capital Expenditure": -8196512996,
+    "Free Cash Flow": 23686630364
+   },
+   "2025-12-31": {
+    "Operating Cash Flow": 35635790208,
+    "Investing Cash Flow": -10958721031,
+    "Financing Cash Flow": -12338534588,
+    "Capital Expenditure": -8766976825,
+    "Free Cash Flow": 26868813383
+   }
+  }
+ },
+ "KO": {
+  "income_statement": {
+   "2022-12-31": {
+    "Total Revenue": 41738918192,
+    "Cost Of Revenue": 18456240364,
+    "Gross Profit": 23282677828,
+    "Operating Expense": 16032050108,
+    "Operating Income": 7250627720,
+    "Interest Expense": 500867018,
+    "Pretax Income": 6749760702,
+    "Tax Provision": 1619942568,
+    "Net Income": 5129818133,
+    "Basic EPS": 1.19
+   },
+   "2023-12-31": {
+    "Total Revenue": 44113866470,
+    "Cost Of Revenue": 19371336273,
+    "Gross Profit": 24742530197,
+    "Operating Expense": 16610837471,
+    "Operating Income": 8131692725,
+    "Interest Expense": 529366398,
+    "Pretax Income": 7602326328,
+    "Tax Provision": 1824558319,
+    "Net Income": 5777768009,
+    "Basic EPS": 1.34
+   },
+   "2024-12-31": {
+    "Total Revenue": 45048586717,
+    "Cost Of Revenue": 19514225028,
+    "Gross Profit": 25534361689,
+    "Operating Expense": 16961021100,
+    "Operating Income": 8573340590,
+    "Interest Expense": 540583041,
+    "Pretax Income": 8032757549,
+    "Tax Provision": 1927861812,
+    "Net Income": 6104895737,
+    "Basic EPS": 1.42
+   },
+   "2025-12-31": {
+    "Total Revenue": 45969247696,
+    "Cost Of Revenue": 20004057894,
+    "Gross Profit": 25965189802,
+    "Operating Expense": 17869193691,
+    "Operating Income": 8095996110,
+    "Interest Expense": 551630972,
+    "Pretax Income": 7544365138,
+    "Tax Provision": 1810647633,
+    "Net Income": 5733717505,
+    "Basic EPS": 1.33
+   }
+  },
+  "balance_sheet": {
+   "2022-12-31": {
+    "Total Assets": 55818212966,
+    "Total Liabilities": 32374563520,
+    "Stockholders Equity": 23443649446,
+    "Cash And Cash Equivalents": 5023639167,
+    "Total Debt": 10700741006
+   },
+   "2023-12-31": {
+    "Total Assets": 56898863236,
+    "Total Liabilities": 33001340677,
+    "Stockholders Equity": 23897522559,
+    "Cash And Cash Equivalents": 5120897691,
+    "Total Debt": 9286733191
+   },
+   "2024-12-31": {
+    "Total Assets": 64756291359,
+    "Total Liabilities": 35432687725,
+    "Stockholders Equity": 25658153180,
+    "Cash And Cash Equivalents": 5498175681,
+    "Total Debt": 11613187862
+   },
+   "2025-12-31": {
+    "Total Assets": 61840156891,
+    "Total Liabilities": 35867290997,
+    "Stockholders Equity": 25972865894,
+    "Cash And Cash Equivalents": 5565614120,
+    "Total Debt": 11099624586
+   }
+  },
+  "cash_flow": {
+   "2022-12-31": {
+    "Operating Cash Flow": 5920954865,
+    "Investing Cash Flow": -2869550626,
+    "Financing Cash Flow": -1525702120,
+    "Capital Expenditure": -2295640501,
+    "Free Cash Flow": 3625314365
+   },
+   "2023-12-31": {
+    "Operating Cash Flow": 6978765218,
+    "Investing Cash Flow": -3032828320,
+    "Financing Cash Flow": -1972968449,
+    "Capital Expenditure": -2426262656,
+    "Free Cash Flow": 4552502563
+   },
+   "2024-12-31": {
+    "Operating Cash Flow": 7318564221,
+    "Investing Cash Flow": -3097090337,
+    "Financing Cash Flow": -2110736942,
+    "Capital Expenditure": -2477672269,
+    "Free Cash Flow": 4840891951
+   },
+   "2025-12-31": {
+    "Operating Cash Flow": 6447829296,
+    "Investing Cash Flow": -3160385779,
+    "Financing Cash Flow": -1643721758,
+    "Capital Expenditure": -2528308623,
+    "Free Cash Flow": 3919520673
+   }
+  }
+ },
+ "XOM": {
+  "income_statement": {
+   "2022-12-31": {
+    "Total Revenue": 293788189910,
+    "Cost Of Revenue": 216070803786,
+    "Gross Profit": 77717386125,
+    "Operating Expense": 22645275503,
+    "Operating Income": 55072110622,
+    "Interest Expense": 3525458279,
+    "Pretax Income": 51546652343,
+    "Tax Provision": 12371196562,
+    "Net Income": 39175455781,
+    "Basic EPS": 9.79
+   },
+   "2023-12-31": {
+    "Total Revenue": 318254509183,
+    "Cost Of Revenue": 234113390749,
+    "Gross Profit": 84141118434,
+    "Operating Expense": 24673302666,
+    "Operating Income": 59467815768,
+    "Interest Expense": 3819054110,
+    "Pretax Income": 55648761658,
+    "Tax Provision": 13355702798,
+    "Net Income": 42293058860,
+    "Basic EPS": 10.57
+   },
+   "2024-12-31": {
+    "Total Revenue": 349866928224,
+    "Cost Of Revenue": 258159365785,
+    "Gross Profit": 91707562440,
+    "Operating Expense": 27568101270,
+    "Operating Income": 64139461170,
+    "Interest Expense": 4198403139,
+    "Pretax Income": 59941058031,
+    "Tax Provision": 14385853927,
+    "Net Income": 45555204104,
+    "Basic EPS": 11.39
+   },
+   "2025-12-31": {
+    "Total Revenue": 390328121617,
+    "Cost Of Revenue": 288300420531,
+    "Gross Profit": 102027701086,
+    "Operating Expense": 30837462485,
+    "Operating Income": 71190238601,
+    "Interest Expense": 4683937459,
+    "Pretax Income": 66506301142,
+    "Tax Provision": 15961512274,
+    "Net Income": 50544788868
+   }
+  },
+  "balance_sheet": {
+   "2022-12-31": {
+    "Total Assets": 391566062590,
+    "Total Liabilities": 227108316302,
+    "Stockholders Equity": 164457746288,
+    "Cash And Cash Equivalents": 35240945633,
+    "Total Debt": 73985320607
+   },
+   "2023-12-31": {
+    "Total Assets": 411085792030,
+    "Total Liabilities": 238429759377,
+    "Stockholders Equity": 172656032653,
+    "Cash And Cash Equivalents": 36997721283,
+    "Total Debt": 73294602339
+   },
+   "2024-12-31": {
+    "Total Assets": 476477197023,
+    "Total Liabilities": 276356774273,
+    "Stockholders Equity": 200120422750,
+    "Cash And Cash Equivalents": 42882947732,
+    "Total Debt": 79279100345
+   },
+   "2025-12-31": {
+    "Total Assets": 520086176545,
+    "Total Liabilities": 301649982396,
+    "Stockholders Equity": 218436194149,
+    "Cash And Cash Equivalents": 46807755889,
+    "Total Debt": 83548019327
+   }
+  },
+  "cash_flow": {
+   "2022-12-31": {
+    "Operating Cash Flow": 45579585032,
+    "Investing Cash Flow": -20197938056,
+    "Financing Cash Flow": -12690823488,
+    "Capital Expenditure": -16158350445,
+    "Free Cash Flow": 29421234587
+   },
+   "2023-12-31": {
+    "Operating Cash Flow": 47478426451,
+    "Investing Cash Flow": -21879997506,
+    "Financing Cash Flow": -12799214472,
+    "Capital Expenditure": -17503998005,
+    "Free Cash Flow": 29974428446
+   },
+   "2024-12-31": {
+    "Operating Cash Flow": 53906788995,
+    "Investing Cash Flow": -24053351315,
+    "Financing Cash Flow": -14926718840,
+    "Capital Expenditure": -19242681052,
+    "Free Cash Flow": 34664107943
+   },
+   "2025-12-31": {
+    "Operating Cash Flow": 60960998830,
+    "Investing Cash Flow": -26835058361,
+    "Financing Cash Flow": -17062970235,
+    "Capital Expenditure": -21468046689,
+    "Free Cash Flow": 39492952141
+   }
+  }
+ }
+}

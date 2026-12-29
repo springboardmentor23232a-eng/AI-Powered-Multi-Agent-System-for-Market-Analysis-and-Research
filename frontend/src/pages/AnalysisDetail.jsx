@@ -133,11 +133,10 @@ function Bar({ label, p }) {
 function Model({ ml }) {
   if (!ml || !ml.available) return <p className="max-w-prose font-serif text-lg text-mute">{ml?.reason || 'The models were not run for this analysis.'}</p>
   const v = ml.validation, [stLabel, stDot] = STATUS[v.status]
-  const synthetic = ml.trained_on.toLowerCase().includes('synthetic')
   return (
     <div className="space-y-10">
-      <p className={'max-w-prose border-l-4 px-4 py-3 text-sm ' + (synthetic ? 'border-amber bg-amber/10' : 'border-line bg-white')}>
-        <strong>Trained on:</strong> {ml.trained_on}. {synthetic && 'The score shows how the method works. It says nothing reliable about this real company until the models are retrained on real data.'}
+      <p className={'max-w-prose border-l-4 px-4 py-3 text-sm ' + 'border-line bg-white'}>
+        <strong>Trained on:</strong> {ml.trained_on}. 
         {' '}Held-out accuracy {pct(ml.test_accuracy)} against {pct(ml.baseline_accuracy)} for guessing, AUC {ml.test_auc.toFixed(2)}. {ml.trained_rows.toLocaleString()} rows. {ml.split.charAt(0).toUpperCase() + ml.split.slice(1)}.
       </p>
 

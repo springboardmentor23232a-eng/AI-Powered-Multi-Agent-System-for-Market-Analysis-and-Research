@@ -6,7 +6,7 @@ import pytest
 from app.fundamental.agent import NoStatements, analyze
 from app.fundamental.checks import find_issues
 from app.fundamental.metrics import build_series, cagr, summary, valuation
-from app.marketdata.providers.sample import DATA_DIR, SampleProvider
+from sample_provider import DATA_DIR, SampleProvider
 
 provider = SampleProvider()
 PLANTED = json.loads((DATA_DIR / "financial_defects.json").read_text())

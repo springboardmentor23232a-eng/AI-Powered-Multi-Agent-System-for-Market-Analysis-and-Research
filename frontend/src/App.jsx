@@ -13,6 +13,7 @@ import RiskPage from './pages/RiskPage.jsx'
 import RiskDetail from './pages/RiskDetail.jsx'
 import SupervisorPage from './pages/SupervisorPage.jsx'
 import SupervisorDetail from './pages/SupervisorDetail.jsx'
+import StockDashboard from './pages/StockDashboard.jsx'
 import Home from './pages/Home.jsx'
 import MarketDataPage from './pages/MarketDataPage.jsx'
 import Overview from './pages/Overview.jsx'
@@ -45,6 +46,8 @@ export default function App() {
         <Route path="risk/:id" element={<RiskDetail />} />
         <Route path="research-run" element={<SupervisorPage />} />
         <Route path="research-run/:id" element={<SupervisorDetail />} />
+        <Route path="stock" element={<StockDashboard />} />
+        <Route path="stock/:market/:ticker" element={<StockDashboard />} />
         <Route path="research" element={<ResearchPage />} />
         <Route path="preferences" element={<PreferencesPage />} />
       </Route>

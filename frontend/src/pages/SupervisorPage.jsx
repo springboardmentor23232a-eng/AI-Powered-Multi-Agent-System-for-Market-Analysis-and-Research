@@ -7,7 +7,7 @@ import { fmtDateTime } from '../format.js'
 import Page from '../components/Page.jsx'
 
 const EXAMPLES = ['Full research report on AAPL', 'Technical analysis of MSFT over the last 6 months', 'RELIANCE news and risk', 'Is TSLA risky? Compare fundamentals with the price trend']
-export const STATUS = { completed: ['Completed', '#2E9E6B'], partial: ['Partial', '#E08A00'], failed: ['Failed', '#C0392B'] }
+export const STATUS = { Completed: ['Completed', '#2E9E6B'], Partial: ['Partial', '#E08A00'], Failed: ['Failed', '#C0392B'], Processing: ['Running', '#2430D6'], Pending: ['Starting', '#5B6180'] }
 
 export default function SupervisorPage() {
   const { prefs } = useData()
@@ -25,7 +25,7 @@ export default function SupervisorPage() {
     setError('')
     if (request.trim().length < 2) return setError('Describe what you want researched.')
     setBusy(true)
-    try { const r = await api.runSupervisor({ request: request.trim(), ticker: ticker.trim() || null, market: market || null }); navigate(`/dashboard/research-run/${r.run_id}`) }
+    try { const r = await api.runSupervisor({ request: request.trim(), ticker: ticker.trim() || null, market: market || null }); navigate(`/dashboard/research-run/${r.task_id}`) }
     catch (err) { setError(err.message); setBusy(false) }
   }
 
@@ -53,10 +53,10 @@ export default function SupervisorPage() {
         {list === null ? <p className="py-4 text-mute">Loading…</p> : list.length === 0 ? <p className="py-4 text-mute">No runs yet.</p> : (
           <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left"><thead className="text-sm text-mute"><tr><th className="py-2.5 pr-4 font-medium">Company</th><th className="py-2.5 pr-4 font-medium">Request</th><th className="py-2.5 pr-4 font-medium">Run</th><th className="py-2.5 pr-4 font-medium">Result</th><th /></tr></thead>
             <tbody className="divide-y divide-line border-y border-line">{list.map((a) => (
-              <tr key={a.run_id}><td className="py-4 pr-4"><p className="font-medium">{a.company_name}</p><p className="num text-sm text-mute">{a.ticker}, {a.market}</p></td>
+              <tr key={a.task_id}><td className="py-4 pr-4"><p className="font-medium">{a.company_name}</p><p className="num text-sm text-mute">{a.ticker}, {a.market}</p></td>
                 <td className="max-w-xs py-4 pr-4 text-sm">{a.request}</td><td className="num whitespace-nowrap py-4 pr-4 text-sm">{fmtDateTime(a.created_at)}</td>
                 <td className="py-4 pr-4"><span className="inline-flex items-center gap-2 text-sm font-medium"><span className="h-2 w-2 rounded-full" style={{ background: STATUS[a.status][1] }} />{STATUS[a.status][0]} <span className="num text-mute">{a.completed_tasks}/{a.total_tasks}</span></span></td>
-                <td className="py-4 text-right"><Link to={`/dashboard/research-run/${a.run_id}`} className="btn-cobalt btn-sm">Open</Link></td></tr>))}</tbody></table></div>)}
+                <td className="py-4 text-right"><Link to={`/dashboard/research-run/${a.task_id}`} className="btn-cobalt btn-sm">Open</Link></td></tr>))}</tbody></table></div>)}
       </section>
     </Page>
   )

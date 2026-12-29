@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.marketdata.providers.sample import DATA_DIR
+from sample_provider import DATA_DIR
 
 MANIFEST = json.loads((DATA_DIR / "defects.json").read_text())
 HDR = {"X-Requested-With": "XMLHttpRequest"}

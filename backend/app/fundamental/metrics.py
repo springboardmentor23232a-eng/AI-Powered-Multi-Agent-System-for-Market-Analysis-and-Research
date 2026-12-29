@@ -1,7 +1,7 @@
 """Financial ratios worked out from reported statements.
 
 Statements arrive as {statement: {fiscal_year_end: {line_item: value}}}. Both the
-sample dataset and yfinance are mapped onto the same internal keys through ALIASES,
+Kaggle dataset and yfinance are mapped onto the same internal keys through ALIASES,
 because the two name some line items differently.
 """
 STATEMENTS = ("income_statement", "balance_sheet", "cash_flow")

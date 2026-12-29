@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { Activity, Bot, ShieldAlert, Newspaper, ClipboardList, LayoutGrid, LineChart, LogOut, Scale, SlidersHorizontal, Star } from 'lucide-react'
+import { Activity, CandlestickChart, Bot, ShieldAlert, Newspaper, ClipboardList, LayoutGrid, LineChart, LogOut, Scale, SlidersHorizontal, Star } from 'lucide-react'
 import { useAuth } from '../auth.jsx'
 import { DataProvider, useData } from '../data.jsx'
 import Mark from '../components/Mark.jsx'
@@ -17,6 +17,7 @@ function Shell() {
     { to: '/dashboard/news', label: 'News and sentiment', short: 'News', icon: Newspaper },
     { to: '/dashboard/risk', label: 'Risk analysis', short: 'Risk', icon: ShieldAlert },
     { to: '/dashboard/research-run', label: 'Research assistant', short: 'Assistant', icon: Bot },
+    { to: '/dashboard/stock', label: 'Stock dashboard', short: 'Stock', icon: CandlestickChart },
     { to: '/dashboard/research', label: 'Research', icon: ClipboardList, count: tasks.length },
     { to: '/dashboard/preferences', label: 'Preferences', short: 'Settings', icon: SlidersHorizontal },
   ]

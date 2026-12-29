@@ -40,7 +40,7 @@ export default function NewsPage() {
           <div><label htmlFor="n-market" className="label">Market</label><select id="n-market" className="field" value={market} onChange={(e) => setMarket(e.target.value)}>{MARKETS.map((m) => <option key={m.id} value={m.id}>{m.id}</option>)}</select></div>
           <button className="btn-cobalt !py-3" disabled={busy}>{busy ? 'Reading the news…' : 'Run analysis'}</button>
         </form>
-        <p className="mt-2 text-sm text-mute">Needs an internet connection (SEC EDGAR, Yahoo Finance, Google News). Offline, set NEWS_SOURCE=file and try the ticker DEMO, which reads the synthetic sample in data/news.</p>
+        <p className="mt-2 text-sm text-mute">Needs an internet connection: it reads SEC EDGAR filings, Yahoo Finance and Google News live.</p>
         {error && <p role="alert" className="mt-4 flex items-start gap-2.5 border-l-4 border-loss bg-loss/10 px-4 py-3 text-sm font-medium text-loss"><AlertCircle size={18} className="mt-px shrink-0" /> {error}</p>}
         {savedHere.length > 0 && <div className="mt-5"><p className="mb-2 text-sm font-medium">From your watchlist</p><div className="flex flex-wrap gap-2">{savedHere.map((s) => <button key={s.saved_stock_id} onClick={() => { setTicker(s.ticker); setMarket(s.market) }} className="btn-line btn-sm num">{s.ticker}</button>)}</div></div>}
       </section>

@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from app.marketdata.providers.base import SymbolNotFound
-from app.marketdata.providers.sample import DATA_DIR, SampleProvider
+from sample_provider import DATA_DIR, SampleProvider
 
 p = SampleProvider()
 PLANTED = json.loads((DATA_DIR / "financial_defects.json").read_text())  # statements broken on purpose

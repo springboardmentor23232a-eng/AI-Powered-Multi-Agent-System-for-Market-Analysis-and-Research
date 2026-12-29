@@ -9,6 +9,7 @@ identifies conflicting findings and finally triggers report generation.
 
 The same node functions drive the LangGraph graph and a built-in sequential runner (used only if the langgraph package is missing),
 so behaviour is identical either way and the engine used is recorded in the result."""
+import copy
 import operator
 import time
 from dataclasses import dataclass, field
@@ -57,6 +58,7 @@ class Ctx:
     sleep: Callable = time.sleep
     default_market: str = "NASDAQ"
     shared: dict = field(default_factory=dict)
+    progress: Callable | None = None   # called after every node with a light snapshot, so the task status can be shown live
 
 
 def lg(node, message, level="info"):
@@ -254,8 +256,28 @@ def run_builtin(nodes, state):
     return state
 
 
+def tracked(ctx: Ctx, nodes: dict) -> dict:
+    """Wraps every node so progress is reported after it runs (a failing callback never stops the research)."""
+    if not ctx.progress:
+        return nodes
+
+    def wrap(fn):
+        def w(state):
+            out = fn(state)
+            snap = {k: state.get(k) for k in ("understanding", "plan", "tasks", "conflicts") if state.get(k) is not None}
+            snap.update({k: v for k, v in out.items() if k in ("understanding", "plan", "tasks", "conflicts") and v is not None})
+            snap["log"] = list(state.get("log", [])) + list(out.get("log", []))
+            try:
+                ctx.progress(copy.deepcopy(snap))
+            except Exception:  # noqa: BLE001
+                pass
+            return out
+        return w
+    return {k: wrap(f) for k, f in nodes.items()}
+
+
 def execute(ctx: Ctx, request: str, ticker=None, market=None, force_builtin=False) -> dict:
-    nodes = make_nodes(ctx)
+    nodes = tracked(ctx, make_nodes(ctx))
     init: State = {"understanding": {"request": request, "ticker": ticker, "market": market}, "log": [], "status": "running"}
     graph = None if force_builtin else build_langgraph(nodes)
     if graph is not None:

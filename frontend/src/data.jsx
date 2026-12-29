@@ -25,6 +25,13 @@ export function DataProvider({ children }) {
       .finally(() => setReady(true))
   }, [notify])
 
+  // keep the research status live while any task is running
+  useEffect(() => {
+    if (!tasks.some((t) => t.status === 'Pending' || t.status === 'Processing')) return undefined
+    const id = setInterval(() => api.history().then(setTasks).catch(() => {}), 4000)
+    return () => clearInterval(id)
+  }, [tasks])
+
   const run = (fn) => async (...args) => {
     try { return await fn(...args) } catch (e) {
       if (e.status !== 401) notify(e.message, 'error')
@@ -33,7 +40,7 @@ export function DataProvider({ children }) {
   }
 
   const value = {
-    prefs, saved, tasks, ready, toast,
+    prefs, saved, tasks, ready, toast, notify,
     savePrefs: run(async (p) => {
       setPrefs(await api.savePreferences(p))
       notify('Preferences saved')
@@ -52,9 +59,9 @@ export function DataProvider({ children }) {
       return true
     }),
     research: run(async (s) => {
-      const t = await api.startResearch({ ticker: s.ticker, company_name: s.company_name, market: s.market })
+      const t = await api.runSupervisor({ request: `Full research report on ${s.ticker}`, ticker: s.ticker, market: s.market })
       setTasks((l) => [t, ...l])
-      notify(`Research started for ${t.ticker}`, 'ok', { to: '/dashboard/research', label: 'View history' })
+      notify(`Research started for ${t.ticker}`, 'ok', { to: `/dashboard/research-run/${t.task_id}`, label: 'Watch progress' })
       return true
     }),
   }

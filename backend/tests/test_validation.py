@@ -3,7 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from app.marketdata.providers.sample import DATA_DIR, SampleProvider
+from sample_provider import DATA_DIR, SampleProvider
 from app.marketdata.validation import validate_and_clean
 
 MANIFEST = json.loads((DATA_DIR / "defects.json").read_text())

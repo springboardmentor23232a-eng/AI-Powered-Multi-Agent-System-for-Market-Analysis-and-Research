@@ -11,7 +11,7 @@ class SymbolNotFound(ProviderError):
 
 class MarketDataProvider:
     name = ""   # shown to users and stored with every collection
-    kind = ""   # "sample" or "yfinance"
+    kind = ""   # "kaggle" or "yfinance"
 
     def history(self, symbol: str, period: str) -> pd.DataFrame:
         """Raw OHLCV rows with columns: date, open, high, low, close, volume.

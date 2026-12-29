@@ -8,28 +8,24 @@ import xgboost
 from . import training
 from .features import FEATURES, LABELS, extract
 from .rules import model_label, validate
-from .synthetic import generate
 
 log = logging.getLogger(__name__)
 MIN_INPUTS = 4
 KAGGLE = "Kaggle: New York Stock Exchange (S&P 500 statements and prices, 2012-2016)"
-SYNTHETIC = "Custom synthetic dataset (generated, not real market data)"
 
 
 @lru_cache(maxsize=1)
 def get_models():
     """Loads the saved models. If they are missing or were saved by an incompatible library
-    version, retrains on the real Kaggle-derived dataset (data/ml/kaggle_training.csv) when present,
-    otherwise on the synthetic dataset, so the agent still works."""
+    version, retrains on the real Kaggle-derived dataset (data/ml/kaggle_training.csv)."""
     try:
         return training.load()
     except Exception as e:
         real = Path(__file__).resolve().parents[2] / "data" / "ml" / "kaggle_training.csv"
-        log.warning("Saved models could not be loaded (%s). Retraining on %s.", e, "the Kaggle dataset" if real.exists() else "the synthetic dataset")
-        if real.exists():
-            xgb, rf, card = training.train(pd.read_csv(real), KAGGLE)
-        else:
-            xgb, rf, card = training.train(generate(), SYNTHETIC)
+        if not real.exists():
+            raise RuntimeError("The fundamental models are missing and there is no training data. Run: python scripts/setup_models.py") from e
+        log.warning("Saved models could not be loaded (%s). Retraining on the Kaggle dataset.", e)
+        xgb, rf, card = training.train(pd.read_csv(real), KAGGLE)
         try:
             training.save(xgb, rf, card)
         except OSError as e2:

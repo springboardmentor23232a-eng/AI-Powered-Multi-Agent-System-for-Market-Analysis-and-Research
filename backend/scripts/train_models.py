@@ -1,6 +1,5 @@
 """Trains the XGBoost and Random Forest models and saves them in backend/models/.
 
-  python scripts/train_models.py                                   # the custom synthetic dataset
   python scripts/train_models.py --data data/ml/kaggle_training.csv --trained-on "Kaggle NYSE dataset"
 """
 import argparse

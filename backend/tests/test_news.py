@@ -37,7 +37,7 @@ def test_events():
 
 
 def test_sample_pipeline():
-    arts, st = sources.collect("DEMO", "Demo Corp", "NASDAQ", 30, "file", Path("data/news"))
+    arts, st = sources.collect("DEMO", "Demo Corp", "NASDAQ", 30, "file", Path(__file__).resolve().parent / "fixtures")
     r = analyze(arts, "DEMO", "Demo Corp", "NASDAQ", 30, source_status=st)
     assert r["articles_used"] >= 15 and r["official_count"] == 2
     assert any(c["type"] == "Report versus denial" for c in r["conflicts"])

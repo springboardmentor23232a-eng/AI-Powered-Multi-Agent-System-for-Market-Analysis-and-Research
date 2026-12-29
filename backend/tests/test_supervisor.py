@@ -33,7 +33,7 @@ def REAL():
     fund = fa(fin, prof, "NASDAQ", float(h.close.iloc[-1]), str(h.date.iloc[-1])[:10], [], [])
     fund["ml"] = {"available": False}
     tech = with_model(ta(h, prof, "AAPL", "NASDAQ", "1Y"), h)
-    arts, st = sources.collect("DEMO", "Demo", "NASDAQ", 30, "file", Path("data/news"))
+    arts, st = sources.collect("DEMO", "Demo", "NASDAQ", 30, "file", Path(__file__).resolve().parent / "fixtures")
     news = na.analyze(arts, "AAPL", "Apple", "NASDAQ", 30, source_status=st)
     years, series = build_series(fin)
     return {"h": h, "prof": prof, "fin": fin, "fund": fund, "tech": tech, "news": news, "series": series, "years": years}

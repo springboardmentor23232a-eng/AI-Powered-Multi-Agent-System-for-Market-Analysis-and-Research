@@ -7,12 +7,12 @@ import pytest
 
 from app.fundamental.agent import analyze
 from app.fundamental.metrics import build_series, valuation
-from app.marketdata.providers.sample import SampleProvider
+from sample_provider import SampleProvider
 from app.ml import predict as predict_mod
 from app.ml import training
 from app.ml.features import CAPS, FEATURES, extract
 from app.ml.rules import model_label, rule_verdict, validate
-from app.ml.synthetic import generate
+from synthetic_data import generate
 
 provider = SampleProvider()
 TRAINED = "Custom synthetic dataset (generated, not real market data)"
@@ -59,9 +59,8 @@ def test_synthetic_dataset_layout_and_labels():
     assert generate().equals(df)                                                       # reproducible
 
 
-def test_the_shipped_training_file_matches_the_generator():
-    from app.ml.training import MODEL_DIR  # noqa: F401
-    shipped = pd.read_csv(training.Path(__file__).resolve().parents[1] / "data" / "ml" / "training_data.csv")
+def test_the_fixture_training_file_matches_the_generator():
+    shipped = pd.read_csv(training.Path(__file__).resolve().parent / "fixtures" / "training_data.csv")
     assert len(shipped) == 4000 and list(shipped.columns) == list(generate().columns)
 
 
@@ -110,11 +109,10 @@ def test_saved_models_round_trip(bundle, tmp_path):
 def test_incompatible_or_missing_models_are_retrained_automatically(tmp_path, monkeypatch):
     monkeypatch.setattr(training, "MODEL_DIR", tmp_path)
     monkeypatch.setattr(training, "load", lambda folder=None: (_ for _ in ()).throw(ValueError("saved with another version")))
-    monkeypatch.setattr(predict_mod, "generate", lambda: generate(n_companies=120))
     predict_mod.get_models.cache_clear()
     try:
         x, r, card = predict_mod.get_models()
-        assert card["trained_on"] == TRAINED
+        assert card["trained_on"] == predict_mod.KAGGLE  # retrained on the real Kaggle dataset
     finally:
         predict_mod.get_models.cache_clear()
 

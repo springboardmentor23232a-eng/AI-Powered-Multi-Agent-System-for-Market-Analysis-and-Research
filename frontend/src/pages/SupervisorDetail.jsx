@@ -17,12 +17,13 @@ const Tag = ({ c, children }) => <span className="mr-2 inline-block border px-2 
 
 function Report({ r, d }) {
   const rep = r.report
+  if (!rep && d.status !== 'Failed') return <div className="border-l-4 border-cobalt bg-cobalt/10 px-4 py-3">The research is still running. The report appears here when every step has finished. Watch the steps on the Plan and progress and Agent trace tabs.</div>
   if (!rep) return <div className="border-l-4 border-loss bg-loss/10 px-4 py-3">No analysis could be completed, so no report was written. See the Plan and progress and Agent trace tabs for the reasons.</div>
   function download() {
     const url = URL.createObjectURL(new Blob([rep.markdown], { type: 'text/markdown' }))
     const a = document.createElement('a'); a.href = url; a.download = `${d.ticker}-research-report.md`; a.click(); URL.revokeObjectURL(url)
   }
-  if (rep.version === 2) return <ReportView rep={rep} runId={d.run_id} />
+  if (rep.version === 2) return <ReportView rep={rep} runId={d.task_id} />
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center gap-4"><button onClick={download} className="btn-line btn-sm inline-flex items-center gap-2"><Download size={15} /> Download report (Markdown)</button>
@@ -71,16 +72,23 @@ export default function SupervisorDetail() {
   const [d, setD] = useState(null)
   const [err, setErr] = useState('')
   const [tab, setTab] = useState(TABS[0])
-  useEffect(() => { api.supervisorItem(id).then(setD).catch((e) => setErr(e.message)) }, [id])
+  useEffect(() => {
+    let stop = false, timer
+    const load = () => api.supervisorItem(id).then((x) => { if (stop) return; setD(x); if (x.status === 'Pending' || x.status === 'Processing') timer = setTimeout(load, 2000) }).catch((e) => !stop && setErr(e.message))
+    load()
+    return () => { stop = true; clearTimeout(timer) }
+  }, [id])
   if (err) return <Page title="Research assistant"><p className="text-loss">{err}</p><Link to="/dashboard/research-run" className="btn-line mt-4 inline-block">Back</Link></Page>
   if (!d) return <Page title="Research assistant"><p className="text-mute">Loading…</p></Page>
-  const r = d.result, [label, color] = STATUS[d.status]
+  const r = { links: {}, errors: {}, plan: [], tasks: {}, log: [], conflicts: null, report: null, engine: 'starting', max_retries: 2, understanding: {}, ...d.result }
+  const running = d.status === 'Pending' || d.status === 'Processing'
+  const [label, color] = STATUS[d.status] || [d.status, '#5B6180']
   const Body = { Report, 'Workflow graph': ({ r }) => <WorkflowGraph r={r} />, 'Plan and progress': Plan, 'Agent trace': Trace, Conflicts, 'How it works': How }[tab]
   return (
-    <Page title={`${d.company_name} (${d.ticker})`} aside={`${d.completed_tasks} of ${d.total_tasks} tasks done`}>
-      <p className="mb-3 text-sm text-mute"><Link to="/dashboard/research-run" className="underline">All research runs</Link> · {d.market} · run {fmtDateTime(d.created_at)} · engine: {r.engine}</p>
+    <Page title={`${d.company_name} (${d.ticker})`} aside={`${d.completed_tasks} of ${d.total_tasks} steps done`}>
+      <p className="mb-3 text-sm text-mute"><Link to="/dashboard/research-run" className="underline">All research runs</Link> · <Link to={`/dashboard/stock/${d.market}/${d.ticker}`} className="underline">Stock dashboard</Link> · {d.market} · run {fmtDateTime(d.created_at)} · engine: {r.engine}</p>
       <p className="mb-2 max-w-prose font-serif text-lg">“{d.request}”</p>
-      <p className="mb-6 border-l-4 px-4 py-3 text-sm" style={{ borderColor: color, background: color + '14' }}><b>{label}.</b> {r.understanding.interpretation}{d.status === 'partial' && ' Some analyses are unavailable and are listed in the report; nothing was estimated in their place.'}{d.status === 'failed' && ' No analysis could be completed.'}</p>
+      <p className="mb-6 border-l-4 px-4 py-3 text-sm" style={{ borderColor: color, background: color + '14' }}><b>{label}.</b> {running ? ` Running: ${d.completed_tasks} of ${d.total_tasks || '…'} steps done. ` : ''}{r.understanding.interpretation}{d.status === 'Partial' && ' Some analyses are unavailable and are listed in the report; nothing was estimated in their place.'}{d.status === 'Failed' && ' No analysis could be completed.'}</p>
       <div role="tablist" className="mb-8 flex flex-wrap gap-1 border-b border-ink">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={'px-4 py-2.5 text-sm font-semibold ' + (tab === t ? 'bg-ink text-white' : 'hover:bg-line')}>{t}{t === 'Conflicts' && r.conflicts?.items?.length ? ` (${r.conflicts.items.length})` : ''}</button>)}</div>
       <Body r={r} d={d} />
     </Page>

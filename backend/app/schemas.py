@@ -238,16 +238,18 @@ class SupervisorIn(BaseModel):
 
 class SupervisorOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    run_id: int
+    task_id: int
     ticker: str
     market: Market
     company_name: str
-    request: str
+    request: str | None = None
+    analysis_period: str
     status: str
     completed_tasks: int
     total_tasks: int
     created_at: datetime
+    completed_at: datetime | None = None
 
 
 class SupervisorDetail(SupervisorOut):
-    result: dict
+    result: dict | None = None

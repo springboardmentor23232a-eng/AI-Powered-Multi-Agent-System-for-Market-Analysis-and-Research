@@ -35,8 +35,6 @@ def provider_for(source):
     if source == "yfinance":
         from app.marketdata.providers.yf import YFinanceProvider
         return YFinanceProvider()
-    from app.marketdata.providers.sample import SampleProvider
-    return SampleProvider()
 
 
 def first_close(prices: pd.DataFrame, on_or_after: pd.Timestamp, window_days=10):
@@ -73,7 +71,7 @@ def build_rows(provider, symbols, period="5Y") -> pd.DataFrame:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", choices=["kaggle", "yfinance", "sample"], default="kaggle")
+    ap.add_argument("--source", choices=["kaggle", "yfinance"], default="kaggle")
     ap.add_argument("--symbols", help="comma separated; defaults to every company the source lists")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()

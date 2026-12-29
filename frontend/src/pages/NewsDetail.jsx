@@ -111,7 +111,7 @@ export default function NewsDetail() {
   return (
     <Page title={`${a.company_name} (${a.ticker})`} aside={`Newest story ${a.as_of}`}>
       <p className="mb-4 text-sm text-mute"><Link to="/dashboard/news" className="underline">All news analyses</Link> · {a.market} · last {r.lookback_days} days · run {fmtDateTime(a.created_at)}</p>
-      {sample && <p className="mb-6 border-l-4 border-amber bg-amber/10 px-4 py-3 text-sm font-medium">These stories come from a local file (data/news). The bundled sample is synthetic and only for testing the agent offline.</p>}
+      {sample && <p className="mb-6 border-l-4 border-amber bg-amber/10 px-4 py-3 text-sm font-medium">These stories were read from a local file you provided in data/news, not from live sources.</p>}
       <div role="tablist" className="mb-8 flex flex-wrap gap-1 border-b border-ink">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={'px-4 py-2.5 text-sm font-semibold ' + (tab === t ? 'bg-ink text-white' : 'hover:bg-line')}>{t}</button>)}</div>
       {tab === 'Summary' && <Summary r={r} />}{tab === 'Key events' && <KeyEvents r={r} />}{tab === 'Articles' && <Articles r={r} />}{tab === 'Conflicts and uncertainty' && <Conflicts r={r} />}{tab === 'Method' && <Method r={r} />}
     </Page>

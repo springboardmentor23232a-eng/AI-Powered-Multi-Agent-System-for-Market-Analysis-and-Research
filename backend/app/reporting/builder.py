@@ -197,7 +197,13 @@ def build(state: dict, col, status: str) -> dict:
     if risk: charts["risk"] = {"dates": risk["series"]["dates"], "drawdown": risk["series"]["drawdown"]}; charts["fan"] = risk["fan"]
     if news: charts["sentiment"] = news["timeline"]
     title = f"Research report: {name} ({u['ticker']}, {u['market']})"
-    rep = {"version": 2, "title": title, "status": status, "generated_at": now, "data_as_of": max(str(r.get("as_of") or r.get("price_date") or "")[:10] for r in res.values()),
+    parts = [f"{name} ({u['ticker']}): "]
+    if tech: parts.append(f"{tech['verdict'].lower()}; ")
+    if news: parts.append(f"{news['overall_label']} news sentiment; ")
+    if risk: parts.append(f"{risk['risk']['verdict'].lower()}, research reliability {risk['reliability']['level'].lower()}; ")
+    if conf.get("items"): parts.append(f"{len(conf['items'])} conflicting finding(s); ")
+    if errors: parts.append("unavailable: " + ", ".join(k for k in errors if k in tasks) + ".")
+    rep = {"version": 2, "summary": "".join(parts).rstrip("; ") + ("" if parts[-1].endswith(".") else "."), "limitations": [i["text"] for i in lim], "title": title, "status": status, "generated_at": now, "data_as_of": max(str(r.get("as_of") or r.get("price_date") or "")[:10] for r in res.values()),
            "request": u["request"], "legend": LEGEND, "sections": sections, "charts": charts, "sources": sources, "unavailable": [{"agent": k, "reason": v} for k, v in errors.items() if k in tasks]}
     rep["markdown"] = to_markdown(rep)
     return rep

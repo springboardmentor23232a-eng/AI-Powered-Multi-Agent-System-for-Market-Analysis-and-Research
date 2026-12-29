@@ -20,8 +20,8 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
 
-# Where market data is collected from: "kaggle" (downloaded dataset), "yfinance" (live) or "sample" (test data).
+# Where market data is collected from: "kaggle" (downloaded dataset) or "yfinance" (live).
 DATA_SOURCE = os.getenv("DATA_SOURCE", "yfinance").lower()
-if DATA_SOURCE not in ("kaggle", "yfinance", "sample"):
-    raise RuntimeError('DATA_SOURCE must be "kaggle", "yfinance" or "sample"')
+if DATA_SOURCE not in ("kaggle", "yfinance"):
+    raise RuntimeError('DATA_SOURCE must be "kaggle" or "yfinance"')
 KAGGLE_DATA_DIR = os.getenv("KAGGLE_DATA_DIR") or str(Path(__file__).resolve().parents[1] / "data" / "kaggle")

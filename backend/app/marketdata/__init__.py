@@ -6,12 +6,9 @@ from .providers.base import MarketDataProvider
 
 @lru_cache(maxsize=1)
 def get_provider() -> MarketDataProvider:
-    """The data source chosen by DATA_SOURCE: 'sample' (default) or 'yfinance'."""
+    """The data source chosen by DATA_SOURCE: 'yfinance' (live, default) or 'kaggle' (offline historical dataset, 2010-2016)."""
     if DATA_SOURCE == "kaggle":
         from .providers.kaggle import KaggleProvider
         return KaggleProvider(KAGGLE_DATA_DIR)
-    if DATA_SOURCE == "yfinance":
-        from .providers.yf import YFinanceProvider
-        return YFinanceProvider()
-    from .providers.sample import SampleProvider
-    return SampleProvider()
+    from .providers.yf import YFinanceProvider
+    return YFinanceProvider()

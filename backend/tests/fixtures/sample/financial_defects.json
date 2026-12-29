@@ -1,0 +1,44 @@
+{
+ "INFY.NS": [
+  {
+   "code": "missing_item",
+   "item": "Total Debt",
+   "year": "2023-03-31"
+  }
+ ],
+ "INFY.BO": [
+  {
+   "code": "missing_item",
+   "item": "Total Debt",
+   "year": "2023-03-31"
+  }
+ ],
+ "HDFCBANK.NS": [
+  {
+   "code": "inconsistent_gross_profit",
+   "item": null,
+   "year": "2024-03-31"
+  }
+ ],
+ "HDFCBANK.BO": [
+  {
+   "code": "inconsistent_gross_profit",
+   "item": null,
+   "year": "2024-03-31"
+  }
+ ],
+ "KO": [
+  {
+   "code": "inconsistent_balance",
+   "item": null,
+   "year": "2024-12-31"
+  }
+ ],
+ "XOM": [
+  {
+   "code": "missing_item",
+   "item": "Basic EPS",
+   "year": "2025-12-31"
+  }
+ ]
+}

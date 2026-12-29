@@ -136,7 +136,7 @@ def from_file(ticker: str, folder: Path) -> list[Article]:
                 if (r.get("ticker") or "").upper() != ticker.upper():
                     continue
                 raw = (r.get("published") or "").strip()
-                m = re.fullmatch(r"-(\d+(?:\.\d+)?)d", raw)  # "-3d" means three days ago, so sample data never goes stale
+                m = re.fullmatch(r"-(\d+(?:\.\d+)?)d", raw)  # "-3d" means three days ago, so a hand-made file never goes stale
                 pub = datetime.now(timezone.utc) - timedelta(days=float(m.group(1))) if m else _dt(raw)
                 if pub and r.get("title"):
                     out.append(Article(r["title"], r.get("url", ""), r.get("source", "File"), pub, r.get("text", ""), r.get("kind") or "news", "File: " + f.name))
