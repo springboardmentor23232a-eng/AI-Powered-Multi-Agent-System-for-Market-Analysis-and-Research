@@ -8,7 +8,7 @@ from alembic import context
 # Ensure backend directory is in Python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.config import settings
+from app.config import normalize_database_url, settings
 from app.database import Base
 import app.models  # Ensures all models (e.g., User) are imported
 
@@ -23,10 +23,7 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 # Override sqlalchemy.url with dynamic setting from settings.DATABASE_URL
-db_url = settings.DATABASE_URL
-if db_url.startswith("postgresql://"):
-    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
-config.set_main_option("sqlalchemy.url", db_url)
+config.set_main_option("sqlalchemy.url", normalize_database_url(settings.DATABASE_URL))
 
 
 def run_migrations_offline() -> None:

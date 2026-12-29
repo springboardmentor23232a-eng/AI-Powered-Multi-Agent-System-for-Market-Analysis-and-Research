@@ -17,6 +17,8 @@ import {
   MessageSquare,
   Shield,
   Info,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { api } from '../api/client';
 import StockLogo from './StockLogo';
@@ -29,6 +31,135 @@ export default function CompareView({ onSelectReport }) {
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState(null);
   const [selectedMetric, setSelectedMetric] = useState('implied_upside');
+  const [showAllMetrics, setShowAllMetrics] = useState(false);
+  const [collapsedCategories, setCollapsedCategories] = useState({});
+
+  // Core high-signal metrics shown initially before expanding all matrix groups
+  const CORE_MATRIX_METRICS = new Set([
+    'Recommendation',
+    'Confidence Level',
+    '12-Mo Target Price',
+    'Implied Change %',
+    'Valuation Status',
+    'Profitability Grade',
+    'Trailing P/E Ratio',
+    'Trend Direction',
+    'RSI (14-Day)',
+    'Media Tone',
+    'Risk Classification',
+    'Risk Severity Score',
+  ]);
+
+  const toggleMatrixCategory = (category) => {
+    setCollapsedCategories((prev) => ({
+      ...prev,
+      [category]: !prev[category],
+    }));
+  };
+
+  // Build factual comparison summary from existing API items (no invented rankings)
+  const buildComparisonInsights = (items) => {
+    if (!items || items.length < 2) return null;
+
+    // 1. Overall summary
+    const avgConfidence = Math.round(
+      (items.reduce((acc, it) => acc + (Number(it.confidence_score) || 0), 0) / items.length) * 100
+    );
+    const withUpside = items.filter((it) => it.implied_upside_percent != null);
+    let topUpsideText = 'Target upside data unavailable for ranking';
+    if (withUpside.length > 0) {
+      const sorted = [...withUpside].sort(
+        (a, b) => Number(b.implied_upside_percent) - Number(a.implied_upside_percent)
+      );
+      const leader = sorted[0];
+      const sign = Number(leader.implied_upside_percent) >= 0 ? '+' : '';
+      topUpsideText = `${leader.ticker} leads implied return (${sign}${leader.implied_upside_percent}%)`;
+    }
+
+    // 2. Stronger financial performer (based strictly on reported profit margins & profitability grades)
+    const withMargins = items.filter((it) => it.profit_margins != null);
+    let financialText = 'Comparable or incomplete margin figures across selected stocks.';
+    if (withMargins.length >= 2) {
+      const sortedFin = [...withMargins].sort((a, b) => {
+        const av = Math.abs(a.profit_margins) <= 1 ? a.profit_margins * 100 : a.profit_margins;
+        const bv = Math.abs(b.profit_margins) <= 1 ? b.profit_margins * 100 : b.profit_margins;
+        return bv - av;
+      });
+      const lead = sortedFin[0];
+      const second = sortedFin[1];
+      const leadPct = (Math.abs(lead.profit_margins) <= 1 ? lead.profit_margins * 100 : lead.profit_margins).toFixed(1);
+      const secPct = (Math.abs(second.profit_margins) <= 1 ? second.profit_margins * 100 : second.profit_margins).toFixed(1);
+      if (leadPct !== secPct) {
+        financialText = `${lead.ticker} shows stronger net profitability (${leadPct}% margin${lead.profitability_grade ? `, Grade ${lead.profitability_grade}` : ''}) vs ${second.ticker} (${secPct}%).`;
+      } else {
+        financialText = `${lead.ticker} and ${second.ticker} report similar net profit margins (~${leadPct}%).`;
+      }
+    } else if (withMargins.length === 1) {
+      const m = withMargins[0];
+      const pct = (Math.abs(m.profit_margins) <= 1 ? m.profit_margins * 100 : m.profit_margins).toFixed(1);
+      financialText = `${m.ticker} reports ${pct}% net profit margin; peer margin comparison is incomplete.`;
+    } else {
+      const gradeSummary = items
+        .map((it) => `${it.ticker}: ${it.profitability_grade || 'Unavailable'}`)
+        .join(' | ');
+      financialText = `Profitability grades — ${gradeSummary}.`;
+    }
+
+    // 3. Stronger technical performer (based strictly on trend direction & RSI-14)
+    const trendWeight = (t) => {
+      const u = String(t || '').toUpperCase();
+      if (u.includes('STRONG_BULL') || u.includes('UPTREND') || u.includes('BULL')) return 3;
+      if (u.includes('NEUTRAL') || u.includes('SIDEWAYS')) return 2;
+      if (u.includes('BEAR') || u.includes('DOWN')) return 1;
+      return 0;
+    };
+    const withTech = items.filter((it) => it.trend_direction || it.rsi_14 != null);
+    let technicalText = 'Technical trend indicators are unavailable for comparison.';
+    if (withTech.length >= 2) {
+      const sortedTech = [...withTech].sort(
+        (a, b) => trendWeight(b.trend_direction) - trendWeight(a.trend_direction)
+      );
+      const topT = sortedTech[0];
+      const secondT = sortedTech[1];
+      if (trendWeight(topT.trend_direction) > trendWeight(secondT.trend_direction)) {
+        technicalText = `${topT.ticker} exhibits stronger technical posture (${topT.trend_direction || 'N/A'}${topT.rsi_14 != null ? `, RSI ${Number(topT.rsi_14).toFixed(1)}` : ''}) vs ${secondT.ticker} (${secondT.trend_direction || 'N/A'}${secondT.rsi_14 != null ? `, RSI ${Number(secondT.rsi_14).toFixed(1)}` : ''}).`;
+      } else {
+        technicalText = items
+          .map((it) => `${it.ticker}: ${it.trend_direction || 'N/A'}${it.rsi_14 != null ? ` (RSI ${Number(it.rsi_14).toFixed(1)})` : ''}`)
+          .join(' • ');
+      }
+    }
+
+    // 4. Risk comparison (based strictly on risk_score and risk_level)
+    const withRisk = items.filter((it) => it.risk_score != null);
+    let riskText = 'Risk severity scores are unavailable across selected stocks.';
+    if (withRisk.length >= 2) {
+      const sortedRisk = [...withRisk].sort((a, b) => Number(a.risk_score) - Number(b.risk_score));
+      const safest = sortedRisk[0];
+      const riskiest = sortedRisk[sortedRisk.length - 1];
+      if (Number(safest.risk_score) < Number(riskiest.risk_score)) {
+        riskText = `${safest.ticker} carries lower modeled risk (${Number(safest.risk_score).toFixed(1)}/10${safest.risk_level ? `, ${safest.risk_level}` : ''}) compared to ${riskiest.ticker} (${Number(riskiest.risk_score).toFixed(1)}/10${riskiest.risk_level ? `, ${riskiest.risk_level}` : ''}).`;
+      } else {
+        riskText = `Both report comparable risk severity (${Number(safest.risk_score).toFixed(1)}/10).`;
+      }
+    }
+
+    return {
+      overall: `Comparing ${items.length} equities (avg committee confidence ${avgConfidence}%); ${topUpsideText}.`,
+      financial: financialText,
+      technical: technicalText,
+      risk: riskText,
+      consensusList: items.map((it) => ({
+        ticker: it.ticker,
+        rec: it.recommendation.replace('_', ' '),
+        confidence: `${Math.round(it.confidence_score * 100)}%`,
+        upside:
+          it.implied_upside_percent != null
+            ? `${Number(it.implied_upside_percent) >= 0 ? '+' : ''}${it.implied_upside_percent}%`
+            : 'Unavailable',
+      })),
+    };
+  };
 
   // Comparison metrics catalog for interactive cross-stock visualization
   const COMPARISON_METRICS = [
@@ -515,14 +646,18 @@ export default function CompareView({ onSelectReport }) {
                       <div>
                         <span className="text-[11px] font-bold text-gray-400 block">Price</span>
                         <span className="text-sm sm:text-base font-black text-[#111318] block mt-0.5">
-                          {item.current_price !== null ? `$${item.current_price.toFixed(2)}` : 'Unavailable'}
+                          {item.current_price !== null
+                            ? `${item.currency === 'INR' || item.ticker.endsWith('.NS') || item.ticker.endsWith('.BO') ? '₹' : '$'}${item.current_price.toFixed(2)}`
+                            : 'Unavailable'}
                         </span>
                       </div>
 
                       <div>
                         <span className="text-[11px] font-bold text-gray-400 block">Target</span>
                         <span className="text-sm sm:text-base font-black text-[#111318] block mt-0.5">
-                          {item.target_price !== null ? `$${item.target_price.toFixed(2)}` : 'Unavailable'}
+                          {item.target_price !== null
+                            ? `${item.currency === 'INR' || item.ticker.endsWith('.NS') || item.ticker.endsWith('.BO') ? '₹' : '$'}${item.target_price.toFixed(2)}`
+                            : 'Unavailable'}
                         </span>
                       </div>
 
@@ -570,124 +705,206 @@ export default function CompareView({ onSelectReport }) {
           {/* Split Section: Matrix on Left (60%), Performance & Takeaways on Right (40%) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* LEFT: Side-by-Side Multi-Agent Metric Matrix */}
-            <div className="lg:col-span-7 rounded-[28px] bg-white border border-gray-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 sm:p-7 space-y-5 overflow-hidden">
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-gray-100/80 border border-gray-200/60 flex items-center justify-center text-[#111318] shrink-0 mt-0.5">
-                  <Layers className="w-4 h-4" />
+            <div className="lg:col-span-7 rounded-[28px] bg-white border border-gray-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] p-6 sm:p-7 space-y-4 overflow-hidden">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-gray-100/80 border border-gray-200/60 flex items-center justify-center text-[#111318] shrink-0 mt-0.5">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-[#111318] tracking-tight">
+                      Side-by-Side Multi-Agent Metric Matrix
+                    </h3>
+                    <p className="text-xs text-gray-500 font-medium">
+                      {showAllMetrics
+                        ? `Showing all ${comparisonResult.matrix.length} comparison metrics across collapsible groups`
+                        : 'Showing core comparison metrics; expand groups or click Show More Metrics for the full matrix'}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-black text-[#111318] tracking-tight">
-                    Side-by-Side Multi-Agent Metric Matrix
-                  </h3>
-                  <p className="text-xs text-gray-500 font-medium">
-                    Direct cross-comparison across valuation multiples, momentum, sentiment, and risk
-                  </p>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllMetrics((prev) => !prev)}
+                  className="px-4 py-1.5 rounded-full bg-gray-100 hover:bg-[#C5F500] text-[#111318] text-xs font-black inline-flex items-center gap-2 transition cursor-pointer shrink-0"
+                >
+                  <span>{showAllMetrics ? 'Show Less' : 'Show More Metrics'}</span>
+                  {showAllMetrics ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
+                </button>
               </div>
 
-              <div className="overflow-x-auto -mx-6 sm:-mx-7 px-6 sm:px-7">
-                <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[550px]">
-                  <thead>
-                    <tr className="border-b border-gray-100 text-[11px] font-black text-gray-400 uppercase tracking-wider">
-                      <th className="pb-3 px-3 w-28">Category</th>
-                      <th className="pb-3 px-3 w-40">Metric</th>
-                      {comparisonResult.items.map((it) => (
-                        <th
-                          key={it.ticker}
-                          className="pb-3 px-3 text-center font-mono font-black text-sm text-[#111318]"
-                        >
-                          {it.ticker}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100/80">
-                    {comparisonResult.matrix.map((row, idx) => {
-                      return (
-                        <tr
-                          key={idx}
-                          className="hover:bg-gray-50/60 transition-colors"
-                        >
-                          {/* Category with Icon */}
-                          <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-gray-400">
-                              {getCategoryIcon(row.category)}
-                              <span className="hidden sm:inline">{row.category}</span>
-                            </div>
-                          </td>
+              {(() => {
+                const visibleRows = showAllMetrics
+                  ? comparisonResult.matrix
+                  : comparisonResult.matrix.filter((r) => CORE_MATRIX_METRICS.has(r.metric));
+                const hiddenCount = Math.max(0, comparisonResult.matrix.length - visibleRows.length);
 
-                          {/* Metric Name */}
-                          <td className="py-2.5 px-3 font-bold text-xs sm:text-sm text-[#111318]">
-                            {row.metric}
-                          </td>
+                // Preserve category order as returned by backend
+                const groupedCategories = [];
+                const categoryMap = {};
+                visibleRows.forEach((row) => {
+                  if (!categoryMap[row.category]) {
+                    categoryMap[row.category] = [];
+                    groupedCategories.push(row.category);
+                  }
+                  categoryMap[row.category].push(row);
+                });
 
-                          {/* Stock Values */}
-                          {comparisonResult.items.map((it) => {
-                            const val = row.values[it.ticker];
-                            const isMissing = val === null || val === undefined || val === '' || val === '—';
-                            const displayVal = !isMissing ? String(val) : 'Unavailable';
+                const colSpanTotal = 2 + comparisonResult.items.length;
 
-                            // Conditional badge styling for ratings & states
-                            const isPositive =
-                              displayVal === 'STRONG_BUY' ||
-                              displayVal === 'BUY' ||
-                              displayVal === 'BULLISH' ||
-                              displayVal === 'UNDERVALUED';
-
-                            const isNegative =
-                              displayVal === 'SELL' ||
-                              displayVal === 'STRONG_SELL' ||
-                              displayVal === 'BEARISH' ||
-                              displayVal === 'OVERVALUED';
-
-                            const isNeutral =
-                              displayVal === 'HOLD' ||
-                              displayVal === 'FAIRLY_VALUED' ||
-                              displayVal === 'NEUTRAL';
+                return (
+                  <>
+                    <div className="overflow-x-auto -mx-6 sm:-mx-7 px-6 sm:px-7">
+                      <table className="w-full text-left text-xs sm:text-sm border-collapse min-w-[550px]">
+                        <thead>
+                          <tr className="border-b border-gray-100 text-[11px] font-black text-gray-400 uppercase tracking-wider">
+                            <th className="pb-3 px-3 w-28">Group</th>
+                            <th className="pb-3 px-3 w-44">Metric</th>
+                            {comparisonResult.items.map((it) => (
+                              <th
+                                key={it.ticker}
+                                className="pb-3 px-3 text-center font-mono font-black text-sm text-[#111318]"
+                              >
+                                {it.ticker}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {groupedCategories.map((category) => {
+                            const rowsInGroup = categoryMap[category] || [];
+                            const isCollapsed = Boolean(collapsedCategories[category]);
 
                             return (
-                              <td
-                                key={it.ticker}
-                                className="py-2.5 px-3 text-center font-medium text-xs sm:text-sm"
-                              >
-                                {isMissing ? (
-                                  <span className="text-gray-400 font-normal italic text-xs">
-                                    Unavailable
-                                  </span>
-                                ) : isPositive ? (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-[#C5F500]/25 text-[#111318] border border-[#C5F500]/50">
-                                    {displayVal.replace('_', ' ')}
-                                  </span>
-                                ) : isNegative ? (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200">
-                                    {displayVal.replace('_', ' ')}
-                                  </span>
-                                ) : isNeutral ? (
-                                  <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200/60">
-                                    {displayVal.replace('_', ' ')}
-                                  </span>
-                                ) : (
-                                  <span
-                                    className={`font-semibold ${
-                                      displayVal.startsWith('+')
-                                        ? 'text-emerald-600 font-black'
-                                        : displayVal.startsWith('-') && displayVal.endsWith('%')
-                                        ? 'text-rose-600 font-black'
-                                        : 'text-[#111318]'
-                                    }`}
-                                  >
-                                    {displayVal}
-                                  </span>
-                                )}
-                              </td>
+                              <React.Fragment key={category}>
+                                {/* Collapsible Category Group Header Row */}
+                                <tr className="bg-gray-50/90 border-y border-gray-100">
+                                  <td colSpan={colSpanTotal} className="py-2.5 px-4">
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleMatrixCategory(category)}
+                                      aria-expanded={!isCollapsed}
+                                      className="w-full flex items-center justify-between gap-3 text-left cursor-pointer group"
+                                    >
+                                      <span className="inline-flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-[#111318]">
+                                        {getCategoryIcon(category)}
+                                        <span>{category}</span>
+                                        <span className="text-[10px] font-bold text-gray-400 normal-case">
+                                          ({rowsInGroup.length} {rowsInGroup.length === 1 ? 'metric' : 'metrics'})
+                                        </span>
+                                      </span>
+                                      <span className="inline-flex items-center gap-1.5 pr-1 text-[10px] font-bold text-gray-500 group-hover:text-[#111318] shrink-0">
+                                        <span>{isCollapsed ? 'Expand' : 'Collapse'}</span>
+                                        {isCollapsed ? (
+                                          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                                        ) : (
+                                          <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                                        )}
+                                      </span>
+                                    </button>
+                                  </td>
+                                </tr>
+
+                                {!isCollapsed &&
+                                  rowsInGroup.map((row, idx) => (
+                                    <tr
+                                      key={`${category}-${idx}`}
+                                      className="border-b border-gray-100/80 hover:bg-gray-50/60 transition-colors"
+                                    >
+                                      <td className="py-2.5 px-3 text-[11px] font-semibold text-gray-400">
+                                        {row.category}
+                                      </td>
+                                      <td className="py-2.5 px-3 font-bold text-xs sm:text-sm text-[#111318]">
+                                        {row.metric}
+                                      </td>
+                                      {comparisonResult.items.map((it) => {
+                                        const val = row.values[it.ticker];
+                                        const isMissing = val === null || val === undefined || val === '' || val === '—';
+                                        const displayVal = !isMissing ? String(val) : 'Unavailable';
+
+                                        const isPositive =
+                                          displayVal === 'STRONG_BUY' ||
+                                          displayVal === 'BUY' ||
+                                          displayVal === 'BULLISH' ||
+                                          displayVal === 'UNDERVALUED';
+
+                                        const isNegative =
+                                          displayVal === 'SELL' ||
+                                          displayVal === 'STRONG_SELL' ||
+                                          displayVal === 'BEARISH' ||
+                                          displayVal === 'OVERVALUED';
+
+                                        const isNeutral =
+                                          displayVal === 'HOLD' ||
+                                          displayVal === 'FAIRLY_VALUED' ||
+                                          displayVal === 'NEUTRAL';
+
+                                        return (
+                                          <td
+                                            key={it.ticker}
+                                            className="py-2.5 px-3 text-center font-medium text-xs sm:text-sm"
+                                          >
+                                            {isMissing ? (
+                                              <span className="text-gray-400 font-normal italic text-xs">
+                                                Unavailable
+                                              </span>
+                                            ) : isPositive ? (
+                                              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-[#C5F500]/25 text-[#111318] border border-[#C5F500]/50">
+                                                {displayVal.replace('_', ' ')}
+                                              </span>
+                                            ) : isNegative ? (
+                                              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-black bg-rose-50 text-rose-700 border border-rose-200">
+                                                {displayVal.replace('_', ' ')}
+                                              </span>
+                                            ) : isNeutral ? (
+                                              <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200/60">
+                                                {displayVal.replace('_', ' ')}
+                                              </span>
+                                            ) : (
+                                              <span
+                                                className={`font-semibold ${
+                                                  displayVal.startsWith('+')
+                                                    ? 'text-emerald-600 font-black'
+                                                    : displayVal.startsWith('-') && displayVal.endsWith('%')
+                                                    ? 'text-rose-600 font-black'
+                                                    : 'text-[#111318]'
+                                                }`}
+                                              >
+                                                {displayVal}
+                                              </span>
+                                            )}
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                  ))}
+                              </React.Fragment>
                             );
                           })}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="pt-2 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setShowAllMetrics((prev) => !prev)}
+                        className="px-5 py-2 rounded-full bg-gray-50 hover:bg-[#17191F] hover:text-white text-[#111318] border border-gray-200 text-xs font-black inline-flex items-center gap-2 transition cursor-pointer"
+                      >
+                        <span>
+                          {showAllMetrics
+                            ? 'Show Less'
+                            : `Show More Metrics (${hiddenCount} additional metrics)`}
+                        </span>
+                        {showAllMetrics ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             {/* RIGHT: Performance Comparison & Key Takeaways */}
@@ -703,17 +920,21 @@ export default function CompareView({ onSelectReport }) {
                   </div>
 
                   {/* Metric Selector Dropdown */}
-                  <select
-                    value={selectedMetric}
-                    onChange={(e) => setSelectedMetric(e.target.value)}
-                    className="h-8 px-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-[#111318] focus:outline-none focus:ring-2 focus:ring-[#C5F500] cursor-pointer"
-                  >
-                    {COMPARISON_METRICS.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative">
+                    <select
+                      value={selectedMetric}
+                      onChange={(e) => setSelectedMetric(e.target.value)}
+                      aria-label="Comparison metric"
+                      className="appearance-none h-9 pl-3.5 pr-9 rounded-xl bg-gray-50 border border-gray-200 text-xs font-bold text-[#111318] focus:outline-none focus:ring-2 focus:ring-[#C5F500] cursor-pointer"
+                    >
+                      {COMPARISON_METRICS.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-gray-500 fincrew-select-chevron" />
+                  </div>
                 </div>
 
                 {/* Metric Description */}
@@ -825,7 +1046,79 @@ export default function CompareView({ onSelectReport }) {
                 </div>
               </div>
 
-              {/* Card 2: Key Takeaways */}
+              {/* Card 2: Supporting Comparative Dimension Summary */}
+              {(() => {
+                const insights = buildComparisonInsights(comparisonResult.items);
+                if (!insights) return null;
+                return (
+                  <div className="rounded-[26px] bg-white border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] p-5 sm:p-6 space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <BarChart3 className="w-4 h-4 text-[#111318]" />
+                        <h4 className="text-sm font-black text-[#111318]">
+                          Comparative Summary
+                        </h4>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-slate-100 text-slate-700 border border-slate-200">
+                        Calculated Data
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5 text-xs">
+                      <div className="p-3 rounded-xl bg-[#17191F] text-white space-y-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-[#C5F500] block">
+                          Overall Comparison Summary
+                        </span>
+                        <p className="text-gray-200 leading-relaxed">{insights.overall}</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 block">
+                          Stronger Financial Performer
+                        </span>
+                        <p className="text-gray-700 leading-relaxed font-medium">{insights.financial}</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 block">
+                          Stronger Technical Performer
+                        </span>
+                        <p className="text-gray-700 leading-relaxed font-medium">{insights.technical}</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 space-y-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 block">
+                          Risk Comparison
+                        </span>
+                        <p className="text-gray-700 leading-relaxed font-medium">{insights.risk}</p>
+                      </div>
+
+                      <div className="p-3 rounded-xl bg-gray-50 border border-gray-100 space-y-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-gray-500 block">
+                          Consensus Recommendations
+                        </span>
+                        <div className="space-y-1.5">
+                          {insights.consensusList.map((c) => (
+                            <div key={c.ticker} className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-black text-[#111318]">{c.ticker}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#C5F500]/25 text-[#111318]">
+                                  {c.rec}
+                                </span>
+                                <span className="text-[11px] text-gray-500 font-bold">
+                                  {c.confidence} • {c.upside}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Card 3: Key Takeaways */}
               <div className="rounded-[26px] bg-white border border-gray-100 shadow-[0_4px_20px_rgba(0,0,0,0.02)] p-5 sm:p-6 space-y-4">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#111318]" />

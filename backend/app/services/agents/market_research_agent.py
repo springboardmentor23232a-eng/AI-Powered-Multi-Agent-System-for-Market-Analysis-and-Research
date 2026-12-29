@@ -33,7 +33,8 @@ class MarketResearchAgent:
                 cap_category = "Small-Cap"
             else:
                 cap_category = "Micro-Cap"
-            key_findings.append(f"Classified as a {cap_category} equity with a market valuation of ${market_cap:,.0f} {price.currency}.")
+            curr_sym = "₹" if price.currency == "INR" else ("$" if price.currency == "USD" else f"{price.currency} ")
+            key_findings.append(f"Classified as a {cap_category} equity with a market valuation of {curr_sym}{market_cap:,.0f} ({price.currency}).")
         else:
             cap_category = "Unknown"
             warnings.append("Market capitalization data is not available from market provider.")

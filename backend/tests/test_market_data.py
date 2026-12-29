@@ -19,6 +19,8 @@ def test_validate_ticker_valid():
     assert validate_ticker("brk.b") == "BRK.B"
     assert validate_ticker("bf-b") == "BF-B"
     assert validate_ticker("NVDA") == "NVDA"
+    assert validate_ticker("RELIANCE.NS") == "RELIANCE.NS"
+    assert validate_ticker("TATAMOTORS.NS") == "TATAMOTORS.NS"
 
 
 def test_validate_ticker_invalid():
@@ -30,7 +32,7 @@ def test_validate_ticker_invalid():
         validate_ticker(None)
 
     with pytest.raises(ValueError, match="Invalid ticker symbol format"):
-        validate_ticker("TOOLONGTICKERNAME")
+        validate_ticker("TOOLONGTICKERNAMEEXCEEDINGTHIRTYCHARACTERSLIMIT")
 
     with pytest.raises(ValueError, match="Invalid ticker symbol format"):
         validate_ticker("AAPL$123")

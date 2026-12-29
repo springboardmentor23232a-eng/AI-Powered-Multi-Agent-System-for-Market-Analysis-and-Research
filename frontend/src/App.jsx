@@ -9,11 +9,14 @@ import ResearchView from './components/ResearchView';
 import ReportView from './components/ReportView';
 import HistoryView from './components/HistoryView';
 import CompareView from './components/CompareView';
+import ProfileView from './components/ProfileView';
+import ResearchActivityView from './components/ResearchActivityView';
 import { api, clearAuthSession, setAuthSession } from './api/client';
 
 export default function App() {
   // If unauthenticated, default directly to the Login page
   const [authView, setAuthView] = useState('login'); // 'login' or 'register'
+  const [authNotice, setAuthNotice] = useState('');
   const [token, setToken] = useState(localStorage.getItem('fincrew_token') || '');
   const [user, setUser] = useState(null);
   const [initializing, setInitializing] = useState(true);
@@ -22,6 +25,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'research', 'report', 'history', 'compare'
   const [activeReportId, setActiveReportId] = useState(null);
   const [researchSessionId, setResearchSessionId] = useState(null);
+  const [preselectedTicker, setPreselectedTicker] = useState(null);
+  const [researchResetSignal, setResearchResetSignal] = useState(0);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Validate existing stored JWT session on startup
@@ -40,7 +45,7 @@ export default function App() {
       try {
         // Authenticate token against backend /api/auth/me
         const userData = await api.getMe();
-        if (userData && userData.email) {
+        if (userData && (userData.user_id || userData.email || userData.phone_number)) {
           setUser(userData);
           setToken(storedToken);
           setAuthSession(storedToken, userData);
@@ -73,32 +78,19 @@ export default function App() {
   }, []);
 
   const handleLoginSuccess = (newToken, newUser) => {
+    setAuthNotice('');
     setAuthSession(newToken, newUser);
     setToken(newToken);
     setUser(newUser);
     setActiveTab('dashboard');
   };
 
-  const handleRegisterSuccess = async (registeredEmail, registeredPassword) => {
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: registeredEmail,
-          password: registeredPassword,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        handleLoginSuccess(data.access_token, data.user);
-      } else {
-        setAuthView('login');
-      }
-    } catch {
-      setAuthView('login');
-    }
+  const handleRegisterSuccess = () => {
+    clearAuthSession();
+    setToken('');
+    setUser(null);
+    setAuthNotice('Account created successfully! Please log in with your email and password.');
+    setAuthView('login');
   };
 
   const handleLogout = async () => {
@@ -109,6 +101,7 @@ export default function App() {
     } finally {
       setToken('');
       setUser(null);
+      setAuthNotice('');
       setAuthView('login');
     }
   };
@@ -138,7 +131,8 @@ export default function App() {
         return {
           title: 'Stock Equity Research',
           subtitle: 'Initiate autonomous multi-agent analysis for any stock ticker',
-          actionLabel: 'New Research',
+          actionLabel: 'Reset Form',
+          actionVariant: 'reset',
         };
       case 'report':
         return {
@@ -157,6 +151,18 @@ export default function App() {
           title: 'Multi-Stock Comparison',
           subtitle: 'Side-by-side comparative analysis across 2 to 5 equities',
           actionLabel: 'New Comparison',
+        };
+      case 'profile':
+        return {
+          title: 'Account & Profile',
+          subtitle: 'Manage your profile picture, personal information, and verification status',
+          actionLabel: 'New Research',
+        };
+      case 'activity':
+        return {
+          title: 'My Research Activity',
+          subtitle: 'Track generated research reports, completed sessions, and saved stocks',
+          actionLabel: 'New Research',
         };
       default:
         return {
@@ -182,14 +188,22 @@ export default function App() {
       <AuthLayout>
         {authView === 'login' && (
           <LoginForm
-            onSwitchToRegister={() => setAuthView('register')}
+            onSwitchToRegister={() => {
+              setAuthNotice('');
+              setAuthView('register');
+            }}
             onLoginSuccess={handleLoginSuccess}
+            initialNotice={authNotice}
+            onClearInitialNotice={() => setAuthNotice('')}
           />
         )}
 
         {authView === 'register' && (
           <RegisterForm
-            onSwitchToLogin={() => setAuthView('login')}
+            onSwitchToLogin={() => {
+              setAuthNotice('');
+              setAuthView('login');
+            }}
             onRegisterSuccess={handleRegisterSuccess}
           />
         )}
@@ -207,7 +221,10 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={(tab) => {
           if (tab !== 'report') setActiveReportId(null);
-          if (tab !== 'research') setResearchSessionId(null);
+          if (tab !== 'research') {
+            setResearchSessionId(null);
+            setPreselectedTicker(null);
+          }
           setActiveTab(tab);
         }}
         user={user}
@@ -215,6 +232,7 @@ export default function App() {
         onOpenQuickResearch={() => {
           setActiveTab('research');
           setResearchSessionId(null);
+          setPreselectedTicker(null);
         }}
       />
 
@@ -225,9 +243,17 @@ export default function App() {
           subtitle={meta.subtitle}
           onBack={activeTab !== 'dashboard' ? () => setActiveTab('dashboard') : null}
           actionLabel={meta.actionLabel}
+          actionVariant={meta.actionVariant || 'primary'}
           onAction={() => {
-            setActiveTab('research');
-            setResearchSessionId(null);
+            if (activeTab === 'research') {
+              setResearchSessionId(null);
+              setPreselectedTicker(null);
+              setResearchResetSignal((prev) => prev + 1);
+            } else {
+              setActiveTab('research');
+              setResearchSessionId(null);
+              setPreselectedTicker(null);
+            }
           }}
         />
 
@@ -236,9 +262,10 @@ export default function App() {
           {activeTab === 'dashboard' && (
             <DashboardView
               onSelectSession={handleSelectSession}
-              onNavigateToResearch={() => {
-                setActiveTab('research');
+              onNavigateToResearch={(tickerToLoad = null) => {
+                setPreselectedTicker(typeof tickerToLoad === 'string' ? tickerToLoad : null);
                 setResearchSessionId(null);
+                setActiveTab('research');
               }}
               onNavigateToHistory={() => {
                 setActiveTab('history');
@@ -249,6 +276,8 @@ export default function App() {
           {activeTab === 'research' && (
             <ResearchView
               initialSessionId={researchSessionId}
+              initialTicker={preselectedTicker}
+              resetSignal={researchResetSignal}
               onViewReport={(sessionId) => {
                 setActiveReportId(sessionId);
                 setActiveTab('report');
@@ -286,6 +315,30 @@ export default function App() {
               onSelectReport={(sessionId) => {
                 setActiveReportId(sessionId);
                 setActiveTab('report');
+              }}
+            />
+          )}
+
+          {activeTab === 'profile' && (
+            <ProfileView
+              user={user}
+              onUserUpdated={(updatedUser) => {
+                setUser(updatedUser);
+                setAuthSession(token, updatedUser);
+              }}
+              onNavigateToActivity={() => setActiveTab('activity')}
+            />
+          )}
+
+          {activeTab === 'activity' && (
+            <ResearchActivityView
+              user={user}
+              onSelectSession={handleSelectSession}
+              onNavigateToHistory={() => setActiveTab('history')}
+              onNavigateToResearch={() => {
+                setPreselectedTicker(null);
+                setResearchSessionId(null);
+                setActiveTab('research');
               }}
             />
           )}

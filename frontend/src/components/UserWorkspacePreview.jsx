@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { User, LogOut, CheckCircle2, ShieldCheck, Loader2 } from 'lucide-react';
 import FinCrewLogo from './FinCrewLogo';
+import { buildApiUrl } from '../api/client';
+import UserAvatar from './UserAvatar';
 
 export default function UserWorkspacePreview({ user, token, onLogout }) {
   const [loggingOut, setLoggingOut] = useState(false);
@@ -9,7 +11,7 @@ export default function UserWorkspacePreview({ user, token, onLogout }) {
     setLoggingOut(true);
     try {
       if (token) {
-        await fetch('/api/auth/logout', {
+        await fetch(buildApiUrl('/api/auth/logout'), {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -47,9 +49,7 @@ export default function UserWorkspacePreview({ user, token, onLogout }) {
       {/* User Profile Card */}
       <div className="w-full bg-[#f8fafc] border border-gray-100 rounded-2xl p-5 mb-6 space-y-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-[#9bd946]/20 flex items-center justify-center text-[#1f4631] font-bold text-base">
-            {user?.full_name ? user.full_name[0].toUpperCase() : 'U'}
-          </div>
+          <UserAvatar user={user} size="sm" />
           <div className="flex-1 overflow-hidden">
             <div className="font-bold text-[#111827] truncate">{user?.full_name || ''}</div>
             <div className="text-xs text-gray-500 truncate">{user?.email || ''}</div>

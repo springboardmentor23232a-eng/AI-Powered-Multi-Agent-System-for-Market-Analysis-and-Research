@@ -111,6 +111,7 @@ class ComparativeAnalysisService:
                 session_id=s.id,
                 ticker=rep.ticker,
                 company_name=rep.company_name,
+                currency=mr.get("currency") or fun_sup.get("currency") or ("INR" if rep.ticker.endswith((".NS", ".BO")) else "USD"),
                 current_price=rep.current_price,
                 target_price=rep.target_price,
                 implied_upside_percent=implied_upside,
@@ -168,20 +169,24 @@ class ComparativeAnalysisService:
                 if v is None:
                     val_map[item.ticker] = None
                 elif fmt == "currency":
-                    val_map[item.ticker] = f"${v:,.2f}"
+                    curr_sym = "₹" if (getattr(item, "currency", None) == "INR" or item.ticker.endswith((".NS", ".BO"))) else "$"
+                    val_map[item.ticker] = f"{curr_sym}{v:,.2f}"
                 elif fmt == "large_currency":
+                    is_inr = (getattr(item, "currency", None) == "INR" or item.ticker.endswith((".NS", ".BO")))
+                    curr_sym = "₹" if is_inr else "$"
+                    curr_code = "INR" if is_inr else "USD"
                     abs_v = abs(v)
                     sign = "-" if v < 0 else ""
                     if abs_v >= 1e12:
-                        val_map[item.ticker] = f"{sign}${abs_v / 1e12:.2f}T USD"
+                        val_map[item.ticker] = f"{sign}{curr_sym}{abs_v / 1e12:.2f}T {curr_code}"
                     elif abs_v >= 1e9:
-                        val_map[item.ticker] = f"{sign}${abs_v / 1e9:.2f}B USD"
+                        val_map[item.ticker] = f"{sign}{curr_sym}{abs_v / 1e9:.2f}B {curr_code}"
                     elif abs_v >= 1e6:
-                        val_map[item.ticker] = f"{sign}${abs_v / 1e6:.2f}M USD"
+                        val_map[item.ticker] = f"{sign}{curr_sym}{abs_v / 1e6:.2f}M {curr_code}"
                     elif abs_v >= 1e3:
-                        val_map[item.ticker] = f"{sign}${abs_v / 1e3:.2f}K USD"
+                        val_map[item.ticker] = f"{sign}{curr_sym}{abs_v / 1e3:.2f}K {curr_code}"
                     else:
-                        val_map[item.ticker] = f"{sign}${abs_v:,.2f} USD"
+                        val_map[item.ticker] = f"{sign}{curr_sym}{abs_v:,.2f} {curr_code}"
                 elif fmt == "margin_pct":
                     val_map[item.ticker] = f"{v * 100:.1f}%"
                 elif fmt == "ratio_pct":

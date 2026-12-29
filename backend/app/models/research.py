@@ -19,8 +19,14 @@ class ResearchSession(Base):
         nullable=False,
         index=True,
     )
-    ticker: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    ticker: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     company_name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    analysis_period: Mapped[str] = mapped_column(
+        String(10),
+        default="1y",
+        server_default="1y",
+        nullable=False,
+    )
     status: Mapped[str] = mapped_column(
         String(20),
         default="PENDING",
@@ -28,6 +34,8 @@ class ResearchSession(Base):
         index=True,
     )
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    workflow_telemetry: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -46,6 +54,14 @@ class ResearchSession(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+
+    @property
+    def recommendation(self) -> Optional[str]:
+        return self.report.recommendation if self.report else None
+
+    @property
+    def confidence_score(self) -> Optional[float]:
+        return self.report.confidence_score if self.report else None
 
     def __repr__(self) -> str:
         return f"<ResearchSession(id={self.id}, ticker='{self.ticker}', status='{self.status}', user_id={self.user_id})>"
@@ -67,7 +83,7 @@ class ResearchReport(Base):
         nullable=False,
         index=True,
     )
-    ticker: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    ticker: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     company_name: Mapped[str] = mapped_column(String(150), nullable=False)
     current_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     target_price: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
@@ -84,6 +100,15 @@ class ResearchReport(Base):
     technical_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
     sentiment_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
     risk_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    supervisor_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    ai_report_data: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+
+    # Data provenance & freshness metadata
+    data_source: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    data_fetched_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -5,6 +5,7 @@
 # FastAPI Framework and Production ASGI Web Server
 fastapi>=0.115.0
 uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
 
 # Database ORM, Migrations & PostgreSQL Driver (SQLAlchemy 2.x + psycopg 3 + Alembic)
 sqlalchemy>=2.0.0
@@ -18,6 +19,9 @@ pydantic-settings>=2.4.0
 yfinance>=0.2.40
 pandas>=2.2.0
 numpy>=1.26.0
+
+# Multi-Agent Orchestration StateGraph Workflow
+langgraph>=1.0.0
 
 # Executive Report & Document Generation (PDF Synthesis)
 fpdf2>=2.8.0

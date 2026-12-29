@@ -342,6 +342,159 @@ def test_report_exporter_pdf_genuine_generation():
         db.close()
 
 
+def test_report_exporter_all_formats_14_section_parity_inr_and_usd():
+    """Verify all 4 exports contain 14 consistent sections, SVG charts, print CSS, and INR/USD currencies."""
+    import json
+    from datetime import datetime, timezone
+
+    expected_sections = {
+        "company_overview",
+        "executive_summary",
+        "fundamental_analysis",
+        "financial_statements",
+        "sector_peer_benchmarking",
+        "technical_analysis",
+        "news_and_sentiment",
+        "supporting_sources",
+        "risk_assessment",
+        "risk_scenarios",
+        "cross_agent_conflicts",
+        "data_limitations_and_uncertainty",
+        "final_ai_interpretation",
+        "disclaimer",
+    }
+
+    for ticker, company, curr, curr_sym in [
+        ("TCS.NS", "Tata Consultancy Services", "INR", "₹"),
+        ("MSFT", "Microsoft Corporation", "USD", "$"),
+    ]:
+        rep = ResearchReport(
+            id=9001 if curr == "INR" else 9002,
+            session_id=9001 if curr == "INR" else 9002,
+            ticker=ticker,
+            company_name=company,
+            current_price=3850.5 if curr == "INR" else 425.25,
+            target_price=4200.0 if curr == "INR" else 468.0,
+            recommendation="BUY",
+            confidence_score=0.88,
+            executive_summary="Committee summary with verified factual & calculated findings.",
+            fundamental_data={
+                "valuation_status": "FAIRLY_VALUED",
+                "profitability_grade": "HIGH",
+                "solvency_risk": "LOW",
+                "financial_health_score": 88.0,
+                "key_findings": ["Consistent free cash flow conversion."],
+                "supporting_data": {
+                    "pe_ratio": 26.5,
+                    "price_to_book": 9.4,
+                    "return_on_equity": 0.42,
+                    "free_cash_flow": 450_000_000_000.0,
+                    "total_cash": 600_000_000_000.0,
+                    "total_debt": 80_000_000_000.0,
+                    "debt_to_equity": 12.4,
+                    "historical_comparison": [
+                        {"period": "2026-03-31", "total_revenue": 2_500_000_000_000.0, "operating_income": 620_000_000_000.0, "net_income": 490_000_000_000.0}
+                    ],
+                    "peer_comparison": {
+                        "peers": [{"ticker": "INFY.NS", "company_name": "Infosys Ltd", "pe_ratio": 23.1, "price_to_book": 7.2, "roe": 0.31}]
+                    },
+                },
+                "market_research": {
+                    "sector": "Technology",
+                    "industry": "IT Services",
+                    "currency": curr,
+                    "market_cap_category": "Mega-Cap",
+                    "key_findings": ["Strong enterprise cloud pipeline."],
+                },
+            },
+            technical_data={
+                "trend_direction": "BULLISH",
+                "momentum_state": "NEUTRAL",
+                "key_support": 3600.0 if curr == "INR" else 400.0,
+                "key_resistance": 4100.0 if curr == "INR" else 460.0,
+                "supporting_data": {
+                    "rsi_14": 54.2,
+                    "sma_50": 3780.0 if curr == "INR" else 415.0,
+                    "sma_200": 3650.0 if curr == "INR" else 395.0,
+                    "ohlcv_history": [
+                        {"date": f"2026-10-{d:02d}", "open": 100.0 + d, "high": 102.0 + d, "low": 99.0 + d, "close": 101.0 + d, "volume": 1000000 + d * 1000, "sma_50": 100.0 + d * 0.5, "rsi_14": 52.0}
+                        for d in range(1, 16)
+                    ],
+                },
+                "key_findings": ["Price holds above 50-day SMA."],
+            },
+            sentiment_data={
+                "sentiment_label": "BULLISH",
+                "sentiment_score": 0.35,
+                "news_sample_size": 1,
+                "articles": [
+                    {
+                        "title": f"{company} expands cloud margin",
+                        "summary": "Margin expansion exceeded consensus estimates.",
+                        "publisher": "Reuters",
+                        "link": "https://reuters.com/example",
+                        "published_at": "2026-12-20T10:00:00Z",
+                        "sentiment": "BULLISH",
+                        "event_category": "EARNINGS",
+                    }
+                ],
+                "key_findings": ["Positive earnings commentary."],
+            },
+            risk_data={
+                "risk_level": "LOW",
+                "risk_score": 3.1,
+                "historical_volatility_pct": 18.5,
+                "max_drawdown_pct": 12.2,
+                "bear_case_scenario": "Macro IT spend moderation.",
+                "scenarios": {
+                    "base_case": {"label": "Base Case", "projected_price": 4200.0 if curr == "INR" else 468.0, "expected_return_pct": 9.1, "drivers": "Steady deal ramp"},
+                    "bear_case": {"label": "Bearish Case", "projected_price": 3500.0 if curr == "INR" else 380.0, "expected_return_pct": -9.1, "drivers": "Budget deferrals"},
+                },
+                "key_findings": ["Low balance sheet leverage."],
+            },
+            created_at=datetime.now(timezone.utc),
+        )
+
+        # JSON checks
+        json_obj = json.loads(json.dumps(ReportExporter.export_json(rep)))
+        assert json_obj["metadata"]["currency"] == curr
+        assert set(json_obj["sections"].keys()) == expected_sections
+        assert json_obj["sections"]["fundamental_analysis"]["calculated_metrics"]["forward_pe"] is None
+
+        # Markdown checks
+        md = ReportExporter.export_markdown(rep)
+        for fragment in [
+            company,
+            curr_sym,
+            "4. Historical Financial Statements",
+            "5. Sector Peer Benchmarking",
+            "10. Risk Scenario Modeling",
+            "https://reuters.com/example",
+            "2026-12-20T10:00:00Z",
+            "Base Case",
+        ]:
+            assert fragment in md
+
+        # HTML checks (theme, charts, print CSS, responsive CSS, source links)
+        html_out = ReportExporter.export_html(rep)
+        for fragment in [
+            "#C5F500",
+            "#17191F",
+            "@media print",
+            "@media (max-width: 640px)",
+            "<svg",
+            "https://reuters.com/example",
+            "Sector Peer Benchmarking",
+            "Historical Financial Statements",
+        ]:
+            assert fragment in html_out
+
+        # PDF checks (cover + vector chart + multi-page)
+        pdf_bytes = ReportExporter.export_pdf(rep)
+        assert pdf_bytes.startswith(b"%PDF-") and b"%%EOF" in pdf_bytes
+        assert len(pdf_bytes) > 3500
+
+
 # -------------------------------------------------------------------------
 # Integration Tests: GET /api/research/sessions/{id}/export API
 # -------------------------------------------------------------------------

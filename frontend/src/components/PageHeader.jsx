@@ -1,13 +1,16 @@
 import React from 'react';
-import { ArrowLeft, Plus, Sparkles } from 'lucide-react';
+import { ArrowLeft, Plus, RotateCcw } from 'lucide-react';
 
 export default function PageHeader({
   title,
   subtitle,
   onBack,
   actionLabel = 'New Research',
+  actionVariant = 'primary', // 'primary' | 'reset'
   onAction,
 }) {
+  const isReset = actionVariant === 'reset';
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 select-none">
       {/* Title & Back Arrow */}
@@ -35,14 +38,19 @@ export default function PageHeader({
         </div>
       </div>
 
-      {/* Right Controls: Primary Lime CTA Button */}
+      {/* Right Controls: Primary CTA or Reset Form Button */}
       <div className="flex items-center gap-3 shrink-0">
         {onAction && (
           <button
+            type="button"
             onClick={onAction}
-            className="h-10 px-5 rounded-full bg-[#C5F500] hover:bg-[#b3e000] active:scale-98 text-[#111318] font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[#C5F500] hover:bg-[#b8e600] active:scale-98 text-[#111318] font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
+            {isReset ? (
+              <RotateCcw className="w-4 h-4 stroke-[2.5]" />
+            ) : (
+              <Plus className="w-4 h-4 stroke-[3]" />
+            )}
             <span>{actionLabel}</span>
           </button>
         )}

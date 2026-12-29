@@ -7,14 +7,18 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 class ResearchCreateRequest(BaseModel):
     """
     Request payload to initiate stock equity research.
-    Validates ticker symbols (1-10 alphanumeric characters, permitting '.' and '-').
+    Validates ticker symbols (1-30 alphanumeric characters, permitting '.' and '-').
     """
     ticker: str = Field(
         ...,
         min_length=1,
-        max_length=10,
-        description="Stock ticker symbol (e.g. AAPL, MSFT, GOOGL, NVDA, RELIANCE.NS, BRK.B)",
+        max_length=30,
+        description="Stock ticker symbol (e.g. AAPL, MSFT, GOOGL, NVDA, RELIANCE.NS, TATAMOTORS.NS, BRK.B)",
         examples=["AAPL"],
+    )
+    analysis_period: Optional[str] = Field(
+        None,
+        description="Optional historical analysis period ('6mo', '1y', '2y'). Defaults to user preference.",
     )
 
     @field_validator("ticker")
@@ -23,10 +27,20 @@ class ResearchCreateRequest(BaseModel):
         if not v or not v.strip():
             raise ValueError("Ticker symbol cannot be empty.")
         cleaned = v.strip().upper()
-        if not re.match(r"^[A-Z0-9.\-]{1,10}$", cleaned):
+        if not re.match(r"^[A-Z0-9.\-]{1,30}$", cleaned):
             raise ValueError(
-                f"Invalid ticker symbol format: '{v}'. Ticker must be 1 to 10 alphanumeric characters."
+                f"Invalid ticker symbol format: '{v}'. Ticker must be 1 to 30 alphanumeric characters."
             )
+        return cleaned
+
+    @field_validator("analysis_period")
+    @classmethod
+    def validate_period(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip().lower()
+        if cleaned not in ("6mo", "1y", "2y"):
+            raise ValueError("analysis_period must be one of '6mo', '1y', or '2y'.")
         return cleaned
 
 
@@ -49,6 +63,10 @@ class ResearchReportResponse(BaseModel):
     technical_data: Optional[Dict[str, Any]] = None
     sentiment_data: Optional[Dict[str, Any]] = None
     risk_data: Optional[Dict[str, Any]] = None
+    supervisor_data: Optional[Dict[str, Any]] = None
+    ai_report_data: Optional[Dict[str, Any]] = None
+    data_source: Optional[str] = None
+    data_fetched_at: Optional[datetime] = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -63,8 +81,12 @@ class ResearchSessionResponse(BaseModel):
     user_id: int
     ticker: str
     company_name: Optional[str] = None
+    analysis_period: str = "1y"
     status: str  # PENDING, IN_PROGRESS, COMPLETED, FAILED
     error_message: Optional[str] = None
+    workflow_telemetry: Optional[Dict[str, Any]] = None
+    recommendation: Optional[str] = None
+    confidence_score: Optional[float] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
 
@@ -80,8 +102,10 @@ class ResearchSessionDetailResponse(BaseModel):
     user_id: int
     ticker: str
     company_name: Optional[str] = None
+    analysis_period: str = "1y"
     status: str
     error_message: Optional[str] = None
+    workflow_telemetry: Optional[Dict[str, Any]] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
     report: Optional[ResearchReportResponse] = None
@@ -93,4 +117,12 @@ class ResearchSessionListResponse(BaseModel):
     """Paginated or bounded list of research sessions for the authenticated user."""
     total: int
     sessions: List[ResearchSessionResponse]
+
+
+class AIReportGenerateRequest(BaseModel):
+    """Request payload for explicit AI research report generation/regeneration."""
+    regenerate: bool = Field(
+        False,
+        description="Set true to regenerate AI interpretations for a session that already has a generated report.",
+    )
 

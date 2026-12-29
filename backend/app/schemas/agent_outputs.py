@@ -45,15 +45,31 @@ class FinancialAnalysisOutput(AgentBaseOutput):
 
 
 class TechnicalAnalysisOutput(AgentBaseOutput):
-    """Specialist output for price trends, moving averages, momentum (RSI), and key levels."""
+    """Specialist output for price trends, moving averages, momentum (RSI/MACD), volatility, and key levels."""
     trend_direction: str  # BULLISH, BEARISH, NEUTRAL
     momentum_state: str  # OVERBOUGHT, OVERSOLD, NEUTRAL
     key_support: Optional[float] = None
     key_resistance: Optional[float] = None
+    detected_conditions: List[str] = Field(default_factory=list)
+
+
+class SentimentArticleItem(BaseModel):
+    """Structured financial news article with sentiment classification, event category, and source link."""
+    title: str
+    summary: Optional[str] = None
+    publisher: Optional[str] = None
+    link: Optional[str] = None
+    published_at: Optional[str] = None
+    source_type: str = "NEWS"  # NEWS, OFFICIAL_ANNOUNCEMENT
+    event_category: str = "GENERAL"  # EARNINGS, MA_ACQUISITION, REGULATORY, OFFICIAL_ANNOUNCEMENT, GENERAL
+    sentiment: str = "NEUTRAL"  # BULLISH, BEARISH, NEUTRAL
+    sentiment_score: float = 0.0
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SentimentAnalysisOutput(AgentBaseOutput):
-    """Specialist output for financial news sentiment, positive catalysts, and headlines."""
+    """Specialist output for financial news sentiment, corporate event tracking, and conflict detection."""
     sentiment_score: float = Field(
         ...,
         ge=-1.0,
@@ -64,10 +80,14 @@ class SentimentAnalysisOutput(AgentBaseOutput):
     positive_catalysts: List[str] = Field(default_factory=list)
     negative_concerns: List[str] = Field(default_factory=list)
     news_sample_size: int = 0
+    articles: List[SentimentArticleItem] = Field(default_factory=list)
+    event_breakdown: Dict[str, int] = Field(default_factory=dict)
+    conflicting_news_detected: bool = False
+    uncertainty_flags: List[str] = Field(default_factory=list)
 
 
 class RiskAnalysisOutput(AgentBaseOutput):
-    """Specialist output for downside exposure, leverage risks, beta volatility, and bear case."""
+    """Specialist output for downside exposure, volatility, max drawdown, sector risks, conflicts, and stress scenarios."""
     risk_level: str  # LOW, MODERATE, HIGH, CRITICAL
     risk_score: float = Field(
         ...,
@@ -77,4 +97,10 @@ class RiskAnalysisOutput(AgentBaseOutput):
     )
     primary_risk_factors: List[str] = Field(default_factory=list)
     bear_case_scenario: str
+    historical_volatility_pct: Optional[float] = None
+    max_drawdown_pct: Optional[float] = None
+    sector_risks: List[str] = Field(default_factory=list)
+    conflicting_findings: List[str] = Field(default_factory=list)
+    data_limitations: List[str] = Field(default_factory=list)
+    scenarios: Dict[str, Any] = Field(default_factory=dict)
 

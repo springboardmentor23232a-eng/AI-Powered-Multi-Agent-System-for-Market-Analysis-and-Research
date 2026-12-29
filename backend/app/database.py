@@ -1,12 +1,10 @@
 from typing import Generator
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker, Session
-from app.config import settings
+from app.config import normalize_database_url, settings
 
 # Ensure connection string uses psycopg 3 driver (postgresql+psycopg://)
-db_url = settings.DATABASE_URL
-if db_url.startswith("postgresql://"):
-    db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
+db_url = normalize_database_url(settings.DATABASE_URL)
 
 # Create the SQLAlchemy 2 engine
 engine = create_engine(

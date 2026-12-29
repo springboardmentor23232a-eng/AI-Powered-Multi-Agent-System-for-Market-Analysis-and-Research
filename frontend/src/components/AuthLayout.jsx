@@ -47,7 +47,7 @@ export default function AuthLayout({ children }) {
 
         {/* Right Section (approx 48% on desktop) - separate white rounded authentication panel */}
         <div className="w-full lg:w-[50%] xl:w-[46%] 2xl:w-[44%] min-h-screen flex items-center justify-center lg:justify-end p-4 sm:p-6 lg:p-8 pr-4 sm:pr-8 lg:pr-10 xl:pr-16 relative z-10">
-          <div className="w-full max-w-[470px] bg-white rounded-[32px] p-7 sm:p-9 md:p-10 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.18)] border border-white/70 transition-all duration-300">
+          <div className="w-full max-w-[460px] bg-white rounded-[32px] p-7 sm:p-9 shadow-[0_25px_60px_-15px_rgba(15,23,42,0.18)] border border-white/70 transition-all duration-300">
             {children}
           </div>
         </div>

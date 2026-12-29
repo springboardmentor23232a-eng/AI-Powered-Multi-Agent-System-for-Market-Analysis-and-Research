@@ -21,6 +21,7 @@ class ComparisonItem(BaseModel):
     session_id: int
     ticker: str
     company_name: str
+    currency: Optional[str] = "USD"
     current_price: Optional[float] = None
     target_price: Optional[float] = None
     implied_upside_percent: Optional[float] = None

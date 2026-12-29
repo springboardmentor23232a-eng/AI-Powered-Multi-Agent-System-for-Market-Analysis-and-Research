@@ -1,42 +1,72 @@
 import React from 'react';
 
-export default function FinCrewLogo({ size = 'md', className = '', variant = 'bars' }) {
+/**
+ * FinCrew Brand Logo
+ * Original dark-navy and lime-green fintech emblem featuring ascending
+ * quantitative bars and an upward breakout growth trajectory, paired with
+ * the FinCrew wordmark.
+ */
+export default function FinCrewLogo({ size = 'md', className = '', variant = 'default' }) {
   const isLarge = size === 'lg';
-  const textSize = isLarge ? 'text-2xl' : 'text-xl sm:text-[22px]';
+  const isSmall = size === 'sm';
 
-  if (variant === 'badge') {
-    const badgeSize = isLarge ? 'w-10 h-10 rounded-xl' : 'w-8 h-8 rounded-[9px]';
-    const iconSize = isLarge ? 'w-5 h-5' : 'w-4 h-4';
-    return (
-      <div className={`flex items-center gap-2 select-none ${className}`}>
-        <div className={`${badgeSize} bg-[#C5F500] flex items-center justify-center shadow-xs shrink-0`}>
-          <svg
-            viewBox="0 0 20 20"
-            fill="none"
-            stroke="#111318"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={iconSize}
-          >
-            <path d="M3.5 13.5l4-4 3 3 6-6" />
-          </svg>
-        </div>
-        <span className={`${textSize} font-extrabold tracking-tight text-[#111318]`}>
-          FinCrew
-        </span>
-      </div>
-    );
-  }
+  const emblemBox = isLarge
+    ? 'w-10 h-10'
+    : isSmall
+    ? 'w-7 h-7'
+    : variant === 'bars'
+    ? 'w-8 h-8'
+    : 'w-9 h-9';
 
-  // Primary top nav brand logo: 3 ascending lime-green rounded bars + FinCrew wordmark
+  const textSize = isLarge
+    ? 'text-2xl'
+    : isSmall
+    ? 'text-lg'
+    : 'text-xl sm:text-[22px]';
+
   return (
-    <div className={`flex items-center gap-2.5 select-none ${className}`}>
-      <div className="flex items-end gap-1 shrink-0 h-6.5 py-0.5">
-        <span className="w-1.5 h-3 bg-[#C5F500] rounded-xs shadow-xs" />
-        <span className="w-1.5 h-4.5 bg-[#C5F500] rounded-xs shadow-xs" />
-        <span className="w-1.5 h-6 bg-[#C5F500] rounded-xs shadow-xs" />
-      </div>
+    <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
+      <svg
+        viewBox="0 0 36 36"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={`${emblemBox} shrink-0 drop-shadow-xs`}
+        aria-hidden="true"
+      >
+        {/* Dark Navy Rounded Squircle Frame */}
+        <rect x="1" y="1" width="34" height="34" rx="10" fill="#0F172A" />
+        <rect
+          x="1.5"
+          y="1.5"
+          width="33"
+          height="33"
+          rx="9.5"
+          stroke="#1E293B"
+          strokeWidth="1"
+        />
+
+        {/* Ascending Analytical Bars */}
+        <rect x="8.5" y="21" width="3.5" height="7" rx="1.2" fill="#334155" />
+        <rect x="14.5" y="17" width="3.5" height="11" rx="1.2" fill="#475569" />
+        <rect x="20.5" y="13" width="3.5" height="15" rx="1.2" fill="#C5F500" fillOpacity="0.28" />
+
+        {/* Dynamic Lime-Green Upward Growth Trajectory & Arrowhead */}
+        <path
+          d="M8.5 18.5L15 13L19.5 16L27.5 8"
+          stroke="#C5F500"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M22.5 8H27.5V13"
+          stroke="#C5F500"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+
       <span className={`${textSize} font-black tracking-tight text-[#111318]`}>
         FinCrew
       </span>

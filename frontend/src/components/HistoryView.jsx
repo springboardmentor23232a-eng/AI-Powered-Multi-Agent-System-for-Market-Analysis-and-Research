@@ -15,18 +15,29 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { api } from '../api/client';
 import StockLogo from './StockLogo';
 import ExportModal from './ExportModal';
 
+const INITIAL_VISIBLE_COUNT = 4;
+const PAGE_INCREMENT = 4;
+
 export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
   const [sessions, setSessions] = useState([]);
+  const [totalSessions, setTotalSessions] = useState(0);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL', 'COMPLETED', 'IN_PROGRESS', 'FAILED'
+  const [marketFilter, setMarketFilter] = useState('ALL'); // 'ALL', 'US', 'IN'
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
 
   // Deletion modal state
   const [sessionToDelete, setSessionToDelete] = useState(null);
@@ -34,6 +45,7 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
 
   // Export modal state
   const [exportSession, setExportSession] = useState(null);
+  const [retryingId, setRetryingId] = useState(null);
 
   const fetchHistoryData = async () => {
     setLoading(true);
@@ -43,7 +55,10 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
         api.listSessions(100, 0),
         api.getWorkspaceAnalytics().catch(() => null),
       ]);
-      setSessions(sessionsData.sessions || []);
+      const fetched = sessionsData.sessions || [];
+      const uniqueSessions = Array.from(new Map(fetched.map((s) => [s.id, s])).values());
+      setSessions(uniqueSessions);
+      setTotalSessions(sessionsData.total ?? uniqueSessions.length);
       setAnalytics(analyticsData);
     } catch (err) {
       setError(err.message || 'Failed to load research history.');
@@ -62,11 +77,34 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
     try {
       await api.deleteSession(sessionToDelete.id);
       setSessions((prev) => prev.filter((s) => s.id !== sessionToDelete.id));
+      setTotalSessions((prev) => Math.max(0, prev - 1));
       setSessionToDelete(null);
+      api.getWorkspaceAnalytics().then(setAnalytics).catch(() => {});
     } catch (err) {
       alert(err.message || 'Failed to delete research session.');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleRetrySession = async (session) => {
+    if (!session || retryingId) return;
+    setRetryingId(session.id);
+    setError(null);
+    try {
+      const updated = await api.retrySession(session.id, false);
+      setSessions((prev) =>
+        prev.map((item) =>
+          item.id === session.id
+            ? { ...item, status: updated?.status || 'PENDING', error_message: null }
+            : item
+        )
+      );
+      onSelectReport(session.id, 'research');
+    } catch (err) {
+      setError(err.message || `Failed to retry analysis for ${session.ticker}.`);
+    } finally {
+      setRetryingId(null);
     }
   };
 
@@ -92,12 +130,61 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
       (s.company_name && s.company_name.toLowerCase().includes(q));
 
     if (!matchesSearch) return false;
+
+    const isIndia = s.ticker?.endsWith('.NS') || s.ticker?.endsWith('.BO');
+    if (marketFilter === 'IN' && !isIndia) return false;
+    if (marketFilter === 'US' && isIndia) return false;
+
+    if (dateFrom && s.created_at && s.created_at.slice(0, 10) < dateFrom) return false;
+    if (dateTo && s.created_at && s.created_at.slice(0, 10) > dateTo) return false;
+
     if (statusFilter === 'ALL') return true;
     if (statusFilter === 'IN_PROGRESS') {
       return s.status === 'IN_PROGRESS' || s.status === 'PENDING';
     }
     return s.status === statusFilter;
   });
+
+  const displayedSessions = filteredSessions.slice(0, visibleCount);
+  const hasMoreServerRecords =
+    statusFilter === 'ALL' &&
+    marketFilter === 'ALL' &&
+    !dateFrom &&
+    !dateTo &&
+    !searchQuery.trim() &&
+    sessions.length < totalSessions;
+  const remainingLocalCount = Math.max(0, filteredSessions.length - visibleCount);
+  const hasMoreToShow = visibleCount < filteredSessions.length || hasMoreServerRecords;
+  const isExpanded =
+    visibleCount > INITIAL_VISIBLE_COUNT && filteredSessions.length > INITIAL_VISIBLE_COUNT;
+
+  const handleShowMore = async () => {
+    const nextCount = visibleCount + PAGE_INCREMENT;
+    if (hasMoreServerRecords && nextCount > sessions.length) {
+      setLoadingMore(true);
+      try {
+        const nextBatch = await api.listSessions(100, sessions.length);
+        const incoming = nextBatch.sessions || [];
+        setSessions((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          const uniqueIncoming = incoming.filter((item) => !existingIds.has(item.id));
+          return [...prev, ...uniqueIncoming];
+        });
+        if (typeof nextBatch.total === 'number') {
+          setTotalSessions(nextBatch.total);
+        }
+      } catch (err) {
+        setError(err.message || 'Failed to load additional research records.');
+      } finally {
+        setLoadingMore(false);
+      }
+    }
+    setVisibleCount(nextCount);
+  };
+
+  const handleShowLess = () => {
+    setVisibleCount(INITIAL_VISIBLE_COUNT);
+  };
 
   const formatDateTime = (dateStr) => {
     if (!dateStr) return '—';
@@ -191,50 +278,129 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
       </div>
 
       {/* Search & Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-        {/* Search Pill */}
-        <div className="relative flex-1 max-w-lg">
-          <input
-            type="text"
-            placeholder="Search by ticker or company name..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-12 pl-11 pr-10 rounded-full bg-white border border-gray-200/80 text-sm font-semibold text-[#111318] placeholder-gray-400 focus:outline-none focus:border-[#17191F] shadow-[0_2px_12px_rgba(0,0,0,0.02)] transition"
-          />
-          <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+          {/* Search Pill */}
+          <div className="relative flex-1 max-w-lg">
+            <input
+              type="text"
+              placeholder="Search by ticker or company name..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setVisibleCount(INITIAL_VISIBLE_COUNT);
+              }}
+              className="w-full h-12 pl-11 pr-10 rounded-full bg-white border border-gray-200/80 text-sm font-semibold text-[#111318] placeholder-gray-400 focus:outline-none focus:border-[#17191F] shadow-[0_2px_12px_rgba(0,0,0,0.02)] transition"
+            />
+            <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setVisibleCount(INITIAL_VISIBLE_COUNT);
+                }}
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Status Filter Segmented Capsule */}
+          <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.02)] shrink-0 overflow-x-auto">
+            {[
+              { id: 'ALL', label: 'All Sessions' },
+              { id: 'COMPLETED', label: 'Completed' },
+              { id: 'IN_PROGRESS', label: 'In Progress' },
+              { id: 'FAILED', label: 'Failed' },
+            ].map((tab) => {
+              const isActive = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    setVisibleCount(INITIAL_VISIBLE_COUNT);
+                  }}
+                  className={`px-4 py-2 rounded-full text-xs font-black transition cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#C5F500] text-[#111318] shadow-xs'
+                      : 'text-gray-500 hover:text-[#111318]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Status Filter Segmented Capsule */}
-        <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-gray-200/80 shadow-[0_2px_12px_rgba(0,0,0,0.02)] shrink-0 overflow-x-auto">
-          {[
-            { id: 'ALL', label: 'All Sessions' },
-            { id: 'COMPLETED', label: 'Completed' },
-            { id: 'IN_PROGRESS', label: 'In Progress' },
-            { id: 'FAILED', label: 'Failed' },
-          ].map((tab) => {
-            const isActive = statusFilter === tab.id;
-            return (
+        {/* Market & Date Filters Row */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-gray-200/80 shadow-[0_2px_8px_rgba(0,0,0,0.02)]">
+            {[
+              { id: 'ALL', label: 'All Markets' },
+              { id: 'IN', label: '🇮🇳 India' },
+              { id: 'US', label: '🇺🇸 US' },
+            ].map((m) => (
               <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-4 py-2 rounded-full text-xs font-black transition cursor-pointer whitespace-nowrap ${
-                  isActive
-                    ? 'bg-[#C5F500] text-[#111318] shadow-xs'
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setMarketFilter(m.id);
+                  setVisibleCount(INITIAL_VISIBLE_COUNT);
+                }}
+                className={`px-3 py-1 rounded-full text-xs font-black transition cursor-pointer ${
+                  marketFilter === m.id
+                    ? 'bg-[#17191F] text-[#C5F500]'
                     : 'text-gray-500 hover:text-[#111318]'
                 }`}
               >
-                {tab.label}
+                {m.label}
               </button>
-            );
-          })}
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-gray-400 uppercase tracking-wider text-[10px]">Date Range:</span>
+            <input
+              type="date"
+              aria-label="Filter from date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setVisibleCount(INITIAL_VISIBLE_COUNT);
+              }}
+              className="h-9 px-3 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-[#111318]"
+            />
+            <span className="text-gray-400 font-bold">to</span>
+            <input
+              type="date"
+              aria-label="Filter to date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setVisibleCount(INITIAL_VISIBLE_COUNT);
+              }}
+              className="h-9 px-3 rounded-xl bg-white border border-gray-200 text-xs font-semibold text-[#111318]"
+            />
+            {(dateFrom || dateTo || marketFilter !== 'ALL' || statusFilter !== 'ALL' || searchQuery) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                  setMarketFilter('ALL');
+                  setDateFrom('');
+                  setDateTo('');
+                  setVisibleCount(INITIAL_VISIBLE_COUNT);
+                }}
+                className="h-9 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-black text-gray-700 cursor-pointer transition"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -268,17 +434,17 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
             </div>
             <div>
               <h4 className="text-base font-black text-[#111318]">
-                {searchQuery || statusFilter !== 'ALL'
+                {searchQuery || statusFilter !== 'ALL' || marketFilter !== 'ALL' || dateFrom || dateTo
                   ? 'No matching sessions found'
                   : 'No research sessions yet'}
               </h4>
               <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1 leading-relaxed">
-                {searchQuery || statusFilter !== 'ALL'
-                  ? 'Try modifying your search query or switching the status filter tab.'
+                {searchQuery || statusFilter !== 'ALL' || marketFilter !== 'ALL' || dateFrom || dateTo
+                  ? 'Try modifying your search query or switching your market, status, or date filters.'
                   : 'Initiate your first autonomous multi-agent equity analysis to start building your library.'}
               </p>
             </div>
-            {(!searchQuery && statusFilter === 'ALL') && (
+            {(!searchQuery && statusFilter === 'ALL' && marketFilter === 'ALL' && !dateFrom && !dateTo) && (
               <button
                 onClick={onNavigateToResearch}
                 className="h-10 px-5 rounded-full bg-[#C5F500] hover:bg-[#b5e200] text-[#111318] text-xs font-black transition cursor-pointer shadow-xs inline-flex items-center gap-2"
@@ -288,19 +454,21 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
             )}
           </div>
         ) : (
+          <>
           <div className="overflow-x-auto -mx-6 sm:-mx-7 px-6 sm:px-7">
             <table className="w-full text-left text-sm border-collapse min-w-[700px]">
               <thead>
                 <tr className="border-b border-gray-100 text-[11px] font-black text-gray-400 uppercase tracking-wider">
                   <th className="pb-3.5 px-3">Ticker</th>
                   <th className="pb-3.5 px-3">Company</th>
+                  <th className="pb-3.5 px-3">Recommendation</th>
                   <th className="pb-3.5 px-3">Status</th>
                   <th className="pb-3.5 px-3">Date</th>
                   <th className="pb-3.5 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filteredSessions.map((s) => {
+                {displayedSessions.map((s) => {
                   const isCompleted = s.status === 'COMPLETED';
                   const isFailed = s.status === 'FAILED';
                   const isPending = s.status === 'PENDING' || s.status === 'IN_PROGRESS';
@@ -322,7 +490,31 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
 
                       {/* Company Name */}
                       <td className="py-4 px-3 font-semibold text-sm text-gray-700">
-                        {s.company_name || '—'}
+                        <div className="flex items-center gap-2">
+                          <span>{s.company_name || '—'}</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 shrink-0">
+                            {s.ticker?.endsWith('.NS') || s.ticker?.endsWith('.BO') ? '🇮🇳 IN' : '🇺🇸 US'}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Consensus Recommendation */}
+                      <td className="py-4 px-3">
+                        {s.recommendation ? (
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black ${
+                              s.recommendation.includes('BUY')
+                                ? 'bg-[#E8F8EA] text-[#1E7E34] border border-[#C3E6CB]'
+                                : s.recommendation.includes('SELL')
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-gray-100 text-gray-700 border border-gray-200'
+                            }`}
+                          >
+                            {s.recommendation.replace(/_/g, ' ')}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-400 font-semibold">—</span>
+                        )}
                       </td>
 
                       {/* Status Badge Pill */}
@@ -340,10 +532,23 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
                           </span>
                         )}
                         {isFailed && (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                            <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                            <span>Failed</span>
-                          </span>
+                          <div className="space-y-1">
+                            <span
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-800 border border-rose-200"
+                              title={s.error_message || 'Analysis failed'}
+                            >
+                              <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                              <span>Failed</span>
+                            </span>
+                            {s.error_message && (
+                              <p
+                                className="text-[11px] text-rose-600/90 max-w-[240px] truncate font-medium"
+                                title={s.error_message}
+                              >
+                                {s.error_message}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </td>
 
@@ -394,10 +599,18 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
                             </button>
                           ) : (
                             <button
-                              disabled
-                              className="h-8 px-3.5 rounded-xl bg-gray-100 text-gray-400 text-xs font-bold opacity-60 cursor-not-allowed"
+                              type="button"
+                              onClick={() => handleRetrySession(s)}
+                              disabled={retryingId === s.id}
+                              className="h-8 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-black transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              title="Retry failed analysis"
                             >
-                              <span>Report</span>
+                              {retryingId === s.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <RefreshCw className="w-3 h-3" />
+                              )}
+                              <span>Retry Analysis</span>
                             </button>
                           )}
 
@@ -417,6 +630,55 @@ export default function HistoryView({ onSelectReport, onNavigateToResearch }) {
               </tbody>
             </table>
           </div>
+
+          {(hasMoreToShow || isExpanded) && (
+            <div className="pt-5 mt-2 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-gray-500">
+                Showing {displayedSessions.length} of{' '}
+                {hasMoreServerRecords ? totalSessions : filteredSessions.length} records
+              </span>
+
+              <div className="flex items-center gap-2.5">
+                {hasMoreToShow && (
+                  <button
+                    type="button"
+                    onClick={handleShowMore}
+                    disabled={loadingMore}
+                    className="h-9 px-4 rounded-full bg-[#17191F] hover:bg-black active:scale-[0.98] text-white text-xs font-black inline-flex items-center gap-2 transition cursor-pointer shadow-xs disabled:opacity-60"
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C5F500]" />
+                        <span>Loading...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Show More</span>
+                        {remainingLocalCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-white/15 text-[#C5F500] text-[10px] font-extrabold tabular-nums">
+                            +{Math.min(PAGE_INCREMENT, remainingLocalCount)}
+                          </span>
+                        )}
+                        <ChevronDown className="w-3.5 h-3.5 text-[#C5F500]" />
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {isExpanded && (
+                  <button
+                    type="button"
+                    onClick={handleShowLess}
+                    className="h-9 px-4 rounded-full bg-gray-100 hover:bg-gray-200 active:scale-[0.98] text-[#111318] text-xs font-black inline-flex items-center gap-1.5 transition cursor-pointer"
+                  >
+                    <span>Show Less</span>
+                    <ChevronUp className="w-3.5 h-3.5 text-gray-600" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          </>
         )}
       </div>
 

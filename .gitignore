@@ -64,3 +64,6 @@ Thumbs.db
 
 # 8. Antigravity & Workspace Logs
 .system_generated/
+
+# 9. Uploaded User Media (Never Commit User Uploads)
+backend/uploads/

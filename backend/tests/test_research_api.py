@@ -193,7 +193,7 @@ def test_01_unauthenticated_requests_rejected():
 def test_02_invalid_ticker_syntax_rejected():
     """Verify that ticker symbols with invalid length or illegal characters are rejected with 422 Unprocessable Entity."""
     invalid_tickers = [
-        "TOOLONGTICKERNAME",  # > 10 chars
+        "TOOLONGTICKERNAMEEXCEEDINGTHIRTYCHARACTERSLIMIT",  # > 30 chars
         "AAPL$$",             # illegal characters
         "",                   # empty string
         "   ",                # whitespace only
