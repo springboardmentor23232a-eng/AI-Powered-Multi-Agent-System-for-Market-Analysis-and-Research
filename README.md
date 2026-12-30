@@ -1,96 +1,95 @@
+
 # 📈 Multi-Agent Stock Research Analyst
 
-**An AI-powered multi-agent platform for stock market research and analysis.**
+### AI-Powered Stock Market Research & Analysis Platform
 
-Built using **React, FastAPI, and LangGraph**, this application coordinates multiple AI agents to collect, analyze, and summarize stock market information.
+A modern multi-agent stock research application built using **React, FastAPI, and LangGraph**. It uses multiple AI agents to collect, analyze, and summarize financial market information.
 
-> **Disclaimer:** This application is designed for research and educational purposes only. It does not provide financial or investment advice.
+> ⚠️ This project is intended for research and educational purposes only. It does not provide investment or financial advice.
 
 ---
 
 ## 🚀 Project Setup
 
-### 1. Build the Project
+### Build the Project
 
-Build the complete project using all four milestones:
+Build all four milestones:
 
 ```bash
 python assemble.py
 ```
 
-To build only Milestones 1 and 2 (Week 4 Review):
+Build only Milestones 1 and 2:
 
 ```bash
 python assemble.py 2
 ```
 
-The assembled project will be available in the `./project` directory.
+The completed project will be generated inside the `project` directory.
 
 ---
 
-## ⚙️ Installation & Running
+## ⚙️ Installation & Execution
 
-Navigate to the assembled project directory:
+### 1. Backend Setup
 
-```bash
-cd project
-```
-
-### 2. Backend Setup (FastAPI)
-
-Open the first terminal and execute:
+Open your terminal:
 
 ```bash
-cd backend
+cd project/backend
 ```
 
-Create and activate a virtual environment.
+Create a virtual environment:
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment:
 
 **Windows:**
 ```bash
-python -m venv .venv
 .venv\Scripts\activate
 ```
 
 **Linux / macOS:**
 ```bash
-python -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the required dependencies:
+Install dependencies:
 
 ```bash
 pip install -r requirements-dev.txt
 ```
 
-Configure environment variables:
+Create the environment file:
 
+**Windows:**
 ```bash
 copy ..\.env.example .env
 ```
 
-For Linux / macOS:
-
+**Linux / macOS:**
 ```bash
 cp ../.env.example .env
 ```
 
-Open the `.env` file and configure your `JWT_SECRET`.
+Configure your `JWT_SECRET` inside `.env`.
 
-Start the backend server:
+Start the backend:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-**Backend URL:** http://localhost:8000
+Backend: http://localhost:8000
 
-**API Documentation:** http://localhost:8000/docs
+API Documentation: http://localhost:8000/docs
 
 ---
 
-### 3. Frontend Setup (React)
+### 2. Frontend Setup
 
 Open a second terminal:
 
@@ -98,55 +97,45 @@ Open a second terminal:
 cd project/frontend
 ```
 
-Install frontend dependencies:
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-Start the development server:
+Start the frontend:
 
 ```bash
 npm run dev
 ```
 
-**Frontend URL:** http://localhost:5173
+Frontend: http://localhost:5173
 
 ---
 
-## 🤖 Optional: Local LLM Integration
+## 🤖 Local LLM Integration (Optional)
 
-This project supports Ollama for local language model integration.
-
-Install the Qwen 2.5 model:
+Install Ollama and download the Qwen model:
 
 ```bash
 ollama pull qwen2.5:7b
 ```
 
-The local LLM is optional.
-
-Without Ollama, the application continues to operate using its rule-based summary generation.
-
-**Note:** The LLM is used for agent selection and summary generation. Generated summaries are checked to reject numbers that are not present in the research findings. Manual verification of wording is still necessary.
+The application works without Ollama using its built-in rule-based summary generation.
 
 ---
 
 ## 🧪 Offline Demo Mode
 
-To run the application with synthetic sample data, configure:
+Enable synthetic sample data by adding this to `.env`:
 
 ```env
 DATA_PROVIDER=sample
 ```
 
-This mode is useful for:
+Useful for testing and demonstrations.
 
-- Testing application functionality.
-- Demonstrating the multi-agent workflow.
-- Evaluating the frontend and backend integration.
-
-⚠️ Sample data is synthetic and must never be treated as actual market research results.
+**Note:** Synthetic data must not be treated as actual market results.
 
 ---
 
@@ -159,13 +148,13 @@ cd backend
 python -m pytest -q
 ```
 
-Evaluate stock research results:
+Evaluate stock research:
 
 ```bash
 python eval/evaluate.py --tickers TCS INFY RELIANCE --market NSE
 ```
 
-Calculate evaluation scores after completing `citation_review.csv`:
+Calculate evaluation scores:
 
 ```bash
 python eval/evaluate.py --score
@@ -175,88 +164,71 @@ python eval/evaluate.py --score
 
 ## 🐳 Docker Deployment
 
-The project supports Docker-based deployment with PostgreSQL.
-
-Create your environment configuration:
-
-```bash
-copy .env.example .env
-```
-
-Update the `.env` file with:
+Configure environment variables in `.env`:
 
 ```env
 JWT_SECRET=your_secure_secret
 POSTGRES_PASSWORD=your_secure_password
 ```
 
-Build and start the containers:
+Build and start the application:
 
 ```bash
 docker compose up --build
 ```
 
-Access the application:
-
-**Application URL:** http://localhost:8080
+Application: http://localhost:8080
 
 ---
 
 ## ☁️ Deployment
 
-The application can be deployed using:
+The application supports deployment using:
 
-- **Vercel:** For frontend hosting.
-- **Backend hosting:** Deploy FastAPI using a suitable Python hosting platform or your own server.
-- **Docker:** Deploy the complete application on a virtual machine.
+- **Frontend:** Vercel
+- **Backend:** Python-compatible hosting platform
+- **Database:** PostgreSQL
+- **Containerization:** Docker
 
-For Vercel deployment instructions, refer to:
-
-```text
-DEPLOY.md
-```
-
-For self-hosted deployment, run Docker Compose on a VM and configure a TLS reverse proxy such as Caddy.
-
-Set the production CORS configuration:
-
-```env
-CORS_ORIGINS=https://your.domain
-```
-
----
-
-## ⚠️ Known Limitations
-
-1. Yahoo Finance through `yfinance` is unofficial and may experience rate limits or service interruptions.
-2. Official company announcements are currently supported only through US SEC EDGAR.
-3. NSE and BSE company announcements are not currently fetched.
-4. Industry and economic indicator data are not directly collected.
-5. Chart pattern detection is based on rule-based indicators such as Moving Averages, MACD, and RSI.
-6. Financial ratios use annual statements rather than trailing twelve-month data.
-7. Citation accuracy requires manual verification.
-8. Login rate limiting and database migrations are not currently implemented.
+For detailed Vercel deployment instructions, refer to `DEPLOY.md`.
 
 ---
 
 ## 🛠️ Technology Stack
 
-| Component | Technology |
+| Technology | Purpose |
 |---|---|
-| Frontend | React |
-| Backend | FastAPI |
-| AI Orchestration | LangGraph |
-| Local LLM | Ollama – Qwen 2.5 |
-| Database | PostgreSQL |
-| Deployment | Docker, Vercel |
-| Testing | Pytest |
+| React | Frontend Development |
+| FastAPI | Backend API |
+| LangGraph | Multi-Agent Orchestration |
+| Ollama | Local LLM Integration |
+| PostgreSQL | Database |
+| Docker | Containerization |
+| Pytest | Testing |
+
+---
+
+## ⚠️ Known Limitations
+
+- Yahoo Finance through yfinance is unofficial and may be rate-limited.
+- SEC EDGAR announcements are currently limited to US companies.
+- NSE/BSE announcements are not fetched.
+- Sector and economic indicator data are not directly collected.
+- Chart patterns use rule-based indicators.
+- Financial ratios use annual statements.
+- Citation accuracy requires manual verification.
+- Login rate limiting and database migrations are not implemented.
 
 ---
 
 ## 🎯 Project Objective
 
-To develop an intelligent multi-agent stock research platform that automates the collection, analysis, and summarization of financial information.
+To build an intelligent multi-agent stock research platform that automates financial data collection, analysis, and reporting.
 
-The platform aims to make stock research more structured, accessible, and efficient while maintaining transparency through research findings and citations.
+The system aims to provide structured research insights through multiple specialized AI agents while maintaining transparency and traceability.
 
-**Research Support Only – Not Investment Advice.**
+---
+
+**Multi-Agent Stock Research Analyst**
+
+*Research Support Only – Not Investment Advice.*
