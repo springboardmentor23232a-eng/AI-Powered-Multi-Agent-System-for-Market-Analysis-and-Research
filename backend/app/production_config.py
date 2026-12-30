@@ -45,16 +45,7 @@ def configure_production_app(app: FastAPI) -> None:
     if app_env == "production" and enable_https_redirect:
         app.add_middleware(HTTPSRedirectMiddleware)
 
-    # 2. Strict CORS configuration
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=get_allowed_origins(),
-        allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
-    )
-
-    # 3. Structured request logging + security headers
+    # 2. Structured request logging + security headers (added BEFORE CORS so CORS wraps all responses)
     @app.middleware("http")
     async def observability_and_security_headers(request: Request, call_next: Callable) -> Response:
         start = time.perf_counter()
@@ -81,3 +72,12 @@ def configure_production_app(app: FastAPI) -> None:
         if app_env == "production":
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
+
+    # 3. CORS configuration (added LAST so it is outermost and handles OPTIONS preflights cleanly)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_allowed_origins(),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
