@@ -19,11 +19,40 @@ def get_statement_value(statement, names, index=0):
 
                 if len(values) > index:
                     value = valid_number(values[index])
-
                     if value is not None:
                         return value
 
     return None
+
+
+def get_latest_price(ticker):
+    """Use Yahoo quote data first, then fall back to price history."""
+    try:
+        info = yf.Ticker(ticker).info or {}
+        price = valid_number(info.get("currentPrice"))
+
+        if price is None:
+            price = valid_number(info.get("regularMarketPrice"))
+
+        if price is not None and price > 0:
+            return price, info
+
+    except Exception:
+        info = {}
+
+    try:
+        history = yf.Ticker(ticker).history(period="5d")
+
+        if history is not None and not history.empty:
+            price = valid_number(history["Close"].dropna().iloc[-1])
+
+            if price is not None and price > 0:
+                return price, info
+
+    except Exception:
+        pass
+
+    return None, info
 
 
 def calculate_financial_ratios(ticker, financials):
@@ -36,16 +65,7 @@ def calculate_financial_ratios(ticker, financials):
 
     reasons = {}
 
-    # Retrieve market valuation data
-    try:
-        info = yf.Ticker(ticker).info or {}
-    except Exception:
-        info = {}
-
-    price = valid_number(info.get("currentPrice"))
-
-    if price is None:
-        price = valid_number(info.get("regularMarketPrice"))
+    price, info = get_latest_price(ticker)
 
     eps = valid_number(info.get("trailingEps"))
     book_value = valid_number(info.get("bookValue"))
@@ -53,8 +73,14 @@ def calculate_financial_ratios(ticker, financials):
     currency = info.get("currency")
     financial_currency = info.get("financialCurrency")
 
+    currency_compatible = (
+        not currency
+        or not financial_currency
+        or currency == financial_currency
+    )
+
     # Price-to-Earnings ratio
-    if price is None or price <= 0:
+    if price is None:
         reasons["pe_ratio"] = "Valid share price is unavailable."
 
     elif eps is None:
@@ -63,14 +89,14 @@ def calculate_financial_ratios(ticker, financials):
     elif eps <= 0:
         reasons["pe_ratio"] = "P/E is not meaningful for non-positive earnings."
 
-    elif not currency or currency != financial_currency:
-        reasons["pe_ratio"] = "Currency compatibility could not be confirmed."
+    elif not currency_compatible:
+        reasons["pe_ratio"] = "Price and earnings currencies do not match."
 
     else:
         ratios["pe_ratio"] = round(price / eps, 2)
 
     # Price-to-Book ratio
-    if price is None or price <= 0:
+    if price is None:
         reasons["pb_ratio"] = "Valid share price is unavailable."
 
     elif book_value is None:
@@ -79,8 +105,8 @@ def calculate_financial_ratios(ticker, financials):
     elif book_value <= 0:
         reasons["pb_ratio"] = "P/B is not meaningful for non-positive book value."
 
-    elif not currency or currency != financial_currency:
-        reasons["pb_ratio"] = "Currency compatibility could not be confirmed."
+    elif not currency_compatible:
+        reasons["pb_ratio"] = "Price and book-value currencies do not match."
 
     else:
         ratios["pb_ratio"] = round(price / book_value, 2)
@@ -99,13 +125,8 @@ def calculate_financial_ratios(ticker, financials):
         "Common Stock Equity"
     ]
 
-    current_equity = get_statement_value(
-        balance, equity_names, 0
-    )
-
-    previous_equity = get_statement_value(
-        balance, equity_names, 1
-    )
+    current_equity = get_statement_value(balance, equity_names, 0)
+    previous_equity = get_statement_value(balance, equity_names, 1)
 
     income_periods = income.get("periods", [])
     balance_periods = balance.get("periods", [])
@@ -128,7 +149,6 @@ def calculate_financial_ratios(ticker, financials):
 
     else:
         average_equity = (current_equity + previous_equity) / 2
-
         ratios["roe"] = round(
             (net_income / average_equity) * 100, 2
         )
