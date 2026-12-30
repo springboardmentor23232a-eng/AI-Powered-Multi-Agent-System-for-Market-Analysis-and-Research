@@ -10,7 +10,7 @@
       "maxDuration": 300,
       "memory": 2048,
       "includeFiles": "{backend/app/**,data/processed/risk_validation_results.xlsx,data/processed/model_results.xlsx}",
-      "excludeFiles": "{backend/tests/**,backend/.venv/**,notebooks/**,docs/**,frontend/**,**/__pycache__/**,**/*.pyc,**/*.db,**/.env,data/raw/**,data/processed/*.csv.gz,data/processed/*.csv,data/processed/evaluation_*,data/processed/news_sentiment_cleaning.json,data/processed/sources.json}"
+      "excludeFiles": "{backend/tests/**,notebooks/**,frontend/node_modules/**,**/__pycache__/**,**/*.pyc,data/raw/**,**/*.db}"
     }
   },
   "rewrites": [

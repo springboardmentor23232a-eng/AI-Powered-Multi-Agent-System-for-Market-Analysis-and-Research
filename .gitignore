@@ -30,3 +30,5 @@ docs/
 # pytest --cov output
 .coverage
 htmlcov/
+
+.vercel
