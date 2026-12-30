@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from .. import ai_narrative, llm
 from ..database import AgentResult, ResearchTask, SessionLocal, SourceDocument, User, get_db, iso, utcnow
 from ..schemas import Market, Period
 from ..security import get_current_user
@@ -31,6 +32,7 @@ class SupervisorIn(BaseModel):
     period: Period = "1y"
     news_days: int = Field(default=30, ge=7, le=90)
     company_name: Optional[str] = Field(default=None, max_length=200)
+    question: Optional[str] = Field(default=None, max_length=300)          # optional research focus, read by the AI planner when one is configured
 
 
 def _settings():
@@ -141,7 +143,8 @@ def _worker(task_id: int, user_id: int, request: Dict[str, Any]):
     store = _Store(task_id)
     retries, delay = _settings()
     deps = Deps(run_agent=lambda name, req: _call_agent(name, req, user_id), run_risk=lambda view, req: _call_risk(view, req, user_id),
-                on_update=store.update, max_retries=retries, retry_delay=delay)
+                on_update=store.update, max_retries=retries, retry_delay=delay,
+                plan_llm=(lambda req, purposes: ai_narrative.plan_with_model(req, purposes, llm.generate)) if llm.available() else None)
     try:
         final = run_supervisor(request, deps)
         store.update(final)
@@ -179,6 +182,22 @@ def _task_json(t: ResearchTask) -> Dict[str, Any]:
             "status": t.status, "error_message": t.error_message, "created_at": iso(t.created_at), "completed_at": iso(t.completed_at)}
 
 
+@router.get("/ai")
+def ai_status(user: User = Depends(get_current_user)):
+    """Whether a language model is configured (never the key). The pages use it to say what will write the plan and report wording."""
+    return llm.status()
+
+
+@router.post("/ai/test")
+def ai_test(user: User = Depends(get_current_user)):
+    """One tiny call to the model so a wrong key or model name shows its real error before a research run."""
+    try:
+        res = llm.generate("Answer with JSON only.", 'Return {"ok": true}', max_tokens=2048)
+        return {"ok": True, "model": res["model"], "message": "The language model answered.", "usage": res["usage"]}
+    except llm.LLMError as exc:
+        return {"ok": False, "model": llm.status()["model"], "message": str(exc)}
+
+
 @router.post("/tasks", status_code=202)
 def start_task(body: SupervisorIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     sym = clean_symbol(body.ticker, body.market)
@@ -193,7 +212,8 @@ def start_task(body: SupervisorIn, user: User = Depends(get_current_user), db: S
             db.add(AgentResult(task_id=task.task_id, agent_name=name, status="running" if name == "supervisor" else "pending"))
         db.commit()
         _RUNNING[task.task_id] = user.user_id
-    request = {"symbol": body.ticker.strip(), "market": body.market, "period": body.period, "news_days": body.news_days}
+    question = " ".join((body.question or "").split())[:300] or None
+    request = {"symbol": body.ticker.strip(), "market": body.market, "period": body.period, "news_days": body.news_days, "question": question}
     threading.Thread(target=_worker, args=(task.task_id, user.user_id, request), daemon=True).start()
     return _task_json(task)
 

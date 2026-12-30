@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Calculator, FileText, History, LayoutDashboard, LogOut, Newspaper, Search, Settings, ShieldAlert, Star, User, Workflow, X } from "lucide-react";
+import { Activity, BarChart3, Calculator, ClipboardCheck, FileText, History, LayoutDashboard, LogOut, Newspaper, Search, Settings, ShieldAlert, Star, User, Workflow, X } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/risk", label: "Risk Analysis", icon: ShieldAlert },
   { to: "/multi-agent", label: "Multi-Agent Research", icon: Workflow },
   { to: "/reports", label: "Research Reports", icon: FileText },
+  { to: "/evaluation", label: "Testing & Evaluation", icon: ClipboardCheck },
   { to: "/watchlist", label: "My Watchlist", icon: Star },
   { to: "/history", label: "Research History", icon: History },
   { to: "/preferences", label: "Preferences", icon: Settings },

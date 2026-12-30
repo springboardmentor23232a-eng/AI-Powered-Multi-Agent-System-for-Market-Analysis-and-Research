@@ -21,6 +21,11 @@ export default function MultiAgentResearch() {
   const [pick, setPick] = useState(null);
   const [period, setPeriod] = useState("1y");
   const [days, setDays] = useState("30");
+  const [question, setQuestion] = useState("");
+  const [ai, setAi] = useState(null);
+  const [aiTest, setAiTest] = useState(null);
+  const testAi = async () => { setAiTest({ busy: true }); try { setAiTest(await supervisorService.aiTest()); } catch (e) { setAiTest({ ok: false, message: errorMessage(e) }); } };
+  useEffect(() => { supervisorService.aiStatus().then(setAi).catch(() => setAi(null)); }, []);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(null);
   const [view, setView] = useState({ data: null, error: null });
@@ -53,7 +58,7 @@ export default function MultiAgentResearch() {
   const start = async () => {
     setStarting(true); setStartError(null);
     try {
-      const t = await supervisorService.start({ ticker: pick.symbol, market: pick.market || "NSE", period, news_days: Number(days), company_name: pick.name || null });
+      const t = await supervisorService.start({ ticker: pick.symbol, market: pick.market || "NSE", period, news_days: Number(days), company_name: pick.name || null, question: question.trim() || null });
       setParams({ task: String(t.task_id) });
     } catch (e) { setStartError(errorMessage(e)); } finally { setStarting(false); }
   };
@@ -85,6 +90,11 @@ export default function MultiAgentResearch() {
             <div><p className="mb-1 text-xs text-slate-500">News window</p><Select className="w-40" value={days} onChange={setDays} options={WINDOWS} /></div>
             <button className="btn-primary" disabled={starting || d?.running} onClick={start}><Workflow className="h-4 w-4" /> {starting ? "Starting…" : "Run all agents"}</button>
             <button className="btn-ghost" onClick={() => setPick(null)}>Change stock</button>
+            <div className="w-full"><p className="mb-1 text-xs text-slate-500">Research focus (optional){ai?.active ? ` · the AI planner (${ai.model}) will read this` : " · used by the AI planner when a model is configured"}</p>
+              <input className="input w-full" maxLength={300} value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="For example: Is the company financially healthy and is the recent news a concern?" />
+              <p className="mt-1 text-xs text-slate-500">{ai?.active ? `Language model: ${ai.model}.` : "No language model key is set, so planning and reports stay rule-based."}{" "}
+                <button type="button" className="underline" onClick={testAi} disabled={aiTest?.busy}>{aiTest?.busy ? "Testing…" : "Test the connection"}</button>
+                {aiTest && !aiTest.busy && <span className={aiTest.ok ? " text-emerald-700" : " text-red-600"}> {aiTest.ok ? "Working." : aiTest.message}</span>}</p></div>
           </div>)}
         <div className="mt-3"><ErrorMessage message={startError} /></div>
       </Card>
@@ -96,16 +106,18 @@ export default function MultiAgentResearch() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{history.data.map((x) => (
                 <tr key={x.task_id}><td className="td"><p className="font-medium">{x.company_name || x.ticker}</p><p className="text-xs text-slate-500">{x.ticker} · {x.market}</p></td>
                   <td className="td"><StatusBadge status={x.status} /></td><td className="td text-slate-500">{fmtDateTime(x.created_at)}</td>
-                  <td className="td text-right"><button className="btn-ghost !py-1" onClick={() => setParams({ task: String(x.task_id) })}>Open</button></td></tr>))}</tbody></table></div>)}
+                  <td className="td text-right"><button className="btn-ghost !py-1" onClick={() => setParams({ task: String(x.task_id) })}>Progress</button> <Link className="btn-ghost !py-1" to={`/workspace/${x.task_id}`}>Workspace</Link></td></tr>))}</tbody></table></div>)}
         </Card>
       ) : view.error && !d ? <div className="mt-6"><ErrorMessage message={view.error} onRetry={load} /></div>
         : !d ? <Card className="mt-6"><Spinner label="Loading task…" /></Card> : (
           <div className="mt-6 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div><h2 className="text-xl font-bold">{t.company_name || t.ticker}</h2><p className="text-sm text-slate-500">{t.ticker} · {t.market} · started {fmtDateTime(t.created_at)}{t.completed_at ? ` · finished ${fmtDateTime(t.completed_at)}` : ""}</p></div>
-              <div className="flex items-center gap-2"><StatusBadge status={t.status} /><button className="btn-ghost" onClick={() => setParams({})}>All tasks</button></div>
+              <div className="flex items-center gap-2"><StatusBadge status={t.status} />{!d.running && <Link className="btn-primary" to={`/workspace/${taskId}`}>Open workspace</Link>}<button className="btn-ghost" onClick={() => setParams({})}>All tasks</button></div>
             </div>
             {t.error_message && <ErrorMessage message={t.error_message} />}
+            {d.ai_plan && <p className={`text-xs ${d.ai_plan.used ? "text-violet-700 dark:text-violet-300" : "text-slate-500"}`}>{d.ai_plan.used ? `AI planning used (${d.ai_plan.model}). ${d.ai_plan.note}` : d.ai_plan.reason}</p>}
+            {d.plan?.some((s) => s.focus) && <Card title="Plan focus (written by the AI planner)"><ul className="list-disc space-y-1 pl-5 text-sm">{d.plan.filter((s) => s.focus).map((s) => <li key={s.step}><span className="font-medium">{s.label}:</span> {s.focus}</li>)}</ul></Card>}
             {d.interpretation && <p className="text-sm text-slate-600 dark:text-slate-300">{d.interpretation} Orchestrated by: <span className="font-medium">{d.orchestrator || "starting…"}</span>.</p>}
 
             <Card title={d.running ? "Progress (updates every 2 seconds)" : "Agent results"}><AgentTimeline agents={d.agents} linkQuery={q} /></Card>

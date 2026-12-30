@@ -50,6 +50,7 @@ class Deps:
     clock: Callable[[], float] = time.monotonic
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
     validators: Dict[str, Callable[[Any], List[str]]] = field(default_factory=dict)
+    plan_llm: Optional[Callable[[Dict[str, Any], Dict[str, str]], Dict[str, Any]]] = None     # (request, agent purposes) -> AI reading of the request; None = rule-based planning
 
 
 # ------------------------------------------------------------------ validation of structured results
@@ -103,8 +104,8 @@ def _ts(deps: Deps) -> str:
     return deps.now().strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def new_state(symbol: str, market: str, period: str = "1y", news_days: int = 30) -> Dict[str, Any]:
-    return {"request": {"symbol": symbol, "market": market, "period": period, "news_days": news_days},
+def new_state(symbol: str, market: str, period: str = "1y", news_days: int = 30, question: Optional[str] = None) -> Dict[str, Any]:
+    return {"request": {"symbol": symbol, "market": market, "period": period, "news_days": news_days, "question": question}, "ai_plan": None,
             "interpretation": None, "plan": [], "agents": {n: {"status": "pending", "attempts": 0, "output": None, "reason": None,
                                                               "problems": [], "duration_s": None, "started_at": None, "finished_at": None}
                                                           for n in AGENTS + ("risk",)},
@@ -145,7 +146,8 @@ def understand(state, deps: Deps):
         return _commit(state, deps, {"status": "failed", "error": err, "events": _event(state, deps, None, "error", err), "finished_at": _ts(deps)})
     r["symbol"] = sym.upper()
     text = (f"Research request: analyse {r['symbol']} on {r['market']} with all four agents (fundamental, technical, news, risk), "
-            f"a {r['period']} price view and a {r['news_days']}-day news window. Planning is rule-based, not an AI model.")
+            f"a {r['period']} price view and a {r['news_days']}-day news window."
+            + (f" Question: {r['question']}" if r.get("question") else "") + " Planning is rule-based, not an AI model.")
     return _commit(state, deps, {"request": r, "interpretation": text, "started_at": _ts(deps),
                                  "events": _event(state, deps, None, "info", "Request understood and validated.")})
 
@@ -157,7 +159,24 @@ def make_plan(state, deps: Deps):
              "depends_on": [] if n in AGENTS else list(AGENTS)} for i, n in enumerate(AGENTS + ("risk",))]
     plan.append({"step": len(plan) + 1, "agent": "report", "module": "Module 8", "label": "Report generation",
                  "purpose": "Generate the final report from the finished analyses (Report Generation agent).", "depends_on": ["risk"]})
-    return _commit(state, deps, {"plan": plan, "events": _event(state, deps, None, "info", f"Plan created: {len(plan) - 1} analysis steps then report generation.")})
+    ai_plan: Dict[str, Any] = {"used": False, "reason": "No language model is configured, so planning is rule-based."}
+    interp = state["interpretation"]
+    events = _event(state, deps, None, "info", f"Plan created: {len(plan) - 1} analysis steps then report generation.")
+    if deps.plan_llm:
+        req = {k: v for k, v in state["request"].items() if v is not None}
+        try:
+            res = deps.plan_llm(req, {n: AGENT_PURPOSE[n] for n in AGENTS + ("risk",)})
+            for step in plan:
+                if res.get("focus", {}).get(step["agent"]):
+                    step["focus"] = res["focus"][step["agent"]]
+            ai_plan = {"used": True, "model": res.get("model"), "interpretation": res.get("interpretation"), "usage": res.get("usage"),
+                       "note": "The model only wrote the reading of the request and the focus notes. The agents and their order are fixed by the supervisor's rules."}
+            interp = (interp or "").replace("Planning is rule-based, not an AI model.", f"AI-assisted planning ({res.get('model')}): the focus notes were written by the model; the agents and their order are fixed by rules.")
+            events = events + [{"at": _ts(deps), "agent": None, "level": "info", "message": "AI planning added focus notes to the plan."}]
+        except Exception as exc:                                                # planning must never stop the research
+            ai_plan = {"used": False, "reason": f"AI planning was not used ({getattr(exc, 'args', [''])[0] or type(exc).__name__}). Planning stayed rule-based."}
+            events = events + [{"at": _ts(deps), "agent": None, "level": "warning", "message": ai_plan["reason"]}]
+    return _commit(state, deps, {"plan": plan, "ai_plan": ai_plan, "interpretation": interp, "events": events})
 
 
 def run_attempt(state, deps: Deps, name: str):
@@ -294,6 +313,7 @@ def build_graph(deps: Deps):
     class SupervisorState(TypedDict, total=False):
         request: dict
         interpretation: Optional[str]
+        ai_plan: Optional[dict]
         plan: list
         agents: dict
         events: list
@@ -331,7 +351,7 @@ def build_graph(deps: Deps):
 
 def run_supervisor(request: Dict[str, Any], deps: Deps, use_langgraph: bool = True) -> Dict[str, Any]:
     """Runs one research request end to end and returns the final state. Never raises for an agent failure."""
-    state = new_state(request["symbol"], request["market"], request.get("period", "1y"), int(request.get("news_days", 30)))
+    state = new_state(request["symbol"], request["market"], request.get("period", "1y"), int(request.get("news_days", 30)), request.get("question"))
     graph, note = None, None
     if use_langgraph:
         try:

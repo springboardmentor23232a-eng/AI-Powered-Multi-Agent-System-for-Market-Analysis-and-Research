@@ -195,3 +195,108 @@ def test_report_needs_a_supervisor_task(monkeypatch):
             plain = t.task_id
         assert c.post(f"/api/reports/tasks/{plain}", headers=h).status_code == 409
         assert c.get(f"/api/reports/tasks/{plain}", headers=h).status_code == 404
+
+
+def test_evaluation_metrics_are_measured_private_and_exportable(monkeypatch):
+    setup(monkeypatch, news_fails=0)
+    with TestClient(app) as c:
+        assert c.get("/api/evaluation").status_code == 401
+        h = signup(c, "ev1@example.com")
+        empty = c.get("/api/evaluation", headers=h).json()
+        assert empty["operational"]["available"] is False and empty["tasks"] == []          # nothing is invented before any task exists
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ"}).json()["task_id"]
+        wait_done(c, h, tid)
+        d = c.get("/api/evaluation", headers=h).json()
+        op = d["operational"]
+        assert op["available"] and op["tasks"] == 1 and op["task_completion_rate"] == 100.0 and op["report"]["generated"] == 1
+        assert op["per_agent"]["news"]["completed"] == 1 and op["operational_cost"]["model_cost_usd"] == 0.0
+        assert [t["task_id"] for t in d["tasks"]] == [tid]
+        ev = c.get(f"/api/evaluation/tasks/{tid}", headers=h)
+        assert ev.status_code == 200, ev.text
+        e = ev.json()
+        assert e["task_id"] == tid and set(e["calculation_accuracy"]["groups"]) == {"fundamental", "technical", "risk"}
+        assert e["calculation_accuracy"]["groups"]["risk"]["available"]            # the risk figures are recomputed from the stored prices
+        assert e["citations"]["available"] and e["report_completeness"]["available"]
+        md = c.get("/api/evaluation/export", headers=h)
+        assert md.status_code == 200 and "attachment" in md.headers["content-disposition"] and "# Testing and evaluation results" in md.text
+        h2 = signup(c, "ev2@example.com")                                              # another user sees none of it
+        assert c.get(f"/api/evaluation/tasks/{tid}", headers=h2).status_code == 404
+        assert c.get("/api/evaluation", headers=h2).json()["operational"]["available"] is False
+
+
+def test_evaluation_counts_an_unavailable_agent(monkeypatch):
+    setup(monkeypatch, news_fails=99)
+    with TestClient(app) as c:
+        h = signup(c, "ev3@example.com")
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ"}).json()["task_id"]
+        wait_done(c, h, tid)
+        op = c.get("/api/evaluation", headers=h).json()["operational"]
+        assert op["per_agent"]["news"]["unavailable"] == 1 and op["full_completion_rate"] == 0.0
+        assert op["error_recovery"]["agent_runs_needing_retry"] == 1 and op["error_recovery"]["recovered"] == 0 and op["error_recovery"]["gave_up"] == 1
+
+
+# ---------------------------------------------------------------- AI wording, logging headers, readiness
+def _fake_model(monkeypatch, report_answer=None, fail=False):
+    from app import llm
+
+    def generate(system, prompt, max_tokens=4096, http=None):
+        if fail:
+            raise llm.LLMError("The language model could not be reached.")
+        usage = {"calls": 1, "prompt_tokens": 1000, "output_tokens": 100, "cost_usd": 0.002}
+        if "REQUEST:" in prompt:
+            return {"data": {"interpretation": "The user wants a general review of the company.", "focus": {"news": "Check the filings first."}}, "model": "fake-model", "usage": usage}
+        return {"data": report_answer or {"summary": [{"text": "The analyses point in somewhat different directions, so they should be read together.", "refs": []},
+                                                      {"text": "Several inputs are limited, which lowers confidence in the combined picture.", "refs": []}], "sections": {}},
+                "model": "fake-model", "usage": usage}
+    monkeypatch.setattr(llm, "available", lambda: True)
+    monkeypatch.setattr(llm, "generate", generate)
+    monkeypatch.setattr(llm, "status", lambda: {"configured": True, "enabled": True, "active": True, "model": "fake-model"})
+
+
+def test_report_and_plan_use_the_model_and_cost_is_measured(monkeypatch):
+    setup(monkeypatch, news_fails=0)
+    _fake_model(monkeypatch)
+    with TestClient(app) as c:
+        h = signup(c, "ai1@example.com")
+        assert c.get("/api/supervisor/ai", headers=h).json()["active"] is True
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ", "question": "Is it financially healthy?"}).json()["task_id"]
+        d = wait_done(c, h, tid)
+        assert d["ai_plan"]["used"] and any(s.get("focus") for s in d["plan"])
+        rep = c.get(f"/api/reports/tasks/{tid}", headers=h).json()
+        assert rep["ai"]["used"] and rep["executive_summary"][0]["kind"] == "ai" and any(x["kind"] == "ai" for x in rep["legend"])
+        assert "AI-generated" in c.get(f"/api/reports/tasks/{tid}/download?format=md", headers=h).text
+        op = c.get("/api/evaluation", headers=h).json()["operational"]["operational_cost"]
+        assert op["tasks_with_ai"] == 1 and op["llm_calls"] == 2 and op["model_cost_usd"] == 0.004
+        assert c.get(f"/api/evaluation/tasks/{tid}", headers=h).json()["ai_text"]["available"] is True
+        plain = c.post(f"/api/reports/tasks/{tid}?ai=false", headers=h).json()
+        assert plain["ai"]["used"] is False and not any(s["kind"] == "ai" for s in plain["executive_summary"])
+
+
+def test_model_failure_never_breaks_the_task_or_report(monkeypatch):
+    setup(monkeypatch, news_fails=0)
+    _fake_model(monkeypatch, fail=True)
+    with TestClient(app) as c:
+        h = signup(c, "ai2@example.com")
+        tid = c.post("/api/supervisor/tasks", headers=h, json={"ticker": "ACME", "market": "NASDAQ"}).json()["task_id"]
+        d = wait_done(c, h, tid)
+        assert d["task"]["status"] == "completed" and d["ai_plan"]["used"] is False
+        rep = c.get(f"/api/reports/tasks/{tid}", headers=h).json()
+        assert rep["ai"]["used"] is False and "could not be reached" in rep["ai"]["reason"] and rep["generator"].startswith("Rule-based report builder")
+
+
+def test_security_headers_request_id_and_readiness():
+    with TestClient(app) as c:
+        r = c.get("/health/ready")
+        assert r.status_code == 200 and r.headers["x-content-type-options"] == "nosniff" and r.headers["x-frame-options"] == "DENY" and r.headers["x-request-id"]
+        assert c.get("/api/evaluation").status_code == 401
+
+
+def test_ai_connection_test_reports_the_real_error(monkeypatch):
+    from app import llm
+    with TestClient(app) as c:
+        h = signup(c, "ai3@example.com")
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+        r = c.post("/api/supervisor/ai/test", headers=h).json()
+        assert r["ok"] is False and "No language model key" in r["message"]
+        assert c.post("/api/supervisor/ai/test").status_code == 401

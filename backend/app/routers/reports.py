@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from .. import ai_narrative, llm
 from ..database import AgentResult, ResearchReport, ResearchTask, SessionLocal, SourceDocument, User, get_db, iso, utcnow
-from ..report_builder import build_report, filename, summary_text, to_markdown, to_pdf
+from ..report_builder import apply_ai_status, apply_narrative, build_report, filename, summary_text, to_markdown, to_pdf
 from ..security import get_current_user
 from ..supervisor_core import AGENTS, json_safe
 
@@ -56,11 +57,26 @@ def collect_inputs(db: Session, task: ResearchTask):
     return meta, agents, risk, sources, sup.get("report_trigger") or {}
 
 
-def generate_and_store(db: Session, task: ResearchTask, force: bool = False) -> Dict[str, Any]:
+def _with_ai(rep: Dict[str, Any]) -> Dict[str, Any]:
+    """Adds model-written wording when a key is set. Any failure leaves the report rule-based and says why."""
+    if not llm.available():
+        return apply_ai_status(rep, "No language model is configured (set GEMINI_API_KEY), so this report uses rule-based text only.")
+    try:
+        return apply_narrative(rep, ai_narrative.write_narrative(rep, llm.generate))
+    except llm.LLMError as exc:
+        return apply_ai_status(rep, f"AI wording was not used: {exc}")
+    except Exception as exc:                                    # the report must never be lost because of the model
+        return apply_ai_status(rep, f"AI wording was not used ({type(exc).__name__}).")
+
+
+def generate_and_store(db: Session, task: ResearchTask, force: bool = False, use_ai: bool = True) -> Dict[str, Any]:
     meta, agents, risk, sources, trigger = collect_inputs(db, task)
     if not (any(agents[n]["status"] == "completed" for n in AGENTS) and risk) and not force:
         raise HTTPException(409, "No analysis finished successfully for this task, so there is nothing to report. Run the research again.")
-    rep = json_safe(build_report(meta, agents, risk, sources))
+    rep = build_report(meta, agents, risk, sources)
+    if use_ai:
+        rep = _with_ai(rep)
+    rep = json_safe(rep)
     md = to_markdown(rep)
     rows = _rows(db, task.task_id)
     row = rows.get("report")
@@ -68,7 +84,7 @@ def generate_and_store(db: Session, task: ResearchTask, force: bool = False) -> 
         row = AgentResult(task_id=task.task_id, agent_name="report")
         db.add(row)
     row.status, row.error_message = "completed", None
-    row.output_json = {"output": rep, "meta": {"generated_at": rep["generated_at"], "completeness_pct": rep["completeness"]["pct"]}}
+    row.output_json = {"output": rep, "meta": {"generated_at": rep["generated_at"], "completeness_pct": rep["completeness"]["pct"], "ai": rep.get("ai")}}
     saved = db.query(ResearchReport).filter(ResearchReport.task_id == task.task_id).order_by(ResearchReport.report_id.desc()).first()
     if saved is None:
         saved = ResearchReport(task_id=task.task_id, report_content=md)
@@ -125,12 +141,12 @@ def list_reports(user: User = Depends(get_current_user), db: Session = Depends(g
 
 
 @router.post("/tasks/{task_id}", status_code=201)
-def generate(task_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def generate(task_id: int, ai: bool = True, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """(Re)generate the report from the task's stored results."""
     task = _own_task(db, user, task_id)
     if task.status == "processing":
         raise HTTPException(409, "The research task is still running. Wait for it to finish.")
-    return generate_and_store(db, task)
+    return generate_and_store(db, task, use_ai=ai)
 
 
 @router.get("/tasks/{task_id}")

@@ -6,6 +6,8 @@ import FundamentalAnalysis from "./pages/FundamentalAnalysis.jsx";
 import Login from "./pages/Login.jsx";
 import NewsSentiment from "./pages/NewsSentiment.jsx";
 import RiskAnalysis from "./pages/RiskAnalysis.jsx";
+import Evaluation from "./pages/Evaluation.jsx";
+import ResearchWorkspace from "./pages/ResearchWorkspace.jsx";
 import Reports from "./pages/Reports.jsx";
 import MultiAgentResearch from "./pages/MultiAgentResearch.jsx";
 import Preferences from "./pages/Preferences.jsx";
@@ -34,6 +36,8 @@ export default function App() {
           <Route path="/multi-agent" element={<MultiAgentResearch />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/reports/:taskId" element={<Reports />} />
+          <Route path="/workspace/:taskId" element={<ResearchWorkspace />} />
+          <Route path="/evaluation" element={<Evaluation />} />
           <Route path="/stocks/:symbol" element={<StockDetail />} />
           <Route path="/watchlist" element={<Watchlist />} />
           <Route path="/history" element={<ResearchHistory />} />

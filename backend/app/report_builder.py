@@ -11,8 +11,8 @@ import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-KIND_LABEL = {"fact": "Factual data", "calc": "Calculated metric", "rule": "Rule-based interpretation"}
-KIND_SHORT = {"fact": "Factual", "calc": "Calculated", "rule": "Rule-based"}
+KIND_LABEL = {"fact": "Factual data", "calc": "Calculated metric", "rule": "Rule-based interpretation", "ai": "AI-generated interpretation"}
+KIND_SHORT = {"fact": "Factual", "calc": "Calculated", "rule": "Rule-based", "ai": "AI-generated"}
 ANALYSES = ("fundamental", "technical", "news", "risk")
 LABEL = {"fundamental": "Fundamental analysis", "technical": "Technical analysis", "news": "News and sentiment", "risk": "Risk analysis"}
 DISCLAIMER = ("This report summarises data and rule-based analysis from public sources. It is not investment advice and does not predict "
@@ -329,7 +329,7 @@ def build_report(task: Dict[str, Any], agents: Dict[str, Dict[str, Any]], risk: 
     sections = [overview_section(agents, task, refs), fundamental_section(agents, refs), technical_section(agents, refs), news_section(agents, refs),
                 risk_section(agents, risk, refs), conflicts_section(risk, agents), gaps_section(agents, risk)]
     lims = list((risk or {}).get("limitations") or [])
-    lims += ["This report was assembled by fixed rules and templates. No AI language model wrote or summarised any part of it.",
+    lims += [RULE_LIMIT,
              "Each statement is labelled as factual data, a calculated metric or a rule-based interpretation; rule-based text can miss context.",
              f"Analyses unavailable in this report: {', '.join(LABEL[m] for m in missing)}." if missing else "All four analyses were available when this report was generated."]
     return {
@@ -340,8 +340,39 @@ def build_report(task: Dict[str, Any], agents: Dict[str, Dict[str, Any]], risk: 
         "sections": sections,
         "sources": [{"n": d["n"], "type": d.get("source_type"), "title": d.get("title"), "url": d.get("source_url") or d.get("url"), "published_at": d.get("published_at"),
                      "retrieved_at": d.get("retrieved_at"), "content_hash": d.get("content_hash")} for d in refs.docs],
-        "limitations": lims, "legend": [{"kind": k, "label": v} for k, v in KIND_LABEL.items()], "disclaimer": DISCLAIMER,
+        "limitations": lims, "legend": [{"kind": k, "label": v} for k, v in KIND_LABEL.items() if k != "ai"], "disclaimer": DISCLAIMER,
     }
+
+
+# ------------------------------------------------------------------ AI wording (checked text from ai_narrative.write_narrative)
+AI_GENERATOR = "Rule-based analysis; the parts labelled AI-generated were written by {model} from the stored results and checked against them"
+RULE_LIMIT = "This report was assembled by fixed rules and templates. No AI language model wrote or summarised any part of it."
+AI_LIMIT = ("The parts labelled AI-generated interpretation were written by a language model ({model}) from the stored results only. Each sentence was checked: "
+            "its numbers must appear in the stored data and its citations must exist. The check cannot prove that a sentence's reasoning is right, so read the "
+            "factual and calculated rows alongside it.")
+
+
+def apply_ai_status(rep: Dict[str, Any], reason: str) -> Dict[str, Any]:
+    """The report stays fully rule-based. Records why no AI wording was added."""
+    rep["ai"] = {"used": False, "reason": reason}
+    return rep
+
+
+def apply_narrative(rep: Dict[str, Any], narr: Dict[str, Any]) -> Dict[str, Any]:
+    """Adds validated AI wording: summary sentences before the rule-based summary, and one paragraph at the top of each section it covers."""
+    model = narr.get("model") or "a language model"
+    rep["executive_summary"] = [{"text": x["text"], "kind": "ai", "refs": x.get("refs", [])} for x in narr["summary"]] + rep["executive_summary"]
+    covered = []
+    for sec in rep["sections"]:
+        item = (narr.get("sections") or {}).get(sec["id"])
+        if item and sec.get("available", True):
+            sec["blocks"].insert(0, {"type": "text", "text": item["text"], "kind": "ai", "refs": item.get("refs", [])})
+            covered.append(sec["id"])
+    rep["legend"].append({"kind": "ai", "label": KIND_LABEL["ai"]})
+    rep["generator"] = AI_GENERATOR.format(model=model)
+    rep["limitations"] = [AI_LIMIT.format(model=model) if x == RULE_LIMIT else x for x in rep["limitations"]]
+    rep["ai"] = {"used": True, "model": model, "usage": narr.get("usage"), "sections": covered, "sentences_dropped": narr.get("dropped", 0)}
+    return rep
 
 
 # ------------------------------------------------------------------ Markdown

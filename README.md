@@ -1,4 +1,27 @@
-# Multi-Agent Stock Research Analyst — Milestone 2 (dashboard + auth + Docker)
+# Multi-Agent Stock Research Analyst
+
+A web platform for researching listed companies (NSE, BSE, NASDAQ, NYSE). Four analysis agents (fundamental, technical, news and risk) are coordinated by a LangGraph supervisor, and the results are combined into a sourced research report. Built as an internship project with **FastAPI**, **React**, **PostgreSQL / SQLite** and **Docker**.
+
+> **Scope, stated plainly:** the analysis is rule-based and statistical (financial ratios, technical indicators, a finance word-list sentiment engine, historical risk measures). A language model (Gemini, set by `GEMINI_API_KEY`) only writes wording: the plan's focus notes and the report's summary and interpretations. Its text is labelled "AI-generated", checked against the stored data, and replaced by rule-based text if it fails or no key is set. Nothing here is investment advice, and no value is estimated or invented: unavailable data is shown as unavailable.
+
+| Module | What it does |
+|---|---|
+| 1 | Accounts (JWT), stock search, validated price history, watchlist, research history |
+| 2 | Dashboard, preferences, Docker Compose setup |
+| 3 | Fundamental analysis: ratios, trends, peers, data-quality report (Yahoo Finance or Kaggle statements) |
+| 4 | Technical analysis: indicators, trend summary and a walk-forward tested ML estimate |
+| 5 | News and sentiment: SEC filings, Yahoo and Google News, event tagging, conflicting reports |
+| 6 | Risk analysis: volatility, drawdown, value at risk, cross-agent conflicts, data gaps |
+| 7 | Supervisor (LangGraph): AI-assisted plan notes, runs and validates the agents, bounded retries, never invents data |
+| 8 | Report generation: sourced report with PDF and Markdown download; AI-written wording that is checked against the stored data |
+| 9 | Research workspace: one page per task with charts, fundamentals, news, risk, report and export; dashboard, watchlist and report history |
+| 10 | Testing and evaluation page, automated tests, CI, logging, deployment files (Vercel and Render) |
+
+Documentation: [project explanation](docs/Project_explanation.md) · [deployment](docs/DEPLOYMENT.md) · [testing and evaluation](docs/TESTING_AND_EVALUATION.md) · [limitations and future work](docs/LIMITATIONS_AND_FUTURE_WORK.md) · [database schema](docs/database_schema.sql) · [Postman collection](docs/postman).
+
+Google Colab demo: open `Stock_Research_Dashboard_Colab.ipynb`, then run the cells from the top. The notebook rebuilds the project, restores your login and data from Google Drive, and serves the site through ngrok. Type your own email into `SEC_CONTACT_EMAIL` in the notebook **only in your Colab copy** and never commit it.
+
+---
 
 Stack: **FastAPI** (JWT auth) · **PostgreSQL** (SQLite fallback) · **Yahoo Finance** via `yfinance` · **Kaggle** dataset loader · **React + Tailwind + Recharts + Lucide + Axios + React Router** · **Docker Compose**.
 
@@ -42,7 +65,7 @@ Backend tests: `cd backend && pytest`
 - No prices, statements or reports are generated. Everything shown comes from Yahoo Finance or rows stored from Yahoo/Kaggle.
 - Every retrieval is validated (missing values, duplicate dates, inconsistent OHLC) and logged in `market_data_audit`.
 - Watchlist, preferences and research history are filtered by the JWT user id in every query.
-- No AI analysis exists yet. A research request only collects and validates data; the "Open report" button appears only when a row exists in `research_reports`.
+- A report exists only when the Supervisor produced one: the "Open report" button appears only when a row exists in `research_reports`. Reports are built from stored results and never from invented content.
 
 ## Notes
 - New tables: `user_preferences`, `price_bars`, `market_data_audit`; `users` gains `full_name`; watchlist/research rows gain company name and market. With an existing Milestone 1 SQLite file, delete it so tables are recreated.

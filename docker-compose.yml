@@ -29,6 +29,12 @@ services:
       NEWS_SOURCES: ${NEWS_SOURCES:-sec,yahoo,google}
       AGENT_MAX_RETRIES: ${AGENT_MAX_RETRIES:-2}
       AGENT_RETRY_DELAY: ${AGENT_RETRY_DELAY:-2}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-helium}
+      LLM_ENABLED: ${LLM_ENABLED:-1}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-60}
     depends_on:
       db:
         condition: service_healthy

@@ -39,6 +39,9 @@ export default function ReportDocument({ r }) {
         <h2 className="text-xl font-bold">{r.title}</h2>
         <p className="mt-1 text-xs text-slate-500">Generated {fmtDateTime(r.generated_at)} · {r.market} · price window {r.period} · news window {r.news_days} days</p>
         <p className="mt-1 text-xs text-slate-500">{r.generator}</p>
+        {r.ai && <p className={`mt-1 text-xs ${r.ai.used ? "text-violet-700 dark:text-violet-300" : "text-slate-500"}`}>{r.ai.used
+          ? `AI wording: ${r.ai.model}${r.ai.usage ? ` · ${r.ai.usage.prompt_tokens + r.ai.usage.output_tokens} tokens · about $${r.ai.usage.cost_usd.toFixed(4)}` : ""}${r.ai.sentences_dropped ? ` · ${r.ai.sentences_dropped} sentence(s) failed the checks and were dropped` : ""}`
+          : r.ai.reason}</p>}
         <p className="mt-3 flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {r.disclaimer}</p>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"><span className="font-medium">How to read the labels:</span>
           {r.legend.map((l) => <span key={l.kind}><Tag kind={l.kind} /> {l.label}</span>)}</div>

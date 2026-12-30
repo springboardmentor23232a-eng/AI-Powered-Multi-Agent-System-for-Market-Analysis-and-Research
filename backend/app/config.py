@@ -14,6 +14,7 @@ class Settings:
     ]
     # Kaggle dataset used to seed/backfill historical prices (see kaggle_loader.py)
     KAGGLE_DATASET: str = os.getenv("KAGGLE_DATASET", "rohanrao/nifty50-stock-market-data")
+    ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")      # "production" turns on the start-up safety checks and HSTS
     KAGGLE_MARKET: str = os.getenv("KAGGLE_MARKET", "NSE")
 
 

@@ -8,12 +8,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
+from .observability import install as install_observability, production_problems, setup_logging
 from .market_data import MARKETS, PERIODS
-from .routers import auth, fundamentals, market, news, preferences, reports, research, risk, stocks, supervisor, technical, watchlist
+from .routers import auth, evaluation, fundamentals, market, news, preferences, reports, research, risk, stocks, supervisor, technical, watchlist
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    setup_logging()
+    problems = production_problems(settings.ENVIRONMENT, settings.SECRET_KEY, settings.CORS_ORIGINS)
+    if problems:
+        raise RuntimeError("Unsafe production configuration: " + " ".join(problems))
     init_db()
     yield
 
@@ -22,13 +27,28 @@ app = FastAPI(title="Multi-Agent Stock Research Analyst", version="0.2.0", lifes
 app.add_middleware(CORSMiddleware, allow_origins=settings.CORS_ORIGINS, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 
-for r in (auth, preferences, watchlist, research, stocks, market, fundamentals, technical, news, risk, supervisor, reports):
+install_observability(app, settings.ENVIRONMENT)
+
+for r in (auth, preferences, watchlist, research, stocks, market, fundamentals, technical, news, risk, supervisor, reports, evaluation):
     app.include_router(r.router)
 
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def ready():
+    """Deployment readiness: the database answers."""
+    from sqlalchemy import text
+    from .database import SessionLocal
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except Exception:
+        raise HTTPException(503, "The database is not reachable.")
+    return {"status": "ready"}
 
 
 @app.get("/api/config")

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Card, EmptyState, ErrorMessage, PageHeader, Spinner, StatCard } from "../components/ui.jsx";
 import useAsync from "../hooks/useAsync.js";
 import { errorMessage } from "../services/api.js";
+import { supervisorService } from "../services/supervisorService.js";
 import { preferenceService, researchService, stockService, watchlistService } from "../services/endpoints.js";
 import { MARKETS, periodLabel } from "../utils/constants.js";
 import { fmtDate, fmtNumber } from "../utils/format.js";
@@ -12,6 +13,7 @@ export default function Dashboard() {
   const prefs = useAsync(preferenceService.get, []);
   const watch = useAsync(watchlistService.list, []);
   const hist = useAsync(researchService.history, []);
+  const runs = useAsync(supervisorService.list, []);
   const [market, setMarket] = useState(null);
   const [live, setLive] = useState({}); // symbol -> { last, change, date } | { error }
   const [busy, setBusy] = useState(false);
@@ -46,6 +48,15 @@ export default function Dashboard() {
         <StatCard icon={Globe2} label="Selected Stock Market" value={prefs.data?.preferred_market} loading={prefs.loading} />
         <StatCard icon={CalendarRange} label="Preferred Analysis Period" value={prefs.data && periodLabel(prefs.data.analysis_period)} loading={prefs.loading} />
       </div>
+
+      <Card className="mt-6" title="Recent multi-agent research" actions={<Link className="btn-ghost" to="/multi-agent">New research</Link>}>
+        {runs.loading ? <Spinner /> : !runs.data?.length ? <p className="text-sm text-slate-500">No research yet. Start one on the Multi-Agent Research page.</p> : (
+          <div className="overflow-x-auto"><table className="w-full text-left"><thead><tr><th className="th">Company</th><th className="th">Status</th><th className="th">Started</th><th className="th" /></tr></thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">{runs.data.slice(0, 5).map((x) => (
+              <tr key={x.task_id}><td className="td font-medium">{x.company_name || x.ticker} <span className="text-xs font-normal text-slate-500">{x.ticker} · {x.market}</span></td>
+                <td className="td"><span className="text-sm capitalize">{x.status}</span></td><td className="td text-slate-500">{x.created_at ? new Date(x.created_at).toLocaleString() : ""}</td>
+                <td className="td text-right"><Link className="btn-ghost !py-1" to={`/workspace/${x.task_id}`}>Open</Link> <Link className="btn-ghost !py-1" to="/reports">Reports</Link></td></tr>))}</tbody></table></div>)}
+      </Card>
 
       <Card className="mt-6" title="Market overview"
         actions={<button className="btn-ghost" disabled={busy || !inMarket.length} onClick={refresh}><RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} /> Refresh prices</button>}>
