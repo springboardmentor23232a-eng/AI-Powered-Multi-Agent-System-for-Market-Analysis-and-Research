@@ -1,0 +1,20 @@
+import Plotly from 'plotly.js-finance-dist-min'
+import factory from 'react-plotly.js/factory'
+
+const Plot = (factory.default || factory)(Plotly)
+
+export default function Charts({ s }) {
+  const line = (key, name, yaxis = 'y') => ({ x: s.date, y: s[key], name, type: 'scatter', mode: 'lines', yaxis, line: { width: 1.3 } })
+  const show = (data, height, title) => (
+    <Plot data={data} useResizeHandler style={{ width: '100%', height }} config={{ displayModeBar: false }}
+      layout={{ title: { text: title, font: { size: 13 } }, margin: { l: 50, r: 10, t: 30, b: 30 }, legend: { orientation: 'h' }, xaxis: { rangeslider: { visible: false } } }} />
+  )
+  return (
+    <div className="space-y-3">
+      {show([{ x: s.date, open: s.open, high: s.high, low: s.low, close: s.close, type: 'candlestick', name: 'OHLC' },
+        line('sma20', 'SMA20'), line('sma50', 'SMA50'), line('sma200', 'SMA200'), line('ema20', 'EMA20')], 420, 'Price and moving averages')}
+      {show([line('rsi', 'RSI(14)')], 200, 'RSI')}
+      {show([{ x: s.date, y: s.macd_hist, type: 'bar', name: 'Histogram' }, line('macd', 'MACD'), line('macd_signal', 'Signal')], 240, 'MACD')}
+    </div>
+  )
+}
