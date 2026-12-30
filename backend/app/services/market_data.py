@@ -155,6 +155,178 @@ def _fetch_quote_summary_direct(yf_symbol: str) -> dict[str, Any]:
         return {}
 
 
+_POPULAR_PROFILE_FALLBACK: dict[str, dict[str, str]] = {
+    "TCS": {
+        "sector": "Technology",
+        "industry": "Information Technology Services",
+        "website": "https://www.tcs.com",
+        "country": "India",
+        "longBusinessSummary": (
+            "Tata Consultancy Services Limited (TCS) provides information technology (IT) services, "
+            "consulting, and business solutions worldwide across banking, financial services, retail, "
+            "manufacturing, telecom, and healthcare."
+        ),
+    },
+    "RELIANCE": {
+        "sector": "Energy",
+        "industry": "Oil & Gas Refining & Marketing",
+        "website": "https://www.ril.com",
+        "country": "India",
+        "longBusinessSummary": (
+            "Reliance Industries Limited operates across hydrocarbons exploration and production, "
+            "oil refining and marketing, petrochemicals, organized retail, and digital services "
+            "(Jio) in India and internationally."
+        ),
+    },
+    "INFY": {
+        "sector": "Technology",
+        "industry": "Information Technology Services",
+        "website": "https://www.infosys.com",
+        "country": "India",
+        "longBusinessSummary": (
+            "Infosys Limited provides consulting, technology, outsourcing, and next-generation "
+            "digital services across North America, Europe, India, and global markets."
+        ),
+    },
+    "HDFCBANK": {
+        "sector": "Financial Services",
+        "industry": "Banks - Regional",
+        "website": "https://www.hdfcbank.com",
+        "country": "India",
+        "longBusinessSummary": (
+            "HDFC Bank Limited provides a wide range of banking and financial services in India, "
+            "including retail banking, wholesale banking, treasury operations, loans, and digital payments."
+        ),
+    },
+    "WIPRO": {
+        "sector": "Technology",
+        "industry": "Information Technology Services",
+        "website": "https://www.wipro.com",
+        "country": "India",
+        "longBusinessSummary": (
+            "Wipro Limited operates as an information technology, consulting, and business process "
+            "services company delivering cloud, AI, engineering, and cybersecurity solutions globally."
+        ),
+    },
+    "AAPL": {
+        "sector": "Technology",
+        "industry": "Consumer Electronics",
+        "website": "https://www.apple.com",
+        "country": "United States",
+        "longBusinessSummary": (
+            "Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, "
+            "wearables, and accessories, and provides digital services worldwide."
+        ),
+    },
+    "MSFT": {
+        "sector": "Technology",
+        "industry": "Software - Infrastructure",
+        "website": "https://www.microsoft.com",
+        "country": "United States",
+        "longBusinessSummary": (
+            "Microsoft Corporation develops and supports software, cloud infrastructure (Azure), "
+            "productivity tools, AI platforms, devices, and gaming solutions globally."
+        ),
+    },
+    "GOOGL": {
+        "sector": "Communication Services",
+        "industry": "Internet Content & Information",
+        "website": "https://abc.xyz",
+        "country": "United States",
+        "longBusinessSummary": (
+            "Alphabet Inc. operates Google Services (Search, YouTube, Android, Chrome), Google Cloud, "
+            "and Other Bets across global markets."
+        ),
+    },
+}
+
+
+def _fetch_search_profile_meta(yf_symbol: str) -> dict[str, str]:
+    """Lightweight Yahoo Finance search endpoint (rarely rate-limited on cloud IPs) for sector/industry."""
+    for host in ("query1.finance.yahoo.com", "query2.finance.yahoo.com"):
+        try:
+            url = f"https://{host}/v1/finance/search"
+            with httpx.Client(timeout=8.0, headers=YF_HEADERS, follow_redirects=True) as client:
+                resp = client.get(url, params={"q": yf_symbol, "quotesCount": 5, "newsCount": 0})
+                if resp.status_code != 200:
+                    continue
+                quotes = (resp.json() or {}).get("quotes") or []
+                for q in quotes:
+                    sym = (q.get("symbol") or "").upper()
+                    if sym == yf_symbol.upper() or sym.split(".")[0] == yf_symbol.upper().split(".")[0]:
+                        out: dict[str, str] = {}
+                        if q.get("sector"):
+                            out["sector"] = q["sector"]
+                        if q.get("industry"):
+                            out["industry"] = q["industry"]
+                        if q.get("longname") or q.get("shortname"):
+                            out["longName"] = q.get("longname") or q.get("shortname")
+                        if out:
+                            return out
+        except Exception:
+            continue
+    return {}
+
+
+def _latest_statement_value(rows: list[dict[str, Any]], names: tuple[str, ...]) -> float | None:
+    targets = {n.lower() for n in names}
+    for r in rows or []:
+        if (r.get("metric") or "").lower() in targets:
+            vals = r.get("values") or {}
+            for dt in sorted(vals.keys(), reverse=True):
+                v = vals.get(dt)
+                if v not in (None, 0, 0.0):
+                    try:
+                        return float(v)
+                    except (TypeError, ValueError):
+                        pass
+    return None
+
+
+def _fill_missing_profile_fields(
+    yf_symbol: str,
+    info: dict[str, Any],
+    stock: Any,
+    income: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Fill missing Company Profile fields using fast_info, Yahoo search, derived P/E, and popular fallback."""
+    if not info.get("marketCap"):
+        try:
+            fi = getattr(stock, "fast_info", None)
+            mc = getattr(fi, "market_cap", None) if fi is not None else None
+            if mc is None and isinstance(fi, dict):
+                mc = fi.get("marketCap") or fi.get("market_cap")
+            if mc:
+                info["marketCap"] = float(mc)
+        except Exception:
+            pass
+
+    if not info.get("trailingPE") and info.get("marketCap"):
+        net_inc = _latest_statement_value(
+            income,
+            ("net income", "net income common stockholders", "net income from continuing operation net minority interest"),
+        )
+        if net_inc and net_inc > 0:
+            pe = float(info["marketCap"]) / net_inc
+            if 0 < pe < 1000:
+                info["trailingPE"] = round(pe, 2)
+
+    if not info.get("sector") or not info.get("industry"):
+        search_meta = _fetch_search_profile_meta(yf_symbol)
+        for k, v in search_meta.items():
+            if not info.get(k):
+                info[k] = v
+
+    base_ticker = yf_symbol.upper().split(".")[0]
+    fb = _POPULAR_PROFILE_FALLBACK.get(base_ticker)
+    if fb:
+        for k, v in fb.items():
+            if not info.get(k):
+                info[k] = v
+
+    return info
+
+
 def _extract_raw(val: Any) -> Any:
     if isinstance(val, dict):
         return val.get("raw")
@@ -435,6 +607,7 @@ def _get_profile_and_financials(yf_symbol: str) -> tuple[dict[str, Any], dict[st
             cashflow = ts_cf
 
     income = _fill_derived_income_rows(income)
+    info = _fill_missing_profile_fields(yf_symbol, info, stock, income)
 
     return info, {
         "income_statement": income,
