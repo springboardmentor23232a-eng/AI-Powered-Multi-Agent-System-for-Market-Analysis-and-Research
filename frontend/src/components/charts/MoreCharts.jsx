@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import ChartBlock from '../ChartBlock'
 import Plot from '../Plot'
-import { C, SERIES, axis, chartLayout } from '../chartTheme'
+import { C, axis, chartLayout } from '../chartTheme'
 import { pct } from '../../format'
 import { agentInfo } from '../../agents'
+import { LINE_COLORS } from '../CompareChart'
 
 // ---------------------------------------------------------------- Module 7: Gantt of the Supervisor's steps (task_steps)
 // One bar per attempt (from the step's attempt log), so a retry shows as a second bar on the same row.
@@ -66,24 +67,41 @@ export function seriesWindow(stocks) {
   return { first, last }
 }
 
-export function RiskReturnScatter({ stocks, period, note }) {
+// Points are padded so none sits on an edge; the axes include zero for the return. Labels alternate around each
+// marker so close points stay readable, and the margins leave room for them (a label outside the plot is clipped).
+export function riskReturnRanges(xs, ys) {
+  const pad = (lo, hi, min) => {
+    const p = Math.max(min, (hi - lo) * 0.35)
+    return [lo - p, hi + p]
+  }
+  const [x0, x1] = pad(Math.min(...xs), Math.max(...xs), 2.5)
+  const [y0, y1] = pad(Math.min(0, ...ys), Math.max(0, ...ys), 2)
+  return { x: [Math.max(0, x0), x1], y: [y0, y1] }
+}
+
+export function RiskReturnScatter({ stocks, period, note, means }) {
   const ok = (stocks || []).filter((s) => s.period_volatility != null && s.period_return != null)
   if (ok.length < 2) return <ChartBlock title="Risk vs return" unavailable={`Needs at least two companies with both a period return and volatility; ${ok.length} had both.`} />
-  const data = ok.map((s, i) => ({ type: 'scatter', mode: 'markers+text', name: s.ticker, x: [s.period_volatility * 100], y: [s.period_return * 100], text: [s.ticker], textposition: 'top center',
-    textfont: { color: C.text, size: 12 }, marker: { size: 16, color: SERIES[i % SERIES.length], line: { color: '#0a0a0a', width: 1.5 } },
-    hovertemplate: `<b>${s.ticker}</b><br>return %{y:.1f}%<br>volatility %{x:.1f}%<extra></extra>` }))
-  const layout = chartLayout({ hovermode: 'closest', showlegend: false, margin: { l: 50, r: 16, t: 20, b: 44 },
-    xaxis: axis({ title: { text: 'volatility over the period (annualised)' }, ticksuffix: '%', rangemode: 'tozero', showspikes: false }),
-    yaxis: axis({ title: { text: `price change (${period || 'period'})` }, ticksuffix: '%', showspikes: false, zeroline: true }) })
+  const span = (period || 'period').toLowerCase()
+  const xs = ok.map((s) => s.period_volatility * 100)
+  const ys = ok.map((s) => s.period_return * 100)
+  const r = riskReturnRanges(xs, ys)
+  const POS = ['top center', 'bottom center', 'middle right', 'middle left']
+  const data = ok.map((s, i) => ({ type: 'scatter', mode: 'markers+text', name: s.ticker, x: [xs[i]], y: [ys[i]], text: [s.ticker], textposition: POS[i % POS.length], cliponaxis: false,
+    textfont: { color: C.text, size: 12 }, marker: { size: 14, color: LINE_COLORS[i % LINE_COLORS.length], line: { color: '#0a0a0a', width: 1.5 } },
+    hovertemplate: `<b>${s.ticker}</b><br>price change over ${span} %{y:+.1f}%<br>swings %{x:.1f}% a year<extra></extra>` }))
+  const layout = chartLayout({ hovermode: 'closest', showlegend: false, margin: { l: 64, r: 64, t: 28, b: 52 },
+    xaxis: axis({ title: { text: `swings: volatility over ${span} (% a year)` }, ticksuffix: '%', range: r.x, showspikes: false }),
+    yaxis: axis({ title: { text: `price change over ${span} (%)` }, ticksuffix: '%', range: r.y, zeroline: true, zerolinecolor: 'rgba(255,255,255,0.25)', showspikes: false }) })
   const best = ok.reduce((a, b) => (b.period_return > a.period_return ? b : a))
   const calm = ok.reduce((a, b) => (b.period_volatility < a.period_volatility ? b : a))
   const win = seriesWindow(ok)
   return (
     <ChartBlock title="Risk vs return" label="calculated"
-      means={`${win ? `From ${win.first} to ${win.last}: ` : ''}${best.ticker} had the highest price change (${pct(best.period_return)}); ${calm.ticker} moved the least day to day (${pct(calm.period_volatility)} volatility). Up and to the left is more gain for less swing; this describes the past, not a recommendation.${note ? ` ${note}` : ''}`}
-      values={ok.map((s) => [s.ticker, `return ${pct(s.period_return)} · vol ${pct(s.period_volatility)}`])}
-      method={`x = annualised standard deviation of daily log returns over the period; y = first-to-last close change over the same period${win ? ` (${win.first} to ${win.last})` : ''}.${note ? ` ${note}` : ''}`}>
-      <Plot data={data} layout={layout} height={300} label="Risk vs return scatter" filename="risk_vs_return" />
+      means={means ?? `${win ? `From ${win.first} to ${win.last}: ` : ''}${best.ticker} had the highest price change (${pct(best.period_return)}); ${calm.ticker} moved the least day to day (${pct(calm.period_volatility)} volatility). Up and to the left is more gain for less swing; this describes the past, not a recommendation.${note ? ` ${note}` : ''}`}
+      values={ok.map((s) => [s.ticker, `price change ${pct(s.period_return)} · swings ${pct(s.period_volatility)} a year`])}
+      method={`x = annualised standard deviation of daily log returns over the period; y = first-to-last close change over the same period${win ? ` (${win.first} to ${win.last})` : ''}. Axes are padded around the points and include zero for the price change.${note ? ` ${note}` : ''}`}>
+      <Plot data={data} layout={layout} height={320} label="Risk vs return scatter" filename="risk_vs_return" />
     </ChartBlock>
   )
 }

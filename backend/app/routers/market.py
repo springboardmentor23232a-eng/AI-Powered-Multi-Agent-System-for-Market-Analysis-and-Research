@@ -19,7 +19,7 @@ from app.market_data.validation import summarize_prices, validate_price_history
 from app.models import User
 from app.risk.correlation import fetch_correlations
 from app.technicals.analysis import WARMUP_FETCH, compute_technical_analysis
-from app.technicals.comparison import compare_stocks, similar_stocks
+from app.technicals.comparison import add_beta, compare_stocks, similar_stocks
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/market", tags=["market data"])
@@ -120,9 +120,11 @@ def compare(
     items = compare_stocks(provider, tickers.split(","), market, period)
     if not items:
         raise HTTPException(status_code=422, detail="Give at least one ticker")
+    benchmark = add_beta(provider, items, market, period)
     return {
         "market": market,
         "period": period,
+        "benchmark": benchmark,
         "stocks": [i.model_dump(mode="json") for i in items],
         "note": "Rebased: every line starts at 100, so the chart shows % change. Labels describe the last "
         "20 trading days (trend model); they are not predictions.",

@@ -37,10 +37,12 @@ function MagnitudeBar({ value, max, color, text }) {
 
 const COLUMNS = [
   { key: 'period_return', label: 'Change', dir: -1 },
-  { key: 'period_volatility', label: 'Volatility', dir: -1, title: 'Annualised volatility over the period' },
-  { key: 'max_drawdown', label: 'Max drawdown', dir: 1, title: 'Deepest fall from a peak within the period' },
-  { key: 'last_close', label: 'Last close', dir: -1 },
+  { key: 'period_volatility', label: 'Swings (% a year)', dir: -1, title: 'Annualised volatility over the period' },
+  { key: 'max_drawdown', label: 'Worst fall (%)', dir: 1, title: 'Deepest fall from a peak within the period' },
+  { key: 'last_close', label: 'Last close (own currency)', dir: -1 },
 ]
+
+const PERIOD_WORDS = { '1M': '1 month', '3M': '3 months', '6M': '6 months', '1Y': '1 year', '5Y': '5 years' }
 
 // Side-by-side table, ordered by the column you choose. Ordering is by the number only: it does not pick a winner.
 export default function RankedTable({ stocks, period, detailed }) {
@@ -62,7 +64,7 @@ export default function RankedTable({ stocks, period, detailed }) {
     return (
       <th className="px-3 py-2 font-medium" aria-sort={on ? (sort.dir < 0 ? 'descending' : 'ascending') : 'none'} title={c.title}>
         <button onClick={() => click(c)} className={`inline-flex items-center gap-1 uppercase tracking-[0.1em] hover:text-beige-100 ${on ? 'text-orange-300' : ''}`}>
-          {c.key === 'period_return' ? `${period} change` : c.label} <Icon size={11} aria-hidden />
+          {c.key === 'period_return' ? `Change over ${PERIOD_WORDS[period] || period} (%)` : c.label} <Icon size={11} aria-hidden />
         </button>
       </th>
     )

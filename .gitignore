@@ -32,3 +32,4 @@ docs/
 htmlcov/
 
 .vercel
+check-output/

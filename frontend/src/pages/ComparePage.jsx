@@ -5,11 +5,11 @@ import { GitCompare, LineChart, ListOrdered } from 'lucide-react'
 import { Badge } from '../components/Badges'
 import RankedTable from '../components/RankedTable'
 import CompareChart, { LINE_COLORS } from '../components/CompareChart'
-import { CorrelationCard, RiskReturnCard } from '../components/CompareDetails'
+import { BetaTable, CompactTable, CorrelationGrid, DrawdownOverlayChart, PlainWords, RangeTable, ReturnDistributionChart, RiskReturnTable, RollingVolatilityChart } from '../components/CompareViews'
 import { Glossary, ModeHeight, ViewToggle, useDetailed } from '../components/Experience'
 import ChartBlock from '../components/ChartBlock'
-import { CompareQuick } from '../components/SimpleView'
 import { RiskReturnScatter } from '../components/charts/MoreCharts'
+import { performanceMeans, riskReturnMeans, correlationSentence } from '../compareStats'
 import { RecentComparisons } from '../components/History'
 import StockSearch from '../components/StockSearch'
 import { Skeleton } from '../components/Skeleton'
@@ -24,32 +24,7 @@ const PERIODS = [
 ]
 const MARKETS = ['NSE', 'BSE', 'NASDAQ', 'NYSE'].map((m) => ({ value: m, label: m }))
 const MAX = 6
-
-// Simple view: verdict-free bullets and 5 measures, all from the compare endpoint's numbers (no winner, no advice)
-function quickCompare(ok, periodLabel) {
-  const by = (k, dir) => ok.filter((s) => s[k] != null).reduce((a, b) => (!a ? b : (dir > 0 ? b[k] > a[k] : b[k] < a[k]) ? b : a), null)
-  const p = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`
-  const bullets = []
-  const up = by('period_return', 1)
-  const dn = by('period_return', -1)
-  if (up && dn && up.ticker !== dn.ticker) bullets.push(`Over ${periodLabel}: ${ok.filter((s) => s.period_return != null).map((s) => `${s.ticker} ${p(s.period_return)}`).join(', ')}. ${up.period_return >= 0 ? `${up.ticker} rose the most` : `${up.ticker} fell the least`}; ${dn.period_return < 0 ? `${dn.ticker} fell the most` : `${dn.ticker} rose the least`}.`)
-  const calm = by('period_volatility', -1)
-  if (calm) bullets.push(`${calm.ticker} moved least day to day (${(calm.period_volatility * 100).toFixed(1)}% yearly swings).`)
-  const deep = by('max_drawdown', -1)
-  if (deep) bullets.push(`The deepest fall from a high was ${deep.ticker}'s (${(deep.max_drawdown * 100).toFixed(1)}%).`)
-  bullets.push('Debt, profit margins and news tone are not part of this quick comparison; run a comparison research for those.')
-  const vals = (k) => Object.fromEntries(ok.map((s) => [s.ticker, s[k]]))
-  return {
-    bullets,
-    measures: [
-      { key: 'period_return', label: 'Price change', hint: 'higher = rose more', fmt: 'pct', values: vals('period_return') },
-      { key: 'period_volatility', label: 'Day-to-day swings', hint: 'higher = bumpier', fmt: 'pct', values: vals('period_volatility') },
-      { key: 'max_drawdown', label: 'Worst fall', hint: 'more negative = deeper fall', fmt: 'pct', values: vals('max_drawdown') },
-      { key: 'rsi_14', label: 'RSI (recent buying vs selling)', hint: 'above 70 rose fast, below 30 fell fast', fmt: 'num', values: vals('rsi_14') },
-      { key: 'last_close', label: 'Last price', hint: 'in each stock\'s own currency', fmt: 'num', values: vals('last_close') },
-    ],
-  }
-}
+const periodLabelOf = (v) => PERIODS.find((p) => p.value === v)?.label || v
 
 export default function ComparePage() {
   const [params, setParams] = useSearchParams()
@@ -169,7 +144,7 @@ export default function ComparePage() {
         ok.length > 0 && (
           <>
             <Card
-              title={`Performance · ${PERIODS.find((p) => p.value === period)?.label}`}
+              title={`Performance · ${periodLabelOf(period)}`}
               icon={LineChart}
               actions={
                 <div className="flex flex-wrap gap-1.5">
@@ -180,22 +155,35 @@ export default function ComparePage() {
               }
             >
               <ModeHeight className="space-y-5">
-                <ChartBlock title="Performance rebased to 100" label="calculated" means={quickCompare(ok, PERIODS.find((p) => p.value === period)?.label)?.bullets?.[0]}
+                <ChartBlock title="Performance rebased to 100" label="calculated" means={performanceMeans(ok, periodLabelOf(period))}
                   values={ok.filter((s) => s.series?.length).map((s) => [s.ticker, `${s.series.at(-1).rebased.toFixed(1)} on ${s.series.at(-1).date}`])} method={data.note}>
                   <CompareChart stocks={stocks} height={detailed ? 460 : 340} />
                 </ChartBlock>
-                <RiskReturnScatter stocks={ok} period={PERIODS.find((p) => p.value === period)?.label} />
+                <RiskReturnScatter stocks={ok} period={periodLabelOf(period)} means={detailed ? undefined : riskReturnMeans(ok)} />
               </ModeHeight>
             </Card>
 
             {detailed ? (
-              <Card title="Side by side" icon={ListOrdered} actions={<span className="text-xs text-beige-500">Click a column to order by it</span>}>
-                <RankedTable stocks={ok} period={period} detailed={detailed} />
-              </Card>
+              <>
+                <Card title={`Side by side · ${periodLabelOf(period)}`} icon={ListOrdered} actions={<span className="text-xs text-beige-500">Click a column to order by it</span>}>
+                  <RankedTable stocks={ok} period={period} detailed={detailed} />
+                </Card>
+                <RiskReturnTable stocks={ok} periodLabel={periodLabelOf(period)} />
+                <RollingVolatilityChart stocks={ok} periodLabel={periodLabelOf(period)} />
+                <DrawdownOverlayChart stocks={ok} periodLabel={periodLabelOf(period)} />
+                <ReturnDistributionChart stocks={ok} periodLabel={periodLabelOf(period)} />
+                <CorrelationGrid stocks={ok} periodLabel={periodLabelOf(period)} />
+                <BetaTable stocks={ok} benchmark={data.benchmark} periodLabel={periodLabelOf(period)} />
+                <RangeTable stocks={ok} periodLabel={periodLabelOf(period)} />
+              </>
             ) : (
-              <Card title="In plain words" icon={ListOrdered}>
-                <CompareQuick data={quickCompare(ok, PERIODS.find((p) => p.value === period)?.label)} tickers={ok.map((s) => s.ticker)} />
-              </Card>
+              <>
+                <PlainWords ok={ok} periodLabel={periodLabelOf(period)} />
+                <Card title={`Side by side · ${periodLabelOf(period)}`} icon={ListOrdered}>
+                  <CompactTable stocks={ok} periodLabel={periodLabelOf(period)} />
+                  <p className="mt-3 text-sm text-beige-300">{correlationSentence(ok)}</p>
+                </Card>
+              </>
             )}
             {ok[0]?.ml_trend && (
               <p className="-mt-3 text-xs text-beige-500">
@@ -203,14 +191,11 @@ export default function ComparePage() {
               </p>
             )}
 
-            {detailed && <RiskReturnCard stocks={ok} />}
-            {detailed && <CorrelationCard stocks={ok} />}
-
             <RecentComparisons limit={5} refreshKey={saved} title="Previous comparisons" />
 
             {!detailed && (
               <Card title="What these terms mean">
-                <Glossary keys={['trend', 'rsi', 'macd', 'volatility']} />
+                <Glossary keys={['trend', 'volatility', 'drawdown']} />
               </Card>
             )}
           </>

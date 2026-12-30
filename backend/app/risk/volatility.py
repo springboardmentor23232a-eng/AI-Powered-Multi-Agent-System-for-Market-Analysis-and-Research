@@ -56,10 +56,11 @@ def downside_deviation(returns: Sequence[float], target: float = 0.0, annualise:
     return dd * math.sqrt(TRADING_DAYS) if annualise else dd
 
 
-def beta_and_correlation(stock: Sequence[float], index: Sequence[float]) -> tuple[float | None, float | None]:
-    """Beta = cov(stock, index) / var(index) over matching days; also returns the correlation."""
+def beta_and_correlation(stock: Sequence[float], index: Sequence[float], min_days: int = MIN_ALIGNED_FOR_BETA) -> tuple[float | None, float | None]:
+    """Beta = cov(stock, index) / var(index) over matching days; also returns the correlation.
+    Fewer than min_days matching days gives (None, None)."""
     n = min(len(stock), len(index))
-    if n < MIN_ALIGNED_FOR_BETA:
+    if n < min_days:
         return None, None
     s, m = stock[-n:], index[-n:]
     ms, mm = sum(s) / n, sum(m) / n
