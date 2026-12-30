@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Activity, ArrowRight, BarChart3, CheckCircle2, FileText, Gauge, Grid3x3, LineChart, ListChecks, ShieldAlert, Star } from 'lucide-react'
 import { Market, Research, Watchlist } from '../api'
 import { useExperience } from '../components/Experience'
-import { SectorHeatmap } from '../components/charts/MoreCharts'
+import SectorTiles from '../components/SectorTiles'
 import { useAuth } from '../auth'
 import { RiskBadge, RouteChip, SentimentDot } from '../components/Badges'
 import { RecentComparisons } from '../components/History'
@@ -223,7 +223,7 @@ export default function Dashboard() {
           )}
         </Card>
         <Card title="Sectors · day move" icon={Grid3x3}>
-          {sectors === null ? <SkeletonRows rows={3} className="h-[72px]" /> : sectors.error ? <Alert kind="warning">Sector heatmap unavailable: {sectors.error}</Alert> : <SectorHeatmap stocks={sectors.stocks} />}
+          {sectors === null ? <SkeletonRows rows={3} className="h-[72px]" /> : sectors.error ? <Alert kind="warning">Sector heatmap unavailable: {sectors.error}</Alert> : <SectorTiles stocks={sectors.stocks} />}
           {detailed && watchlist?.length > 0 && (
             <div className="mt-5 border-t border-white/[0.06] pt-4">
               <WatchlistHeatmap items={shown} rows={rows} />

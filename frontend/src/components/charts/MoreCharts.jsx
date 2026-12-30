@@ -106,36 +106,6 @@ export function RiskReturnScatter({ stocks, period, note, means }) {
   )
 }
 
-// ---------------------------------------------------------------- Dashboard: watchlist by sector, coloured by the day's change
-export function SectorHeatmap({ stocks }) {
-  const ok = (stocks || []).filter((s) => s.day_change != null)
-  const missing = (stocks || []).filter((s) => s.day_change == null)
-  if (!(stocks || []).length) return <ChartBlock title="Watchlist by sector" unavailable="Your watchlist is empty. Add stocks to see them grouped by sector." />
-  if (!ok.length) return <ChartBlock title="Watchlist by sector" unavailable={`No day change could be fetched: ${missing.map((s) => `${s.ticker} (${s.reason})`).join('; ')}.`} />
-  const sectors = [...new Set(ok.map((s) => s.sector || 'Sector not given'))]
-  const ids = [...sectors.map((s) => `sec:${s}`), ...ok.map((s) => `${s.market}:${s.ticker}`)]
-  const labels = [...sectors, ...ok.map((s) => s.ticker)]
-  const parents = [...sectors.map(() => ''), ...ok.map((s) => `sec:${s.sector || 'Sector not given'}`)]
-  const values = [...sectors.map((sec) => ok.filter((s) => (s.sector || 'Sector not given') === sec).length), ...ok.map(() => 1)]
-  const colors = [...sectors.map(() => 0), ...ok.map((s) => s.day_change * 100)]
-  const lim = Math.max(1, ...ok.map((s) => Math.abs(s.day_change * 100)))
-  const text = [...sectors.map(() => ''), ...ok.map((s) => `${s.day_change >= 0 ? '+' : ''}${(s.day_change * 100).toFixed(2)}%`)]
-  const data = [{ type: 'treemap', ids, labels, parents, values, branchvalues: 'total', text, textinfo: 'label+text', textfont: { color: '#f2f2f0', size: 13 },
-    marker: { colors, colorscale: [[0, C.down], [0.5, '#2a2a28'], [1, C.up]], cmin: -lim, cmax: lim, line: { color: '#0a0a0a', width: 2 } },
-    customdata: [...sectors.map(() => ''), ...ok.map((s) => `${s.company_name || s.ticker} · close ${s.last_close?.toFixed(2)} ${s.currency || ''} on ${s.last_date}`)],
-    hovertemplate: '<b>%{label}</b> %{text}<br>%{customdata}<extra></extra>', pathbar: { visible: false } }]
-  const layout = chartLayout({ margin: { l: 4, r: 4, t: 4, b: 4 }, hovermode: 'closest' })
-  const up = ok.filter((s) => s.day_change > 0).length
-  return (
-    <ChartBlock title="Watchlist by sector" label="calculated"
-      means={`${up} of ${ok.length} saved stocks rose on their last trading day (green), ${ok.length - up} fell or were flat (red/grey). Boxes are grouped by sector.${missing.length ? ` No data for ${missing.map((s) => s.ticker).join(', ')}.` : ''}`}
-      values={ok.map((s) => [s.ticker, `${s.sector || 'n/a'} · ${(s.day_change * 100).toFixed(2)}% (${s.last_date})`])}
-      method="Sector from each company profile; day change = last close / previous close - 1 from validated daily prices. Every stock has the same box size.">
-      <Plot data={data} layout={layout} height={260} label="Watchlist sector heatmap" filename="watchlist_sectors" />
-    </ChartBlock>
-  )
-}
-
 // ---------------------------------------------------------------- Module 2: data-quality scorecard of the validated prices
 export function DataQualityCard({ prices, bars }) {
   const v = prices?.validation
