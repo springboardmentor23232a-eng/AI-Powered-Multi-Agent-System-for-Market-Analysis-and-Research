@@ -104,11 +104,20 @@ export const Market = {
     }),
 }
 
+// After a task is created (or rerun, or a step retried), start running it. With RUN_MODE=request (Vercel) the server does
+// not run tasks after the response, so the browser asks it to: POST .../execute runs the Supervisor inside that request and
+// answers when the task has finished. It is not awaited: the page navigates at once and polls /steps, so the agent map and
+// the timeline still move live. Locally (RUN_MODE=background) this does nothing.
+const kick = (id) => {
+  Execution.start(id)
+}
+
 export const Research = {
-  start: (data) => api('/api/research', { method: 'POST', body: data }),
+  start: (data) => api('/api/research', { method: 'POST', body: data }).then((t) => (kick(t.task_id), t)),
   parse: (data) => api('/api/research/parse', { method: 'POST', body: data }),
   steps: (id) => api(`/api/research/${id}/steps`),
-  retryStep: (id, step) => api(`/api/research/${id}/steps/${step}/retry`, { method: 'POST' }),
+  retryStep: (id, step) => api(`/api/research/${id}/steps/${step}/retry`, { method: 'POST' }).then((r) => (kick(id), r)),
+  execute: (id) => api(`/api/research/${id}/execute`, { method: 'POST' }),
   capabilities: () => api('/api/research/capabilities'),
   list: () => api('/api/research'),
   stats: (limit = 5) => api(`/api/research/stats?limit=${limit}`),
@@ -118,7 +127,7 @@ export const Research = {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null))
     return api(`/api/research/history${q.toString() ? `?${q}` : ''}`)
   },
-  rerun: (id) => api(`/api/research/${id}/rerun`, { method: 'POST' }),
+  rerun: (id) => api(`/api/research/${id}/rerun`, { method: 'POST' }).then((t) => (kick(t.task_id), t)),
   // ext: pdf | md | xlsx. The server names the file StockIT_<TICKER>_<YYYY-MM-DD>_report.<ext>
   download: async (id, ext = 'pdf', variant) => {
     const res = await api(`/api/research/${id}/report.${ext}${variant ? `?variant=${variant}` : ''}`, { raw: true })
@@ -154,4 +163,63 @@ export const History = {
   comparisons: (limit = 10) => api(`/api/history/comparisons?limit=${limit}`),
   recordComparison: (data) => api('/api/history/comparisons', { method: 'POST', body: data }),
   deleteComparison: (id) => api(`/api/history/comparisons/${id}`, { method: 'DELETE' }),
+}
+
+// The execute requests this tab has sent: task id -> { state: 'running' | 'done' | 'failed' | 'busy', error }.
+// 'busy' = the server said another request is already running the task (409).
+const runs = new Map()
+const listeners = new Set()
+let modePromise = null
+
+function setRun(id, value) {
+  if (value) runs.set(String(id), value)
+  else runs.delete(String(id))
+  listeners.forEach((fn) => fn())
+}
+
+export const Execution = {
+  // 'request' | 'background', from the server (cached; asked again after a failure)
+  mode() {
+    if (!modePromise) {
+      modePromise = Research.capabilities()
+        .then((c) => c.run_mode || 'background')
+        .catch((e) => {
+          modePromise = null
+          throw e
+        })
+    }
+    return modePromise
+  },
+  get: (id) => runs.get(String(id)) || null,
+  subscribe(fn) {
+    listeners.add(fn)
+    return () => {
+      listeners.delete(fn)
+    }
+  },
+  // force: run even if the mode is unknown or background (the "Run again" button)
+  async start(id, { force = false } = {}) {
+    if (runs.get(String(id))?.state === 'running') return null
+    setRun(id, { state: 'running' }) // at once, so the research page never sees an idle Pending task in between
+    if (!force) {
+      let mode = 'background'
+      try {
+        mode = await Execution.mode()
+      } catch {
+        /* unknown: leave the task Pending; the research page offers "Run again" */
+      }
+      if (mode !== 'request') {
+        setRun(id, null)
+        return null
+      }
+    }
+    try {
+      const task = await Research.execute(id)
+      setRun(id, { state: 'done', status: task.status })
+      return task
+    } catch (e) {
+      setRun(id, e.status === 409 ? { state: 'busy', error: e.message } : { state: 'failed', error: e.message })
+      return null
+    }
+  },
 }

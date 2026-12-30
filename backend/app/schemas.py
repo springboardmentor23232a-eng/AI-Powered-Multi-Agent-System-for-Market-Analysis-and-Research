@@ -171,6 +171,7 @@ class ResearchTaskOut(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
     has_report: bool = False
+    stalled: bool = False  # Processing, but its run stopped (no heartbeat for a while): POST .../execute starts it again
 
 
 class AgentResultOut(BaseModel):

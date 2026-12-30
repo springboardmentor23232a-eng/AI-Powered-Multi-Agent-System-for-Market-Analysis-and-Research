@@ -56,6 +56,7 @@ def _now() -> datetime:
 
 class SupervisorState(TypedDict, total=False):
     task_id: int
+    claimed: bool  # the runner already moved the task Pending -> Processing with an atomic claim (store.claim_task)
     rerun: str | None  # a step to run again (manual retry)
     queue: list[str]  # steps still to dispatch, in plan order
     current: str | None
@@ -111,9 +112,16 @@ class Supervisor:
         return g.compile()
 
     # ------------------------------------------------------------------ persistence helpers
+    def _beat(self) -> None:
+        """Heartbeat: the run is alive (a run whose heartbeat stops moving can be claimed again, see store.claim_task)."""
+        task = getattr(self, "task", None)
+        if task is not None:
+            task.heartbeat_at = _now()
+
     def _update(self, row, **fields) -> None:
         for k, v in fields.items():
             setattr(row, k, v)
+        self._beat()
         self.db.commit()  # written immediately, so the UI sees every change
 
     def _add_source(self, src: SourceInfo) -> None:
@@ -152,10 +160,11 @@ class Supervisor:
     def _understand(self, state: SupervisorState) -> dict:
         """Feature 1: load what the user asked for (or build it from the task's own fields)."""
         task = self.db.get(ResearchTask, state["task_id"])
-        if task is None or task.status != TaskStatus.PENDING:
+        claimed = state.get("claimed") and task is not None and task.status == TaskStatus.PROCESSING
+        if task is None or (task.status != TaskStatus.PENDING and not claimed):
             return {"stop": True}
         task.status = TaskStatus.PROCESSING
-        task.started_at = _now()
+        task.started_at = task.heartbeat_at = _now()
         self.db.commit()
         if task.request is None:  # a task created without the router (older callers)
             prefs = self.db.get(UserPreferences, task.user_id)
@@ -212,6 +221,7 @@ class Supervisor:
         self.db.execute(delete(ResearchReport).where(ResearchReport.task_id == task.task_id))
         task.status = TaskStatus.PROCESSING
         task.completed_at = None
+        task.heartbeat_at = _now()
         self.db.commit()
         self.db.refresh(task)
         for st in queue:  # the step itself is queued again; a planned-unavailable step is run for real this time
@@ -453,8 +463,8 @@ class Supervisor:
         log.info("task=%s step=finalize status=%s", task.task_id, task.status)
         return {}
 
-    def run(self, task_id: int) -> None:
-        self.graph.invoke({"task_id": task_id})
+    def run(self, task_id: int, claimed: bool = False) -> None:
+        self.graph.invoke({"task_id": task_id, "claimed": claimed})
 
     def rerun(self, task_id: int, step: str) -> None:
         """Run one failed / unavailable step again (one attempt) and rebuild the report."""

@@ -52,8 +52,10 @@ def create_app() -> FastAPI:
         db_ok = database.ping()
         if not db_ok:
             response.status_code = 503
+        settings = get_settings()
         return {"status": "ok" if db_ok else "degraded", "version": APP_VERSION, "db": "ok" if db_ok else "error",
-                "llm_enabled": settings.llm_enabled, "market_data_provider": settings.market_data_provider}
+                "llm_enabled": settings.llm_enabled, "market_data_provider": settings.market_data_provider,
+                "run_mode": settings.run_mode}
 
     return app
 

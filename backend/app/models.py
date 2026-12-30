@@ -110,6 +110,11 @@ class ResearchTask(Base):
     completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     # Measured while the task ran: {external_requests, cache_hits, by_kind, provider} (Module 10 evaluation)
     resource_usage: Mapped[dict[str, Any] | None] = mapped_column(JSON, default=None)
+    # Who is running the task (RUN_MODE=request): set by the atomic claim, the heartbeat moves on with every step update;
+    # a run with an old heartbeat has died and may be claimed again. pending_rerun_step: a manual step retry waiting to run.
+    heartbeat_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    run_token: Mapped[str | None] = mapped_column(String(32))
+    pending_rerun_step: Mapped[str | None] = mapped_column(String(32))
 
     user: Mapped[User] = relationship(back_populates="research_tasks")
     agent_results: Mapped[list["AgentResult"]] = relationship(

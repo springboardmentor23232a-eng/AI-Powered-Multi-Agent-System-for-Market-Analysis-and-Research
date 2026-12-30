@@ -7,6 +7,7 @@ import AgentMap from '../components/AgentMap'
 import EvaluationChip from '../components/EvaluationChip'
 import ReportView, { ReportSummary, sectionAnchor } from '../components/ReportView'
 import useTaskSteps from '../hooks/useTaskSteps'
+import useExecution from '../hooks/useExecution'
 import Tabs, { TabPanel } from '../components/Tabs'
 import { Badge, ReportBadge, RiskBadge, RouteChip, StabilityBadge, TrendBadge } from '../components/Badges'
 import { Glossary, ModeHeight, ViewToggle, useDetailed } from '../components/Experience'
@@ -84,6 +85,15 @@ function ResearchView({ id }) {
   const isRunning = ['Pending', 'Processing'].includes(task?.status)
   // the routing and each step's live status: one polling loop shared by the agent map, the timeline and the chips below
   const { data: plan, reload: reloadSteps } = useTaskSteps(id, isRunning)
+  const { mode: runMode, run: execRun, runAgain } = useExecution(id)
+  const execState = execRun?.state
+  useEffect(() => {
+    // this tab's execute request ended: show the final state now instead of at the next poll
+    if (execState === 'done' || execState === 'failed' || execState === 'busy') {
+      load()
+      reloadSteps()
+    }
+  }, [execState, load, reloadSteps])
   const [supChoice, setSupChoice] = useState(storedSupervisorView) // 'map' | 'timeline' | null (not chosen yet)
   const [supDefault, setSupDefault] = useState(null) // fixed when the task first loads, so the map does not vanish when the task finishes
   const [openStep, setOpenStep] = useState(null) // the step opened in the timeline
@@ -374,6 +384,17 @@ function ResearchView({ id }) {
       </div>
 
       <Alert>{error}</Alert>
+      {runMode === 'request' && running && execState !== 'running' && (task.status === 'Pending' || task.stalled || execState === 'failed') && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">
+          <span>
+            This research didn't finish{execState === 'failed' && execRun.error ? ` (${execRun.error})` : ''}. Nothing was invented for the missing parts.
+          </span>
+          <Button className="px-3 py-1.5" onClick={runAgain}>Run again</Button>
+        </div>
+      )}
+      {runMode === 'request' && running && execState === 'busy' && !task.stalled && (
+        <Alert kind="info">{execRun.error}. This page updates when it finishes.</Alert>
+      )}
       <div id="supervisor-timeline" className="scroll-mt-32">
         <Card
           title="Supervisor: research process"

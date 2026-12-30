@@ -138,11 +138,15 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 404 tests
+cd backend && pytest                                   # 434 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
 NIFTY-50 data, run notebook 1 once and set `MARKET_DATA_PROVIDER=dataset` in `backend/.env`.
+
+**Deploying:** the whole app (frontend, FastAPI as a Python Function, Neon PostgreSQL) runs on Vercel; see
+[DEPLOY_VERCEL.md](DEPLOY_VERCEL.md). There research runs inside a request (`RUN_MODE=request`): the browser calls
+`POST /api/research/{id}/execute` after starting a task. Locally nothing changes (`RUN_MODE=background`, the default).
 
 ## Machine learning results
 
@@ -181,7 +185,7 @@ has a ROC-AUC of 0.86, and the 95-ratio benchmark reaches 0.95 with 73% recall.
 
 ## Testing and evaluation
 
-**Automated tests.** `cd backend && pytest --cov=app` runs **404 tests** (no network: a fake provider stands in for Yahoo)
+**Automated tests.** `cd backend && pytest --cov=app` runs **434 tests** (no network: a fake provider stands in for Yahoo)
 with **94%** line coverage of `backend/app`. They cover the formulas against pandas, the agents and the Supervisor
 (routing, retries, partial reports), the report and its citations, every endpoint, and access control: every `/api`
 route except sign-up, sign-in, sign-out and `/api/health` answers 401 without a session (the test walks the whole
@@ -192,6 +196,11 @@ cover the evaluation functions, a correctness check that catches a deliberately 
 `tests/test_charts_pdf.py` checks the PDF cover page and charts, that the PDF is still produced (with "Chart not available") when
 a chart fails, the comparison PDF, the simple-summary PDF (summary text, no content hashes, smaller than the full PDF), and the
 correlation and watchlist-sector endpoints (sign-in required, per user).
+`tests/test_vercel.py` covers the Vercel setup: with `RUN_MODE=request` starting a task runs nothing, `/execute` runs it, a
+second call returns the finished status or 409 while it runs, a dead run (no heartbeat) is claimed again from a clean
+state, the claim is atomic, other users get 404; the `DATABASE_URL` forms (postgres://, postgresql://, channel_binding,
+POSTGRES_URL fallback); `api/index.py` imports the app with an unwritable home and every cache in the temp folder; the
+`vercel.json` rewrites reach the FastAPI routes; the Evaluation files are in the bundle.
 
 **Calculation validation** (notebook 05, `data/processed/risk_validation_results.xlsx`): the app's risk maths matches an
 independent pandas / numpy version on all 49 NIFTY-50 stocks with a largest difference of **4.1e-15** over 9 measures
@@ -254,7 +263,7 @@ backend/app/
   agents/report_agent.py  Report Generation Agent (Module 8): sections, labels, numbered citations, completeness, renders
   workflow/       research task runner, report section builders, PDF and Excel renderers
   evaluation/     Module 10: completion, timing, cost, citations (incl. correctness check), links, calculation results, service
-backend/tests/    404 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints, evaluation)
+backend/tests/    434 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints, evaluation)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation, 06 system evaluation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components
@@ -343,6 +352,7 @@ Demo mode: set `DEMO_FAULTS_ENABLED=true` in `backend/.env` and a request may in
 | GET | `/api/research/{id}/report.md` | Markdown report download |
 | GET | `/api/research/{id}/report.xlsx` | Excel export (11 sheets) |
 | POST | `/api/research/{id}/steps/{step}/retry` | Run one failed or unavailable step again and rebuild the report |
+| POST | `/api/research/{id}/execute` | Run the task inside this request and return its final status (used with `RUN_MODE=request`; a second call returns the finished task, 409 while another call runs it) |
 | GET | `/api/evaluation/summary` | Evaluation of your newest 100 tasks: completion, timing, cost, citations, mismatches, link health |
 | GET | `/api/evaluation/tasks/{id}` | The same for one of your tasks, with every correctness check (another user's task is a 404) |
 | GET | `/api/evaluation/calculations` | Calculation accuracy card (from the notebook 03-05 result files) |

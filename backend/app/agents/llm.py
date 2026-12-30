@@ -62,4 +62,8 @@ def get_llm() -> StructuredLLM | None:
     settings = get_settings()
     if not settings.gemini_api_key:
         return None
-    return GeminiLLM(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    try:
+        return GeminiLLM(api_key=settings.gemini_api_key, model=settings.gemini_model)
+    except ImportError:  # the Vercel bundle leaves the SDK out (size); add google-genai to requirements.txt to use a key there
+        log.warning("GEMINI_API_KEY is set but the google-genai package is not installed; using rule-based text")
+        return None

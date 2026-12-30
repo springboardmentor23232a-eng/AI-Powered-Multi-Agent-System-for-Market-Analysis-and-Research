@@ -22,7 +22,7 @@ from app.supervisor.types import ParsedRequest
 from app.workflow.pdf_export import full_pdf, simple_pdf
 from app.workflow.xlsx_report import build_xlsx
 from app.supervisor.registry import AGENTS, SIMULATE_MODES, SIMULATE_STEPS
-from app.workflow.research_runner import rerun_research_step, run_research_task
+from app.workflow.research_runner import execute_task, rerun_research_step, run_research_task
 
 router = APIRouter(prefix="/api/research", tags=["research"])
 
@@ -37,6 +37,7 @@ def report_filename(task: ResearchTask, ext: str) -> str:
 def _to_out(task: ResearchTask, model=ResearchTaskOut):
     out = model.model_validate(task)
     out.has_report = task.report is not None
+    out.stalled = store.is_stalled(task)
     return out
 
 
@@ -75,7 +76,9 @@ def _outcome_error(outcome) -> HTTPException:
 
 @router.get("/capabilities")
 def capabilities(user: User = Depends(get_current_user)) -> dict:
-    return {"demo_faults_enabled": get_settings().demo_faults_enabled}
+    """run_mode "request": after starting a task the browser calls POST /api/research/{id}/execute, which runs it."""
+    s = get_settings()
+    return {"demo_faults_enabled": s.demo_faults_enabled, "run_mode": s.run_mode}
 
 
 @router.post("/parse")
@@ -138,7 +141,8 @@ def _queue_task(parsed: ParsedRequest, ticker: str, market: Market, period: Anal
     store.create_request_and_steps(db, task, parsed, plan)
     db.commit()
     db.refresh(task)
-    background.add_task(run_research_task, task.task_id, provider)
+    if not get_settings().inline_execution:  # RUN_MODE=request: the browser's POST .../execute runs it
+        background.add_task(run_research_task, task.task_id, provider)
     return _to_out(task)
 
 
@@ -311,10 +315,35 @@ def retry_step(task_id: int, step: str, background: BackgroundTasks, user: User 
         raise HTTPException(status_code=409, detail="Only a failed or unavailable step can be retried")
     if row.attempts == 0:
         raise HTTPException(status_code=409, detail="This step is not available for this data source, so retrying cannot help")
+    if get_settings().inline_execution:
+        # RUN_MODE=request: waits as Pending for POST .../execute, which runs this step (the page polls while it waits)
+        task.status = TaskStatus.PENDING
+        task.pending_rerun_step = step
+        db.commit()
+        return {"task_id": task.task_id, "step": step, "status": "retry queued"}
     task.status = TaskStatus.PROCESSING  # the page polls while the task is processing
     db.commit()
     background.add_task(rerun_research_step, task.task_id, step, provider)
     return {"task_id": task.task_id, "step": step, "status": "retry started"}
+
+
+@router.post("/{task_id}/execute", response_model=ResearchTaskOut)
+def execute_research(task_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db),
+                     provider: MarketDataProvider = Depends(get_provider)) -> ResearchTaskOut:
+    """Run the task inside this request and return its final status (RUN_MODE=request; works in either mode).
+
+    Safe to call twice: the task is taken with one atomic claim, so only one call runs it. A finished task is returned as
+    it is; one that is running elsewhere gives 409; one whose run died (no heartbeat for a while) is started again."""
+    task = _get_owned_task(db, user, task_id)
+    if task.status in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+        return _to_out(task)
+    db.close()  # the run uses its own session; don't hold this connection for minutes
+    outcome = execute_task(task_id, provider)
+    db.expire_all()
+    task = _get_owned_task(db, user, task_id)
+    if outcome == "busy" and task.status not in (TaskStatus.COMPLETED, TaskStatus.FAILED):
+        raise HTTPException(status_code=409, detail="This research is already running")
+    return _to_out(task)
 
 
 @router.get("/{task_id}/report.md", response_class=PlainTextResponse)

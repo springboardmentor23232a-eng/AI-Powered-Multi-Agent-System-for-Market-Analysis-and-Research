@@ -1,12 +1,14 @@
 """Feature 4: persistence of the request, the plan and every step's status (new tables only)."""
 
-from datetime import datetime
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
-from app.models import ResearchRequest, ResearchTask, TaskStep
+from app.config import STALE_RUN_SECONDS, get_settings
+from app.models import AgentResult, ResearchReport, ResearchRequest, ResearchTask, SourceDocument, TaskStatus, TaskStep
 from app.supervisor.types import ParsedRequest, ResearchPlan
 
 
@@ -17,6 +19,63 @@ def create_request_and_steps(db: Session, task: ResearchTask, parsed: ParsedRequ
     for ps in plan.steps:
         db.add(TaskStep(task_id=task.task_id, step=ps.step, agent=ps.agent, required=ps.required,
                         status="pending" if ps.needed else "not_needed", attempts=0))
+
+
+def last_beat(task: ResearchTask) -> datetime | None:
+    """When a run last showed it is alive: the heartbeat, else the start, else the creation time."""
+    return task.heartbeat_at or task.started_at or task.created_at
+
+
+def is_stalled(task: ResearchTask, now: datetime | None = None) -> bool:
+    """Processing, but nothing has moved for STALE_RUN_SECONDS: the run that had it died (on Vercel: stopped at 300 s)."""
+    beat = last_beat(task)
+    if task.status != TaskStatus.PROCESSING or beat is None:
+        return False
+    return beat < (now or datetime.now(timezone.utc)) - timedelta(seconds=STALE_RUN_SECONDS)
+
+
+def claim_task(db: Session, task_id: int, allow_stale: bool = True) -> Literal["new", "reclaimed"] | None:
+    """Atomically take a task for running: Pending -> Processing, or (allow_stale) a Processing task whose run died.
+    One UPDATE with the condition in its WHERE clause, so of two simultaneous calls only one changes the row
+    (rowcount 1); the other gets None. Commits."""
+    now = datetime.now(timezone.utc)
+    claim = {"status": TaskStatus.PROCESSING, "run_token": uuid.uuid4().hex, "heartbeat_at": now}
+    res = db.execute(update(ResearchTask).where(ResearchTask.task_id == task_id, ResearchTask.status == TaskStatus.PENDING)
+                     .values(**claim).execution_options(synchronize_session=False))
+    if res.rowcount == 1:
+        db.commit()
+        return "new"
+    if allow_stale:
+        cutoff = now - timedelta(seconds=STALE_RUN_SECONDS)
+        beat = func.coalesce(ResearchTask.heartbeat_at, ResearchTask.started_at, ResearchTask.created_at)
+        res = db.execute(update(ResearchTask).where(ResearchTask.task_id == task_id, ResearchTask.status == TaskStatus.PROCESSING,
+                                                    beat < cutoff)
+                         .values(**claim).execution_options(synchronize_session=False))
+        if res.rowcount == 1:
+            db.commit()
+            return "reclaimed"
+    db.rollback()
+    return None
+
+
+def reset_for_rerun(db: Session, task_id: int) -> None:
+    """A full run died half-way: forget what it wrote (results, sources, report, step progress) so the next run starts
+    clean and nothing half-finished is shown as a result. The request and the plan stay. Commits."""
+    for model in (AgentResult, SourceDocument, ResearchReport):
+        db.execute(delete(model).where(model.task_id == task_id))
+    for row in db.scalars(select(TaskStep).where(TaskStep.task_id == task_id)):
+        if row.status != "not_needed":
+            row.status = "pending"
+        row.attempts = 0
+        row.started_at = row.finished_at = row.duration_ms = row.error_message = None
+        row.attempt_log = row.validation = row.input_summary = row.output_summary = None
+    req = db.scalar(select(ResearchRequest).where(ResearchRequest.task_id == task_id))
+    if req is not None:
+        req.report_status = req.report_note = req.report_triggered_at = req.supervisor_conflicts = None
+    task = db.get(ResearchTask, task_id)
+    if task is not None:
+        task.error_message = task.completed_at = task.resource_usage = None
+    db.commit()
 
 
 def load_steps(db: Session, task_id: int) -> dict[str, TaskStep]:
