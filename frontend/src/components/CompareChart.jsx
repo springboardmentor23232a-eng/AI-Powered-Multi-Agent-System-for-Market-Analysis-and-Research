@@ -24,12 +24,19 @@ export default function CompareChart({ stocks, height = 460 }) {
       line: { color: LINE_COLORS[i % LINE_COLORS.length], width: 2.2 },
       hovertemplate: `<b>${s.ticker}</b> %{y:.1f} (close %{customdata:,.2f})<extra></extra>`,
     }))
-    // Trend tag at the end of each line
-    const annotations = ok.map((s, i) => {
+    // Trend tag at the end of each line. Stocks that finish close together would print on top of each other, so the tags
+    // are spread apart (never more than needed) by a minimum gap of about 16 px, measured in the chart's own units.
+    const yPlot = Math.max(120, height - 66) // plot height in px: the layout margins above and below the axes take 66 px
+    const every = ok.flatMap((s) => s.series.map((p) => p.rebased)).filter((v) => Number.isFinite(v))
+    const span = every.length ? Math.max(1, Math.max(...every) - Math.min(...every)) : 1
+    const minGap = span * (16 / yPlot)
+    const tags = ok.map((s, i) => ({ i, s, y: s.series.at(-1).rebased, ly: s.series.at(-1).rebased })).sort((a, b) => b.ly - a.ly)
+    for (let k = 1; k < tags.length; k++) if (tags[k - 1].ly - tags[k].ly < minGap) tags[k].ly = tags[k - 1].ly - minGap
+    const annotations = tags.map(({ i, s, y, ly }) => {
       const last = s.series.at(-1)
       const label = s.ml_trend?.label
       return {
-        x: last.date, y: last.rebased, xanchor: 'left', yanchor: 'middle', showarrow: false, xshift: 6,
+        x: last.date, y: ly, xanchor: 'left', yanchor: 'middle', showarrow: false, xshift: 6,
         text: `<b>${s.ticker}</b> ${label === 'rising' ? '▲' : label === 'dropping' ? '▼' : '■'}`,
         font: { size: 11, color: trendColor[label] || LINE_COLORS[i % LINE_COLORS.length] },
       }

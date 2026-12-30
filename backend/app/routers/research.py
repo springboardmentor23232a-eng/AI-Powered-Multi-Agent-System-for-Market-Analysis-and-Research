@@ -19,6 +19,7 @@ from app.supervisor import store
 from app.supervisor.planner import build_plan
 from app.supervisor.request_parser import ProviderSearchError, from_structured, parse_request
 from app.supervisor.types import ParsedRequest
+from app.workflow import report_cache
 from app.workflow.pdf_export import full_pdf, simple_pdf
 from app.workflow.xlsx_report import build_xlsx
 from app.supervisor.registry import AGENTS, SIMULATE_MODES, SIMULATE_STEPS
@@ -359,6 +360,11 @@ def download_report(task_id: int, user: User = Depends(get_current_user), db: Se
     )
 
 
+def _cache_key(task, kind: str, variant: str) -> tuple:
+    """One report is one row: its id and creation time change whenever the report is generated again."""
+    return (kind, variant, task.task_id, task.report.report_id, task.report.created_at)
+
+
 @router.get("/{task_id}/report.pdf")
 def download_report_pdf(task_id: int, variant: Literal["full", "simple"] = "full", user: User = Depends(get_current_user),
                         db: Session = Depends(get_db)):
@@ -372,8 +378,9 @@ def download_report_pdf(task_id: int, variant: Literal["full", "simple"] = "full
     filename = report_filename(task, "pdf")
     if variant == "simple":
         filename = filename.replace("_report.pdf", "_simple_summary.pdf")
+    body = report_cache.get_or_build(_cache_key(task, "pdf", variant), lambda: simple_pdf(task) if variant == "simple" else full_pdf(task))
     return Response(
-        simple_pdf(task) if variant == "simple" else full_pdf(task),
+        body,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
@@ -391,8 +398,9 @@ def download_report_xlsx(task_id: int, user: User = Depends(get_current_user), d
     results = {a.agent_name: a.output_json for a in task.agent_results if a.status == "completed"}
     failures = {a.agent_name: a.error_message for a in task.agent_results if a.status == "failed" and a.error_message}
     filename = report_filename(task, "xlsx")
+    body = report_cache.get_or_build(_cache_key(task, "xlsx", "full"), lambda: build_xlsx(task, results, failures))
     return Response(
-        build_xlsx(task, results, failures),
+        body,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

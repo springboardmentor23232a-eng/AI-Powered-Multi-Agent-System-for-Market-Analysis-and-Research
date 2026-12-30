@@ -55,10 +55,12 @@ def _sheet(wb: Workbook, name: str, headers: list[str], rows: list[list[Any]], e
         c.alignment = Alignment(vertical="center", wrap_text=True)
     if not rows:
         rows = [[empty_note or "Not available"] + [None] * (len(headers) - 1)]
+    row_no = 1  # a counter: ws.max_row scans every cell on the sheet, so reading it per row made large sheets very slow
     for r in rows:
         ws.append([None] * len(r))
+        row_no += 1
         for i, v in enumerate(r, 1):
-            cell = ws.cell(row=ws.max_row, column=i)
+            cell = ws.cell(row=row_no, column=i)
             fmt = None
             if isinstance(v, F):
                 v, fmt = v.v, v.fmt
