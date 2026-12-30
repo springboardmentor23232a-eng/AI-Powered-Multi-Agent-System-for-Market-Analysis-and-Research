@@ -1,0 +1,148 @@
+{
+  "info": {
+    "name": "Multi-Agent Stock Research Analyst API",
+    "description": "Free-only local FastAPI + LangGraph equity research terminal collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "token", "value": "" },
+    { "key": "taskId", "value": "" },
+    { "key": "reportId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Auth - Register",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"analyst@example.com\",\n  \"password\": \"StrongPass123!\",\n  \"full_name\": \"Equity Analyst\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      }
+    },
+    {
+      "name": "Auth - Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"analyst@example.com\",\n  \"password\": \"StrongPass123!\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Auth - Get Preferences",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/auth/preferences"
+      }
+    },
+    {
+      "name": "Auth - Update Preferences",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"preferred_market\": \"NSE\",\n  \"preferred_analysis_period\": \"1y\",\n  \"default_ticker\": \"RELIANCE.NS\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/preferences"
+      }
+    },
+    {
+      "name": "Stocks - Search",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/stocks/search?q=Apple&market=NASDAQ"
+      }
+    },
+    {
+      "name": "Stocks - Quote",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/stocks/AAPL/quote?market=NASDAQ"
+      }
+    },
+    {
+      "name": "Stocks - History",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/stocks/AAPL/history?period=1y&interval=1d&market=NASDAQ"
+      }
+    },
+    {
+      "name": "Stocks - Financials",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/stocks/AAPL/financials?market=NASDAQ&include_peers=true"
+      }
+    },
+    {
+      "name": "Research - Run Multi-Agent Workflow",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ticker\": \"AAPL\",\n  \"market\": \"NASDAQ\",\n  \"period\": \"1y\"\n}"
+        },
+        "url": "{{baseUrl}}/api/research"
+      }
+    },
+    {
+      "name": "Research - History",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/research/history?limit=25&offset=0"
+      }
+    },
+    {
+      "name": "Reports - Export Markdown",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/reports/{{reportId}}/export?format=markdown"
+      }
+    },
+    {
+      "name": "Reports - Export PDF",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/reports/{{reportId}}/export?format=pdf"
+      }
+    },
+    {
+      "name": "Watchlist - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/api/watchlist?include_quotes=true"
+      }
+    }
+  ]
+}

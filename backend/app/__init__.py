@@ -1,1 +1,1 @@
-# Backend Application Package
+"""Multi-Agent Stock Research Analyst backend package."""

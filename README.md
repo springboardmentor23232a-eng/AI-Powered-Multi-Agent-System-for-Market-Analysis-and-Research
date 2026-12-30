@@ -1,191 +1,253 @@
 # Multi-Agent Stock Research Analyst
-## Module 1: User Authentication and Research Workspace
 
-> **Student Implementation Guide - Module 1 Completion**  
-> Branch: `deepikapulluri`  
-> Repository: `springboardmentor23232a-eng/AI-Powered-Multi-Agent-System-for-Market-Analysis-and-Research`
+An AI-powered, multi-agent equity research platform built with **FastAPI**, **LangGraph**, **React + TypeScript**, **Tailwind CSS**, **Plotly.js**, and **PostgreSQL / SQLite**.
 
 ---
 
-## 📌 Project Overview
+## Project Overview
 
-This project delivers **Module 1: User Authentication and Research Workspace** of the **Multi-Agent Stock Research Analyst** platform. The system provides a secure, production-grade full-stack architecture featuring user registration, JWT-based login, personalized research workspace, watchlist management with ticker search, user preferences (Market & Analysis Period), and research task history with realistic multi-agent research report viewing.
+Users can search publicly traded companies across **NYSE**, **NASDAQ**, **NSE**, and **BSE**, inspect historical OHLCV data and technical charts, and execute a coordinated **LangGraph** supervisor workflow across four specialized agents:
 
----
-
-## ✨ Key Features Implemented
-
-### 1. User Registration
-- Form fields: **Full Name**, **Email Address**, **Password**, and **Confirm Password**.
-- Client-side and server-side validation for email formatting and password matching.
-- Duplicate email prevention returning clear HTTP 400 error responses.
-- Passwords hashed using industry-standard **bcrypt** (salt rounds = 12).
-- Default user preferences (NASDAQ, 1 Year) auto-initialized upon registration.
-
-### 2. User Login & JWT Authentication
-- Email and password verification against stored bcrypt hash.
-- Generates cryptographically signed **JSON Web Tokens (JWT)** with 24-hour expiration.
-- Frontend includes the token in the `Authorization: Bearer <token>` header on all protected requests.
-- Backend FastAPI dependency `get_current_user` strictly derives user identity from the verified token—never trusting user-supplied client parameters.
-- Protected endpoints reject unauthenticated or expired requests with HTTP 401 Unauthorized.
-
-### 3. User-Specific Research History
-- Displays user's research tasks with:
-  - **Company Name & Stock Ticker** (e.g. AAPL, TSLA, NVDA, RELIANCE, TCS)
-  - **Market / Exchange** (NSE, BSE, NASDAQ, NYSE)
-  - **Analysis Period** (1 Month, 3 Months, 6 Months, 1 Year, 5 Years)
-  - **Research Date & Time**
-  - **Status Badge** (Pending, Processing, Completed, Failed)
-  - **View Report** action button.
-- Tasks are strictly scoped to the authenticated user's ID.
-
-### 4. Saved Stocks and Watchlists
-- Real-time stock search with autocompletion across US and Indian equities.
-- **Add to Watchlist** action with strict duplicate prevention per user.
-- View all saved stocks with creation timestamp and exchange tags.
-- **Remove from Watchlist** action.
-- Direct **"Research"** quick action from any watchlist item to launch an analysis task.
-
-### 5. User Preferences: Market and Analysis Period
-- **Market Preferences**:
-  - `NSE` – National Stock Exchange of India
-  - `BSE` – BSE Ltd., India
-  - `NASDAQ` – US Tech & Growth Equities
-  - `NYSE` – New York Stock Exchange
-- **Analysis Periods**:
-  - `1 Month`, `3 Months`, `6 Months`, `1 Year`, `5 Years`
-- Preferences persist in the database and automatically pre-fill new research workflows.
-
-### 6. Realistic Multi-Agent Research Synthesis Engine
-- Simulates realistic quantitative and fundamental research synthesis across 3 autonomous agents:
-  1. **Fundamental Valuation Agent**: P/E ratios, Forward P/E, Revenue Growth, Operating Margin, ROE, and DCF Intrinsic Fair Value.
-  2. **Technical Momentum Agent**: RSI (14), 50-day SMA, 200-day SMA, MACD crossover, Support & Resistance levels.
-  3. **Market Sentiment & Macro Agent**: Sentiment score, macro monetary context, institutional catalysts, and downside risks.
-  4. **Executive Recommendation**: Target price, projected upside percentage, and rating (e.g. `STRONG BUY`, `ACCUMULATE / OVERWEIGHT`).
-- Interactive modal report viewer with print/export capabilities.
+1. **Fundamental Analysis Agent** — Evaluates revenue/earnings growth, profit margins, ROE, Debt-to-Equity, P/E, P/B, multi-period statement history, and peer comparisons using validated Python calculations.
+2. **Technical Analysis Agent** — Computes SMA (20, 50, 200), EMA (12, 26), RSI (14), MACD (12, 26, 9), annualized volatility, max drawdown, and volume trends using pandas & NumPy.
+3. **News & Sentiment Analysis Agent** — Retrieves verifiable company headlines from NewsAPI (when configured) and Yahoo Finance (`yfinance`), classifying positive/negative/neutral sentiment without fabricating articles.
+4. **Risk Analysis Agent** — Computes a transparent, rule-based risk score (0–100) across volatility, drawdown, leverage, profitability, liquidity, news sentiment, and data completeness, and flags conflicting cross-agent evidence.
+5. **Supervisor Agent (LangGraph)** — Collects and validates market data, dispatches specialized agents with independent failure handling & retries, and generates a 13-section consolidated research report persisted in the database.
 
 ---
 
-## 🛠️ Technology Stack
+## Architecture
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React.js (Vite), Lucide-React icons, Modern Institutional Dark UI CSS |
-| **Backend** | FastAPI, Uvicorn, Python 3.13 |
-| **Database** | SQLAlchemy ORM, SQLite (default zero-config) & PostgreSQL compatible |
-| **Security** | PyJWT (HS256), bcrypt password hashing |
-| **Data Validation** | Pydantic v2, Pydantic-Settings |
-| **Testing** | Pytest, HTTPX TestClient |
-
----
-
-## 🚀 How to Run Locally
-
-### 1. Backend Setup & Run
-
-```bash
-# Navigate to backend directory
-cd backend
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Run the backend API server
-python run_backend.py
 ```
-
-The FastAPI backend will start at:
-- **API Server**: `http://127.0.0.1:8000`
-- **Interactive Swagger Docs**: `http://127.0.0.1:8000/docs`
-- **ReDoc**: `http://127.0.0.1:8000/redoc`
-
-*(Optional)* To use PostgreSQL instead of SQLite, set the `DATABASE_URL` environment variable:
-```bash
-set DATABASE_URL=postgresql://user:password@localhost:5432/stock_db
-```
-
-### 2. Frontend Setup & Run
-
-```bash
-# Open a new terminal and navigate to frontend directory
-cd frontend
-
-# Install dependencies (if not already installed)
-npm install
-
-# Start development server
-npm run dev
-```
-
-The frontend will start at: `http://localhost:5173`.
-
-### 3. Run Automated Tests
-
-The test suite validates all Module 1 requirements (Registration, Login, Duplicate Checks, Auth Guards, Preferences, Watchlist, and Research Tasks):
-
-```bash
-cd backend
-python -m pytest tests/ -v
+React + Vite + Plotly.js Frontend
+          │  (Axios + JWT Bearer)
+          ▼
+FastAPI REST API (Auth, Stocks, Research, Reports, Watchlist)
+          │
+          ▼
+LangGraph Supervisor StateGraph
+   ├── collect_stock_data (yfinance + NewsAPI)
+   ├── validate_data
+   ├── [parallel fan-out]
+   │     ├── Fundamental Analysis Agent
+   │     ├── Technical Analysis Agent
+   │     └── News & Sentiment Agent
+   ├── Risk Analysis Agent
+   ├── validate_agent_results
+   └── generate_consolidated_report ──▶ SQLAlchemy (PostgreSQL / SQLite)
 ```
 
 ---
 
-## 📁 Repository Structure
+## Technology Stack
+
+- **Frontend:** React 18, Vite, TypeScript, Tailwind CSS, React Router, Axios, Plotly.js (`plotly.js-dist-min`), Lucide React
+- **Backend:** Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, Uvicorn, PyJWT, pwdlib (Argon2/Bcrypt)
+- **AI Orchestration:** LangGraph, LangChain, OpenAI-compatible structured outputs (with deterministic fallback mode when `LLM_API_KEY` is omitted)
+- **Financial Data & Math:** `yfinance`, `pandas`, `numpy`, `httpx`
+- **Database:** PostgreSQL 16 (Docker) with SQLite fallback for local development
+- **Testing:** `pytest`, FastAPI `TestClient`
+
+---
+
+## Folder Structure
 
 ```
-.
+multi-agent-stock-analyst/
 ├── backend/
+│   ├── alembic/
+│   │   ├── env.py
+│   │   ├── script.py.mako
+│   │   └── versions/20261202_0001_initial_schema.py
+│   ├── alembic.ini
 │   ├── app/
-│   │   ├── __init__.py
-│   │   ├── main.py                # FastAPI entry point & CORS configuration
-│   │   ├── config.py              # Application settings & JWT configuration
-│   │   ├── database.py            # SQLAlchemy engine & session factory
-│   │   ├── models.py              # User, UserPreference, SavedStock, ResearchTask
-│   │   ├── schemas.py             # Pydantic v2 request/response schemas
-│   │   ├── security.py            # Bcrypt hashing & PyJWT token utilities
-│   │   ├── auth.py                # get_current_user JWT dependency
-│   │   ├── mock_data.py           # Validated stock directory & ticker lookup
-│   │   ├── research_engine.py     # Multi-agent synthesis report generator
-│   │   └── routes/
-│   │       ├── __init__.py
-│   │       ├── auth_routes.py         # /api/auth (register, login, me)
-│   │       ├── preferences_routes.py  # /api/preferences (get, update)
-│   │       ├── watchlist_routes.py    # /api/watchlist (search, add, list, delete)
-│   │       └── research_routes.py     # /api/research (tasks, reports)
-│   ├── tests/
-│   │   ├── __init__.py
-│   │   └── test_module1.py        # Comprehensive Pytest test suite (100% pass)
+│   │   ├── main.py
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   ├── models/ (user.py, research.py, agent_result.py, report.py)
+│   │   ├── schemas/ (auth.py, stock.py, agent.py, research.py, watchlist.py)
+│   │   ├── routers/ (auth.py, stocks.py, research.py, reports.py, watchlist.py)
+│   │   ├── agents/ (fundamental_agent.py, technical_agent.py, news_agent.py, risk_agent.py, supervisor.py, llm_client.py)
+│   │   ├── services/ (stock_service.py, financial_service.py, news_service.py, report_service.py)
+│   │   ├── utils/ (calculations.py, indicators.py, security.py)
+│   │   └── tests/ (conftest.py, test_calculations_and_indicators.py, test_agents_and_langgraph.py, test_api_integration.py)
 │   ├── requirements.txt
-│   └── run_backend.py
+│   ├── .env.example
+│   └── Dockerfile
 ├── frontend/
 │   ├── src/
-│   │   ├── context/
-│   │   │   └── AuthContext.jsx    # React Auth & session context
-│   │   ├── services/
-│   │   │   └── api.js             # API service with JWT Bearer interceptor
-│   │   ├── components/
-│   │   │   ├── Navbar.jsx         # Header with live market badges & user profile
-│   │   │   ├── AuthModal.jsx      # Registration & Login tabbed modal
-│   │   │   ├── PreferencesModal.jsx # Market & Period preferences selector
-│   │   │   ├── WatchlistSection.jsx # Search autocomplete & saved stocks table
-│   │   │   ├── ResearchHistorySection.jsx # User research tasks & status badges
-│   │   │   ├── ReportModal.jsx    # Institutional multi-agent report viewer
-│   │   │   └── NewResearchModal.jsx # Launch research task modal
-│   │   ├── App.jsx                # Main layout & dashboard views
-│   │   ├── App.css                # Institutional dark-theme styling
-│   │   ├── index.css
-│   │   └── main.jsx
+│   │   ├── components/ (Layout.tsx, PlotlyChart.tsx, StockChartsPanel.tsx, AgentStatusGrid.tsx, ReportView.tsx)
+│   │   ├── context/AuthContext.tsx
+│   │   ├── pages/ (Login.tsx, Register.tsx, Dashboard.tsx, StockResearch.tsx, ResearchHistory.tsx, Watchlist.tsx)
+│   │   ├── services/api.ts
+│   │   ├── types/
+│   │   ├── App.tsx
+│   │   └── main.tsx
 │   ├── package.json
-│   ├── vite.config.js
-│   └── index.html
+│   ├── .env.example
+│   ├── nginx.conf
+│   └── Dockerfile
+├── docker-compose.yml
+├── .env.example
 ├── .gitignore
 └── README.md
 ```
 
 ---
 
-## 🔒 Security Best Practices Implemented
-- **Password Safety**: Cleartext passwords are never persisted. Bcrypt hashes with automatic salts are enforced.
-- **JWT Integrity**: Tokens are signed using HMAC-SHA256 with expiration checks.
-- **Access Control**: Users can only read and mutate their own saved stocks, preferences, and research tasks. Client-provided user IDs are rejected in favor of verified claims from the JWT.
-- **Input Sanitization**: Pydantic v2 enforces schema validation, regex email rules, and strict uppercase ticker normalization.
+## Prerequisites
+
+- Python 3.11+
+- Node.js 18+ and npm
+- PostgreSQL 15+ (optional locally; SQLite works out of the box)
+- Docker & Docker Compose (for containerized deployment)
+
+---
+
+## Environment Configuration (100% Free & Open-Source Stack)
+
+1. Copy `.env.example` files:
+   ```powershell
+   copy .env.example .env
+   copy backend\.env.example backend\.env
+   copy frontend\.env.example frontend\.env
+   ```
+2. Set `JWT_SECRET_KEY` to a strong random value.
+3. **Free Local LLM (Recommended — $0.00 cost, no API key or credit card required):**
+   - Install [Ollama](https://ollama.com/) locally and pull a free open-weight model:
+     ```powershell
+     ollama pull llama3.2
+     ```
+   - Set in `backend/.env`:
+     ```env
+     LLM_PROVIDER=ollama
+     LLM_BASE_URL=http://localhost:11434/v1
+     LLM_MODEL=llama3.2
+     ```
+   - When Ollama is stopped or omitted, all agents run cleanly in `DETERMINISTIC_FALLBACK` mode without fabricating data.
+4. **Groq Cloud LLM (Alternative — free tier available):**
+   - Create a free key at <https://console.groq.com/> and set in `backend/.env`:
+     ```env
+     LLM_PROVIDER=groq
+     GROQ_API_KEY=gsk_your_key_here
+     LLM_MODEL=openai/gpt-oss-120b
+     ```
+   - Groq runs are automatically serialised (agents execute one at a time) so
+     free-tier token-per-minute limits are respected; `Retry-After` on HTTP 429 is
+     honoured with bounded retries. See `docs/DEPLOYMENT.md` for the full variable table.
+5. **Free Market Data, Financials, Filings & News:**
+   - `yfinance` (free Yahoo Finance quotes, OHLCV, statements; delayed/unofficial rate-limited endpoint).
+   - Yahoo Finance RSS, Google News RSS, and official **SEC EDGAR** filings (free public endpoints).
+   - `NEWS_API_KEY` is optional (NewsAPI free developer tier has a 100 requests/day & 24h-delayed non-commercial limit; leave blank to use RSS + SEC EDGAR).
+
+---
+
+## Local Setup & Execution (Windows PowerShell)
+
+### Backend
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+..\.venv\Scripts\python.exe test_openai_connection.py
+alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+- Backend API: `http://localhost:8000`
+- Swagger UI: `http://localhost:8000/docs`
+- Health Check: `http://localhost:8000/health`
+
+### Frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+- Frontend UI: `http://localhost:5173`
+
+### Production Build (Frontend)
+
+```powershell
+cd frontend
+npm run build
+```
+
+---
+
+## CI/CD & Postman API Testing
+
+- **GitHub Actions CI:** `.github/workflows/ci.yml` runs `pytest -v` and `npm run build` automatically.
+- **Postman Collection:** Import `docs/MultiAgentStockAnalyst.postman_collection.json` to test Health, Auth, Preferences, Stocks, Research, Reports (MD/PDF export), and Watchlist endpoints.
+
+---
+
+## Docker Deployment
+
+```bash
+cp .env.example .env
+docker compose up --build -d
+```
+
+Services started:
+- PostgreSQL (`5432`) with `pg_isready` health check
+- FastAPI Backend (`8000`) running `alembic upgrade head` then `uvicorn`
+- React Frontend (`5173` mapped to Nginx port `80`)
+
+---
+
+## Running Tests
+
+```bash
+# Backend (from repo root, using the project venv)
+cd backend
+pytest                       # latest verified result: 176 passed, 1 intentional gated skip
+
+# Frontend unit & component tests (Vitest)
+cd ../frontend
+npm test                     # latest verified result: 18 passed across 4 test files
+
+# Frontend type check + production build
+npm run build                # tsc: zero errors; vite build emits dist/
+```
+
+Backend suites live in `backend/app/tests/` and use deterministic synthetic datasets and
+FastAPI `TestClient`, so numerical and API integration tests run reliably offline. The only
+gated skip is the live-PostgreSQL end-to-end test, which activates when `POSTGRES_TEST_URL`
+is set — see `docs/TESTING.md` for per-suite coverage and `docs/FINAL_REQUIREMENTS_AUDIT.md`
+for the requirement-by-requirement audit.
+
+
+---
+
+## Example Stock Tickers
+
+- **US (NASDAQ / NYSE):** `AAPL`, `MSFT`, `GOOGL`, `TSLA`, `JPM`
+- **NSE (India):** `RELIANCE.NS`, `TCS.NS`, `INFY.NS`, `HDFCBANK.NS`
+- **BSE (India):** `RELIANCE.BO`, `TCS.BO`, `INFY.BO`, `HDFCBANK.BO`
+
+---
+
+## Troubleshooting
+
+- **Missing LLM or News API Keys:** The platform still computes all fundamental ratios, technical indicators, risk scores, and consolidated reports using deterministic fallback explanations and marks the report accordingly.
+- **yfinance Rate Limits / Network Issues:** Retry after a few seconds; unavailable fields are explicitly listed under `missing_data` / `missing_fields`.
+- **CORS Errors:** Ensure `FRONTEND_ORIGIN` in `backend/.env` matches the frontend origin (default `http://localhost:5173`).
+
+---
+
+## Screenshots
+
+- *Dashboard Terminal View* — *(Placeholder: capture after launching frontend)*
+- *Stock Research & Plotly Technical Charts* — *(Placeholder: capture after running AAPL / RELIANCE.NS analysis)*
+- *Consolidated 13-Section AI Report* — *(Placeholder: capture after workflow completion)*
+
+---
+
+## Financial Disclaimer
+
+> This report is generated for informational and educational purposes only. It is not financial advice. Market data may be delayed or incomplete. Historical performance and technical indicators do not guarantee future results.
