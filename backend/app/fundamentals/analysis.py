@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from app.fundamentals import ratios as r
 from app.fundamentals.statements import FiscalYear, standardize
 from app.market_data.base import CompanyProfile, FinancialStatements
+from app.market_data.fx import FxRate, get_fx
 from app.ml.registry import StabilityPrediction, predict_stability
 
 _TREND_THRESHOLD = 0.02  # +/-2% counts as flat
@@ -68,6 +69,16 @@ class Valuation(BaseModel):
     pe_ratio: float | None = None
     pb_ratio: float | None = None
     market_cap: float | None = None
+    # Price and statements in different currencies (ADR / cross-listing): EPS and book value per share are converted into
+    # the price's currency at this rate (1 financial_currency = fx_rate price_currency), so P/E and P/B compare like with like.
+    fx_rate: float | None = None
+    fx_pair: str | None = None  # "USD/INR"
+    fx_date: str | None = None
+    fx_provider: str | None = None
+    eps_reported: float | None = None  # in the statements' currency, before conversion
+    book_value_per_share_reported: float | None = None
+    basis: str | None = None  # "Calculated - converted at 1 USD = 85.20 INR (Yahoo Finance, 2026-12-29)"
+    unavailable_reason: str | None = None  # why P/E and P/B are missing, when they are
 
 
 class FundamentalMetrics(BaseModel):
@@ -101,6 +112,8 @@ class PeerSnapshot(BaseModel):
     revenue_growth: float | None = None
     market_cap: float | None = None  # in the company's quote currency (the peer bubble chart sizes bubbles by it)
     currency: str | None = None
+    valuation_basis: str | None = None  # how P/E and P/B were calculated (e.g. converted at an exchange rate)
+    valuation_unavailable: str | None = None  # why P/E and P/B are missing
 
 
 class PeerMetricComparison(BaseModel):
@@ -153,16 +166,23 @@ def _year_metrics(year: FiscalYear, previous: FiscalYear | None) -> YearMetrics:
 
 
 def classify_trend(growth_rates: list[float | None]) -> str:
+    """From the year-over-year changes of one line (revenue or net income; each is judged on its own):
+    higher every year = growing, lower every year = declining, otherwise flat within +/-2% a year = stable, else mixed.
+    Revenue of 18.21 -> 18.56 -> 19.28 -> 20.16 (growth 1.9%, 3.9%, 4.6%) rose every year, so it is growing."""
     rates = [g for g in growth_rates if g is not None]
     if not rates:
         return "insufficient_data"
-    if all(g > _TREND_THRESHOLD for g in rates):
+    if all(g > 0 for g in rates):
         return "growing"
-    if all(g < -_TREND_THRESHOLD for g in rates):
+    if all(g < 0 for g in rates):
         return "declining"
     if all(abs(g) <= _TREND_THRESHOLD for g in rates):
         return "stable"
     return "mixed"
+
+
+def _money(v: float, cur: str) -> str:
+    return f"{cur} {v:,.2f}"
 
 
 def _years_between(start: str, end: str) -> float:
@@ -170,7 +190,8 @@ def _years_between(start: str, end: str) -> float:
 
 
 def _data_issues(
-    years: list[FiscalYear], metrics: list[YearMetrics], profile: CompanyProfile, today: date
+    years: list[FiscalYear], metrics: list[YearMetrics], profile: CompanyProfile, today: date,
+    fx: FxRate | None = None, fx_error: str | None = None,
 ) -> list[DataIssue]:
     issues: list[DataIssue] = []
     if not years:
@@ -265,14 +286,12 @@ def _data_issues(
         )
 
     if profile.currency and profile.financial_currency and profile.currency != profile.financial_currency:
-        issues.append(
-            DataIssue(
-                severity="warning",
-                field="currency",
-                message=f"Shares trade in {profile.currency} but statements are in {profile.financial_currency}; "
-                "P/E and P/B not computed (likely an ADR or cross-listing)",
-            )
-        )
+        head = f"Shares trade in {profile.currency} but statements are in {profile.financial_currency} (likely an ADR or cross-listing)"
+        if fx is not None:
+            msg = f"{head}; EPS and book value per share were {fx.label} for P/E and P/B. Margins, ROE and growth need no conversion"
+        else:
+            msg = f"{head}; P/E and P/B not computed: {fx_error or 'no exchange rate was available'}"
+        issues.append(DataIssue(severity="warning", field="currency", message=msg))
     if profile.current_price is None:
         issues.append(DataIssue(severity="warning", field="price", message="Current price unavailable; valuation ratios not computed"))
     return issues
@@ -283,7 +302,11 @@ def compute_fundamental_metrics(
     financials: FinancialStatements,
     price: float | None = None,
     today: date | None = None,
+    fx: FxRate | None = None,
+    fx_error: str | None = None,
 ) -> FundamentalMetrics:
+    """`fx`: rate from the statements' currency to the price's currency, needed only when they differ (see market_data.fx);
+    without it P/E and P/B stay unavailable and `fx_error` says why."""
     today = today or date.today()
     years = standardize(financials)
     yearly = [_year_metrics(y, years[i - 1] if i else None) for i, y in enumerate(years)]
@@ -309,17 +332,36 @@ def compute_fundamental_metrics(
         financial_currency=profile.financial_currency or profile.currency,
         market_cap=profile.market_cap,
     )
-    currency_ok = not (
-        profile.currency and profile.financial_currency and profile.currency != profile.financial_currency
-    )
-    if yearly and currency_ok:
+    mixed = bool(profile.currency and profile.financial_currency and profile.currency != profile.financial_currency)
+    usable_fx = fx if (mixed and fx is not None and fx.base == profile.financial_currency.upper()
+                       and fx.quote == profile.currency.upper() and fx.rate > 0) else None
+    if mixed and fx is not None and usable_fx is None:
+        fx, fx_error = None, f"the exchange rate {fx.base}/{fx.quote} does not match {profile.financial_currency}/{profile.currency}"
+    if mixed and usable_fx is None:
+        valuation.unavailable_reason = (f"Shares trade in {profile.currency} but statements are in {profile.financial_currency}, and "
+                                        f"{fx_error or 'no exchange rate was available'}")
+    if yearly and (not mixed or usable_fx is not None):
         latest_v = years[-1].values
-        valuation.eps = yearly[-1].eps
-        valuation.eps_basis = f"Annual diluted EPS, FY ending {yearly[-1].period_end}"
         shares = profile.shares_outstanding or latest_v.get("shares_outstanding")
-        valuation.book_value_per_share = r.book_value_per_share(latest_v.get("shareholders_equity"), shares)
+        eps = yearly[-1].eps
+        bvps = r.book_value_per_share(latest_v.get("shareholders_equity"), shares)
+        valuation.eps_basis = f"Annual diluted EPS, FY ending {yearly[-1].period_end}"
+        if usable_fx is not None:
+            conv = usable_fx.rate
+            valuation.eps_reported, valuation.book_value_per_share_reported = eps, bvps
+            eps = eps * conv if eps is not None else None
+            bvps = bvps * conv if bvps is not None else None
+            valuation.fx_rate, valuation.fx_pair, valuation.fx_date = conv, f"{usable_fx.base}/{usable_fx.quote}", usable_fx.date
+            valuation.fx_provider = usable_fx.provider
+            valuation.basis = f"Calculated - {usable_fx.label}"
+            valuation.eps_basis += (f" ({_money(valuation.eps_reported, usable_fx.base)} reported, {usable_fx.label})"
+                                    if valuation.eps_reported is not None else f" ({usable_fx.label})")
+        else:
+            valuation.basis = "Calculated - price and statements in the same currency"
+        valuation.eps, valuation.book_value_per_share = eps, bvps
         valuation.pe_ratio = r.price_to_earnings(price, valuation.eps)
         valuation.pb_ratio = r.price_to_book(price, valuation.book_value_per_share)
+    fx = usable_fx
 
     try:
         stability = predict_stability(years[-1].values) if years else None
@@ -338,8 +380,19 @@ def compute_fundamental_metrics(
         years=yearly,
         growth=growth,
         valuation=valuation,
-        issues=_data_issues(years, yearly, profile, today),
+        issues=_data_issues(years, yearly, profile, today, fx, fx_error),
     )
+
+
+def metrics_with_fx(provider, profile: CompanyProfile, financials: FinancialStatements, price: float | None = None,
+                    today: date | None = None) -> tuple[FundamentalMetrics, list]:
+    """compute_fundamental_metrics, fetching an exchange rate first when the price and the statements use different
+    currencies. Returns the metrics and the sources to cite (the rate's source, when one was used)."""
+    fx, fx_error = None, None
+    if profile.currency and profile.financial_currency and profile.currency != profile.financial_currency:
+        fx, fx_error = get_fx(provider, profile.financial_currency, profile.currency)
+    metrics = compute_fundamental_metrics(profile, financials, price=price, today=today, fx=fx, fx_error=fx_error)
+    return metrics, ([fx.source] if fx is not None and metrics.valuation.fx_rate is not None else [])
 
 
 def peer_snapshot(metrics: FundamentalMetrics) -> PeerSnapshot:
@@ -356,6 +409,8 @@ def peer_snapshot(metrics: FundamentalMetrics) -> PeerSnapshot:
         revenue_growth=latest.revenue_growth if latest else None,
         market_cap=metrics.valuation.market_cap,
         currency=metrics.valuation.price_currency,
+        valuation_basis=metrics.valuation.basis if metrics.valuation.fx_rate is not None else None,
+        valuation_unavailable=metrics.valuation.unavailable_reason,
     )
 
 

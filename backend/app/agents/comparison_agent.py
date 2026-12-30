@@ -20,7 +20,7 @@ from app.agents.fundamental_agent import FundamentalAnalysisAgent
 from app.agents.risk_agent import RiskAnalysisAgent
 from app.agents.technical_agent import TechnicalAnalysisAgent
 from app.config import get_settings
-from app.fundamentals.analysis import compute_fundamental_metrics
+from app.fundamentals.analysis import metrics_with_fx
 from app.market_data.base import MarketDataProvider, ProviderError, SourceInfo
 from app.market_data.markets import AnalysisPeriod, InvalidTickerError, Market, normalize_ticker
 from app.market_data.usage import map_with_context
@@ -141,7 +141,8 @@ def build_rows(cols: list[CompanyColumn], data: dict[str, dict[str, Any]], with_
         row("net_margin", "Net margin", "fundamental", "pct", "latest fiscal year", g("net_margin")),
         row("debt_to_equity", "Debt-to-equity", "fundamental", "x", "latest fiscal year", g("debt_to_equity")),
         row("revenue_growth", "Revenue growth", "fundamental", "pct", "latest fiscal year", g("revenue_growth")),
-        row("pe_ratio", "P/E", "fundamental", "x", "current price / latest EPS", g("pe_ratio")),
+        row("pe_ratio", "P/E", "fundamental", "x", "; ".join(["current price / latest EPS"] + [
+            f"{t}: {data[t]['pe_note']}" for t in ok if data.get(t) and data[t].get("pe_note")]), g("pe_ratio")),
     ]
     return rows
 
@@ -232,13 +233,16 @@ class ComparisonAgent:
         try:
             profile = self.provider.get_profile(ticker, market)
             fin = self.provider.get_financials(ticker, market)
-            m = compute_fundamental_metrics(profile, fin, price=profile.current_price or price)
+            m, fx_sources = metrics_with_fx(self.provider, profile, fin, price=profile.current_price or price)
         except ProviderError as exc:
             return {}, [], f"fundamentals not available ({exc})"
         L = m.latest
+        v = m.valuation
         out = {"roe": L.roe if L else None, "net_margin": L.net_margin if L else None, "debt_to_equity": L.debt_to_equity if L else None,
-               "revenue_growth": L.revenue_growth if L else None, "pe_ratio": m.valuation.pe_ratio}
-        return out, [profile.source, fin.source], None
+               "revenue_growth": L.revenue_growth if L else None, "pe_ratio": v.pe_ratio,
+               # an ADR / cross-listing: how its P/E was made comparable, or why it is missing
+               "pe_note": (v.basis.replace("Calculated - ", "EPS ") if v.fx_rate is not None else v.unavailable_reason)}
+        return out, [profile.source, fin.source, *fx_sources], None
 
     def _risk_measures(self, ticker: str, market: Market, bench) -> tuple[dict[str, Any], list[SourceInfo], str | None]:
         try:

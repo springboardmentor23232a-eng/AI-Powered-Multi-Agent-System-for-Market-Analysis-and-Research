@@ -26,3 +26,26 @@ export function timeAgo(iso) {
   if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`
   return new Date(iso).toLocaleDateString()
 }
+
+// One wording for the disagreement count everywhere (same rule as the backend's disagreement_text):
+// "6 disagreements between agents + 1 Supervisor check"
+export function disagreementText(agents, supervisor = 0) {
+  const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`
+  let s = agents ? `${n(agents, 'disagreement')} between agents` : 'No disagreements between agents'
+  if (supervisor) s += ` + ${n(supervisor, 'Supervisor check')}`
+  return s
+}
+
+// The window a figure was measured over, so a 6-month technical drawdown is never confused with a 5-year risk one
+export const techWindow = (a) => (a?.period ? `${a.period} window` : 'analysis window')
+export const VOL_1Y = '1 year'
+export function ddWindow(dd) {
+  if (dd?.window_label) return dd.window_label
+  const d = dd?.underwater?.dates || [] // results stored before window_label existed
+  if (!d.length) return 'full history'
+  const years = (new Date(d.at(-1)) - new Date(d[0])) / (365.25 * 864e5)
+  return years >= 0.95 ? `${Math.round(years)}-year history` : `${Math.max(1, Math.round(years * 12))}-month history`
+}
+
+// P/E and P/B: the number, or "not available" with the reason (e.g. no exchange rate for a cross-listed share)
+export const valuationNote = (v) => v?.basis || (v?.unavailable_reason ? `not available: ${v.unavailable_reason}` : '')

@@ -47,8 +47,14 @@ def supervisor_conflicts(outputs: dict[str, dict | None], steps: dict[str, dict[
         found.append(_c("currency", "high", "The agents report prices in different currencies: " + "; ".join(f"{k} {v}" for k, v in cur.items()) + ".",
                         "Price levels and returns cannot be compared across the findings until the currencies are reconciled."))
     if fund and md and (fund.get("metrics") or {}).get("currency") and md.get("currency") and fund["metrics"]["currency"] != md["currency"]:
-        found.append(_c("currency", "low", f"Financial statements are in {fund['metrics']['currency']} but the stock trades in {md['currency']}.",
-                        "Per-share and valuation figures mix two currencies; ratios (margins, debt-to-equity) are unaffected."))
+        val = fund["metrics"].get("valuation") or {}
+        if val.get("fx_rate"):
+            found.append(_c("currency", "low", f"Financial statements are in {fund['metrics']['currency']} but the stock trades in {md['currency']}; "
+                            f"EPS and book value per share were {(val.get('basis') or '').replace('Calculated - ', '')} for P/E and P/B.",
+                            "P/E and P/B depend on the exchange rate used; ratios inside the statements (margins, debt-to-equity, growth) are unaffected."))
+        else:
+            found.append(_c("currency", "low", f"Financial statements are in {fund['metrics']['currency']} but the stock trades in {md['currency']}.",
+                            "Per-share and valuation figures mix two currencies, so P/E and P/B are not shown; ratios (margins, debt-to-equity) are unaffected."))
 
     # an unavailable agent that another agent's conclusion depends on
     ran_risk = steps.get("risk", {}).get("status") in ("completed", "completed_with_gaps")

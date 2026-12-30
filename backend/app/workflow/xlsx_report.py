@@ -14,6 +14,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from app.workflow.windows import VOL_1Y, dd_window, tech_window
+
 PCT, NUM2, NUM4, INT, DATE = "0.0%", "#,##0.00", "0.0000", "#,##0", "yyyy-mm-dd"
 HEAD_FILL = PatternFill("solid", fgColor="D7F25A")
 SHEETS = ["Summary", "Process", "Comparison", "Prices", "Technical", "Fundamentals", "News", "Risk", "Scenarios", "Conflicts", "Data issues", "Sources"]
@@ -95,7 +97,7 @@ def report_sources(task, report: dict | None) -> list[dict[str, Any]]:
     if report and report.get("sources"):
         return report["sources"]
     from app.workflow.report_sections import NEWS_TYPES
-    rank = {"company_profile": 0, "price_history": 1, "benchmark_history": 2, "financial_statements": 3}
+    rank = {"company_profile": 0, "price_history": 1, "benchmark_history": 2, "financial_statements": 3, "fx_rate": 4}
     docs = sorted(enumerate(task.source_documents), key=lambda p: (rank.get(p[1].source_type, 5 if p[1].source_type in NEWS_TYPES else 4), p[0]))
     return [{"id": f"S{k + 1}", "type_label": d.source_type, "source_type": d.source_type, "title": d.title, "publisher": None, "url": d.source_url,
              "published_at": d.published_at, "data_as_of": d.data_as_of, "retrieved_at": d.retrieved_at, "content_hash": d.content_hash}
@@ -228,7 +230,7 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], 
             trows.append(["Indicator (latest)", label, F(L.get(k), NUM2 if k not in ("macd", "macd_signal", "macd_hist") else NUM4), L.get("date"), None])
         trows.append(["Indicator (latest)", "Volatility 20-day (annualised)", F(L.get("volatility_20d"), PCT), L.get("date"), None])
         for k, label, fmt in (("period_return", "Period return", PCT), ("annualized_trend", "Trend line (annualised)", PCT), ("trend_r2", "Trend R-squared", NUM4),
-                              ("period_volatility", "Period volatility (annualised)", PCT), ("max_drawdown", "Max drawdown", PCT),
+                              ("period_volatility", f"Volatility, annualised ({tech_window(a)})", PCT), ("max_drawdown", f"Max drawdown ({tech_window(a)})", PCT),
                               ("high_52w", "52-week high", NUM2), ("low_52w", "52-week low", NUM2), ("pct_from_52w_high", "From 52-week high", PCT),
                               ("pct_from_52w_low", "From 52-week low", PCT)):
             trows.append(["Trend", label, F(T.get(k), fmt), f"{a['analysis_start']} to {a['analysis_end']}", T.get("direction") if k == "period_return" else None])
@@ -256,8 +258,14 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], 
         for label, key, fmt in spec:
             frows.append([label] + [F(y.get(key), fmt) if y.get(key) is not None else None for y in years])
         val = fund["metrics"]["valuation"]
+        na = f"not available: {val['unavailable_reason']}" if val.get("unavailable_reason") else None
         for label, key, fmt in (("P/E (valuation)", "pe_ratio", NUM2), ("P/B (valuation)", "pb_ratio", NUM2), ("Market cap (valuation)", "market_cap", NUM2)):
-            frows.append([label, F(val.get(key), fmt) if val.get(key) is not None else None] + [None] * (len(years) - 1))
+            missing = na if key in ("pe_ratio", "pb_ratio") else None
+            frows.append([label, F(val.get(key), fmt) if val.get(key) is not None else missing] + [None] * (len(years) - 1))
+        if val.get("basis"):  # how P/E and P/B were calculated, e.g. converted at an exchange rate (cited under Sources)
+            frows.append(["P/E and P/B basis", val["basis"]] + [None] * (len(years) - 1))
+        if val.get("fx_rate"):
+            frows.append([f"Exchange rate {val.get('fx_pair')} ({val.get('fx_date')})", F(val["fx_rate"], NUM4)] + [None] * (len(years) - 1))
     _sheet(wb, "Fundamentals", fheaders if fund else ["Metric", "Value"], frows, _na(fund, failures, "fundamental_analysis"))
 
     # ---- News
@@ -273,7 +281,7 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], 
     rr: list[list[Any]] = []
     if risk:
         v, d, ov, rel = risk["volatility"], risk["drawdown"], risk["overall_risk"], risk["reliability"]
-        for label, key in (("Volatility 20-day", "vol_20d"), ("Volatility 60-day", "vol_60d"), ("Volatility 1-year", "vol_1y"), ("Downside deviation (1y)", "downside_deviation_1y")):
+        for label, key in (("Volatility 20-day", "vol_20d"), ("Volatility 60-day", "vol_60d"), (f"Volatility ({VOL_1Y})", "vol_1y"), ("Downside deviation (1y)", "downside_deviation_1y")):
             rr.append(["Volatility", label, F(v.get(key), PCT), None, v["period_used"]])
         rr.append(["Volatility", "Volatility level", v["level"], None, v["level_basis"]])
         rr.append(["Volatility", "1-day historical VaR 95%", F(v.get("var_95_1d"), "0.00%"), None, f"{v['var_window_days']} trading days"])
@@ -285,7 +293,7 @@ def build_xlsx(task, results: dict[str, dict | None], failures: dict[str, str], 
                    ["Benchmark", "Volatility ratio (stock / index)", F(b["vol_ratio"], NUM2), None, None]]
         else:
             rr.append(["Benchmark", "Index comparison", "Not available", None, b.get("reason")])
-        rr.append(["Drawdown", "Maximum drawdown", F(d.get("max_drawdown"), PCT), None, d["period_used"]])
+        rr.append(["Drawdown", f"Maximum drawdown ({dd_window(d)})", F(d.get("max_drawdown"), PCT), None, d["period_used"]])
         if d.get("worst"):
             w = d["worst"]
             rr.append(["Drawdown", "Worst: peak date", w["peak_date"], None, f"trough {w['trough_date']}; " + (f"recovered {w['recovery_date']}" if w["recovered"] else "not recovered")])

@@ -6,6 +6,10 @@ import { TrendBadge, trendColor } from './Badges'
 import Sparkline from './Sparkline'
 import { Button, Card, Spinner } from './ui'
 
+// why a peer's period change is missing (older results carry no note)
+const changeNote = (s, period) =>
+  s.period_return_note || `the ${period} price change could not be calculated from the prices the data source returned`
+
 // "Similar companies to analyse" - same-sector peers shown below any company's analysis
 export default function SimilarCompanies({ ticker, market, period }) {
   const navigate = useNavigate()
@@ -61,13 +65,20 @@ export default function SimilarCompanies({ ticker, market, period }) {
               <div className="mt-2">
                 <Sparkline values={s.series.map((p) => p.close)} color={trendColor[s.ml_trend?.label] || '#D7F25A'} width={200} />
               </div>
-              <div className="mt-1 flex justify-between text-xs">
+              <div className="mt-1 flex justify-between gap-2 text-xs">
                 <span className="text-beige-400">{period} change</span>
-                <span className={`font-mono font-semibold ${s.period_return >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
-                  {s.period_return >= 0 ? '+' : ''}
-                  {pct(s.period_return)}
-                </span>
+                {s.period_return == null ? (
+                  <span className="text-right text-beige-500" title={changeNote(s, period)}>
+                    not available
+                  </span>
+                ) : (
+                  <span className={`font-mono font-semibold ${s.period_return >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {s.period_return >= 0 ? '+' : ''}
+                    {pct(s.period_return)}
+                  </span>
+                )}
               </div>
+              {s.period_return == null && <p className="mt-1 text-[11px] leading-snug text-beige-500">{changeNote(s, period)}</p>}
             </Link>
           ))}
         </div>

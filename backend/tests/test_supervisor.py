@@ -581,7 +581,8 @@ def test_xlsx_export_has_all_sheets_with_real_rows(auth_client):
     news = wb["News"]
     assert news.max_row == 11 and news["D2"].value.startswith("http") and news["E2"].value in ("positive", "negative", "neutral")
     risk = {row[1].value: row[2].value for row in wb["Risk"].iter_rows(min_row=2)}
-    assert isinstance(risk["Volatility 1-year"], float) and any(k.startswith("Beta vs") for k in risk)
+    assert isinstance(risk["Volatility (1 year)"], float) and any(k.startswith("Beta vs") for k in risk)
+    assert any(k.startswith("Maximum drawdown (") and k.endswith("history)") for k in risk)  # every drawdown names its window
     assert wb["Risk"].cell(row=2, column=3).number_format == "0.0%"
     process = [row[0].value for row in wb["Process"].iter_rows(min_row=2)]
     assert process == STEP_ORDER

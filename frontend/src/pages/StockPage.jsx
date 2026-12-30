@@ -276,7 +276,7 @@ export default function StockPage() {
             {tech?.latest?.date && <p className="mt-1 text-xs text-beige-500">Close of {tech.latest.date}</p>}
             <div className="mt-4 flex flex-wrap gap-2">
               <Chip icon={Building2} label="Mkt cap" value={profile ? big(profile.market_cap) : '…'} />
-              <Chip icon={BarChart3} label="P/E" value={risk ? (pe != null ? mult(pe).replace('x', '') : 'n/a') : riskError ? 'n/a' : '…'} title={fm?.valuation?.eps_basis ? `EPS basis: ${fm.valuation.eps_basis}` : 'Price / earnings per share'} />
+              <Chip icon={BarChart3} label="P/E" value={risk ? (pe != null ? mult(pe).replace('x', '') : 'n/a') : riskError ? 'n/a' : '…'} title={fm?.valuation?.unavailable_reason ? `Not available: ${fm.valuation.unavailable_reason}` : fm?.valuation?.eps_basis ? `EPS basis: ${fm.valuation.eps_basis}` : 'Price / earnings per share'} />
               {profile?.sector && <Chip label="Sector" value={profile.sector} />}
               {profile?.industry && <Chip label="Industry" value={profile.industry} />}
             </div>
@@ -457,7 +457,7 @@ export default function StockPage() {
       <TabPanel id="risk" value={tab} idBase="stock">
         {!risk ? <Pending error={riskError} what="Risk analysis" height={360} /> : (
           <ModeHeight className="space-y-6">
-            <SummaryCard data={riskSimple(risk)} />
+            <SummaryCard data={riskSimple(risk, 0)} />
             <KeyTiles tiles={riskSimple(risk)?.tiles} />
             <div className="grid items-start gap-6 lg:grid-cols-2">
               <Card title="Risk radar" icon={ShieldAlert} actions={detailed && <Badge tone={risk.reliability.level === 'High' ? 'up' : risk.reliability.level === 'Medium' ? 'warn' : 'down'}>Reliability {risk.reliability.level}</Badge>}>

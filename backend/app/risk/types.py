@@ -78,6 +78,7 @@ class UnderwaterSeries(BaseModel):
 
 class DrawdownAnalysis(BaseModel):
     period_used: str
+    window_label: str = ""  # the span measured, in words ("5-year history"); empty in results stored before it existed
     max_drawdown: float | None
     worst: DrawdownEpisode | None
     top: list[DrawdownEpisode]  # the three deepest, by depth

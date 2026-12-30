@@ -1,5 +1,5 @@
 import { Badge } from './Badge'
-import { label, num, pct } from '../format'
+import { label, num, pct, techWindow } from '../format'
 
 export const signalTone = { upward: 'up', downward: 'down', mixed: 'warn', insufficient_data: 'muted' }
 
@@ -27,9 +27,9 @@ export function IndicatorTiles({ analysis }) {
     ['MACD hist', num(L.macd_hist, 3), L.macd != null && L.macd_signal != null ? (L.macd > L.macd_signal ? 'above signal' : 'below signal') : ''],
     ['SMA 50', num(L.sma_50), L.sma_50 != null ? (L.close > L.sma_50 ? 'price above' : 'price below') : 'n/a'],
     ['SMA 200', num(L.sma_200), L.sma_200 != null ? (L.close > L.sma_200 ? 'price above' : 'price below') : 'n/a'],
-    ['Period return', pct(T.period_return), `trend ${label(T.direction)}`],
-    ['Volatility', pct(T.period_volatility), `20-day ${pct(L.volatility_20d)}`],
-    ['Max drawdown', pct(T.max_drawdown), T.high_52w != null ? `${pct(T.pct_from_52w_high)} from 52w high` : ''],
+    [`Period return (${techWindow(analysis)})`, pct(T.period_return), `trend ${label(T.direction)}`],
+    [`Volatility (${techWindow(analysis)})`, pct(T.period_volatility), `20-day ${pct(L.volatility_20d)}`],
+    [`Max drawdown (${techWindow(analysis)})`, pct(T.max_drawdown), T.high_52w != null ? `${pct(T.pct_from_52w_high)} from 52w high` : ''],
   ]
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

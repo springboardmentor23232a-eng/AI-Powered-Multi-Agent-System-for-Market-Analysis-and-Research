@@ -28,7 +28,7 @@ import SupervisorTimeline from '../components/SupervisorTimeline'
 import SimilarCompanies from '../components/SimilarCompanies'
 import { ConditionsTable, IndicatorTiles, SignalBadge, TrendDetails } from '../components/TechnicalPanels'
 import { Alert, Button, Card, Spinner, StatusBadge } from '../components/ui'
-import { big, dateTime, label, mult, num, pct } from '../format'
+import { VOL_1Y, big, dateTime, ddWindow, disagreementText, label, mult, num, pct, valuationNote } from '../format'
 
 const assessmentTone = { strong: 'up', moderate: 'accent', mixed: 'warn', weak: 'down', insufficient_data: 'muted' }
 
@@ -241,7 +241,7 @@ function ResearchView({ id }) {
     technical: technicalSimple(t?.analysis, name),
     fundamental: f ? fundamentalSimple(f.metrics, f.interpretation) : null,
     news: newsSimple(news),
-    risk: riskSimple(risk),
+    risk: riskSimple(risk, plan?.supervisor_conflicts?.length || 0),
   }
   const reportExtras = {
     overview: !comparing && marketData ? <DataQualityCard prices={marketData} /> : null,
@@ -284,9 +284,9 @@ function ResearchView({ id }) {
   )
   const riskBlock = (
     <>
-      {risk && !detailed && <Card title="Risk in plain words"><SummaryCard data={riskSimple(risk)} /><KeyTiles tiles={riskSimple(risk)?.tiles} className="mt-3" /></Card>}
+      {risk && !detailed && <Card title="Risk in plain words"><SummaryCard data={riskSimple(risk, plan?.supervisor_conflicts?.length || 0)} /><KeyTiles tiles={riskSimple(risk)?.tiles} className="mt-3" /></Card>}
       {risk && <Card title="Risk charts"><div className="grid items-start gap-6 lg:grid-cols-2">{riskCharts}</div></Card>}
-      {risk && <RiskPanel risk={risk} detailed={detailed} />}
+      {risk && <RiskPanel risk={risk} detailed={detailed} supervisorChecks={plan?.supervisor_conflicts?.length || 0} />}
       {riskResult?.status === 'failed' && (
         <Card title="Risk analysis">
           <p className="text-sm text-beige-300">Risk analysis unavailable: {riskResult.error_message}. The disagreement check between agents was not run for this report.</p>
@@ -582,13 +582,14 @@ function ExecutiveSummary({ id, plan, reportStatus, running, marketData, t, f, n
     }
     if (wanted('fundamental') && f) {
       const y = f.metrics.years.at(-1) || {}
-      items.push({ k: 'P/E', v: f.metrics.valuation.pe_ratio == null ? 'n/a' : num(f.metrics.valuation.pe_ratio) })
+      const val = f.metrics.valuation
+      items.push({ k: 'P/E', v: val.pe_ratio == null ? 'not available' : num(val.pe_ratio), note: valuationNote(val) })
       items.push({ k: 'ROE', v: pct(y.roe) })
     }
     if (wanted('news') && news) items.push({ k: 'News sentiment', v: news.items?.length ? `${news.overall.label} (${news.overall.total})` : 'n/a' })
     if (wanted('risk') && risk) {
-      items.push({ k: 'Max drawdown', v: pct(risk.drawdown.max_drawdown), tone: 'down' })
-      items.push({ k: 'Volatility (1Y)', v: pct(risk.volatility.vol_1y) })
+      items.push({ k: `Max drawdown (${ddWindow(risk.drawdown)})`, v: pct(risk.drawdown.max_drawdown), tone: 'down' })
+      items.push({ k: `Volatility (${VOL_1Y})`, v: pct(risk.volatility.vol_1y) })
     }
   }
   const shown = items.slice(0, 5)
@@ -612,9 +613,18 @@ function ExecutiveSummary({ id, plan, reportStatus, running, marketData, t, f, n
             <div key={it.k} className="rounded-xl bg-white/[0.02] px-3 py-2.5 ring-1 ring-white/[0.05]">
               <dt className="truncate text-[11px] uppercase tracking-[0.08em] text-beige-500" title={it.k}>{it.k}</dt>
               <dd className={`tnum mt-1 font-semibold capitalize ${it.small ? 'text-sm' : 'text-lg'} ${it.tone === 'up' ? 'text-emerald-300' : it.tone === 'down' ? 'text-rose-300' : 'text-beige-50'}`}>{it.v}</dd>
+              {it.note && <p className="mt-0.5 text-[11px] leading-snug text-beige-500">{it.note}</p>}
             </div>
           ))}
         </dl>
+      )}
+      {risk && (
+        <p className="mt-3 text-sm text-beige-300">
+          <b className={risk.conflicts.conflicts.length ? 'text-amber-200' : 'text-emerald-300'}>
+            {disagreementText(risk.conflicts.conflicts.length, plan?.supervisor_conflicts?.length || 0)}
+          </b>
+          {risk.conflicts.conflicts.length || plan?.supervisor_conflicts?.length ? ' - see the risk section and the Supervisor timeline.' : '.'}
+        </p>
       )}
     </section>
   )
@@ -682,8 +692,8 @@ function FundamentalSummary({ f }) {
       <p className="text-beige-200">{i.summary}</p>
       <StabilityNote s={f.metrics.stability_model} />
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-        <Tile label="P/E" value={mult(v.pe_ratio)} />
-        <Tile label="P/B" value={mult(v.pb_ratio)} />
+        <Tile label="P/E" value={v.pe_ratio == null && v.unavailable_reason ? 'not available' : mult(v.pe_ratio)} />
+        <Tile label="P/B" value={v.pb_ratio == null && v.unavailable_reason ? 'not available' : mult(v.pb_ratio)} />
         <Tile label="ROE" value={pct(latest.roe)} />
         <Tile label="Net margin" value={pct(latest.net_margin)} />
         <Tile label="Debt/Equity" value={mult(latest.debt_to_equity)} />
@@ -748,6 +758,7 @@ function FundamentalDetails({ f }) {
         <p className="mt-3 text-xs text-beige-500">
           Valuation uses price {num(f.metrics.valuation.price)} {f.metrics.valuation.price_currency} and{' '}
           {f.metrics.valuation.eps_basis || 'no EPS'}.
+          {valuationNote(f.metrics.valuation) && <> P/E and P/B: {valuationNote(f.metrics.valuation)}.</>}
         </p>
       </Card>
 

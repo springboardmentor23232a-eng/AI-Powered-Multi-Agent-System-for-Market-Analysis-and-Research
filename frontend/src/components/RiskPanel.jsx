@@ -4,7 +4,7 @@ import ChartBlock from './ChartBlock'
 import { LabelMark, Term } from './Experience'
 import Plot from './Plot'
 import { C, axis, baseLayout } from './plotly'
-import { label, num, pct } from '../format'
+import { VOL_1Y, ddWindow, disagreementText, label, num, pct } from '../format'
 
 // Risk analysis (Module 6). Used by the research page and the stock page.
 // Fact = retrieved data, Calculated = computed by code from it, Automated interpretation = rule-based levels and explanations.
@@ -113,7 +113,7 @@ function DrawdownChart({ dd }) {
   return (
     <ChartBlock title={null} label="calculated"
       means={`The red area shows how far the price was below its highest point so far. The deepest dip was ${pct(dd.max_drawdown)}${w ? `, from ${w.peak_date} to ${w.trough_date}${w.recovered ? '' : ', and it has not yet climbed back'}` : ''}.`}
-      values={[['Max drawdown', pct(dd.max_drawdown)], ['Now vs 1-year high', pct(dd.current_drawdown_from_1y_high)], ['Days', String(u.dates.length)]]}
+      values={[[`Max drawdown (${ddWindow(dd)})`, pct(dd.max_drawdown)], ['Now vs 1-year high', pct(dd.current_drawdown_from_1y_high)], ['Days', String(u.dates.length)]]}
       method="Drawdown = close / highest close so far - 1, every trading day.">
       <Chart data={data} layout={layout} label="Underwater chart: how far the price was below its previous high" />
     </ChartBlock>
@@ -134,14 +134,14 @@ function Headline({ risk }) {
         <Badge size="lg" cls={RELIABILITY[risk.reliability.level]}>{risk.reliability.level}</Badge>
       </Tile>
       <Tile
-        title={b.status === 'available' ? `Volatility vs ${b.name}` : 'Volatility (1 year)'}
+        title={b.status === 'available' ? `Volatility vs ${b.name} (${VOL_1Y})` : `Volatility (${VOL_1Y})`}
         tag="Calculated"
         sub={`${pct(v.vol_1y)} a year · ${v.level}${b.status === 'available' ? '' : ' · no index data'}`}
       >
         {b.status === 'available' && b.vol_ratio != null ? `${b.vol_ratio.toFixed(2)}x as volatile` : pct(v.vol_1y)}
       </Tile>
       <Tile
-        title="Max drawdown"
+        title={`Max drawdown (${ddWindow(dd)})`}
         tag="Calculated"
         sub={dd.worst ? `${dayFmt(dd.worst.peak_date)} → ${dayFmt(dd.worst.trough_date)}${dd.worst.recovered ? '' : ' · not yet recovered'}` : 'No fall of 2% or more'}
       >
@@ -151,7 +151,7 @@ function Headline({ risk }) {
   )
 }
 
-function Disagreements({ conflicts, detailed }) {
+function Disagreements({ conflicts, detailed, supervisorChecks = 0 }) {
   const list = detailed ? conflicts.conflicts : conflicts.conflicts.slice(0, 3)
   if (!conflicts.conflicts.length) {
     return (
@@ -159,14 +159,14 @@ function Disagreements({ conflicts, detailed }) {
         <p className="font-semibold">
           {conflicts.all_agree ? 'All agents point the same way' : 'No disagreement found'} <Tag kind="Automated interpretation" />
         </p>
-        <p className="mt-1 text-emerald-100/80">{conflicts.summary}</p>
+        <p className="mt-1 text-emerald-100/80">{supervisorChecks ? `${disagreementText(0, supervisorChecks)}; see the Supervisor timeline.` : conflicts.summary}</p>
       </div>
     )
   }
   return (
     <div id="risk-conflicts" className="scroll-mt-20 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3">
       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-amber-100">
-        Agents disagree <span className="font-normal text-amber-200/80">({conflicts.conflicts.length})</span> <Tag kind="Automated interpretation" />
+        {disagreementText(conflicts.conflicts.length, supervisorChecks)} <Tag kind="Automated interpretation" />
       </p>
       <p className="mt-1 text-xs text-amber-100/70">The disagreement is shown, not averaged away. It is a prompt to look closer, not a verdict.</p>
       <ul className="mt-3 space-y-3">
@@ -342,7 +342,8 @@ function Bullets({ items, empty }) {
 }
 
 // ---------- main panel ----------
-export default function RiskPanel({ risk, detailed = false, className = '' }) {
+// supervisorChecks: consistency checks found by the Supervisor (counted apart from the agents' disagreements)
+export default function RiskPanel({ risk, detailed = false, className = '', supervisorChecks = 0 }) {
   if (!risk) return null
   const v = risk.volatility
   const b = v.benchmark
@@ -354,7 +355,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
     <Card title="Risk analysis" className={className} id="risk">
       <div className="space-y-6">
         {detailed && <Headline risk={risk} />}
-        <Disagreements conflicts={risk.conflicts} detailed={detailed} />
+        <Disagreements conflicts={risk.conflicts} detailed={detailed} supervisorChecks={supervisorChecks} />
 
         {!detailed && (
           <>
@@ -384,7 +385,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Tile title="20-day" sub="annualised">{pct(v.vol_20d)}</Tile>
                 <Tile title="60-day" sub="annualised">{pct(v.vol_60d)}</Tile>
-                <Tile title="1-year" sub={`level ${v.level}`}>{pct(v.vol_1y)}</Tile>
+                <Tile title={`1-year (${VOL_1Y})`} sub={`level ${v.level}`}>{pct(v.vol_1y)}</Tile>
                 <Tile title="Downside deviation" sub="1 year, annualised; only falls count">{pct(v.downside_deviation_1y)}</Tile>
                 <Tile title="1-day VaR 95%" sub={`5th-percentile daily return, last ${v.var_window_days} days`}>{pct(v.var_95_1d)}</Tile>
                 <Tile title="Beta" sub={b.status === 'available' ? `vs ${b.name}` : 'no index data'}>{b.beta != null ? num(b.beta) : '—'}</Tile>
@@ -408,7 +409,7 @@ export default function RiskPanel({ risk, detailed = false, className = '' }) {
           <p className="mb-2 text-sm text-beige-300">
             {dd.worst ? (
               <>
-                Worst fall <b>{pct(dd.max_drawdown)}</b>: from the peak on <b>{dd.worst.peak_date}</b> ({money(dd.worst.peak_price, cur)}) to the trough on <b>{dd.worst.trough_date}</b> ({money(dd.worst.trough_price, cur)}),{' '}
+                Worst fall <b>{pct(dd.max_drawdown)}</b> ({ddWindow(dd)}): from the peak on <b>{dd.worst.peak_date}</b> ({money(dd.worst.peak_price, cur)}) to the trough on <b>{dd.worst.trough_date}</b> ({money(dd.worst.trough_price, cur)}),{' '}
                 {dd.worst.recovered ? <>recovered on <b>{dd.worst.recovery_date}</b> ({dd.worst.days_to_recover} days after the trough).</> : <b className="text-rose-300">not yet recovered.</b>}
               </>
             ) : (
@@ -529,14 +530,14 @@ export function RiskSummaryCard({ risk, className = '' }) {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Tile title="Risk level"><Badge size="lg" cls={LEVEL[risk.overall_risk.level]}>{risk.overall_risk.level}</Badge></Tile>
           <Tile title="Research reliability"><Badge size="lg" cls={RELIABILITY[risk.reliability.level]}>{risk.reliability.level}</Badge></Tile>
-          <Tile title={b.status === 'available' ? `Volatility vs ${b.name}` : 'Volatility (1 year)'} sub={`${pct(v.vol_1y)} a year`}>
+          <Tile title={b.status === 'available' ? `Volatility vs ${b.name} (${VOL_1Y})` : `Volatility (${VOL_1Y})`} sub={`${pct(v.vol_1y)} a year`}>
             {b.status === 'available' && b.vol_ratio != null ? `${b.vol_ratio.toFixed(2)}x` : pct(v.vol_1y)}
           </Tile>
-          <Tile title="Max drawdown" sub={dd.worst ? `${dd.worst.peak_date} → ${dd.worst.trough_date}` : ''}>{pct(dd.max_drawdown)}</Tile>
+          <Tile title={`Max drawdown (${ddWindow(dd)})`} sub={dd.worst ? `${dd.worst.peak_date} → ${dd.worst.trough_date}` : ''}>{pct(dd.max_drawdown)}</Tile>
         </div>
         <p className="text-sm text-beige-300">
           <b className={risk.conflicts.conflicts.length ? 'text-amber-200' : 'text-emerald-300'}>
-            {risk.conflicts.conflicts.length ? `${risk.conflicts.conflicts.length} disagreement(s) between agents` : 'No disagreement between agents'}
+            {disagreementText(risk.conflicts.conflicts.length)}
           </b>
           {' · '}reliability reasons: {risk.reliability.reasons.filter((r) => !/^(.*): (All|No|Prices)/.test(r)).slice(0, 2).join('; ') || 'no problems found'}
         </p>

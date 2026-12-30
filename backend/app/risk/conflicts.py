@@ -5,6 +5,7 @@ what each side said (with numbers), why it matters and a severity. Nothing is av
 """
 
 from app.risk import materiality as mat
+from app.risk.text import disagreement_text
 from app.risk.types import AgentSignal, Conflict, ConflictReport, Stance
 
 HIGH_VOL_LEVELS = {"High", "Very high"}  # volatility levels that make the market-risk signal negative
@@ -160,7 +161,7 @@ def find_conflicts(signals: list[AgentSignal], news=None) -> ConflictReport:
     conflicts.sort(key=lambda c: rank[c.severity])
     directional = sum(s.stance in ("positive", "negative") for s in signals)
     if conflicts:
-        summary = f"{len(conflicts)} disagreement(s) found between the findings; each is listed with both sides."
+        summary = f"{disagreement_text(len(conflicts))}; each is listed with both sides."
     elif directional >= MIN_DIRECTIONAL_SIGNALS:
         summary = "All agents point the same way: no positive finding is contradicted by a negative one."
     else:

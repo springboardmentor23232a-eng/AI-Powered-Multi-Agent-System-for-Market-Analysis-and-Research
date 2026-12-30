@@ -38,6 +38,7 @@ class StockSnapshot(BaseModel):
     last_close: float | None = None
     last_date: str | None = None
     period_return: float | None = None
+    period_return_note: str | None = None  # why period_return is missing, shown instead of a blank
     period_volatility: float | None = None
     max_drawdown: float | None = None  # deepest fall from a peak within the period (negative fraction)
     rsi_14: float | None = None
@@ -82,6 +83,12 @@ def snapshot(
         return StockSnapshot(ticker=symbol, market=market.value, name=name, sector=sector, status="error", error=str(exc))
 
     base = a.series[0].close
+    note = None
+    if a.trend.period_return is None:
+        first = a.series[0] if a.series else None
+        note = (f"the {getattr(period, 'value', period)} price change could not be calculated: "
+                + ("the first close of the window is zero or missing" if first is None or not first.close
+                   else "the data source returned too few prices for this window"))
     points = [SeriesPoint(date=p.date, close=p.close, rebased=round(100 * p.close / base, 3)) for p in a.series]
     L = a.latest
     return StockSnapshot(
@@ -94,6 +101,7 @@ def snapshot(
         last_close=L.close,
         last_date=L.date,
         period_return=a.trend.period_return,
+        period_return_note=note,
         period_volatility=a.trend.period_volatility,
         max_drawdown=a.trend.max_drawdown,
         rsi_14=L.rsi_14,

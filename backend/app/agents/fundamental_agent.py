@@ -23,7 +23,7 @@ from app.fundamentals.analysis import (
     FundamentalMetrics,
     PeerComparison,
     compare_with_peers,
-    compute_fundamental_metrics,
+    metrics_with_fx,
     peer_snapshot,
 )
 from app.fundamentals.peers import default_peers
@@ -204,6 +204,7 @@ def rule_based_interpretation(m: FundamentalMetrics, peers: PeerComparison | Non
         f"At a price of {v.price:.2f} {v.price_currency or ''}, the stock trades at {_x(v.pe_ratio)} earnings "
         f"(EPS {v.eps:.2f}; {v.eps_basis}) and {_x(v.pb_ratio)} book value."
         if v.price is not None and v.eps is not None
+        else f"P/E and P/B are not available: {v.unavailable_reason}." if v.unavailable_reason
         else "Valuation ratios could not be computed from the available data."
     )
     if v.eps is not None and v.eps <= 0:
@@ -362,8 +363,9 @@ class FundamentalAnalysisAgent:
         return {"profile": profile, "financials": financials, "price": price, "sources": sources, "notes": []}
 
     def _compute_metrics(self, state: AgentState) -> dict:
-        metrics = compute_fundamental_metrics(state["profile"], state["financials"], price=state.get("price"))
-        return {"metrics": metrics}
+        # a different statement currency (ADR / cross-listing): EPS and book value are converted at the exchange rate, cited
+        metrics, fx_sources = metrics_with_fx(self.provider, state["profile"], state["financials"], price=state.get("price"))
+        return {"metrics": metrics, "sources": list(state["sources"]) + fx_sources}
 
     def _compare_peers(self, state: AgentState) -> dict:
         metrics, market = state["metrics"], state["market"]
@@ -388,8 +390,9 @@ class FundamentalAnalysisAgent:
             except ProviderError as exc:
                 notes.append(f"Peer {peer_ticker} skipped: {exc}")
                 continue
-            snapshots.append(peer_snapshot(compute_fundamental_metrics(profile, fin)))
-            sources.extend([profile.source, fin.source])
+            peer_metrics, fx_sources = metrics_with_fx(self.provider, profile, fin)
+            snapshots.append(peer_snapshot(peer_metrics))
+            sources.extend([profile.source, fin.source, *fx_sources])
 
         comparison = compare_with_peers(peer_snapshot(metrics), snapshots) if peer_list else None
         return {"peer_comparison": comparison, "sources": sources, "notes": notes}

@@ -20,8 +20,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from app.market_data.markets import MARKET_LABELS, PERIOD_LABELS, AnalysisPeriod, Market
-from app.risk.text import plural
+from app.risk.text import disagreement_text, plural
 from app.workflow.report import DIGITS, METRIC_NAMES, _big, _fmt_day, _figure_text, _num, _pct, _x
+from app.workflow.windows import VOL_1Y, dd_window, tech_window
 
 Label = Literal["fact", "calculated", "interpretation"]
 LABEL_TEXT: dict[str, str] = {"fact": "Fact", "calculated": "Calculated", "interpretation": "Automated interpretation"}
@@ -177,6 +178,10 @@ class RB:
 
     def stmt_src(self) -> int | None:
         return self.ref(_first(self.fundamental, "financial_statements"))
+
+    def fx_srcs(self) -> list[int | None]:
+        """The exchange rates used to convert EPS and book value per share (a company or peer listed in another currency)."""
+        return [self.ref(s) for s in _all(self.fundamental, "fx_rate")]
 
     def peer_srcs(self) -> list[int | None]:
         return [self.ref(s) for s in _all(self.fundamental, "financial_statements")[1:]]
@@ -375,9 +380,14 @@ def fundamental_section(rb: RB, supporting: bool = False) -> ReportSection:
                         f"revenue {_pct(gr.get('revenue_cagr'))}, net income {_pct(gr.get('net_income_cagr'))}.", [st], heading="Growth"))
     sec.blocks.append(B("interpretation", f"Revenue trend: {_label(gr.get('revenue_trend'))}; earnings trend: {_label(gr.get('earnings_trend'))} "
                         "(rule: direction of the year-on-year changes).", [st]))
-    sec.blocks.append(B("calculated", [f"- **P/E:** {_x(val.get('pe_ratio'))}", f"- **P/B:** {_x(val.get('pb_ratio'))}",
-                                       f"- **Market cap:** {_big(val.get('market_cap'))} {val.get('price_currency') or ''}".rstrip(),
-                                       f"- **EPS basis:** {val.get('eps_basis') or 'n/a'}"], [st, prof], heading="Valuation"))
+    na = f"not available ({val['unavailable_reason']})" if val.get("unavailable_reason") else "n/a"
+    vlines = [f"- **P/E:** {_x(val['pe_ratio']) if val.get('pe_ratio') is not None else na}",
+              f"- **P/B:** {_x(val['pb_ratio']) if val.get('pb_ratio') is not None else na}",
+              f"- **Market cap:** {_big(val.get('market_cap'))} {val.get('price_currency') or ''}".rstrip(),
+              f"- **EPS basis:** {val.get('eps_basis') or 'n/a'}"]
+    if val.get("basis"):
+        vlines.append(f"- **Basis:** {val['basis']}")  # "Calculated - converted at 1 USD = 85.20 INR (Yahoo Finance, date)"
+    sec.blocks.append(B("calculated", vlines, [st, prof, *(rb.fx_srcs() if val.get("fx_rate") else [])], heading="Valuation"))
     pc = f.get("peer_comparison")
     if pc and pc.get("peers"):
         rows = []
@@ -385,9 +395,11 @@ def fundamental_section(rb: RB, supporting: bool = False) -> ReportSection:
             fmt = _x if c["metric"] in ("pe_ratio", "pb_ratio", "debt_to_equity") else _pct
             rows.append([METRIC_NAMES.get(c["metric"], c["metric"]), fmt(c["company_value"]), fmt(c["peer_median"]),
                          c.get("peers_with_data", "n/a"), _label(c["position"])])
+        notes = [f"- {p['ticker']}: P/E and P/B {p['valuation_basis'].replace('Calculated - ', '')}." for p in pc["peers"] if p.get("valuation_basis")]
+        notes += [f"- {p['ticker']}: P/E and P/B not available ({p['valuation_unavailable']})." for p in pc["peers"] if p.get("valuation_unavailable")]
         sec.blocks.append(B("calculated", [f"Peers: {', '.join(p['ticker'] + ' (' + p['name'] + ')' for p in pc['peers'])}. {pc['note']}", ""]
-                            + table(["Metric", rb.ticker, "Peer median", "Peers with data", "Position"], rows),
-                            [st, *rb.peer_srcs()], heading="Peer comparison"))
+                            + table(["Metric", rb.ticker, "Peer median", "Peers with data", "Position"], rows) + ([""] + notes if notes else []),
+                            [st, *rb.peer_srcs(), *rb.fx_srcs()], heading="Peer comparison"))
     else:
         sec.blocks.append(B("fact", "No peer data was available for a comparison.", [st], heading="Peer comparison"))
     if sm and sm.get("available"):
@@ -448,10 +460,10 @@ def technical_section(rb: RB, supporting: bool = False) -> ReportSection:
         ["RSI (14)", _num(L["rsi_14"], 1)],
         ["MACD / signal / histogram", f"{_num(L['macd'], 3)} / {_num(L['macd_signal'], 3)} / {_num(L['macd_hist'], 3)}"],
         ["Volatility, 20-day (annualised)", _pct(L["volatility_20d"])],
-        ["Volatility, period (annualised)", _pct(T["period_volatility"])],
-        ["Period return", _pct(T["period_return"])],
+        [f"Volatility, annualised ({tech_window(a)})", _pct(T["period_volatility"])],
+        [f"Period return ({tech_window(a)})", _pct(T["period_return"])],
         ["Trend line (annualised) / R²", f"{_pct(T['annualized_trend'])} / {_num(T['trend_r2'])}"],
-        ["Max drawdown", _pct(T["max_drawdown"])],
+        [f"Max drawdown ({tech_window(a)})", _pct(T["max_drawdown"])],
         ["52-week high / low (closes)", f"{_num(T['high_52w'])} / {_num(T['low_52w'])}"],
     ]), [p], heading="Indicators (latest)"))
     sec.blocks.append(B("calculated", table(["Condition", "Status", "Suggests"],
@@ -603,7 +615,7 @@ def risk_section(rb: RB) -> ReportSection:
     # 1 volatility
     b = vol["benchmark"]
     sec.blocks.append(B("fact", f"Data used: {vol['period_used']}.", [p], heading="Volatility"))
-    sec.blocks.append(B("calculated", f"Annualised volatility 20-day {_pct(vol['vol_20d'])}, 60-day {_pct(vol['vol_60d'])}, 1-year {_pct(vol['vol_1y'])}; "
+    sec.blocks.append(B("calculated", f"Annualised volatility 20-day {_pct(vol['vol_20d'])}, 60-day {_pct(vol['vol_60d'])}, 1-year {_pct(vol['vol_1y'])} ({VOL_1Y}); "
                         f"downside deviation (1-year) {_pct(vol['downside_deviation_1y'])}; one-day historical VaR 95% {_pct(vol['var_95_1d'])} "
                         f"(the 5th-percentile daily return over the last {vol['var_window_days']} days).", [p]))
     sec.blocks.append(B("interpretation", f"Volatility level {vol['level']} (based on {vol['level_basis']}; cut-offs: "
@@ -619,10 +631,10 @@ def risk_section(rb: RB) -> ReportSection:
     w = dd["worst"]
     if w:
         rec = (f"recovered on {w['recovery_date']} ({w['days_to_recover']} days after the trough)" if w["recovered"] else "not yet recovered")
-        txt = (f"Maximum drawdown {_pct(dd['max_drawdown'])}: peak {w['peak_date']} at {_num(w['peak_price'])} {cur}, trough {w['trough_date']} at "
+        txt = (f"Maximum drawdown {_pct(dd['max_drawdown'])} ({dd_window(dd)}): peak {w['peak_date']} at {_num(w['peak_price'])} {cur}, trough {w['trough_date']} at "
                f"{_num(w['trough_price'])} {cur} ({w['days_peak_to_trough']} days), {rec}.")
     else:
-        txt = f"Maximum drawdown {_pct(dd['max_drawdown'])}; no fall of 2% or more from a peak in the period ({dd['period_used']})."
+        txt = f"Maximum drawdown {_pct(dd['max_drawdown'])} ({dd_window(dd)}); no fall of 2% or more from a peak in the period ({dd['period_used']})."
     txt += f" The last close is {_pct(dd['current_drawdown_from_1y_high'])} from its 1-year high of {_num(dd['high_1y_price'])} {cur} on {dd.get('high_1y_date') or 'n/a'}."
     lines = [txt]
     if dd["top"]:
@@ -712,8 +724,8 @@ def conflicts_section(rb: RB) -> ReportSection:
     refs: list[int | None] = []
     if r is not None:
         rep = r["conflicts"]
-        total = len(rep["conflicts"]) + len(sup)
-        head = f"{total} disagreement(s) or consistency issue(s) found. {rep['summary']}" if sup else rep["summary"]
+        n = len(rep["conflicts"])
+        head = (f"{disagreement_text(n, len(sup))}; each is listed with both sides." if n or sup else rep["summary"])
         sec.blocks.append(B("interpretation", head, [rb.price_src(), rb.stmt_src()]))
         for c in rep["conflicts"]:
             first, second = c["first"], c.get("second")
@@ -835,7 +847,7 @@ def executive_summary(rb: RB, sections: dict[str, ReportSection]) -> list[KeyFin
         sig = a["signals"]
         add("technical", "Signals", "calculated", f"{len(sig['bullish'])} bullish and {len(sig['bearish'])} bearish predefined conditions are met.", [p])
         add("technical", "Volatility", "calculated", f"20-day volatility (annualised) {_pct(a['latest']['volatility_20d'])}; maximum drawdown "
-            f"{_pct(a['trend']['max_drawdown'])}.", [p])
+            f"{_pct(a['trend']['max_drawdown'])} ({tech_window(a)}).", [p])
     f = rb.fundamental
     if f and present("fundamental"):
         st = rb.stmt_src()
@@ -866,12 +878,13 @@ def executive_summary(rb: RB, sections: dict[str, ReportSection]) -> list[KeyFin
         bn, st = rb.bench_src(), rb.stmt_src()
         add("risk", "Risk level", "interpretation", f"Overall risk level {r['overall_risk']['level']} ({r['overall_risk']['total_points']} of "
             f"{r['overall_risk']['max_points']} points); research reliability {r['reliability']['level']}.", [p, bn, st])
-        add("risk", "Drawdown", "calculated", f"Maximum drawdown {_pct(r['drawdown']['max_drawdown'])}; 1-year volatility {_pct(r['volatility']['vol_1y'])}.", [p])
+        add("risk", "Drawdown", "calculated", f"Maximum drawdown {_pct(r['drawdown']['max_drawdown'])} ({dd_window(r['drawdown'])}); "
+            f"volatility {_pct(r['volatility']['vol_1y'])} ({VOL_1Y}).", [p])
         if r.get("top_risks"):
             add("risk", "Top risk", "interpretation", f"Main risk: {r['top_risks'][0]['title']} ({r['top_risks'][0]['severity']}).", [p, st])
     if present("conflicts"):
-        k = len((r or {}).get("conflicts", {}).get("conflicts", [])) + len(rb.supervisor_conflicts or [])
-        add("conflicts", "Disagreements", "interpretation", f"{k} disagreement(s) between the agents' findings" + (" - see Conflicting findings." if k else "."),
+        k, ks = len((r or {}).get("conflicts", {}).get("conflicts", [])), len(rb.supervisor_conflicts or [])
+        add("conflicts", "Disagreements", "interpretation", disagreement_text(k, ks) + (" - see Conflicting findings." if k or ks else "."),
             [p, rb.stmt_src()])
     order = [s for s in ("comparison", "technical", "fundamental", "news", "risk", "conflicts") if s in cands]
     out: list[KeyFinding] = []

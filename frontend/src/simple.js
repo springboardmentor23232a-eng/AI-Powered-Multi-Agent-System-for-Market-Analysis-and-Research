@@ -1,6 +1,7 @@
 // Plain-language summaries and key numbers for the Simple view, built only from values the agents computed.
 // Each function returns { summary: [sentences], tiles: [{ label, value, means, tone, term }] } or null when the input is missing.
 // Nothing is rounded away: percentages keep one decimal, and a missing value says "not available".
+import { VOL_1Y, ddWindow, disagreementText, techWindow } from './format'
 
 const p1 = (v) => (v == null ? 'not available' : `${(v * 100).toFixed(1)}%`)
 const sp = (v) => (v == null ? 'not available' : `${v > 0 ? '+' : ''}${(v * 100).toFixed(1)}%`)
@@ -24,7 +25,8 @@ export function technicalSimple(a, name) {
       { label: `Change (${a.period})`, value: sp(t.period_return), tone: tone(t.period_return), means: 'How much the price moved over the period you chose.' },
       { label: '20-day trend', value: a.ml_trend?.display || 'not available', means: 'What the trend model sees in the last month: rising, stable or dropping. Not a prediction.', term: 'trend' },
       { label: 'RSI', value: rsi == null ? 'not available' : rsi.toFixed(1), means: rsi == null ? 'Needs at least 14 trading days.' : rsi > 70 ? 'Above 70: rose fast, may cool off.' : rsi < 30 ? 'Below 30: fell fast, may bounce.' : 'Between 30 and 70: neutral.', term: 'rsi' },
-      { label: 'Swings (volatility)', value: p1(t.period_volatility), means: 'How much the price jumps around in a year. Higher means a bumpier ride.', term: 'volatility' },
+      { label: `Swings (volatility, ${techWindow(a)})`, value: p1(t.period_volatility), means: `How much the price jumped around over the ${techWindow(a)}, as a yearly rate. Higher means a bumpier ride.`, term: 'volatility' },
+      { label: `Worst fall (${techWindow(a)})`, value: p1(t.max_drawdown), tone: t.max_drawdown == null ? null : 'down', means: 'The biggest drop from a high to a low within the period you chose.', term: 'drawdown' },
     ],
   }
 }
@@ -46,7 +48,7 @@ export function fundamentalSimple(m, interp) {
       { label: 'Net margin', value: p1(y.net_margin), means: 'Profit left from every 100 of sales.', term: 'margin' },
       { label: 'ROE', value: p1(y.roe), means: 'Profit as a share of the owners’ money. Higher is better.', term: 'roe' },
       { label: 'Debt-to-equity', value: x2(y.debt_to_equity), means: 'Borrowing compared with owners’ money. Above 1 means more debt than equity.', term: 'debt' },
-      { label: 'P/E', value: v.pe_ratio == null ? 'not available' : v.pe_ratio.toFixed(1), means: 'Years of current profit the share price pays for. Higher can mean more expensive.', term: 'pe' },
+      { label: 'P/E', value: v.pe_ratio == null ? 'not available' : v.pe_ratio.toFixed(1), means: v.pe_ratio == null && v.unavailable_reason ? `Not available: ${v.unavailable_reason}.` : `Years of current profit the share price pays for. Higher can mean more expensive.${v.fx_rate ? ` EPS ${v.basis.replace('Calculated - ', '')}.` : ''}`, term: 'pe' },
     ],
   }
 }
@@ -71,21 +73,21 @@ export function newsSimple(news) {
   }
 }
 
-export function riskSimple(risk) {
+export function riskSimple(risk, supervisorChecks = 0) {
   if (!risk) return null
   const v = risk.volatility || {}
   const dd = risk.drawdown || {}
   const nConf = risk.conflicts?.conflicts?.length || 0
   const s = [`Overall the risk level is ${risk.overall_risk.level.toLowerCase()} (${risk.overall_risk.total_points} of ${risk.overall_risk.max_points} risk points).`]
-  s.push(`The price swings ${v.level ? `are ${v.level.toLowerCase()}` : 'could not be measured'} (${p1(v.vol_1y)} a year), and its worst fall from a peak was ${p1(dd.max_drawdown == null ? null : -dd.max_drawdown)}${dd.worst && !dd.worst.recovered ? ', which it has not yet recovered from' : ''}.`)
-  s.push(nConf ? `The agents disagree on ${nConf} point${nConf === 1 ? '' : 's'}; the disagreements are listed, not averaged away.` : 'The agents did not disagree.')
+  s.push(`The price swings ${v.level ? `are ${v.level.toLowerCase()}` : 'could not be measured'} (${p1(v.vol_1y)} a year, ${VOL_1Y}), and its worst fall from a peak was ${p1(dd.max_drawdown == null ? null : -dd.max_drawdown)} (${ddWindow(dd)})${dd.worst && !dd.worst.recovered ? ', which it has not yet recovered from' : ''}.`)
+  s.push(`${disagreementText(nConf, supervisorChecks)}${nConf || supervisorChecks ? '; each is listed, not averaged away' : ''}.`)
   s.push(`How far to trust this research: ${risk.reliability.level.toLowerCase()}.`)
   return {
     summary: s,
     tiles: [
       { label: 'Risk level', value: risk.overall_risk.level, tone: { Low: 'up', High: 'down' }[risk.overall_risk.level] || 'warn', means: 'Adds up points for swings, falls, debt flags, sector and disagreements.' },
-      { label: 'Yearly swings', value: p1(v.vol_1y), means: 'Volatility: how much the price moves in a typical year.', term: 'volatility' },
-      { label: 'Worst fall', value: p1(dd.max_drawdown), tone: 'down', means: 'The biggest drop from a high to a low in the data.', term: 'drawdown' },
+      { label: `Yearly swings (${VOL_1Y})`, value: p1(v.vol_1y), means: 'Volatility: how much the price moved over the last year.', term: 'volatility' },
+      { label: `Worst fall (${ddWindow(dd)})`, value: p1(dd.max_drawdown), tone: 'down', means: `The biggest drop from a high to a low over the ${ddWindow(dd)} the risk check uses.`, term: 'drawdown' },
       { label: 'Trust in this research', value: risk.reliability.level, tone: { High: 'up', Medium: 'warn', Low: 'down' }[risk.reliability.level], means: 'Lower when data is missing, old, or the agents disagree.' },
     ],
   }

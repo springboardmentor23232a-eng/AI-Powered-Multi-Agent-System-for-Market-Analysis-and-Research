@@ -1,7 +1,7 @@
 """Feature 7: overall risk level (transparent points table), research reliability, uncertainty and limitations."""
 
 from app.ml.registry import model_metadata
-from app.risk.text import plural
+from app.risk.text import disagreement_text, plural
 from app.risk.types import (Conflict, DataIssue, DrawdownAnalysis, PeerRiskCheck, PointsRow, Reliability, RiskAssessment,
                             RiskCheck, SectorRisk, VolatilityAnalysis)
 
@@ -42,7 +42,7 @@ def assess_risk(vol: VolatilityAnalysis, dd: DrawdownAnalysis, fin: list[RiskChe
     parts = []
     if mdd is not None:
         dp += 2 if mdd < DD_SEVERE else 1 if mdd < DD_MODERATE else 0
-        parts.append(f"worst fall {mdd * 100:.1f}%")
+        parts.append(f"worst fall {mdd * 100:.1f}%" + (f" ({dd.window_label})" if getattr(dd, "window_label", "") else ""))
     if cur is not None and cur <= CURRENT_DD_POINT:
         dp += 1
         parts.append(f"currently {-cur * 100:.1f}% below its 1-year high")
@@ -68,7 +68,8 @@ def assess_risk(vol: VolatilityAnalysis, dd: DrawdownAnalysis, fin: list[RiskChe
     cp = min(CONFLICT_MAX, sum(CONFLICT_POINTS[c.severity] for c in conflicts))
     counts = {s: sum(c.severity == s for c in conflicts) for s in ("high", "medium", "low")}
     rows.append(PointsRow(factor="Conflicting findings", points=cp, max_points=CONFLICT_MAX,
-                          reason=(f"{counts['high']} high, {counts['medium']} medium, {counts['low']} low disagreement(s)" if conflicts else "No disagreements between findings")))
+                          reason=(f"{disagreement_text(len(conflicts))}: {counts['high']} high, {counts['medium']} medium, {counts['low']} low" if conflicts
+                                  else disagreement_text(0))))
     total = sum(r.points for r in rows)
     level = next((lab for upper, lab in LEVEL_BANDS if total <= upper), "High")
     return RiskAssessment(level=level, total_points=total, max_points=MAX_POINTS, rows=rows, level_table=LEVEL_TABLE)  # type: ignore[arg-type]
@@ -87,7 +88,7 @@ def assess_reliability(issues: list[DataIssue], conflicts: list[Conflict], agent
                           reason="; ".join(hit) if hit else "Prices, statements and news are recent enough"))
     ap = 2 if any(c.severity == "high" for c in conflicts) else 1 if any(c.severity == "medium" for c in conflicts) else 0
     rows.append(PointsRow(factor="Agreement between agents", points=ap, max_points=AGREEMENT_MAX,
-                          reason=f"{len(conflicts)} disagreement(s) between findings" if conflicts else "No disagreements between findings"))
+                          reason=disagreement_text(len(conflicts))))
     gaps = [t for k, t in (("short_history", "short price history"), ("missing_fields", "missing statement fields"), ("imputed_inputs", "filled-in model inputs"),
                            ("no_benchmark", "no market index data"), ("dataset_provider", "offline dataset (prices only)")) if k in ids]
     rows.append(PointsRow(factor="Data coverage", points=min(COVERAGE_MAX, len(gaps)), max_points=COVERAGE_MAX,

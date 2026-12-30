@@ -51,6 +51,19 @@ def drawdown_episodes(dates: Sequence[str], closes: Sequence[float]) -> list[Dra
     return sorted(episodes, key=lambda e: e.depth)
 
 
+def history_window_label(first: str | None, last: str | None) -> str:
+    """The span a figure was measured over, in words: "5-year history", "8-month history" (from the first and last dates)."""
+    if not first or not last:
+        return "full history"
+    days = (date.fromisoformat(last[:10]) - date.fromisoformat(first[:10])).days
+    years = days / 365.25
+    if years >= 0.95:
+        n = round(years)
+        return f"{n}-year history"
+    months = max(1, round(days / 30.44))
+    return f"{months}-month history"
+
+
 def analyze_drawdown(dates: Sequence[str], closes: Sequence[float]) -> DrawdownAnalysis:
     n = len(closes)
     if n < 2:
@@ -63,6 +76,7 @@ def analyze_drawdown(dates: Sequence[str], closes: Sequence[float]) -> DrawdownA
     uw = underwater(closes)
     return DrawdownAnalysis(
         period_used=f"{n} trading days, {dates[0]} to {dates[-1]}",
+        window_label=history_window_label(dates[0], dates[-1]),
         max_drawdown=max_drawdown(list(closes)),
         worst=eps[0] if eps else None,
         top=eps[:TOP_N],

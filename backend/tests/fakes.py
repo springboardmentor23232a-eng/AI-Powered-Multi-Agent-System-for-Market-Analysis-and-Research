@@ -170,7 +170,7 @@ class FakeProvider:
         cur = c.get("currency", "USD")
         return with_content_hash(CompanyProfile(
             ticker=normalize_ticker(ticker, market), market=market, provider_symbol=ticker, name=c["name"], sector=c["sector"],
-            currency=cur, financial_currency=cur, current_price=c["price"], shares_outstanding=c["shares"],
+            currency=cur, financial_currency=c.get("financial_currency", cur), current_price=c["price"], shares_outstanding=c["shares"],
             market_cap=c["price"] * c["shares"],
             source=SourceInfo(provider=self.name, source_type="company_profile", title=f"{c['name']} profile", url=f"https://example.com/{ticker}"),
         ))
@@ -188,6 +188,26 @@ class FakeProvider:
             income_statement=income, balance_sheet=balance, cash_flow=cash,
             source=SourceInfo(provider=self.name, source_type="financial_statements", title=f"{ticker} financials", url=f"https://example.com/{ticker}/financials"),
         ))
+
+    # exchange rates for cross-listed companies (1 base = rate quote); set fx_error to make every lookup fail
+    fx_rates: dict = {("USD", "INR"): 85.0}
+    fx_error: str | None = None
+
+    def get_fx_rate(self, base, quote, on=None):
+        from app.market_data.base import ProviderError
+        from app.market_data.fx import FxRate
+
+        self.calls.append(("fx", base, quote))
+        if self.fx_error:
+            raise ProviderError(self.fx_error)
+        if (base, quote) not in self.fx_rates:
+            raise ProviderError(f"no {base}/{quote} rate")
+        day = (on or date(2025, 6, 30)).isoformat()
+        symbol = f"{base}{quote}=X"
+        return FxRate(base=base, quote=quote, rate=self.fx_rates[(base, quote)], date=day, symbol=symbol, provider=self.name,
+                      source=SourceInfo(provider=self.name, source_type="fx_rate", data_as_of=day, content_hash=f"fx-{symbol}-{day}",
+                                        title=f"Exchange rate {base}/{quote} ({symbol}), daily close {day}",
+                                        url=f"https://example.com/fx/{symbol}"))
 
     def get_news(self, ticker, market, limit=20):
         self.calls.append(("news", ticker, market))

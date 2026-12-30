@@ -32,8 +32,10 @@ from app.market_data.base import (
     SourceInfo,
     Statement,
     TickerNotFoundError,
+    content_hash,
     with_content_hash,
 )
+from app.market_data.fx import FxRate
 from app.market_data.usage import count_cache_hit, count_external
 from app.market_data.markets import (
     BENCHMARKS,
@@ -292,6 +294,34 @@ class YFinanceProvider:
                               title=f"{name} index ({symbol}) daily prices ({period.value})",
                               url=f"https://finance.yahoo.com/quote/{symbol}/history"),
         ))
+
+    # ----- exchange rates -----
+    def get_fx_rate(self, base: str, quote: str, on: str | None = None) -> FxRate:
+        """1 base = rate quote: Yahoo's daily close of the currency pair (e.g. USDINR=X) on the trading day `on`
+        (ISO date), or the latest close when `on` is not given or has no rate yet."""
+        base, quote = base.upper(), quote.upper()
+        symbol = f"{base}{quote}=X"
+
+        def fetch() -> pd.DataFrame:
+            try:
+                return yf.Ticker(symbol).history(period="1mo", interval="1d", auto_adjust=False, actions=False)
+            except Exception as exc:
+                raise ProviderError(f"Exchange rate download failed for {symbol}: {exc}") from exc
+
+        df = self._cache.get_or_set(("fx", symbol), fetch)
+        if df is None or df.empty:
+            raise TickerNotFoundError(f"No exchange rate data for {symbol}")
+        rows = [(pd.Timestamp(idx).date().isoformat(), _clean(row.get("Close"))) for idx, row in df.iterrows()]
+        rows = [(d, v) for d, v in rows if v is not None and v > 0]
+        if not rows:
+            raise ProviderError(f"No valid closing rate for {symbol} in the last month")
+        on_or_before = [r for r in rows if on is None or r[0] <= on]
+        day, rate = (on_or_before or rows)[-1]
+        return FxRate(base=base, quote=quote, rate=rate, date=day, symbol=symbol, provider="Yahoo Finance",
+                      source=SourceInfo(provider=self.name, source_type="fx_rate",
+                                        title=f"Exchange rate {base}/{quote} ({symbol}), daily close {day}",
+                                        url=f"https://finance.yahoo.com/quote/{symbol}/history", data_as_of=day,
+                                        content_hash=content_hash({"symbol": symbol, "date": day, "rate": rate})))
 
     # ----- prices -----
     def get_price_history(self, ticker: str, market: Market, period: AnalysisPeriod) -> PriceHistory:

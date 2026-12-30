@@ -138,7 +138,7 @@ npm install
 npm run dev                                            # http://localhost:5173
 
 # 3. Tests
-cd backend && pytest                                   # 434 tests
+cd backend && pytest                                   # 447 tests
 ```
 
 Live data comes from Yahoo Finance (`yfinance`, no API key). For an offline demo with the Kaggle
@@ -185,7 +185,7 @@ has a ROC-AUC of 0.86, and the 95-ratio benchmark reaches 0.95 with 73% recall.
 
 ## Testing and evaluation
 
-**Automated tests.** `cd backend && pytest --cov=app` runs **434 tests** (no network: a fake provider stands in for Yahoo)
+**Automated tests.** `cd backend && pytest --cov=app` runs **447 tests** (no network: a fake provider stands in for Yahoo)
 with **94%** line coverage of `backend/app`. They cover the formulas against pandas, the agents and the Supervisor
 (routing, retries, partial reports), the report and its citations, every endpoint, and access control: every `/api`
 route except sign-up, sign-in, sign-out and `/api/health` answers 401 without a session (the test walks the whole
@@ -263,7 +263,7 @@ backend/app/
   agents/report_agent.py  Report Generation Agent (Module 8): sections, labels, numbered citations, completeness, renders
   workflow/       research task runner, report section builders, PDF and Excel renderers
   evaluation/     Module 10: completion, timing, cost, citations (incl. correctness check), links, calculation results, service
-backend/tests/    434 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints, evaluation)
+backend/tests/    447 pytest tests (auth, access control, data checks, formulas vs pandas, models, endpoints, evaluation)
 notebooks/        01 data cleaning, 02 financial stability model, 03 trend model, 04 news sentiment model, 05 risk calculation validation, 06 system evaluation
 data/             README with dataset downloads; processed outputs from notebook 1
 frontend/src/     React pages (dashboard, stock, compare, research) and components

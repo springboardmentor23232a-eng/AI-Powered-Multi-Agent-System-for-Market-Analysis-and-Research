@@ -28,6 +28,7 @@ from app.risk.drawdown import analyze_drawdown
 from app.risk.financial_risk import check_financial_risks, is_financial_company, not_applicable_summary
 from app.risk.scenarios import analyze_scenarios, build_triggers
 from app.risk.sector_risk import lookup_sector_risk, peer_relative_checks
+from app.risk.text import disagreement_text
 from app.risk.types import (ConflictReport, DataIssue, DrawdownAnalysis, PeerRiskCheck, Reliability, RiskAssessment, RiskCheck,
                             ScenarioAnalysis, SectorRisk, TopRisk, VolatilityAnalysis)
 from app.risk.volatility import analyze_volatility
@@ -242,11 +243,12 @@ class RiskAnalysisAgent:
                                 severity="high" if vol.level == "Very high" else "medium", source="Volatility"))
         if dd.max_drawdown is not None and dd.max_drawdown < assessment.DD_MODERATE:
             tops.append(TopRisk(title="Deep past drawdown", detail=f"The price once fell {-dd.max_drawdown * 100:.1f}% from a peak"
+                                + (f" ({dd.window_label})" if dd.window_label else "")
                                 + ("" if dd.worst and dd.worst.recovered else " and has not yet recovered"),
                                 severity="high" if dd.max_drawdown < assessment.DD_SEVERE else "medium", source="Drawdown"))
         serious = [c for c in conflicts if c.severity != "low"]
-        if serious:  # one entry however many disagreements there are; they are all listed in the conflicts section
-            tops.append(TopRisk(title=f"Agents disagree ({len(serious)})", detail=serious[0].summary, severity=serious[0].severity, source="Conflicts"))
+        if serious:  # one entry with the total count (the same number as everywhere else); all are listed in the conflicts section
+            tops.append(TopRisk(title=disagreement_text(len(conflicts)), detail=serious[0].summary, severity=serious[0].severity, source="Conflicts"))
         if state["sector"].elevated:
             tops.append(TopRisk(title=f"Sector: {state['sector'].sector_label}", detail=state["sector"].risks[0], severity="low", source="Sector (background knowledge)"))
         tops.sort(key=lambda t: SEVERITY_RANK[t.severity])

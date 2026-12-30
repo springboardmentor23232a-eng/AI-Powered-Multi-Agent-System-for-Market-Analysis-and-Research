@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from io import BytesIO
 
+from app.workflow.windows import dd_window
+
 log = logging.getLogger(__name__)
 
 INK = "#0A0A0A"
@@ -127,10 +129,11 @@ def drawdown_chart(risk: dict) -> tuple[bytes, str]:
     worst = risk["drawdown"].get("max_drawdown")
     if worst is not None:
         ax.axhline(worst * 100, color=GREY, linewidth=0.7, linestyle=":")
-        ax.annotate(f"worst {worst * 100:.1f}%", (xs[0], worst * 100), fontsize=6.5, color=GREY, va="bottom")
+        ax.annotate(f"worst {worst * 100:.1f}% ({dd_window(risk['drawdown'])})", (xs[0], worst * 100), fontsize=6.5, color=GREY, va="bottom")
     ax.set_ylabel("% below previous peak", fontsize=7, color=GREY)
     _date_axis(ax)
-    return _png(fig), f"How far the close was below its running peak each day ({risk['drawdown'].get('period_used', '')})."
+    return _png(fig), (f"How far the close was below its running peak each day, {dd_window(risk['drawdown'])} "
+                       f"({risk['drawdown'].get('period_used', '')}).")
 
 
 def sentiment_chart(news: dict, market_data: dict | None) -> tuple[bytes, str]:

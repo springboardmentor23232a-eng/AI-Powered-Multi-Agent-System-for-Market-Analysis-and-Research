@@ -42,7 +42,7 @@ LEGEND = ("**Legend:** **Fact** = taken from the source (price history, company 
           "produced by fixed rules or a trained model. [S1], [S2]... are citations: each points to the numbered list under Sources, "
           "which gives the link, the date of the data and when it was retrieved.")
 TYPE_LABELS = {"price_history": "Price history", "company_profile": "Company profile", "financial_statements": "Financial statements",
-               "benchmark_history": "Index prices", "news": "News article", "press_release": "Press release",
+               "benchmark_history": "Index prices", "fx_rate": "Exchange rate", "news": "News article", "press_release": "Press release",
                "third_party_release": "Third-party release", "model_card": "Model card", "run_log": "Run log", "search": "Search results"}
 SECTION_ORDER = ["overview", "comparison", "fundamental", "technical", "news", "risk", "conflicts", "process", "limitations"]
 TOKEN = re.compile(r"\u27e6(\d+)\u27e7")
@@ -216,7 +216,7 @@ class ReportGenerationAgent:
                 fundamental=inp.fundamental, news=inp.news, risk=inp.risk, comparison=inp.comparison, company_markets=markets,
                 process=inp.process, supervisor_conflicts=list(inp.supervisor_conflicts), generated_at=datetime.now(timezone.utc), task_id=inp.task_id)
         # stored sources first, grouped by kind, so the numbering is stable: data sources, then news, then the rest
-        rank = {"company_profile": 0, "price_history": 1, "benchmark_history": 2, "financial_statements": 3}
+        rank = {"company_profile": 0, "price_history": 1, "benchmark_history": 2, "financial_statements": 3, "fx_rate": 4}
         stored = sorted(enumerate(inp.sources), key=lambda p: (rank.get(p[1].get("source_type"), 5 if p[1].get("source_type") in NEWS_TYPES else 4), p[0]))
         for _, s in stored:
             rb.ref({**s, "url": s.get("url") or s.get("source_url")})
