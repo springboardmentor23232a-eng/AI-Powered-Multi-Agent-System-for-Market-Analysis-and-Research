@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PlotlyChart } from "./PlotlyChart";
 
 const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const fmt = (value, unit = "") => value == null ? "Unavailable" : formatter.format(value) + unit;
@@ -38,34 +39,22 @@ function Chart({ rows, series, title, currency }) {
   const ordered = [...rows].reverse();
   const values = ordered.flatMap((row) => series.map(([key]) => row[key]).filter((value) => value != null));
   if (!values.length) return <p className="muted">No values available for {title.toLowerCase()}.</p>;
-  const low = Math.min(0, ...values);
-  const high = Math.max(0, ...values);
-  const width = Math.max(550, ordered.length * 50 + 80);
-  const stride = (width - 76) / ordered.length;
-  const barWidth = Math.min(18, 0.78 * stride / series.length);
-  const y = (value) => 186 - (value - low) / (high - low || 1) * 150;
+  const years = ordered.map((row) => `FY${row.year}`);
+  const traces = series.map(([key, label, color]) => ({
+    type: "bar",
+    name: label,
+    x: years,
+    y: ordered.map((row) => row[key] ?? null),
+    marker: { color },
+  }));
   return <figure className="dataset-chart">
     <figcaption>{title} <span className="muted">· {currency} millions</span></figcaption>
-    <div className="fundamental-table">
-      <svg viewBox={`0 0 ${width} 216`} role="img" aria-label={title} style={{ minWidth: width }}>
-        {[high, low].filter((value, index, ticks) => ticks.indexOf(value) === index).map((value) =>
-          <text key={value} x="4" y={y(value) - 4}>{fmt(value)}</text>)}
-        <line x1="66" x2={width - 10} y1={y(0)} y2={y(0)} stroke="currentColor" opacity=".4" />
-        {ordered.map((row, index) => {
-          const x = 66 + stride * (index + .5);
-          return <g key={row.year}>
-            {series.map(([key, label, color], position) => row[key] == null ? null :
-              <rect key={key} x={x + (position - series.length / 2) * barWidth} y={Math.min(y(row[key]), y(0))}
-                width={barWidth - 1} height={Math.max(1, Math.abs(y(row[key]) - y(0)))} fill={color}>
-                <title>{`FY${row.year} ${label}: ${amount(row[key])} ${currency}`}</title>
-              </rect>)}
-            <text x={x} y="206" textAnchor="middle">{row.year}</text>
-          </g>;
-        })}
-      </svg>
-    </div>
-    <ul className="dataset-legend">{series.map(([key, label, color]) =>
-      <li key={key}><span style={{ background: color }} />{label}</li>)}</ul>
+    <PlotlyChart
+      data={traces}
+      layout={{ barmode: "group", margin: { t: 14, r: 14, b: 44, l: 56 } }}
+      height={250}
+      ariaLabel={title}
+    />
   </figure>;
 }
 

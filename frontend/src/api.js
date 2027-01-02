@@ -1,4 +1,6 @@
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+let memoryCsrfToken = "";
+let csrfRefresh = null;
 
 function getCookie(name) {
   const row = document.cookie
@@ -8,25 +10,55 @@ function getCookie(name) {
   return row ? decodeURIComponent(row.substring(name.length + 1)) : "";
 }
 
+async function refreshCsrfToken() {
+  if (!csrfRefresh) {
+    csrfRefresh = fetch(`${API_URL}/api/auth/me`, { credentials: "include", cache: "no-store" })
+      .then((response) => {
+        if (!response.ok) return "";
+        memoryCsrfToken = response.headers.get("X-CSRF-Token") || getCookie("csrf_token");
+        return memoryCsrfToken;
+      })
+      .finally(() => { csrfRefresh = null; });
+  }
+  return csrfRefresh;
+}
+
 async function request(path, { notifySessionExpired = true, ...options } = {}) {
   const method = (options.method || "GET").toUpperCase();
   const headers = { ...(options.headers || {}) };
+  const mutating = ["POST", "PUT", "PATCH", "DELETE"].includes(method);
+  const requiresSession = mutating && !["/api/auth/login", "/api/auth/register"].includes(path);
 
   if (options.body && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 
-  if (["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
-    const csrf = getCookie("csrf_token");
+  if (mutating) {
+    let csrf = memoryCsrfToken || getCookie("csrf_token");
+    if (!csrf && requiresSession) csrf = await refreshCsrfToken();
     if (csrf) headers["X-CSRF-Token"] = csrf;
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: "include"
+  const send = () => fetch(`${API_URL}${path}`, {
+    ...options, method, headers, credentials: "include"
   });
+  let response = await send();
+  // A CSRF rejection occurs before the protected action, so it is safe to retry once.
+  if (requiresSession && response.status === 403) {
+    const failure = await response.clone().json().catch(() => ({}));
+    if (failure.detail === "CSRF validation failed.") {
+      memoryCsrfToken = "";
+      const csrf = await refreshCsrfToken();
+      if (csrf) {
+        headers["X-CSRF-Token"] = csrf;
+        response = await send();
+      }
+    }
+  }
+
+  const nextCsrf = response.headers.get("X-CSRF-Token");
+  if (nextCsrf) memoryCsrfToken = nextCsrf;
+  if ((path === "/api/auth/logout" && response.ok) || response.status === 401) memoryCsrfToken = "";
 
   if (options.download && response.ok) return response.blob();
   const data = await response.json().catch(() => ({}));
@@ -35,12 +67,18 @@ async function request(path, { notifySessionExpired = true, ...options } = {}) {
     if (response.status === 401 && notifySessionExpired) {
       window.dispatchEvent(new Event("session-expired"));
     }
-    const error = new Error(data.detail || `Request failed (${response.status})`);
+    const error = new Error(typeof data.detail === "string" ? data.detail : `Request failed (${response.status})`);
     error.status = response.status;
     throw error;
   }
 
   return data;
+}
+
+function exportPath(taskId, format, sections) {
+  const params = new URLSearchParams();
+  for (const section of sections || []) params.append("sections", section);
+  return `/api/research-tasks/${taskId}/${format}?${params}`;
 }
 
 export const api = {
@@ -123,7 +161,9 @@ export const api = {
   getSources: () => request("/api/sources"),
   getPortfolio: () => request("/api/paper"),
   placePaperOrder: (order) => request("/api/paper/orders", { method: "POST", body: JSON.stringify(order) }),
-  downloadReport: (taskId) => request(`/api/research-tasks/${taskId}/pdf`, { download: true }),
+  downloadMarkdown: (taskId, sections) => request(exportPath(taskId, "markdown", sections), { download: true }),
+  downloadReport: (taskId, sections) => request(exportPath(taskId, "pdf", sections), { download: true }),
+  downloadReportJson: (taskId, sections) => request(exportPath(taskId, "json", sections), { download: true }),
 
   searchMarket: (query, market = "ALL", signal, preferCatalogExact = false) => {
     const filters = new URLSearchParams({ q: query, market });

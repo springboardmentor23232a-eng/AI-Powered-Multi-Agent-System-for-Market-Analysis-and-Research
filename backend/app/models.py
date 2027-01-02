@@ -191,6 +191,9 @@ class ResearchTask(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     user: Mapped["User"] = relationship(back_populates="research_tasks")
     report: Mapped["ResearchReport | None"] = relationship(
@@ -218,6 +221,8 @@ class ResearchReport(Base):
     )
     report_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     report_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    limitations: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )
@@ -240,6 +245,7 @@ class AgentResult(Base):
     agent_name: Mapped[str] = mapped_column(String(100), nullable=False)
     result: Mapped[dict] = mapped_column(JSON_DOCUMENT, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(20), default="Pending", nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )
@@ -260,8 +266,12 @@ class SourceDocument(Base):
         nullable=False,
     )
     source_name: Mapped[str | None] = mapped_column(String(250), nullable=True)
+    source_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     document_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     document_metadata: Mapped[dict | None] = mapped_column(
         "metadata", JSON_DOCUMENT, nullable=True, default=dict
     )

@@ -63,6 +63,8 @@ def set_auth_cookies(response: Response, user_id: UUID):
         httponly=False,
         **cookie_options
     )
+    response.headers["X-CSRF-Token"] = csrf
+    response.headers["Cache-Control"] = "no-store"
 
 
 # --------------------------------------------------
@@ -319,8 +321,21 @@ async def google_callback(
     response_model=UserResponse
 )
 def me(
+    request: Request,
+    response: Response,
     current_user: User = Depends(get_current_user)
 ):
+    csrf = request.cookies.get("csrf_token")
+    if not csrf and request.cookies.get("access_token"):
+        csrf = new_csrf_token()
+        response.set_cookie(
+            "csrf_token", csrf, httponly=False,
+            max_age=settings.access_token_expire_minutes * 60,
+            secure=settings.cookie_secure, samesite=settings.cookie_samesite, path="/",
+        )
+    if csrf:
+        response.headers["X-CSRF-Token"] = csrf
+    response.headers["Cache-Control"] = "no-store"
     return current_user
 
 

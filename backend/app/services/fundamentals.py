@@ -109,7 +109,13 @@ def annual_row(row):
 
 @lru_cache(maxsize=64)
 def forecast_statements(ticker, market, cache_hour):
-    return yahoo_finance_service.get_financial_statements(ticker, market, include_raw=True)
+    statements = yahoo_finance_service.get_financial_statements(ticker, market, include_raw=True)
+    raw = statements.get("raw_statements") or {}
+    if not any(number(row.get(key)) is not None for row in raw.values()
+               for key in ("Total Revenue", "Operating Revenue", "Net Income")):
+        # Do not cache a temporary empty provider response for an entire hour.
+        raise FundamentalsUnavailable("Yahoo Finance returned no usable annual statements.")
+    return statements
 
 
 def live_forecast(company):

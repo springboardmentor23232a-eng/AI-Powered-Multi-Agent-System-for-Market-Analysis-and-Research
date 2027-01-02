@@ -93,6 +93,8 @@ def analyze_news(ticker, market, *, include_official=True):
     now = datetime.now(timezone.utc)
     if include_official:
         result["official_announcements"] = official_disclosures(symbol, market, now.date())
+        if result["official_announcements"].get("status") == "ready":
+            result["official_announcements"]["retrieved_at"] = datetime.now(timezone.utc).isoformat()
     result["events"] = []
     try:
         records = fetch_news(symbol)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { PlotlyChart } from "./PlotlyChart";
 
 const fmt = (value) => value == null ? "Unavailable" : Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 });
 const periods = ["1 Month", "3 Months", "6 Months", "1 Year", "5 Years"];
@@ -9,8 +10,10 @@ export function saveFile(filename, contents, mime = "text/plain") {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  document.body.appendChild(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
 const priceLabels = {
@@ -22,36 +25,46 @@ const priceLabels = {
 
 function PriceChart({ bars, kind }) {
   const rows = bars.slice(-100);
-  const min = Math.min(...rows.map((row) => row.low));
-  const max = Math.max(...rows.map((row) => row.high));
-  const volume = Math.max(1, ...rows.map((row) => row.volume));
-  const y = (price) => 195 - (price - min) * 160 / (max - min || 1);
-  const stride = 680 / rows.length;
-  const x = (index) => 66 + stride * (index + .5);
-  const width = Math.min(17, stride * .65);
-  return <svg className="price-plot" viewBox="0 0 756 280" role="img" aria-label="Daily price chart and trading volume">
-    {[min, (min + max) / 2, max].map((price, index) => <g key={index}>
-      <line x1="66" x2="746" y1={y(price)} y2={y(price)} stroke="currentColor" opacity=".15" />
-      <text x="4" y={y(price) + 4}>{fmt(price)}</text>
-    </g>)}
-    {kind === "line" && <polyline points={rows.map((row, i) => `${x(i)},${y(row.close)}`).join(" ")}
-      fill="none" stroke="#61dbc3" strokeWidth="2" />}
-    {rows.map((row, index) => {
-      const color = row.close >= row.open ? "#61dbc3" : "#ff9b9b";
-      return <g key={row.date}>
-        <title>{`${row.date} | O ${row.open} H ${row.high} L ${row.low} C ${row.close} V ${row.volume}`}</title>
-        {kind === "candles" && <>
-          <line x1={x(index)} x2={x(index)} y1={y(row.high)} y2={y(row.low)} stroke={color} />
-          <rect x={x(index) - width / 2} y={y(Math.max(row.open, row.close))} width={width}
-            height={Math.max(1, Math.abs(y(row.close) - y(row.open)))} fill={color} />
-        </>}
-        <rect x={x(index) - width / 2} y={245 - row.volume / volume * 31} width={width} height={row.volume / volume * 31} fill={color} opacity=".6" />
-      </g>;
-    })}
-    <text x="4" y="242">Volume</text>
-    <text x="66" y="273">{rows[0].date}</text>
-    <text x="746" y="273" textAnchor="end">{rows.at(-1).date}</text>
-  </svg>;
+  const dates = rows.map((row) => row.date);
+  const priceTrace = kind === "candles"
+    ? {
+        type: "candlestick",
+        name: "Price",
+        x: dates,
+        open: rows.map((row) => row.open),
+        high: rows.map((row) => row.high),
+        low: rows.map((row) => row.low),
+        close: rows.map((row) => row.close),
+        increasing: { line: { color: "#61dbc3" } },
+        decreasing: { line: { color: "#ff9b9b" } },
+        yaxis: "y",
+      }
+    : {
+        type: "scatter",
+        mode: "lines",
+        name: "Close",
+        x: dates,
+        y: rows.map((row) => row.close),
+        line: { color: "#61dbc3", width: 2 },
+        yaxis: "y",
+      };
+  const volumeTrace = {
+    type: "bar",
+    name: "Volume",
+    x: dates,
+    y: rows.map((row) => row.volume),
+    marker: {
+      color: rows.map((row) => row.close >= row.open ? "rgba(97, 219, 195, 0.45)" : "rgba(255, 155, 155, 0.45)"),
+    },
+    yaxis: "y2",
+  };
+  const layout = {
+    xaxis: { rangeslider: { visible: false } },
+    yaxis: { domain: [0.28, 1] },
+    yaxis2: { domain: [0, 0.2], showgrid: false, title: "Vol" },
+    margin: { t: 12, r: 14, b: 36, l: 54 },
+  };
+  return <PlotlyChart data={[priceTrace, volumeTrace]} layout={layout} height={300} ariaLabel="Daily price chart and trading volume" />;
 }
 
 export function PricePanel({ ticker, defaultPeriod = "1 Year", snapshot }) {

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./api";
+import { PlotlyChart } from "./PlotlyChart";
 
 const percent = (value) => value == null ? "Unavailable" : `${value.toFixed(2)}%`;
 const financialLabels = {
@@ -8,42 +9,28 @@ const financialLabels = {
 };
 
 function RiskChart({ title, value, rows = [], field, color, explanation }) {
-  const canvas = useRef(null);
   const series = rows.filter((row) => Number.isFinite(row[field]));
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const ctx = element.getContext("2d");
-    if (!ctx) return;
-    const { width, height } = element;
-    ctx.clearRect(0, 0, width, height);
-    const values = series.map((row) => row[field]);
-    const lo = Math.min(0, ...values);
-    const hi = Math.max(0, ...values);
-    const y = (number) => height - 14 - (number - lo) / (hi - lo || 1) * (height - 28);
-    ctx.strokeStyle = "#355063";
-    ctx.lineWidth = 1;
-    [lo, (lo + hi) / 2, hi].forEach((tick) => {
-      ctx.beginPath(); ctx.moveTo(0, y(tick)); ctx.lineTo(width, y(tick)); ctx.stroke();
-    });
-    ctx.beginPath();
-    series.forEach((row, index) => {
-      const x = 4 + index * (width - 8) / (series.length - 1);
-      if (index === 0) ctx.moveTo(x, y(row[field]));
-      else ctx.lineTo(x, y(row[field]));
-    });
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  }, [series, color]);
+  const traces = series.length > 1 ? [{
+    type: "scatter",
+    mode: "lines",
+    name: title,
+    x: series.map((row) => row.date),
+    y: series.map((row) => row[field]),
+    line: { color, width: 2.5 },
+    fill: "tozeroy",
+    fillcolor: `${color}22`,
+  }] : [];
 
   return <section className="analysis-panel">
     <h3>{title}</h3><strong className="analysis-value">{percent(value)}</strong>
-    {series.length > 1 ? <>
-      <canvas ref={canvas} className="analysis-chart" width="760" height="188" role="img"
-        aria-label={`${title}: ${percent(series[0][field])} at the start and ${percent(series.at(-1)[field])} at the end`} />
-      <div className="analysis-chart-range"><time>{series[0].date}</time><time>{series.at(-1).date}</time></div>
-    </> : <p className="muted">Historical series unavailable for this assessment.</p>}
+    {series.length > 1 ? (
+      <PlotlyChart
+        data={traces}
+        layout={{ yaxis: { ticksuffix: "%" }, margin: { t: 12, r: 12, b: 32, l: 48 } }}
+        height={210}
+        ariaLabel={`${title}: ${percent(series[0][field])} at the start and ${percent(series.at(-1)[field])} at the end`}
+      />
+    ) : <p className="muted">Historical series unavailable for this assessment.</p>}
     <p className="muted">{explanation}</p>
   </section>;
 }

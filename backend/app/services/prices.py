@@ -1,5 +1,5 @@
 import csv
-from datetime import date
+from datetime import date, datetime, timezone
 from math import sqrt
 
 import numpy as np
@@ -42,6 +42,7 @@ def price_history(ticker, through=None, period="1 Year"):
             bars[day] = {"date": day.isoformat(), **values}
     data["bars"] = [bars[day] for day in sorted(bars)[-WINDOWS[period]:]]
     data["status"] = "ready" if bars else "empty"
+    data["retrieved_at"] = datetime.now(timezone.utc).isoformat()
     return data
 
 

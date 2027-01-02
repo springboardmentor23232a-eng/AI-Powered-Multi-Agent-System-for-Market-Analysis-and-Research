@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     research_agent_attempts: int = Field(default=2, ge=1, le=4)
     sec_edgar_user_agent: str = ""
 
+    llm_provider: str = "auto"
+    llm_model: str = ""
+    openai_api_key: str = ""
+    gemini_api_key: str = ""
+
     google_client_id: str = ""
     google_client_secret: str = ""
     google_redirect_uri: str = (

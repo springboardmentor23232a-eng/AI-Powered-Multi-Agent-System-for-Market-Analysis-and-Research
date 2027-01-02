@@ -1,10 +1,12 @@
+import hashlib
 import json
+import logging
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -21,6 +23,8 @@ from ..models import (
 from ..services.fundamentals import SOURCE, FundamentalsUnavailable, catalog, fundamental_findings
 from ..services.prices import PRICE_SOURCE, WINDOWS
 from ..services.research import report_pdf, run_research
+from ..services.reporting import report_brief, report_markdown, selected_report
+from ..services.yahoo_finance import yahoo_finance_service
 
 from ..schemas import (
     PreferenceResponse,
@@ -31,6 +35,8 @@ from ..schemas import (
     SavedStockResponse,
     StockCreate,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api",
@@ -178,18 +184,55 @@ def create_research_task(
     period = payload.analysis_period or (preferences.analysis_period if preferences else "1 Year")
     if period not in WINDOWS:
         raise HTTPException(status_code=422, detail="Unsupported analysis period.")
+    market = resolve_research_market(payload.ticker, payload.market)
     task = ResearchTask(
         task_id=uuid4(),
         user_id=current_user.user_id,
         ticker=payload.ticker.strip().upper(),
         company_name=payload.company_name,
-        market=payload.market or "ALL",
-        analysis_period=f"FY{payload.fiscal_year}" if payload.fiscal_year is not None else period,
+        market=market,
+        analysis_period=period,
         status="Processing",
     )
-    supervisor = AgentResult(result_id=uuid4(), agent_name="Supervisor", result={}, status="Processing")
-    task.agent_results.append(supervisor)
     db.add(task)
+    execute_research_task(db, task, payload.fiscal_year, period, market, payload.source)
+    db.refresh(task)
+    return task
+
+
+def resolve_research_market(ticker, market):
+    supported = {"NSE", "BSE", "NASDAQ", "NYSE"}
+    market = (market or "ALL").strip().upper()
+    if market in supported:
+        return market
+    symbol = ticker.strip().upper()
+    if market == "ALL":
+        if symbol.endswith(".NS"):
+            return "NSE"
+        if symbol.endswith(".BO"):
+            return "BSE"
+        matches = catalog(symbol)
+        match = next((item for item in matches if item["ticker"] == symbol), None)
+        if match and match["market"] in supported:
+            return match["market"]
+        for item in yahoo_finance_service.search(symbol, market="ALL"):
+            if item["ticker"].upper() == symbol and item.get("market") in supported:
+                return item["market"]
+    raise HTTPException(status_code=422, detail="Choose a supported exchange for this company (NSE, BSE, NASDAQ or NYSE).")
+
+
+def execute_research_task(db, task, year, period, market, source=None):
+    request = {"ticker": task.ticker, "year": year, "period": period, "market": market, "source": source}
+    supervisor = next((row for row in task.agent_results if row.agent_name == "Supervisor"), None)
+    if supervisor is None:
+        supervisor = AgentResult(result_id=uuid4(), agent_name="Supervisor")
+        task.agent_results.append(supervisor)
+    supervisor.status = "Processing"
+    supervisor.created_at = datetime.now(timezone.utc)
+    supervisor.result = {"request": request, "progress": [], "coverage": "in progress"}
+    task.status = "Processing"
+    task.analysis_period = period
+    task.market = market
     db.commit()
 
     def record_progress(progress):
@@ -197,21 +240,24 @@ def create_research_task(
         db.commit()
 
     try:
-        analysis = run_research(payload.ticker, payload.fiscal_year, period, payload.market, payload.source,
-                                on_progress=record_progress)
+        analysis = run_research(task.ticker, year, period, market, source, on_progress=record_progress)
         if analysis is None:
             raise HTTPException(status_code=404, detail="No annual statements are available for this ticker and fiscal year.")
         company = analysis["company"]
         task.ticker = company["ticker"]
         task.company_name = company["company_name"]
-        task.market = company["market"]
-        task.analysis_period = f"FY{analysis['year']}"
+        # The account database stores the requested time window; fiscal year belongs to the report.
+        task.market = market
+        task.analysis_period = period
         save_analysis(task, analysis)
         db.commit()
     except Exception as exc:
         db.rollback()
+        logger.exception("Research task %s failed", task.task_id)
         task.status = "Failed"
+        task.completed_at = datetime.now(timezone.utc)
         supervisor.status = "Failed"
+        supervisor.error_message = str(exc)
         progress = supervisor.result or {}
         supervisor.result = {**progress, "coverage": "interrupted",
                              "progress": [{**item, "status": "interrupted"} if item["status"] == "running" else item
@@ -221,26 +267,54 @@ def create_research_task(
         if isinstance(exc, FundamentalsUnavailable):
             raise HTTPException(status_code=503, detail=str(exc)) from exc
         raise
-    db.refresh(task)
-    return task
+
+
+def _parse_iso_dt(value):
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _source_hash(*parts):
+    payload = "|".join("" if p is None else str(p) for p in parts)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def save_analysis(task, analysis):
     company = analysis["company"]
     contents = json.dumps(analysis, allow_nan=False)
+    brief = analysis.get("report_brief") or {}
+    summary_text = "\n".join(analysis.get("summary") or []) or None
+    limitations_text = "\n".join(brief.get("limitations") or []) or None
+    now_utc = datetime.now(timezone.utc)
     if task.report is None:
-        task.report = ResearchReport(report_id=uuid4(), report_content=contents)
+        task.report = ResearchReport(
+            report_id=uuid4(),
+            report_content=contents,
+            summary=summary_text,
+            limitations=limitations_text,
+        )
     else:
         task.report.report_content = contents
+        task.report.summary = summary_text
+        task.report.limitations = limitations_text
     task.status = "Completed"
-    task.updated_at = datetime.now(timezone.utc)
+    task.updated_at = now_utc
+    task.completed_at = now_utc
     task.agent_results.append(AgentResult(
         result_id=uuid4(), agent_name="Fundamental Analysis", result=analysis, status="Completed",
     ))
+    tech_ok = analysis["technical"]["status"] == "ready"
     task.agent_results.append(AgentResult(
         result_id=uuid4(), agent_name="Technical Analysis",
         result=analysis["technical"],
-        status="Completed" if analysis["technical"]["status"] == "ready" else "Unavailable",
+        status="Completed" if tech_ok else "Failed",
+        error_message=None if tech_ok else analysis["technical"].get("reason"),
     ))
     task.agent_results.append(AgentResult(
         result_id=uuid4(), agent_name="Risk Assessment", result=analysis["risk_analysis"], status="Completed",
@@ -252,19 +326,38 @@ def save_analysis(task, analysis):
     supervisor.result = analysis["supervisor"]
     supervisor.status = "Completed"
     module5 = analysis["news_sentiment"]
+    news_ok = module5["status"] in {"ready", "empty", "partial"}
     task.agent_results.append(AgentResult(
         result_id=uuid4(), agent_name="News and Sentiment Analysis", result=module5,
-        status="Completed" if module5["status"] in {"ready", "empty"} else "Unavailable",
+        status="Completed" if news_ok else "Failed",
+        error_message=None if news_ok else module5.get("reason"),
     ))
     for item in module5.get("official_announcements", {}).get("items", []):
+        pub_dt = _parse_iso_dt(item.get("published_at"))
+        ret_dt = _parse_iso_dt(module5.get("official_announcements", {}).get("retrieved_at")) or now_utc
         task.source_documents.append(SourceDocument(
-            document_id=uuid4(), source_name=item["publisher"], source_url=item["url"],
+            document_id=uuid4(),
+            source_name=item["publisher"],
+            source_type="Official announcement (Module 5)",
+            source_url=item["url"],
+            published_at=pub_dt,
+            retrieved_at=ret_dt,
+            content_hash=_source_hash(item["publisher"], item["url"], item.get("published_at")),
             document_metadata={"data_type": "Official announcement (Module 5)", "published_at": item["published_at"]},
         ))
     for item in module5["items"]:
+        pub_dt = _parse_iso_dt(item.get("published_at"))
+        ret_dt = _parse_iso_dt(module5.get("retrieved_at")) or now_utc
+        src_name = item["publisher"] or module5["source"]
         task.source_documents.append(SourceDocument(
-            document_id=uuid4(), source_name=item["publisher"] or module5["source"],
-            source_url=item["url"], document_metadata={
+            document_id=uuid4(),
+            source_name=src_name,
+            source_type="News headline (Module 5)",
+            source_url=item["url"],
+            published_at=pub_dt,
+            retrieved_at=ret_dt,
+            content_hash=_source_hash(src_name, item["url"], item.get("title"), item.get("published_at")),
+            document_metadata={
                 "data_type": "News headline (Module 5)",
                 "published_at": item["published_at"],
                 "retrieval_timestamp": module5["retrieved_at"],
@@ -281,24 +374,38 @@ def save_analysis(task, analysis):
     for source, data_type in sources:
         meta = {"data_type": data_type, "year": analysis["year"]}
         url = None
+        ret_dt = now_utc
         if data_type == "Annual statements":
             url = company.get("source_url")
             if company.get("retrieved_at"):
                 meta["retrieval_timestamp"] = company["retrieved_at"]
+                ret_dt = _parse_iso_dt(company["retrieved_at"]) or now_utc
         elif data_type == "Daily OHLCV (Module 4)":
             url = technical.get("source_url")
             if technical.get("retrieved_at"):
                 meta["retrieval_timestamp"] = technical["retrieved_at"]
+                ret_dt = _parse_iso_dt(technical["retrieved_at"]) or now_utc
             if technical.get("as_of"):
                 meta["as_of"] = technical["as_of"]
         task.source_documents.append(SourceDocument(
-            document_id=uuid4(), source_name=source, source_url=url, document_metadata=meta,
+            document_id=uuid4(),
+            source_name=source,
+            source_type=data_type,
+            source_url=url,
+            retrieved_at=ret_dt,
+            content_hash=_source_hash(source, data_type, url, analysis["year"]),
+            document_metadata=meta,
         ))
     forecast_source = analysis["prediction"].get("source")
     if forecast_source and forecast_source.get("period"):
+        ret_dt = _parse_iso_dt(forecast_source.get("retrieved_at")) or now_utc
         task.source_documents.append(SourceDocument(
-            document_id=uuid4(), source_name=forecast_source["name"],
+            document_id=uuid4(),
+            source_name=forecast_source["name"],
+            source_type="FY2026 forecast inputs",
             source_url=forecast_source["url"],
+            retrieved_at=ret_dt,
+            content_hash=_source_hash(forecast_source["name"], forecast_source["url"], forecast_source["period"]),
             document_metadata={
                 "data_type": "FY2026 forecast inputs",
                 "year": analysis["prediction"]["input_year"],
@@ -365,8 +472,10 @@ def get_research_report(
         analysis = json.loads(response.report_content)
     except ValueError:
         return response
-    if isinstance(analysis, dict) and analysis.get("company") and analysis.get("history") and "fundamental" not in analysis:
-        analysis["fundamental"] = fundamental_findings(analysis)
+    if isinstance(analysis, dict) and analysis.get("company") and analysis.get("history"):
+        if "fundamental" not in analysis:
+            analysis["fundamental"] = fundamental_findings(analysis)
+        analysis["report_brief"] = report_brief(analysis)
         return response.model_copy(update={"report_content": json.dumps(analysis, allow_nan=False)})
     return response
 
@@ -386,23 +495,13 @@ def generate_research_report(
 
     if task.status == "Processing":
         raise HTTPException(status_code=409, detail="This research task is still running.")
-    period = task.analysis_period if task.analysis_period in WINDOWS else "1 Year"
+    supervisor = next((row for row in task.agent_results if row.agent_name == "Supervisor"), None)
+    request = (supervisor.result or {}).get("request", {}) if supervisor else {}
+    period = request.get("period") or (task.analysis_period if task.analysis_period in WINDOWS else "1 Year")
     fiscal = task.analysis_period.removeprefix("FY")
-    year = int(fiscal) if fiscal != task.analysis_period and fiscal.isdecimal() else None
-    try:
-        analysis = run_research(task.ticker, year, period, task.market)
-    except FundamentalsUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    if analysis is None:
-        raise HTTPException(status_code=404, detail="No annual financial statements were found for this task.")
-    save_analysis(task, analysis)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        task = owned_research_task(db, current_user.user_id, task_id)
-        if not task.report or not task.report.report_content:
-            raise
+    year = request.get("year", int(fiscal) if fiscal != task.analysis_period and fiscal.isdecimal() else None)
+    market = resolve_research_market(task.ticker, request.get("market") or task.market)
+    execute_research_task(db, task, year, period, market, request.get("source"))
     return task.report
 
 
@@ -420,12 +519,40 @@ def list_sources(current_user: User = Depends(get_current_user), db: Session = D
              "metadata": source.document_metadata} for source, ticker in records]
 
 
-@router.get("/research-tasks/{task_id}/pdf")
-def download_pdf(task_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+ExportAnalysis = Literal["fundamental", "technical", "news", "risk", "supervisor"]
+
+
+def export_report_content(task_id, current_user, db):
     report = get_research_report(task_id, current_user, db)
     try:
         content = json.loads(report.report_content or "null")
     except ValueError:
         content = report.report_content
-    return Response(report_pdf(content, "Stock Research Report"), media_type="application/pdf",
+    return report, content
+
+
+@router.get("/research-tasks/{task_id}/pdf")
+def download_pdf(task_id: UUID, sections: list[ExportAnalysis] | None = Query(default=None),
+                 current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    report, content = export_report_content(task_id, current_user, db)
+    return Response(report_pdf(content, "Stock Research Report", report.created_at, sections), media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="research-{task_id}.pdf"'})
+
+
+@router.get("/research-tasks/{task_id}/markdown")
+def download_markdown(task_id: UUID, sections: list[ExportAnalysis] | None = Query(default=None),
+                      current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    report, content = export_report_content(task_id, current_user, db)
+    return Response(report_markdown(content, report.created_at, sections), media_type="text/markdown",
+                    headers={"Content-Disposition": f'attachment; filename="research-{task_id}.md"'})
+
+
+@router.get("/research-tasks/{task_id}/json")
+def download_json(task_id: UUID, sections: list[ExportAnalysis] | None = Query(default=None),
+                  current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    report, content = export_report_content(task_id, current_user, db)
+    content = selected_report(content, sections)
+    if isinstance(content, dict):
+        content = {**content, "report_brief": report_brief(content), "report_saved_at": report.created_at.isoformat()}
+    return Response(json.dumps(content, ensure_ascii=False, indent=2, allow_nan=False), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="research-{task_id}.json"'})

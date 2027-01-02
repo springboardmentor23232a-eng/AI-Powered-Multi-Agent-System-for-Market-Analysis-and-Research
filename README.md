@@ -105,3 +105,10 @@ Module 5 also highlights earnings, acquisitions and regulatory developments repo
 Create a research request and open the report in Research History. Risk Analysis displays historical volatility, drawdown, financial and sector flags, disagreements and one-session sensitivity scenarios. The LangGraph supervisor plans the run, starts technical and news analysis in parallel after fundamentals, retries failed retrievals once, and records agent status and coverage. A failed optional agent appears as unavailable while the available findings are retained. The report and exports include the risk and supervisor results.
 
 The sidebar has dedicated **Risk Analysis** and **Research Supervisor** pages. Risk Analysis lets you search for a company and view its current assessment directly. Research Supervisor tracks account-specific research requests. New Module 6 runs use published Yahoo Finance daily prices and annual statements, together with the attributed news already collected by Module 5. Local price files and bundled statements are excluded from the Module 6 calculations. Missing public inputs are identified in the assessment. Older risk reports remain in Research History.
+
+## Modules 8 and 9 — Consolidated reports and dashboard
+
+- **Overview** searches supported markets, starts company research and provides access to the individual agents.
+- **Research Reports** runs the LangGraph supervisor for a saved company and opens the consolidated report directly. The report distinguishes reported facts, calculated metrics, agent interpretations, conflicting findings and limitations. Sources retain available links, publication dates and retrieval timestamps.
+- **Research history** supports company/ticker/market and status filtering, and reopening saved reports. Both report views offer PDF, Markdown and JSON exports.
+- Reports use the existing agents and trained model outputs, with structured synthesis. Missing source metadata and unavailable agent results are explicitly identified. No additional language model service is required.

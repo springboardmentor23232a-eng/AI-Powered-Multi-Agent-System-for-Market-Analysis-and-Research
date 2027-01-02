@@ -56,6 +56,33 @@ def login(client, address):
     assert client.post("/api/auth/login", json={"email": address, "password": password}).status_code == 200
 
 
+def test_cross_origin_csrf_recovery(database):
+    from app.config import settings
+
+    client = TestClient(app)
+    login(client, "csrf-recovery@example.com")
+    origin = {"Origin": settings.frontend_origin}
+    profile = client.get("/api/auth/me", headers=origin)
+    assert profile.status_code == 200
+    assert profile.headers["access-control-allow-origin"] == settings.frontend_origin
+    assert "x-csrf-token" in profile.headers["access-control-expose-headers"].lower()
+    assert profile.headers["x-csrf-token"] == client.cookies["csrf_token"]
+    assert profile.headers["cache-control"] == "no-store"
+
+    preferences = {"market": "NASDAQ", "analysis_period": "1 Year"}
+    assert client.put("/api/preferences", json=preferences, headers=origin).status_code == 403
+    client.cookies.delete("csrf_token")
+    repaired = client.get("/api/auth/me", headers=origin)
+    token = repaired.headers["x-csrf-token"]
+    assert token == client.cookies["csrf_token"]
+    assert client.put("/api/preferences", json=preferences,
+                      headers={**origin, "X-CSRF-Token": token}).status_code == 200
+    assert client.put("/api/preferences", json=preferences,
+                      headers={**origin, "X-CSRF-Token": "wrong"}).status_code == 403
+    foreign = client.get("/api/auth/me", headers={"Origin": "https://untrusted.invalid"})
+    assert "access-control-allow-origin" not in foreign.headers
+
+
 def test_dataset_dashboard_and_history(database, monkeypatch):
     raw = dict.fromkeys(fundamentals.FORECAST_TOTALS.values(), 10_000_000)
     raw.update({
@@ -94,6 +121,19 @@ def test_dataset_dashboard_and_history(database, monkeypatch):
     assert sum(item["score"] for item in prediction["votes"]) == pytest.approx(1)
     assert prediction["tree_checks"]
 
+    # Enforce the constraints from the deployed PostgreSQL workspace in this SQLite test.
+    with database.begin() as connection:
+        for action in ("INSERT", "UPDATE"):
+            connection.exec_driver_sql(f"""CREATE TRIGGER test_period_{action.lower()}
+                BEFORE {action} ON research_tasks
+                WHEN NEW.analysis_period NOT IN ('1 Month','3 Months','6 Months','1 Year','5 Years')
+                  OR NEW.market NOT IN ('NSE','BSE','NASDAQ','NYSE')
+                BEGIN SELECT RAISE(ABORT,'research task check constraint'); END""")
+            connection.exec_driver_sql(f"""CREATE TRIGGER test_agent_{action.lower()}
+                BEFORE {action} ON agent_results
+                WHEN NEW.status NOT IN ('Pending','Processing','Completed','Failed')
+                BEGIN SELECT RAISE(ABORT,'agent status check constraint'); END""")
+
     payload = {"ticker": "AAPL", "company_name": "Apple Inc.", "fiscal_year": 2021}
     assert client.post("/api/research-tasks", json=payload).status_code == 403
     response = client.post("/api/research-tasks", json=payload, headers={
@@ -102,7 +142,8 @@ def test_dataset_dashboard_and_history(database, monkeypatch):
     assert response.status_code == 201, response.text
     task = response.json()
     assert task["status"] == "Completed"
-    assert task["analysis_period"] == "FY2021"
+    assert task["analysis_period"] == "1 Year"
+    assert task["market"] == "NASDAQ"
     path = f"/api/research-tasks/{task['task_id']}/report"
     report = client.get(path).json()
     saved = json.loads(report["report_content"])
@@ -203,6 +244,55 @@ def test_price_analysis_paper_trading_and_pdf(database, tmp_path, monkeypatch):
     assert saved["technical"]["forecast"]["next_session"] == saved["technical"]["forecast"]["scenario"][0]
     pdf = client.get(endpoint + "/pdf")
     assert pdf.headers["content-type"] == "application/pdf" and pdf.content.startswith(b"%PDF")
+    assert saved["report_brief"]["facts"]
+    assert saved["report_brief"]["sources"]
+    assert {item["key"] for item in saved["report_brief"]["checklist"]} == {
+        "fundamental", "technical", "news", "risk", "supervisor", "charts", "sources", "limitations"
+    }
+    assert b"/Subtype /Image" in pdf.content
+
+    markdown = client.get(endpoint + "/markdown")
+    assert markdown.status_code == 200
+    assert markdown.headers["content-type"].startswith("text/markdown")
+    assert "Analysis readiness checklist" in markdown.text
+    assert "Data limitations and uncertainty" in markdown.text
+    assert "](data:image/png;base64,iVBORw0KGgo" in markdown.text
+
+    for title in ("Company overview", "Calculated metrics", "News and sentiment", "Risk assessment",
+                  "Conflicting findings", "Supporting sources and timestamps"):
+        assert title in markdown.text
+
+    import re
+    import zlib
+
+    only_technical = {"sections": "technical"}
+    selected_md = client.get(endpoint + "/markdown", params=only_technical)
+    assert selected_md.status_code == 200
+    assert "## Technical analysis" in selected_md.text
+    assert "## Fundamental analysis" not in selected_md.text
+    assert "## News and sentiment" not in selected_md.text
+    assert "## Risk assessment" not in selected_md.text
+    assert "## Supervisor workflow" not in selected_md.text
+    assert "Annual financial performance" not in selected_md.text
+    assert "Financial Statements.csv" not in selected_md.text
+    for title in ("Embedded agent charts", "Supporting sources and timestamps", "Data limitations and uncertainty"):
+        assert title in selected_md.text
+    selected_pdf = client.get(endpoint + "/pdf", params=only_technical)
+    assert selected_pdf.status_code == 200
+    streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", selected_pdf.content, flags=re.S)
+    pdf_text = b"".join(zlib.decompress(stream) for stream in streams).decode("latin-1", "ignore")
+    assert "Module 4 - Technical Analysis" in pdf_text
+    assert "Module 3 - Fundamental Analysis" not in pdf_text
+    assert "Module 5 - News and Sentiment Analysis" not in pdf_text
+    assert "Module 6 - Risk Analysis" not in pdf_text
+    assert "Module 7 - Research workflow" not in pdf_text
+    assert b"/Subtype /Image" in selected_pdf.content
+    selected_json = client.get(endpoint + "/json", params=[("sections", "fundamental"), ("sections", "news")]).json()
+    assert selected_json["export_sections"] == ["fundamental", "news"]
+    assert "fundamental" in selected_json and "news_sentiment" in selected_json
+    assert "technical" not in selected_json and "risk_analysis" not in selected_json and "supervisor" not in selected_json
+    assert client.get(endpoint + "/pdf", params={"sections":"invalid"}).status_code == 422
+
     sources = client.get("/api/sources").json()
     assert {item["source"] for item in sources} == {"prices.csv", "Financial Statements.csv"}
 
@@ -211,6 +301,7 @@ def test_price_analysis_paper_trading_and_pdf(database, tmp_path, monkeypatch):
     assert other.get("/api/sources").json() == []
     assert other.get("/api/paper").json()["holdings"] == []
     assert other.get(endpoint + "/pdf").status_code == 404
+    assert other.get(endpoint + "/markdown").status_code == 404
 
 
 def test_live_market_routes(database, monkeypatch):
@@ -565,7 +656,11 @@ def test_supervisor_retries_and_reports_conflicting_risk(monkeypatch):
     fundamental = {"company": company, "year": date.today().year, "history": [
         {"year": date.today().year, "net_income": -1, "net_margin": -5}
     ], "peers": [], "prediction": {"class_id": None}}
-    monkeypatch.setattr(research, "fundamental_report", lambda *args: fundamental)
+    fundamental_calls = []
+    def fetch_fundamental(*args):
+        fundamental_calls.append(args)
+        return None if len(fundamental_calls) == 1 else fundamental
+    monkeypatch.setattr(research, "fundamental_report", fetch_fundamental)
     monkeypatch.setattr(research, "fundamental_findings", lambda report: {"findings": [], "limitations": []})
     monkeypatch.setattr(research, "price_history", lambda *args: {"status": "empty", "bars": []})
     monkeypatch.setattr(research, "technical_analysis", lambda *args: {
@@ -586,6 +681,8 @@ def test_supervisor_retries_and_reports_conflicting_risk(monkeypatch):
     assert snapshots[0]["progress"][0]["status"] == "running"
     assert snapshots[-1]["progress"][-1]["status"] == "running"
     assert len(calls) == 2
+    assert len(fundamental_calls) == 2
+    assert report["supervisor"]["progress"][0]["attempts"] == 2
     assert report["news_sentiment"]["status"] == "unavailable"
     assert report["supervisor"]["coverage"] == "partial"
     assert report["supervisor"]["progress"][2]["attempts"] == 2

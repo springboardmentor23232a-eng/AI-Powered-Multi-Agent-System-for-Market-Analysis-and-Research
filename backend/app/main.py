@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import models  # Import models before create_all so SQLAlchemy knows every table.
 from .config import settings
-from .database import Base, engine
+from .database import Base, engine, ensure_schema_columns
 from .routers.auth import router as auth_router
 from .routers.market_data import router as market_data_router
 from .routers.trading import router as trading_router
@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     # Convenient for this learning project. Use Alembic migrations for production.
     try:
         Base.metadata.create_all(bind=engine)
+        ensure_schema_columns(engine)
     except Exception as exc:
         logger.warning("Database initialization failed (%s). Check the configured database connection.", type(exc).__name__)
     load_pipeline()
@@ -53,6 +54,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+    expose_headers=["X-CSRF-Token"],
 )
 
 app.include_router(auth_router)

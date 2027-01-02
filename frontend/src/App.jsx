@@ -51,6 +51,8 @@ function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchBusy, setSearchBusy] = useState(false);
   const [taskTicker, setTaskTicker] = useState("");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState("All");
   const [report, setReport] = useState(null);
   const [researchRunning, setResearchRunning] = useState(false);
   const [workflowTask, setWorkflowTask] = useState(null);
@@ -233,7 +235,7 @@ async function handleLogin(event) {
     }
   }
 
-  async function runStockSearch(event) {
+  async function runStockSearch(event, live = false) {
     event.preventDefault();
     clearFeedback();
 
@@ -244,10 +246,10 @@ async function handleLogin(event) {
 
     setSearchBusy(true);
     try {
-      const results = await api.searchStocks(searchText.trim(), "ALL");
+      const results = live ? await api.searchMarket(searchText.trim(), "ALL") : await api.searchStocks(searchText.trim(), "ALL");
       setSearchResults(results);
       if (results.length === 0) {
-        setNotice("No matching companies were found in the dataset.");
+        setNotice("No matching companies were found.");
       }
     } catch (err) {
       setError(err.message);
@@ -383,17 +385,24 @@ async function handleLogin(event) {
             <span className="kicker">YOUR MARKET RESEARCH WORKSPACE</span>
             <h1>Make room for<br /><span>better questions.</span></h1>
             <p>Keep the companies you follow, your research activity and your preferred markets together in one workspace.</p>
+            <div className="auth-highlights">
+              <span>NSE · BSE · NASDAQ · NYSE</span>
+              <span>LangGraph Multi-Agent</span>
+              <span>Interactive Plotly Charts</span>
+            </div>
           </div>
-          <div className="story-bottom"><span>Multi-Agent Stock Research Analyst</span><span>DATASET RESEARCH</span></div>
+          <div className="story-bottom"><span>Multi-Agent Stock Research Analyst</span><span>SECURE WORKSPACE</span></div>
         </section>
 
         <section className="auth-main">
           <div className="auth-card">
-            <button className="text-button landing-back" type="button" onClick={() => {
-              clearFeedback();
-              setShowAuth(false);
-            }}>← Back to home</button>
-            <span className="kicker">{authMode === "login" ? "WELCOME BACK" : "GET STARTED"}</span>
+            <div className="auth-card-top">
+              <button className="text-button landing-back" type="button" onClick={() => {
+                clearFeedback();
+                setShowAuth(false);
+              }}>← Back to home</button>
+              <span className="kicker">{authMode === "login" ? "WELCOME BACK" : "GET STARTED"}</span>
+            </div>
             <h2>{authMode === "login" ? "Sign in to your account" : "Create your account"}</h2>
             <p className="muted">{authMode === "login" ? "Pick up where your research left off." : "A few details are all you need to get started."}</p>
 
@@ -442,6 +451,7 @@ async function handleLogin(event) {
     ["news", "News and Sentiment Analysis", "▤"],
     ["risk", "Risk Analysis", "◇"],
     ["supervisor", "Research Supervisor", "⇄"],
+    ["reports", "Research Reports", "▤"],
     ["history", "Research history", "◷"],
     ["sources", "Data sources", "▤"],
     ["paper", "Paper trading", "⇄"],
@@ -486,15 +496,45 @@ async function handleLogin(event) {
           <section className="content">
             <div className="welcome-row">
               <div><span className="kicker">YOUR PERSONAL RESEARCH SPACE</span><h2>Good to have you here, {user.full_name.split(" ")[0]}.</h2><p className="muted">Your watchlist and recent research activity are ready when you are.</p></div>
-              <div style={{ display: "flex", gap: 10 }}>
-                <button className="btn outline compact" onClick={() => setActivePage("market")}>Market Intelligence 📈</button>
-                <button className="btn primary compact" onClick={() => setActivePage("watchlist")}>Explore stocks <span>→</span></button>
+              <div className="welcome-actions">
+                <button className="btn outline compact" onClick={() => setActivePage("market")}>Market data</button>
+                <button className="btn primary compact" onClick={() => setActivePage("watchlist")}>Explore stocks →</button>
               </div>
             </div>
             <div className="stat-grid">
               <div className="stat-card"><span>Saved stocks</span><strong>{watchlist.length}</strong><small>Companies in your watchlist</small></div>
               <div className="stat-card"><span>Research requests</span><strong>{tasks.length}</strong><small>Requests saved to your history</small></div>
               <div className="stat-card"><span>Completed reports</span><strong>{completedCount}</strong><small>Reports ready to view</small></div>
+            </div>
+            <section className="analysis-panel report-search overview-section">
+              <h3>Research a company</h3>
+              <form className="search-panel" onSubmit={(event) => runStockSearch(event, true)}>
+                <div className="search-input-wrap"><span>⌕</span><input aria-label="Company name or ticker" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Company name or ticker" /></div>
+                <button className="btn primary" disabled={searchBusy}>{searchBusy ? "Searching…" : "Search stocks"}</button>
+              </form>
+              {searchResults.map((stock) => <div key={`${stock.ticker}-${stock.market}`} className="result-row">
+                <div><strong>{stock.company_name}</strong><span>{stock.ticker} · {stock.market}</span></div>
+                <div className="report-actions"><button className="btn outline compact" onClick={() => openMarketData(stock)}>Market data</button>
+                  <button className="btn primary compact" disabled={researchRunning} onClick={() => startResearch({ ...stock, source: "live" }, "reports")}>Run research</button></div>
+              </div>)}
+            </section>
+            <div className="analysis-panel report-dashboard-links overview-section">
+              <h3>Research tools</h3>
+              <div className="tool-grid">
+                {[
+                  ["fundamentals", "Fundamental analysis", "Financial statements, ratios & peers"],
+                  ["technical", "Technical charts", "SMA, EMA, RSI, MACD & volatility"],
+                  ["news", "News and sentiment", "Headlines, disclosures & events"],
+                  ["risk", "Risk assessment", "Drawdown, flags & conflict checks"],
+                  ["supervisor", "Research supervisor", "LangGraph multi-agent workflow"],
+                  ["reports", "Consolidated reports", "Executive brief & PDF/MD export"],
+                ].map(([page, label, desc]) => (
+                  <button key={page} type="button" className="tool-tile" onClick={() => { setReport(null); setActivePage(page); }}>
+                    <strong>{label} <span>→</span></strong>
+                    <small>{desc}</small>
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="section-heading"><div><span className="kicker">RECENT ACTIVITY</span><h3>Your latest research</h3></div><button className="text-button" onClick={() => setActivePage("history")}>View history →</button></div>
             {tasks.length ? <TaskTable tasks={tasks.slice(0, 5)} onOpen={openReport} pendingReport={pendingReport} /> : <EmptyState title="No research activity yet" text="When you start researching a company, your requests will appear here." action="Browse your watchlist" onClick={() => setActivePage("watchlist")} />}
@@ -556,6 +596,20 @@ async function handleLogin(event) {
 
         {activePage === "risk" && <RiskAnalysisPage />}
 
+        {activePage === "reports" && <section className="content">
+          <div className="intro-block"><span className="kicker">MODULE 8</span><h2>Consolidated research reports</h2><p className="muted">Review the saved evidence, calculations, agent interpretations and limitations for a company.</p></div>
+          <div className="create-task-panel">
+            <div><strong>Generate a new consolidated report</strong><p className="muted">Select a saved company to run all research agents.</p></div>
+            <select aria-label="Choose a saved company" value={taskTicker} onChange={(e) => setTaskTicker(e.target.value)}><option value="">Choose a saved stock</option>{watchlist.map((stock) => <option key={stock.saved_stock_id} value={stock.saved_stock_id}>{stock.ticker} — {stock.company_name}</option>)}</select>
+            <button className="btn primary" disabled={!taskTicker || researchRunning} onClick={() => { const stock = watchlist.find((item) => String(item.saved_stock_id) === taskTicker); if (stock) startResearch(stock, "reports"); }}>{researchRunning ? "Generating…" : "Generate report"}</button>
+          </div>
+          {!report && <div className="analysis-panel"><h3>Choose a completed research report</h3>
+            <TaskTable tasks={tasks.filter((task) => task.status === "Completed")} onOpen={(task) => openReport(task, "reports")} pendingReport={pendingReport} />
+            {!tasks.some((task) => task.status === "Completed") && <EmptyState title="No completed reports" text="Search for a company on the dashboard to start a new research task." action="Open dashboard" onClick={() => setActivePage("overview")} />}
+          </div>}
+          {report && <SavedResearchReport key={report.report_id} report={report} section="reports" onClose={() => setReport(null)} />}
+        </section>}
+
         {["history", "supervisor"].includes(activePage) && (
           <section className="content">
             <div className="intro-block">
@@ -568,6 +622,13 @@ async function handleLogin(event) {
               <select value={taskTicker} onChange={(e) => setTaskTicker(e.target.value)}><option value="">Choose a saved stock</option>{watchlist.map((stock) => <option key={stock.saved_stock_id} value={stock.saved_stock_id}>{stock.ticker} — {stock.company_name}</option>)}</select>
               <button className="btn primary" disabled={!taskTicker || researchRunning} onClick={() => { const stock = watchlist.find((item) => String(item.saved_stock_id) === taskTicker); if (stock) startResearch(stock, activePage); }}>{activePage === "supervisor" ? (researchRunning ? "Running LangGraph…" : "Run LangGraph supervisor") : "Create request"}</button>
             </div>
+            {activePage === "history" && <div className="analysis-panel history-filters">
+              <label>Search research history<input value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)} placeholder="Company, ticker or market" /></label>
+              <label>Task status<select value={historyStatus} onChange={(e) => setHistoryStatus(e.target.value)}>
+                {["All", "Completed", "Processing", "Pending", "Failed"].map((status) => <option key={status}>{status}</option>)}
+              </select></label>
+              <button className="btn outline compact" onClick={loadWorkspace}>Refresh</button>
+            </div>}
             {activePage === "supervisor" && <LiveResearchWorkflow
               key={workflowTask?.task_id ?? "latest"} task={workflowTask}
               followingRun={researchRunning} onClose={() => setWorkflowTask(null)} />}
@@ -575,7 +636,7 @@ async function handleLogin(event) {
               <summary>Past research requests</summary>
               <TaskTable tasks={tasks} onOpen={setWorkflowTask} pendingReport={pendingReport}
                 workflowMode actionLabel="View workflow" />
-            </details> : tasks.length ? <TaskTable tasks={tasks} onOpen={openReport} pendingReport={pendingReport} />
+            </details> : tasks.length ? <TaskTable tasks={tasks.filter((task) => (historyStatus === "All" || task.status === historyStatus) && [task.company_name, task.ticker, task.market].some((value) => String(value || "").toLowerCase().includes(historyQuery.trim().toLowerCase())))} onOpen={openReport} pendingReport={pendingReport} />
               : <EmptyState title="Nothing here yet" text="Create a research request from one of your saved stocks to begin your history."
                 action="Go to watchlist" onClick={() => setActivePage("watchlist")} />}
             {report && <SavedResearchReport key={report.report_id} report={report} section={activePage} onClose={() => setReport(null)} />}
@@ -603,7 +664,7 @@ function TaskTable({ tasks, onOpen, pendingReport, actionLabel = "Open report", 
     <div className="table-wrap">
       <table>
         <thead><tr><th>Company</th><th>Market</th><th>Period</th><th>Research date</th><th>Status</th><th>Report</th></tr></thead>
-        <tbody>{tasks.map((task) => <tr key={task.task_id}><td><strong>{task.company_name}</strong><span className="table-sub">{task.ticker}</span></td><td>{task.market}</td><td>{task.analysis_period}</td><td>{dateLabel(task.created_at)}</td><td><span className={`status status-${task.status.toLowerCase()}`}>{task.status}</span></td><td><button className="text-button" disabled={Boolean(pendingReport) || (!workflowMode && task.status === "Processing")} onClick={() => onOpen(task)}>
+        <tbody>{tasks.length === 0 && <tr><td colSpan={6}>No matching research requests.</td></tr>}{tasks.map((task) => <tr key={task.task_id}><td><strong>{task.company_name}</strong><span className="table-sub">{task.ticker}</span></td><td>{task.market}</td><td>{task.analysis_period}</td><td>{dateLabel(task.created_at)}</td><td><span className={`status status-${task.status.toLowerCase()}`}>{task.status}</span></td><td><button className="text-button" disabled={Boolean(pendingReport) || (!workflowMode && task.status === "Processing")} onClick={() => onOpen(task)}>
           {workflowMode ? actionLabel : task.status === "Processing" ? "Research running…" : pendingReport === task.task_id ? "Loading report…" : task.status === "Completed" ? `${actionLabel} →` : "Generate report"}
         </button></td></tr>)}</tbody>
       </table>
@@ -618,37 +679,122 @@ function EmptyState({ title, text, action, onClick }) {
 export default App;
 
 
+function ConsolidatedBrief({ brief }) {
+  const blocks = [
+    ["Reported factual data", brief.facts],
+    ["Calculated metrics", brief.calculated_metrics],
+    ["Agent interpretations", brief.interpretations],
+    ["Conflicting findings", brief.conflicts, brief.conflict_check_available ? "No conflicts flagged in the available assessment." : "Conflict assessment unavailable."],
+    ["Data limitations and uncertainty", brief.limitations],
+  ];
+  return <div className="report-brief">
+    <div className="report-brief-grid">{blocks.map(([title, items, empty]) => <section className="analysis-panel" key={title}>
+      <h3>{title}</h3>{items?.length ? <ul className="analysis-evidence">{items.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p className="muted">{empty || "Unavailable in this saved report."}</p>}
+    </section>)}</div>
+    <section className="analysis-panel"><h3>Supporting sources and timestamps</h3>
+      {brief.sources?.length ? <div className="table-wrap"><table><thead><tr><th>Analysis</th><th>Source</th><th>Retrieved</th><th>Published</th></tr></thead><tbody>
+        {brief.sources.map((source, index) => <tr key={index}><td>{source.section}</td><td>{source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer">{source.name} ↗</a> : <>{source.name}<small className="table-sub">Link unavailable</small></>}</td>
+          <td>{source.retrieved_at ? new Date(source.retrieved_at).toLocaleString() : "Unavailable"}</td><td>{source.published_at ? dateLabel(source.published_at) : "Unavailable"}</td></tr>)}
+      </tbody></table></div> : <p className="muted">Source metadata is unavailable.</p>}
+    </section>
+  </div>;
+}
+
+const reportReviewSections = [
+  ["fundamental", "Fundamental analysis"], ["technical", "Technical analysis"],
+  ["news", "News and sentiment analysis"], ["risk", "Risk analysis"],
+  ["supervisor", "LangGraph supervisor"], ["charts", "Embedded agent charts"],
+  ["sources", "Supporting sources and timestamps"], ["limitations", "Data limitations and uncertainty"],
+];
+
+const mandatoryReportSections = new Set(["charts", "sources", "limitations"]);
+
+function ReportDownloadChecklist({ items, selected, onToggle, onSelectAll }) {
+  const analysisItems = items.filter((item) => !mandatoryReportSections.has(item.key));
+  const requiredItems = items.filter((item) => mandatoryReportSections.has(item.key));
+  const total = analysisItems.length;
+  const checked = analysisItems.filter((item) => selected[item.key]).length;
+  return <section className="analysis-panel report-download-checklist" aria-label="Report download checklist">
+    <div className="analysis-panel-heading"><h3>Choose analyses to download</h3><strong>{checked} / {total} selected</strong></div>
+    <p className="muted">Select the analyses to include in your downloaded report. Charts, source links, timestamps, and limitations for the selected analyses are always included.</p>
+    <button type="button" className="btn outline compact" disabled={checked === total} onClick={onSelectAll}>{checked === total ? "All analyses selected" : "Select all analyses"}</button>
+    <progress value={checked} max={total} aria-label="Selected analyses" />
+    <div className="report-checklist-rows">
+      {analysisItems.map((item) => <label className="report-checklist-row" key={item.key}>
+        <input type="checkbox" checked={Boolean(selected[item.key])} onChange={() => onToggle(item.key)} />
+        <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+        <span className={`report-review-status ${item.status.toLowerCase()}`}>{item.status}</span>
+      </label>)}
+    </div>
+    <h4 className="mandatory-report-heading">Always included in every export</h4>
+    <div className="report-checklist-rows">
+      {requiredItems.map((item) => <div className="report-checklist-row report-required-row" key={item.key}>
+        <span className="report-required-icon" aria-hidden="true">✓</span>
+        <span><strong>{item.title}</strong><small>{item.key === "charts" ? "Includes available charts for your selected analyses." : item.key === "sources" ? "Includes source links and timestamps for selected evidence." : "Includes limitations and uncertainty for selected results."}</small></span>
+        <span className="report-required-badge">Required</span>
+      </div>)}
+    </div>
+  </section>;
+}
+
 function SavedResearchReport({ report, onClose, section = "history" }) {
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState({});
+  const [downloading, setDownloading] = useState(false);
   let analysis;
   try { analysis = JSON.parse(report.report_content); } catch { /* Legacy report text. */ }
 
-  async function downloadPdf() {
-    setError("");
-    try { saveFile(`research-${report.task_id}.pdf`, await api.downloadReport(report.task_id)); }
-    catch (err) { setError(err.message); }
+  const checklist = analysis?.report_brief?.checklist || reportReviewSections.map(([key, title]) => ({
+    key, title, status: "Unavailable", detail: "No readiness metadata in this older report. Available saved results and gaps are included in the export.",
+  }));
+  const analysisItems = checklist.filter((item) => !mandatoryReportSections.has(item.key));
+  const selectedSections = analysisItems.filter((item) => selected[item.key]).map((item) => item.key);
+
+  function selectAll() {
+    setSelected(Object.fromEntries(analysisItems.map((item) => [item.key, true])));
   }
 
-  return <div className="report-modal-backdrop" onClick={onClose}>
-    <article className="report-modal dataset-report-modal" role="dialog" aria-modal="true" aria-label="Research report" onClick={(event) => event.stopPropagation()}>
-      <button className="modal-close" aria-label="Close report" onClick={onClose}>×</button>
+  async function download(format) {
+    if (downloading || selectedSections.length === 0) return;
+    setError("");
+    setDownloading(true);
+    try {
+      const file = format === "pdf" ? await api.downloadReport(report.task_id, selectedSections)
+        : format === "md" ? await api.downloadMarkdown(report.task_id, selectedSections)
+        : await api.downloadReportJson(report.task_id, selectedSections);
+      saveFile(`research-${report.task_id}.${format}`, file);
+    } catch (err) { setError(err.message); }
+    finally { setDownloading(false); }
+  }
+  const inline = section === "reports";
+  return <div className={inline ? "report-page" : "report-modal-backdrop"} onClick={inline ? undefined : onClose}>
+    <article className={inline ? "report-page-body" : "report-modal dataset-report-modal"} role={inline ? undefined : "dialog"} aria-modal={inline ? undefined : true} aria-label="Research report" onClick={(event) => event.stopPropagation()}>
+      <button className={inline ? "text-button" : "modal-close"} aria-label="Close report" onClick={onClose}>{inline ? "← All reports" : "×"}</button>
+      {analysis?.company && <div className="report-cover"><span className="kicker">STOCK RESEARCH REPORT</span><h2>{analysis.company.company_name}</h2><p>{analysis.company.ticker} · {analysis.company.market} · FY{analysis.year}</p></div>}
       <p className="muted">Saved {dateLabel(report.created_at)}</p>
+      <ReportDownloadChecklist items={checklist} selected={selected}
+        onToggle={(key) => setSelected((current) => ({ ...current, [key]: !current[key] }))}
+        onSelectAll={selectAll} />
       <div className="research-tabs">
-        <button className="btn outline" onClick={downloadPdf}>Download PDF</button>
-        <button className="btn outline" onClick={() => saveFile(`research-${report.task_id}.json`, JSON.stringify(analysis ?? report, null, 2), "application/json")}>Download JSON</button>
+        <button className="btn outline" disabled={downloading || !selectedSections.length} onClick={() => download("pdf")}>Download PDF</button>
+        <button className="btn outline" disabled={downloading || !selectedSections.length} onClick={() => download("md")}>Download Markdown</button>
+        <button className="btn outline" disabled={downloading || !selectedSections.length} onClick={() => download("json")}>Download JSON</button>
       </div>
+      {!selectedSections.length && <p className="muted">Select at least one analysis to enable download.</p>}
+      {downloading && <p role="status">Preparing your report with embedded charts…</p>}
       {error && <p role="alert">{error}</p>}
       {section === "supervisor" && (analysis?.supervisor
         ? <ResearchWorkflow data={analysis.supervisor} />
         : <p>This report predates workflow tracking. Create a new request to see the LangGraph run.</p>)}
-      {section === "history" && Array.isArray(analysis?.summary) && <section className="dataset-section">
+      {section !== "supervisor" && analysis?.report_brief && <ConsolidatedBrief brief={analysis.report_brief} />}
+      {section !== "supervisor" && Array.isArray(analysis?.summary) && <section className="dataset-section">
         <h3>Research brief</h3>
         {analysis.summary.map((item) => <p key={item}>{item}</p>)}
         {!analysis.risk_analysis && <h4>Risk assessment</h4>}
         {!analysis.risk_analysis && (analysis.risk?.length ? <ul>{analysis.risk.map((item) => <li key={item}>{item}</li>)}</ul>
           : <p>No flags triggered by the available metrics.</p>)}
       </section>}
-      {section === "history" && (analysis?.company && Array.isArray(analysis.history) && analysis.history.length > 0 ? <>
+      {section !== "supervisor" && (analysis?.company && Array.isArray(analysis.history) && analysis.history.length > 0 ? <>
         <section className="dataset-section report-module-block" aria-label="Saved Fundamental Analysis">
           <div className="report-module-header">
             <span className="kicker">MODULE 3</span>

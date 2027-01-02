@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { PricePanel } from "./ResearchExtras";
+import { PlotlyChart } from "./PlotlyChart";
 
 const colors = ["#68c7f0", "#f4be70", "#b2a0f7", "#78d9ae", "#ed8f9c", "#f9945d"];
 const fmt = (value, suffix = "") => value == null ? "Unavailable" : value.toLocaleString(undefined, {
@@ -98,36 +98,37 @@ function deriveSignals(latest) {
 function Chart({ title, rows, series, forecast = false }) {
   const values = rows.flatMap((row) => series.map((key) => row[key])).filter(Number.isFinite);
   if (values.length < 2) return null;
-  const min = forecast ? 0 : Math.min(...values);
-  const max = forecast ? 100 : Math.max(...values);
-  const x = (index) => 62 + 660 * index / Math.max(1, rows.length - 1);
-  const y = (value) => 135 - 112 * (value - min) / (max - min || 1);
+  const dates = rows.map((row) => row.date);
+  const traces = series.map((key, index) => ({
+    type: "scatter",
+    mode: "lines",
+    name: labels[key] ?? key,
+    x: dates,
+    y: rows.map((row) => Number.isFinite(row[key]) ? row[key] : null),
+    line: {
+      color: colors[index % colors.length],
+      width: 2,
+      dash: forecast ? "dash" : "solid",
+    },
+    connectgaps: false,
+  }));
+  if (forecast && Number.isFinite(rows[0]?.[series[0]])) {
+    traces.push({
+      type: "scatter",
+      mode: "markers",
+      name: "Day 1 (next session)",
+      x: [dates[0]],
+      y: [rows[0][series[0]]],
+      marker: { color: "#78d9ae", size: 9, line: { color: "#0b1220", width: 2 } },
+    });
+  }
+  const layout = {
+    yaxis: forecast ? { range: [0, 100], ticksuffix: "%" } : {},
+    xaxis: { rangeslider: { visible: false } },
+  };
   return <figure className="module4-chart">
     <figcaption>{title}</figcaption>
-    <svg viewBox="0 0 742 164" role="img" aria-label={title}>
-      {[min, (min + max) / 2, max].map((tick, index) => <g key={index}>
-        <line x1="62" x2="722" y1={y(tick)} y2={y(tick)} stroke="currentColor" opacity=".17" />
-        <text x="3" y={y(tick) + 4}>{fmt(tick, forecast ? "%" : "")}</text>
-      </g>)}
-      {series.map((key, index) => {
-        const path = rows.map((row, i) => Number.isFinite(row[key])
-          ? `${i === 0 || !Number.isFinite(rows[i - 1][key]) ? "M" : "L"}${x(i)},${y(row[key])}` : "").join(" ");
-        return <path key={key} d={path} fill="none" stroke={colors[index % colors.length]} strokeWidth="2" strokeDasharray={forecast ? "5 4" : undefined} />;
-      })}
-      {forecast && Number.isFinite(rows[0]?.[series[0]]) && (
-        <g>
-          <circle cx={x(0)} cy={y(rows[0][series[0]])} r="5" fill="#78d9ae" stroke="#0b1220" strokeWidth="2" />
-          <text x={x(0) + 8} y={Math.max(16, y(rows[0][series[0]]) - 8)}>Day 1 (next session)</text>
-        </g>
-      )}
-      <text x="62" y="157">{rows[0].date}</text>
-      <text x="722" y="157" textAnchor="end">{rows.at(-1).date}</text>
-    </svg>
-    <ul className="dataset-legend">
-      {series.map((key, index) =>
-        <li key={key}><span style={{ background: colors[index % colors.length] }} />{labels[key] ?? key}</li>)}
-      {forecast && <li><span style={{ background: "#78d9ae", borderRadius: "50%" }} />Day 1 next-session prediction (observed inputs); dashed curve = conditional trend scores</li>}
-    </ul>
+    <PlotlyChart data={traces} layout={layout} height={240} ariaLabel={title} />
   </figure>;
 }
 
@@ -549,7 +550,7 @@ export function TechnicalAnalysisPage({
       </form>
 
       <div className="research-tabs" aria-label="Technical analysis views">
-        {[["analysis", "Technical analysis"], ["local", "Local price history"], ["model", "Model evaluation"]].map(([key, label]) => (
+        {[["analysis", "Technical analysis"], ["model", "Model evaluation"]].map(([key, label]) => (
           <button
             type="button"
             key={key}
@@ -570,7 +571,6 @@ export function TechnicalAnalysisPage({
           onOpenEvaluation={() => setTab("model")}
         />
       )}
-      {tab === "local" && <PricePanel key={ticker} ticker={ticker} defaultPeriod={defaultPeriod} />}
       {tab === "model" && <Module4Evaluation />}
     </section>
   );
