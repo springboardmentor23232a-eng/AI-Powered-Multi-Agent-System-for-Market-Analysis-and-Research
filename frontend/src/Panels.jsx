@@ -11,10 +11,10 @@ function Findings({ agent }) {
   return (
     <div className="card space-y-1 text-sm">
       <p className="text-slate-500">Status: {agent.status}{agent.signal && ` · signal: ${agent.signal}`}</p>
-      {agent.error && <p className="text-red-600">{agent.error}</p>}
-      {agent.findings.map((f, i) => <p key={i}><span className="mr-2 rounded bg-slate-100 px-1 text-xs">{f.kind}</span>{f.claim} <span className="text-slate-400">{f.source_ids.join(', ')}</span></p>)}
-      {agent.limitations.map((l, i) => <p key={`l${i}`} className="text-amber-700">⚠ {l}</p>)}
-      {agent.sources.map((s) => <p key={s.id} className="text-xs text-slate-500">{s.id}: <a className="text-indigo-600 underline" href={safe(s.url)} target="_blank" rel="noreferrer">{s.title}</a> · retrieved {s.retrieved_at.slice(0, 16)}</p>)}
+      {agent.error && <p className="text-rose-400">{agent.error}</p>}
+      {agent.findings.map((f, i) => <p key={i}><span className="mr-2 rounded bg-slate-800 px-1 text-xs">{f.kind}</span>{f.claim} <span className="text-slate-400">{f.source_ids.join(', ')}</span></p>)}
+      {agent.limitations.map((l, i) => <p key={`l${i}`} className="text-amber-300">⚠ {l}</p>)}
+      {agent.sources.map((s) => <p key={s.id} className="text-xs text-slate-500">{s.id}: <a className="text-sky-400 underline" href={safe(s.url)} target="_blank" rel="noreferrer">{s.title}</a> · retrieved {s.retrieved_at.slice(0, 16)}</p>)}
     </div>
   )
 }
@@ -29,7 +29,7 @@ function Fundamentals({ agent }) {
     <div className="space-y-3">
       <div className="card overflow-x-auto"><table className="w-full text-right text-sm">
         <thead><tr><th className="text-left">Metric</th>{years.map((y) => <th key={y.period}>{y.period}</th>)}</tr></thead>
-        <tbody>{rows.map(([label, k, f]) => <tr key={k} className="border-t"><td className="text-left">{label}</td>{years.map((y) => <td key={y.period}>{f(y[k])}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map(([label, k, f]) => <tr key={k} className="border-t border-slate-800"><td className="text-left">{label}</td>{years.map((y) => <td key={y.period}>{f(y[k])}</td>)}</tr>)}</tbody>
       </table></div>
       <Findings agent={agent} />
     </div>
@@ -37,7 +37,7 @@ function Fundamentals({ agent }) {
 }
 
 function News({ agent }) {
-  const color = { positive: 'text-green-700', negative: 'text-red-700', neutral: 'text-slate-500' }
+  const color = { positive: 'text-emerald-400', negative: 'text-rose-400', neutral: 'text-slate-400' }
   if (!agent?.data?.items) return <Findings agent={agent} />
   return (
     <div className="card space-y-2 text-sm">
@@ -46,7 +46,7 @@ function News({ agent }) {
           <a className="underline" href={safe(n.url)} target="_blank" rel="noreferrer">{n.title}</a>
           <span className="text-slate-400"> · {n.publisher} · {n.published_at?.slice(0, 10)}{n.uncertain && ' · unconfirmed'}</span></p>
       ))}
-      {agent.limitations.map((l, i) => <p key={i} className="text-amber-700">⚠ {l}</p>)}
+      {agent.limitations.map((l, i) => <p key={i} className="text-amber-300">⚠ {l}</p>)}
     </div>
   )
 }
