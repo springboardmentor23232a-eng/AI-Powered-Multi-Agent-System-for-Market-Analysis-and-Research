@@ -10,17 +10,34 @@ const CANDLES = Array.from({ length: 34 }, (_, i) => {
   return [i * 30 + 14, top - 16, bottom + 18, up ? bottom : top, up ? top : bottom]
 })
 const TREND = CANDLES.map(([x, , , o, c], i) => `${i ? 'L' : 'M'}${x} ${(o + c) / 2}`).join(' ')
+const LAST = CANDLES[CANDLES.length - 1]
+const END = [LAST[0], (LAST[3] + LAST[4]) / 2]
 const TAGS = ['Fundamental Agent', 'Technical Agent', 'News & Sentiment Agent', 'Risk Agent', 'Supervisor Agent', 'Research Report']
 
 const CSS = `
 @keyframes draw { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes grow { from { opacity: 0; transform: scaleY(0) } to { opacity: 1; transform: scaleY(1) } }
+@keyframes breathe { 0%,100% { transform: scaleY(1) } 50% { transform: scaleY(1.18) } }
+@keyframes drift { 0%,100% { transform: translate(0,0) scale(1) } 50% { transform: translate(60px,-40px) scale(1.2) } }
+@keyframes ping2 { 0% { r: 6; opacity: .9 } 100% { r: 22; opacity: 0 } }
+@keyframes run { to { stroke-dashoffset: -1 } }
+@keyframes shine { 0%,60% { transform: translateX(-160%) skewX(-20deg) } 100% { transform: translateX(460%) skewX(-20deg) } }
+@keyframes shake { 0%,100% { transform: translateX(0) } 20%,60% { transform: translateX(-8px) } 40%,80% { transform: translateX(8px) } }
 @keyframes slide { from { transform: translateX(0) } to { transform: translateX(-50%) } }
 .trend { stroke-dasharray: 1; animation: draw 2.8s ease-out both }
-.candle { animation: rise .6s ease-out both }
+.candle { transform-box: fill-box; transform-origin: center bottom; animation: grow .6s cubic-bezier(.2,1.4,.4,1) both }
+.breathe { transform-box: fill-box; transform-origin: center; animation: breathe 2.6s ease-in-out infinite }
+.glow { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: .22; animation: drift 12s ease-in-out infinite; pointer-events: none }
+.ping2 { animation: ping2 1.6s ease-out infinite }
+.run { stroke-dasharray: .06 .94; animation: run 3.5s 2.8s linear infinite; opacity: 0 ; animation-name: run, fade; animation-duration: 3.5s, .4s; animation-delay: 2.8s, 2.8s; animation-iteration-count: infinite, 1; animation-fill-mode: none, forwards }
+@keyframes fade { to { opacity: 1 } }
+.in { animation: rise .8s ease-out both }
+.shine { position: absolute; inset: 0 auto 0 0; width: 25%; background: rgba(255,255,255,.35); animation: shine 3.2s ease-in-out infinite }
+.shake { animation: shake .45s }
 .card-in { animation: rise .7s ease-out both }
 .tape { animation: slide 26s linear infinite }
-@media (prefers-reduced-motion: reduce) { .trend, .candle, .card-in, .tape { animation: none } }
+@media (prefers-reduced-motion: reduce) { .trend, .candle, .card-in, .tape, .breathe, .glow, .ping2, .run, .in, .shine, .shake { animation: none } }
 `
 
 function Chart() {
@@ -31,12 +48,19 @@ function Chart() {
         const color = close < open ? '#10b981' : '#f43f5e'
         return (
           <g key={x} className="candle" style={{ animationDelay: `${i * 45}ms` }}>
+            <g className="breathe" style={{ animationDelay: `${-i * 0.23}s` }}>
             <line x1={x} x2={x} y1={high} y2={low} stroke={color} strokeWidth="2" />
             <rect x={x - 8} y={Math.min(open, close)} width="16" height={Math.abs(open - close)} rx="2" fill={color} />
+            </g>
           </g>
         )
       })}
       <path d={TREND} pathLength="1" className="trend" fill="none" stroke="#38bdf8" strokeWidth="3" strokeLinejoin="round" />
+      <path d={TREND} pathLength="1" className="run" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+      <g className="in" style={{ animationDelay: '2.6s' }}>
+        <circle cx={END[0]} cy={END[1]} r="6" fill="#38bdf8" className="ping2" />
+        <circle cx={END[0]} cy={END[1]} r="6" fill="#38bdf8" />
+      </g>
     </svg>
   )
 }
@@ -57,16 +81,18 @@ export default function Login({ onDone }) {
   const field = 'w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/30'
 
   return (
-    <div className="flex min-h-screen flex-col overflow-hidden bg-slate-950 text-white">
+    <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-slate-950 text-white">
       <style>{CSS}</style>
+      <div aria-hidden="true" className="glow -z-10 h-96 w-96 bg-emerald-500" style={{ top: '-6rem', left: '-4rem' }} />
+      <div aria-hidden="true" className="glow -z-10 h-96 w-96 bg-sky-500" style={{ bottom: '-8rem', right: '-4rem', animationDelay: '-6s' }} />
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-10 lg:grid-cols-[1.4fr_1fr]">
         <section className="hidden lg:block">
-          <h1 className="text-4xl font-bold leading-tight">Research stocks with a team of <span className="text-emerald-400">AI agents</span></h1>
-          <p className="mt-3 max-w-xl text-slate-400">Fundamentals, price trends, news and risk, combined into one report with sources.</p>
+          <h1 className="in text-4xl font-bold leading-tight">Research stocks with a team of <span className="text-emerald-400">AI agents</span></h1>
+          <p className="in mt-3 max-w-xl text-slate-400" style={{ animationDelay: '.25s' }}>Fundamentals, price trends, news and risk, combined into one report with sources.</p>
           <div className="mt-8"><Chart /></div>
         </section>
 
-        <form onSubmit={submit} className="card-in mx-auto w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900/70 p-7 shadow-2xl shadow-emerald-950/50">
+        <form onSubmit={submit} className="card-in backdrop-blur mx-auto w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900/70 p-7 shadow-2xl shadow-emerald-950/50">
           <div className="mb-6 flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500">
               <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="#022c22" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>
@@ -94,10 +120,14 @@ export default function Login({ onDone }) {
             <button type="button" onClick={() => setShow(!show)} className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-white">{show ? 'Hide' : 'Show'}</button>
           </div>
 
-          {error && <p role="alert" className="mt-3 rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
+          {error && <p role="alert" className="shake mt-3 rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
 
-          <button disabled={busy} className="mt-6 w-full rounded-lg bg-emerald-500 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60">
-            {busy ? 'Please wait…' : register ? 'Create account' : 'Log in'}
+          <button disabled={busy} className="relative mt-6 w-full overflow-hidden rounded-lg transition-transform hover:-translate-y-0.5 active:scale-95 bg-emerald-500 py-2.5 text-sm font-semibold text-emerald-950 hover:bg-emerald-400 disabled:opacity-60">
+            <span className="shine" aria-hidden="true" />
+            <span className="relative flex items-center justify-center gap-2">
+              {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-950 border-t-transparent" />}
+              {busy ? 'Please wait…' : register ? 'Create account' : 'Log in'}
+            </span>
           </button>
           <p className="mt-4 text-center text-xs text-slate-500">Research support only, not investment advice.</p>
         </form>
